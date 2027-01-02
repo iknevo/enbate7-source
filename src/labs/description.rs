@@ -147,7 +147,7 @@ impl Feature {
                 "Keep what you said in History, labeled Cancelled, when you cancel a dictation instead of discarding it (macOS)"
             }
             Self::ApiProcessing => {
-                "Let apps using Enbate7's local API ask for text with Global mode's replacements, corrections, rewriting, and transformations applied"
+                "Let apps using Enbate7's local API ask for text with your replacements, corrections, and rewriting applied"
             }
             Self::ApiTimestamps => {
                 "Let apps using Enbate7's local API ask when each word or phrase starts and ends, as the speech model heard them"
@@ -179,11 +179,8 @@ impl Feature {
             Self::HoldThroughKeys => {
                 "If a shortcut is made only of Option, Command, Shift, Control, or Globe, with no letter or number key, pressing another key or clicking after the first second no longer ends the dictation; let go to finish. Before that first second a chord still ends it, and a shortcut with a key is unchanged"
             }
-            Self::ModesEditor => {
-                "Edit each mode's apps and websites, corrections, OpenCode rewrite (on or off, and its model), and transformations in a Modes pane; Output stays the read-only view"
-            }
             Self::SkipShortRewrites => {
-                "Paste dictations shorter than a word count you choose for each mode in the Modes pane right away, with your corrections but without the OpenCode rewrite; longer dictations rewrite as before, and a mode left at Off always rewrites"
+                "Paste dictations shorter than dictation_processing.default_mode.post_processing.skip_under_words right away, with your corrections but without the OpenCode rewrite; longer dictations rewrite as before, and 0 always rewrites"
             }
             Self::VocabularyFiles => {
                 "Import terms from a CSV file into the vocabulary sheet, merging them into the list, and export the list as a CSV file"
@@ -198,7 +195,7 @@ impl Feature {
                 "Each normal dictation pastes with your signature on its own line at the end, and Paste Last and History keep the same text; not added to raw, printed, or API output"
             }
             Self::DictationStyle => {
-                "Write each dictation as Polished, Casual, Notes, or Verbatim after the corrections and rewrite and before transformations; Dictate without processing, Voice Action, meetings, and the local API are left alone"
+                "Write each dictation as Polished, Casual, Notes, or Verbatim after the corrections and rewrite; Dictate without processing, Voice Action, meetings, and the local API are left alone"
             }
             Self::HudHeight => {
                 "Choose how high the dictation HUD sits above the Dock or the screen's bottom edge when its position is Bottom (labs.hud_bottom_gap, macOS)"
@@ -227,9 +224,7 @@ impl Feature {
             Self::HorizonTyping => {
                 "In Omnissa Horizon's Mac client, type each dictation into the remote session one paced key at a time instead of pasting it, so it lands even where the deployment turns off clipboard redirection. Typing is slower than a paste, and a character your Mac's keyboard layout can't type may arrive differently in the session. Off, Horizon gets a clipboard paste as before (macOS)"
             }
-            Self::HistoryActions => {
-                "Compare a dictation with the transcript it started from, and copy an old dictation rewritten by one of your modes, without changing what History stored"
-            }
+            Self::HistoryActions => "Compare a dictation with the transcript it started from",
             Self::VocabularySpellings => {
                 "After a whole-clip run of a model that takes no vocabulary (Cohere Transcribe 2 and 2 Nano, GigaAM, SenseVoice, Granite CTC, or Apple Speech on a Mac), replace each Misheard as spelling in your Vocabulary with its term, matching whole words and ignoring case, as Whisper and Qwen3-ASR runs already do. These models take no prompt or term list, so a name without a Misheard as spelling still comes out as the model hears it, live text is left as heard, and Vocabulary boost Off turns the replacement off. Off, these models ignore the vocabulary as before"
             }
@@ -249,7 +244,7 @@ impl Feature {
                 "In Toggle mode, the press that stops a dictation keeps the audio up to that press and starts transcribing at once, instead of listening a moment longer (up to 0.6 s while speech continues) for a last word. Text can appear sooner, but a press made while still speaking cuts off the end. Holding the shortcut under Tap or hold, Hold mode, the stop phrase, and meetings are unchanged (macOS)"
             }
             Self::WindowsProxySignIn => {
-                "When an HTTP proxy answers a model download, update check, or transformation fetch with 407 and offers Negotiate or NTLM, Enbate7 signs in to that proxy as the signed-in Windows user (Kerberos or NTLM, as Windows chooses) and retries the CONNECT, like a browser or PowerShell's -ProxyUseDefaultCredentials. Only the proxy receives the sign-in, never the destination; nothing is stored or logged, and certificate checks are unchanged. A proxy URL with its own user name, an HTTPS proxy, and a proxy that doesn't ask are handled as before (Windows)"
+                "When an HTTP proxy answers a model download or update check with 407 and offers Negotiate or NTLM, Enbate7 signs in to that proxy as the signed-in Windows user (Kerberos or NTLM, as Windows chooses) and retries the CONNECT, like a browser or PowerShell's -ProxyUseDefaultCredentials. Only the proxy receives the sign-in, never the destination; nothing is stored or logged, and certificate checks are unchanged. A proxy URL with its own user name, an HTTPS proxy, and a proxy that doesn't ask are handled as before (Windows)"
             }
             Self::KeyboardShortcuts => "List available shortcuts. Requires New settings window.",
             Self::RefinedNavigation => {

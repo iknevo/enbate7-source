@@ -322,7 +322,6 @@ These live in [`rune_ui/controls.rs`](../src/rune_ui/controls.rs) and
 | Text entry saved when typing pauses | `text_field` |
 | Keyboard highlight in a search popover, and the shade on the row a result opens | `Highlight`, `landing_shade` (through `copy_row`'s `.landing`) |
 | Reading panes (History) | `list_detail::body` splits `list_column` and the document with a hairline. Put search over the list, aligned with the detail header. Group labels and row text start under the search icon. `row_end` reserves the width of hover actions that replace the timestamp. The document uses `card_header`, `card_title`, `meta_text`, `ghost_icon`, `card_scroll` and `facts`, or `empty_state` with no selection. |
-| List + detail (Modes) | `split` with a fixed-width list, `list_row`, `group_label`, `section_label` |
 | Keyboard-selectable list (sidebar, list + detail, picker languages) | `source_list` around rows made with `list_row` or `source_item` |
 | Nothing to show, errors | `error_panel` |
 | A permission's Allow / Allowed control | `permission_control`, `allowed` |
@@ -415,13 +414,13 @@ feature-specific tests with
 ```sh
 # Headless renders of named fixture scenes (`SCENES` in src/rune_ui/scenes.rs):
 cargo run -- app -- --list-scenes
-cargo run -- app -- --snap /tmp/hex-modes.png --scene modes
-cargo run -- app -- --snap /tmp/hex-modes-light.png --scene modes --theme light
+cargo run -- app -- --snap /tmp/hex-output.png --scene output-english
+cargo run -- app -- --snap /tmp/hex-output-light.png --scene output-english --theme light
 cargo run -- app -- --snap /tmp/hex-mac-settings.png --scene mac-settings
 cargo run -- app -- --snap /tmp/hex-find.png --scene mac-settings-search --size 860x560
 cargo run -- app -- --snap /tmp/hex-sidebar-search.png --scene mac-sidebar-search
 # Both themes of several scenes into one folder:
-OUT=/tmp/hex-snaps scripts/snap-set.sh modes mac-settings
+OUT=/tmp/hex-snaps scripts/snap-set.sh output-english mac-settings
 # Goldens (light and dark) and pane behavior:
 scripts/check rune_ui
 # After an intended visual change, rewrite the goldens (Linux only):

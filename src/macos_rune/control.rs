@@ -372,7 +372,6 @@ impl Pump {
         let destination = match pane {
             None | Some(Pane::Settings) => Destination::Settings,
             Some(Pane::Models) => Destination::Models,
-            Some(Pane::Modes) => Destination::Modes,
             Some(Pane::History) => Destination::History,
         };
         show(&self.window, destination);
@@ -846,7 +845,6 @@ mod tests {
                 Default::default(),
                 None,
             ),
-            app_switcher: crate::transcription::app_model_switching::Switcher::new(false, None),
             automatic_preparation: None,
             pending_swap: None,
             hud: crate::dictation::indicator::channel().0,

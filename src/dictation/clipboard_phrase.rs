@@ -6,8 +6,8 @@
 //! Matching reuses [`super::voice_prompt::words`], so it is whole-word and
 //! case- and punctuation-insensitive the same way a voice prompt's is: "My
 //! clipboard." matches, while "my clipboards" and "my-clipboard" don't. The
-//! phrase is replaced after the Output pane's processing, so corrections,
-//! rewrites, and transformations never change what was copied. The
+//! phrase is replaced after the Output pane's processing, so corrections
+//! and rewrites never change what was copied. The
 //! clipboard is read once, only when the phrase is there, before Enbate7's own
 //! paste puts the dictation on it.
 

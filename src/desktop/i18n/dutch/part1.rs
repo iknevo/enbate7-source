@@ -39,8 +39,6 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("Compare a dictation with the transcript it started from, and copy an old dictation rewritten by one of your modes", "Vergelijk een dictatie met het transcript waarvan het uitging, en kopieer een oude dictatie herschreven door een van je modi"),
     ("Compare", "Vergelijken"),
     ("Hide compare", "Vergelijking verbergen"),
-    ("Transform and copy", "Omzetten en kopiëren"),
-    ("The {} version is on the clipboard", "De {}-versie staat op het klembord"),
     ("Type into Omnissa Horizon", "Typen in Omnissa Horizon"),
     ("Type dictations into Omnissa Horizon one key at a time instead of pasting, for sessions that block the clipboard", "Typ dictaties toets voor toets in Omnissa Horizon in plaats van te plakken, voor sessies die het klembord blokkeren"),
     ("HUD height", "HUD-hoogte"),

@@ -141,7 +141,7 @@ fn choose(ui: &mut Ui) {
             ]),
             directory: dirs::download_dir(),
         },
-        wake(ui.modes.waker.clone()),
+        wake(ui.waker.clone()),
     ));
 }
 
@@ -159,7 +159,7 @@ pub(super) fn poll(ui: &mut Ui) -> bool {
             Ok(Some(_)) if refused => {}
             Ok(Some(path)) => {
                 let (sender, receiver) = channel();
-                let wake = wake(ui.modes.waker.clone());
+                let wake = wake(ui.waker.clone());
                 let started = std::thread::Builder::new()
                     .name("hex-model-import".into())
                     .spawn(move || {
@@ -425,7 +425,7 @@ fn repair(ui: &mut Ui, id: CustomModelId) {
     ui.picker.import.error = None;
     ui.picker.import.reselect = ui.settings.transcription.model == TranscriptionModelId::Custom(id);
     let (sender, receiver) = channel();
-    let wake = wake(ui.modes.waker.clone());
+    let wake = wake(ui.waker.clone());
     let started = std::thread::Builder::new()
         .name("hex-model-repair".into())
         .spawn(move || {

@@ -158,11 +158,6 @@ pub enum ControlCli {
     /// it in the running Enbate7 (`enbate7 history clear --yes`).
     #[command(args_conflicts_with_subcommands = true)]
     History(crate::control::transcript_cli::HistoryArgs),
-    /// Manage the ~/.config/hex personal transformations workspace.
-    Commands {
-        #[command(subcommand)]
-        command: CommandsCommand,
-    },
     /// List the Labs features, or turn one on or off.
     Labs {
         #[command(subcommand)]
@@ -202,15 +197,6 @@ pub enum ControlCli {
         #[arg(short, long)]
         follow: bool,
     },
-}
-
-#[derive(Subcommand, Debug)]
-pub enum CommandsCommand {
-    /// Create ~/.config/hex with a starter config, or refresh its typings.
-    Init,
-    /// Load ~/.config/hex's config as Enbate7 would and report what it registers
-    /// or why it fails.
-    Check,
 }
 
 #[derive(Subcommand, Debug)]
@@ -527,13 +513,6 @@ pub fn run(command: ControlCli, top_level: impl FnOnce() -> clap::Command) -> u8
             ..
         }) => clear_history(yes, output),
         ControlCli::History(args) => report(crate::control::transcript_cli::history(&args)),
-        ControlCli::Commands { command } => report(match command {
-            CommandsCommand::Init => crate::personal_commands::initialize_workspace()
-                .map(|workspace| println!("{}", workspace.display())),
-            CommandsCommand::Check => {
-                crate::personal_commands::check_workspace().map(|report| println!("{report}"))
-            }
-        }),
         ControlCli::Labs { command } => report(crate::labs::run(command.as_ref())),
         ControlCli::Experiments { .. } => report(crate::labs::run_retired_experiments()),
         ControlCli::Annotate { command } => capture(command),

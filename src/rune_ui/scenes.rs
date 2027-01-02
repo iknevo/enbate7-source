@@ -314,16 +314,6 @@ pub(super) const SCENES: &[Scene] = &[
         let part = crate::dictation::local_model::Status::Downloading(0.42);
         output::english::local_fixture(ui, part);
     }),
-    ("output-open", |ui| {
-        *ui = portal_fixture();
-        output::fixture(ui);
-        ui.output.expanded = Some(0);
-        ui.pane = Pane::Output;
-    }),
-    ("output-trust", |ui| {
-        *ui = portal_fixture();
-        output::trust_fixture(ui);
-    }),
     ("output-empty", |ui| {
         *ui = portal_fixture();
         ui.pane = Pane::Output;
@@ -346,29 +336,6 @@ pub(super) const SCENES: &[Scene] = &[
             crate::transcription::models::TranscriptionModelId::ParakeetV3;
         ui.settings.transcription.language = crate::transcription::models::AUTO_LANGUAGE.into();
         ui.pane = Pane::Output;
-    }),
-    ("modes", |ui| {
-        *ui = portal_fixture();
-        modes::fixture(ui);
-        ui.pane = Pane::Modes;
-    }),
-    ("modes-global", |ui| {
-        *ui = portal_fixture();
-        modes::fixture(ui);
-        ui.modes.select(modes::Selection::Default);
-        ui.pane = Pane::Modes;
-    }),
-    ("modes-picker", |ui| {
-        *ui = portal_fixture();
-        modes::fixture(ui);
-        ui.modes.application_picker_open = true;
-        ui.pane = Pane::Modes;
-    }),
-    ("modes-transformation-menu", |ui| {
-        *ui = portal_fixture();
-        modes::fixture(ui);
-        ui.open = Some(Menu::Transformations);
-        ui.pane = Pane::Modes;
     }),
     ("picker", |ui| {
         *ui = portal_fixture();
@@ -856,9 +823,8 @@ pub(super) const SCENES: &[Scene] = &[
         ui.settings.labs.yolo_mode_apps = vec!["Slack".into()];
         crate::labs::apply(&ui.settings.labs);
         ui.lab_store.group = Some(crate::labs::Feature::YoloMode.group());
-        modes::fixture_catalog(ui);
-        ui.modes.picker_target = modes::PickerTarget::YoloMode;
-        ui.modes.application_picker_open = true;
+        applications::fixture_catalog(ui);
+        ui.applications.picker_open = true;
     }),
     // Labs on Windows and Linux: only their OS's labs, groups holding a
     // lab that's on open.

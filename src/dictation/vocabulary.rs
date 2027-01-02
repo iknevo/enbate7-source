@@ -15,7 +15,6 @@ use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use serde::{Deserialize, Serialize};
 
-use crate::dictation::context::ContextSnapshot;
 use crate::dictation::text_replacements::{ReplacementSet, TextReplacement};
 
 pub(crate) mod csv;
@@ -156,9 +155,6 @@ static SAVED: OnceLock<RwLock<Vec<VocabularyEntry>>> = OnceLock::new();
 /// spellings mean it. Without one they are replaced everywhere, as any other.
 static NOTES_JUDGED: AtomicBool = AtomicBool::new(false);
 static BOOST: AtomicU8 = AtomicU8::new(VocabularyBoost::Normal as u8);
-/// The focused app and page as last seen (macOS), whose mode's own terms a
-/// dictation hears with ahead of the shared list.
-static FOCUS: OnceLock<RwLock<Option<ContextSnapshot>>> = OnceLock::new();
 
 thread_local! {
     static DICTATING: Cell<bool> = const { Cell::new(false) };
@@ -167,17 +163,8 @@ thread_local! {
     static SCREEN_TERMS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Records the focused app and page, so the next dictation's transcription
-/// hears with its mode's vocabulary.
-pub(crate) fn focus(context: &ContextSnapshot) {
-    *FOCUS
-        .get_or_init(Default::default)
-        .write()
-        .unwrap_or_else(|error| error.into_inner()) = Some(context.clone());
-}
-
 /// Runs `work` as a dictation's transcription on this thread: its runs hear
-/// with the focused mode's terms too. Captures and other hosts' audio
+/// with the mode's own terms too. Captures and other hosts' audio
 /// hear with the shared list alone.
 pub(crate) fn for_dictation<R>(work: impl FnOnce() -> R) -> R {
     struct Restore(bool);
@@ -223,28 +210,18 @@ fn transcription_entries() -> Vec<VocabularyEntry> {
     SCREEN_TERMS.with(|terms| prioritize_screen(&shared, &terms.borrow()))
 }
 
-/// The saved list, after a dictation's focused mode's own terms: what
+/// The saved list, after a dictation's mode's own terms: what
 /// [`transcription_entries`] hears with before screen terms join it.
 fn saved_transcription_entries() -> Vec<VocabularyEntry> {
     let shared = entries();
     if !DICTATING.with(Cell::get) {
         return shared;
     }
-    let focused = FOCUS
-        .get_or_init(Default::default)
-        .read()
-        .unwrap_or_else(|error| error.into_inner())
-        .clone();
     #[cfg(target_os = "macos")]
-    let shared = match &focused {
-        Some(context) => {
-            let own = crate::dictation::config::dictation_profiles().vocabulary_for(context);
-            merged(&own, &shared)
-        }
-        None => shared,
-    };
-    #[cfg(not(target_os = "macos"))]
-    let _ = focused;
+    let shared = merged(
+        &crate::dictation::config::dictation_profiles().vocabulary(),
+        &shared,
+    );
     shared
 }
 

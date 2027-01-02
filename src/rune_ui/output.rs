@@ -1,51 +1,28 @@
-//! The Output pane (the `modes` experiment): what Enbate7 does to every
-//! dictation before it pastes it, and what some apps use instead, read from
-//! `dictation_processing`. The pane only shows the steps; the person's agent
+//! The Output pane: what Enbate7 does to every dictation before it pastes it,
+//! read from `dictation_processing`. The pane only shows the steps; the person's agent
 //! changes them through `enbate7 settings`, so the pane leads with Edit with
 //! agent, which copies a prompt saying where the steps live and what each
 //! can be.
 
-use crate::rune_ui::lists::row_button;
 use rune::{El, TextEdit, Tx, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, TextInput};
 
 use super::controls::{
-    self, ButtonKind, CardRow, Choice, DESCRIPTION, METRICS, Paint, PushSize, card, card_surface,
-    folding, note, page, section, section_with, select_sized, setting_row, status_dot, toggle_row,
+    self, CardRow, Choice, DESCRIPTION, METRICS, Paint, PushSize, card, note, page, section,
+    section_with, select_sized, setting_row, toggle_row,
 };
 use super::icons::MIC;
-use super::lists::{STEP_BADGE, Tone, lead_mark, tone_tag};
-use super::modes::{application_icon, monogram};
+use super::lists::{Tone, tone_tag};
 use super::settings::toggle_menu;
 use super::{Menu, ShortcutTarget, Ui};
 use crate::app_settings::DictationMode;
-use crate::desktop::i18n::{tr, tr_fill};
+use crate::desktop::i18n::tr;
 use crate::dictation::text_replacements::ReplacementSet;
 
 mod cleanup;
 pub(super) mod english;
 pub(super) mod spoken;
 
-/// Each app rule's folding steps, by its place in the list.
-const RULE_STEPS: [&str; 8] = [
-    "rule0-steps",
-    "rule1-steps",
-    "rule2-steps",
-    "rule3-steps",
-    "rule4-steps",
-    "rule5-steps",
-    "rule6-steps",
-    "rule7-steps",
-];
-/// The transformation API's docs, written for coding agents.
-const TRANSFORMS_DOCS: &str = "https://anoma.ly/hex/docs/transforms";
-/// A step's number sits in a disc this wide, on the row text's edge.
-/// An app rule's icon, as wide as a step's number.
-const APP_ICON: f32 = STEP_BADGE;
-/// Between a row's copy and what trails it (a tag, a chevron, a button).
-const TRAIL_GAP: f32 = 12.0;
-/// How far a trailing 16 pt chevron's box hangs past the control rail.
-const CHEVRON_HANG: f32 = 5.0;
 /// The Try input's height, the kit's regular field.
 const TRY_FIELD: f32 = 28.0;
 
@@ -56,8 +33,6 @@ pub(super) struct OutputPane {
     /// The Try sentence Labs › Fix results in Output's Fix this copied a
     /// prompt for; it reads Copied while the sentence stays the same.
     pub(super) fix_copied: Option<String>,
-    /// The app rule opened to show its steps.
-    pub(super) expanded: Option<usize>,
     /// The keys Dictate without processing had when it was last turned off.
     spoken_keys: Option<crate::app_settings::HotkeyBinding>,
     /// Enbate7's English section shows.
@@ -76,12 +51,10 @@ impl OutputPane {
     }
 }
 
-/// What runs a step: Enbate7 itself, a script from the person's config, or
-/// a model.
+/// What runs a step: Enbate7 itself, or a model.
 #[derive(Clone, Copy, PartialEq)]
 enum Runner {
     BuiltIn,
-    Script,
     Rewrite,
 }
 
@@ -92,8 +65,8 @@ struct Step {
 }
 
 /// A mode's steps in the order they run: the names it hears, its
-/// corrections, rewriting when it is on, then its transformations.
-fn steps(ui: &Ui, mode: &DictationMode) -> Vec<Step> {
+/// corrections, then rewriting when it is on.
+fn steps(mode: &DictationMode) -> Vec<Step> {
     let mut steps = Vec::new();
     if !mode.vocabulary.is_empty() {
         let terms = mode
@@ -136,54 +109,13 @@ fn steps(ui: &Ui, mode: &DictationMode) -> Vec<Step> {
             runner: Runner::Rewrite,
         });
     }
-    for id in &mode.transformations {
-        steps.push(match builtin(id) {
-            Some((title, detail)) => Step {
-                title: title.into(),
-                detail: detail.map(str::to_owned),
-                runner: Runner::BuiltIn,
-            },
-            None => {
-                let script = ui
-                    .modes
-                    .status
-                    .transformations
-                    .iter()
-                    .find(|transformation| transformation.id == *id);
-                Step {
-                    title: script.map_or_else(|| id.clone(), |script| script.name.clone()),
-                    detail: script.and_then(|script| script.description.clone()),
-                    runner: Runner::Script,
-                }
-            }
-        });
-    }
     steps
 }
 
-/// A built-in transformation's name and what it does.
-fn builtin(id: &str) -> Option<(&'static str, Option<&'static str>)> {
-    match id {
-        "lowercase" => Some((tr("Lowercase"), None)),
-        "no-trailing-punctuation" => Some((
-            tr("No final period"),
-            Some(tr("Drops the final period, keeps ? and !")),
-        )),
-        "spongebob-case" => Some((tr("SpongeBob case"), Some(tr("aLtErNaTeS every letter")))),
-        _ => None,
-    }
-}
-
-/// The Try field's sentence after every dictation's corrections and
-/// built-in steps. Scripts and rewriting run only when dictating.
-pub(super) fn preview(mode: &DictationMode, input: &str) -> String {
-    let mut output = ReplacementSet::new(&mode.replacements).replace(input);
-    for id in &mode.transformations {
-        if let Some(next) = crate::personal_commands::apply_builtin_transformation(id, &output) {
-            output = next;
-        }
-    }
-    output
+/// The Try field's sentence after every dictation's corrections. Rewriting
+/// runs only when dictating.
+fn preview(mode: &DictationMode, input: &str) -> String {
+    ReplacementSet::new(&mode.replacements).replace(input)
 }
 
 // ---------------------------------------------------------------------------
@@ -192,10 +124,9 @@ pub(super) fn preview(mode: &DictationMode, input: &str) -> String {
 pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     let processing = &ui.settings.dictation_processing;
     let mut content = page(p, "output-content")
-        .children(english::shown(ui).then(|| english::english(ui, p, layer)))
-        .children(trust_card(ui, p));
+        .children(english::shown(ui).then(|| english::english(ui, p, layer)));
     // Labs › Dictation style writes every dictation after the corrections
-    // and any rewrite, before the transformations below.
+    // and any rewrite.
     if ui.settings.labs.dictation_style {
         content = content.child(dictation_style(ui, p, layer));
     }
@@ -207,9 +138,6 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     if !ui.pared_down {
         content = content.child(every_dictation(ui, p, &processing.default_mode));
     }
-    if !processing.modes.is_empty() {
-        content = content.child(some_apps(ui, p, &processing.modes));
-    }
     if ui.records_shortcuts() {
         content = content.child(if ui.pared_down {
             spoken::spoken(ui, p)
@@ -220,82 +148,9 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     super::settings_body(p, "output-scroll", content)
 }
 
-/// The trust prompt: the config can reach the network or run programs, and
-/// the person has not allowed this version of it. Until they do, those
-/// transformations fail and dictation pastes the words unchanged.
-fn trust_card(ui: &Ui, p: Paint) -> Option<El> {
-    let permissions = ui.modes.status.permissions.as_ref()?;
-    if ui.modes.approved.as_deref() == Some(permissions.hash.as_str()) {
-        return None;
-    }
-    let title = match (permissions.fetch, permissions.exec) {
-        (true, true) => tr("Your transformations want to use the network and run programs"),
-        (true, false) => tr("Your transformations want to use the network"),
-        _ => tr("Your transformations want to run programs"),
-    };
-    let more = if permissions.partial { ", …" } else { "" };
-    let mut lines = Vec::new();
-    if !permissions.hosts.is_empty() {
-        lines.push(tr_fill(
-            "Hosts: {}",
-            &format!("{}{more}", permissions.hosts.join(", ")),
-        ));
-    }
-    if !permissions.programs.is_empty() {
-        lines.push(tr_fill(
-            "Programs: {}",
-            &format!("{}{more}", permissions.programs.join(", ")),
-        ));
-    }
-    lines.push(
-        tr("Enbate7 asks again whenever the config changes. Until you allow it, they paste your words unchanged")
-            .into(),
-    );
-    let hash = permissions.hash.clone();
-    let allow = row_button(
-        p,
-        "allow-transformations",
-        tr("Allow"),
-        ButtonKind::Secondary,
-        move |ui: &mut Ui, _: &mut Tx| allow_config(ui, &hash),
-    );
-    Some(
-        card_surface(p, "trust-card").child(
-            row()
-                .key("trust")
-                .px(controls::row_px(p))
-                .py(12.0)
-                .center_y()
-                .child(lead_mark(status_dot(p.warning())))
-                .child(
-                    col()
-                        .key("copy")
-                        .grow(1.0)
-                        .shrink()
-                        .gap(2.0)
-                        .child(
-                            text(title)
-                                .key("title")
-                                .font(p.k.ty.ui)
-                                .color(p.text())
-                                .wrap(),
-                        )
-                        .children(lines.into_iter().enumerate().map(|(index, line)| {
-                            text(line)
-                                .key(format!("line{index}"))
-                                .font(DESCRIPTION)
-                                .color(p.muted())
-                                .wrap()
-                        })),
-                )
-                .child(allow.ml(TRAIL_GAP)),
-        ),
-    )
-}
-
 /// The ordered steps and the preview of those that can run on a sample.
 fn every_dictation(ui: &Ui, p: Paint, mode: &DictationMode) -> El {
-    let steps = steps(ui, mode);
+    let steps = steps(mode);
     let mut rows: Vec<CardRow> = if steps.is_empty() {
         vec![
             note(
@@ -408,7 +263,6 @@ fn without_processing(ui: &Ui, p: Paint) -> El {
 fn step_row(p: Paint, key: &str, index: usize, step: &Step) -> El {
     let tag = match step.runner {
         Runner::BuiltIn => None,
-        Runner::Script => Some(tone_tag(p, "runner", tr("Custom"), Tone::Neutral)),
         Runner::Rewrite => Some(tone_tag(p, "runner", "AI", Tone::Accent)),
     };
     super::controls::step_row(p, key, index + 1, &step.title, step.detail.as_deref(), tag)
@@ -487,7 +341,6 @@ fn try_row(ui: &Ui, p: Paint, mode: &DictationMode) -> El {
         .gap(8.0)
         .child(pair);
     if mode.post_processing.enabled
-        || mode.transformations.iter().any(|id| builtin(id).is_none())
         || !mode.vocabulary.is_empty()
         || ui.settings.clean_up_what_i_say
     {
@@ -539,141 +392,8 @@ fn fix_row(ui: &Ui, p: Paint, trial: &str) -> El {
         .children(fix)
 }
 
-/// Rules whose steps run instead of Every dictation's in the apps and
-/// websites they name, each opening to show its steps.
-fn some_apps(ui: &Ui, p: Paint, modes: &[DictationMode]) -> El {
-    let mut rows: Vec<CardRow> = Vec::new();
-    for (index, mode) in modes.iter().enumerate() {
-        let steps = steps(ui, mode);
-        rows.push(app_row(ui, p, index, mode, &steps).into());
-        let open = ui.output.expanded == Some(index);
-        rows.push(folding(
-            RULE_STEPS.get(index).copied().unwrap_or("rule-steps"),
-            steps
-                .iter()
-                .filter(|_| open)
-                .enumerate()
-                .map(|(step, item)| {
-                    controls::nested_row(
-                        p,
-                        step_row(p, &format!("rule{index}-step{step}"), step, item),
-                    )
-                }),
-        ));
-    }
-    section(p, "some-apps", tr("In some apps"), rows)
-}
-
-fn app_row(ui: &Ui, p: Paint, index: usize, mode: &DictationMode, steps: &[Step]) -> El {
-    let c = &p.k.c;
-    let places: Vec<&str> = mode
-        .applications
-        .iter()
-        .chain(&mode.browser_hosts)
-        .map(String::as_str)
-        .collect();
-    let title = if places.is_empty() {
-        mode.name.clone()
-    } else {
-        places.join(", ")
-    };
-    let summary = if steps.is_empty() {
-        tr("Pastes your words as Enbate7 heard them").to_string()
-    } else {
-        steps
-            .iter()
-            .map(|step| step.title.as_str())
-            .collect::<Vec<_>>()
-            .join(" · ")
-    };
-    let icon = mode
-        .applications
-        .first()
-        .and_then(|name| ui.modes.named_icon(name))
-        .map_or_else(
-            || monogram(p, places.first().copied().unwrap_or(&mode.name), APP_ICON),
-            |icon| application_icon("icon", &icon, APP_ICON),
-        );
-    let open = ui.output.expanded == Some(index);
-    let chevron = if open {
-        p.k.glyph.chevron_down
-    } else {
-        &rune_theme_opencode::icons::CHEVRON_RIGHT
-    };
-    row()
-        .key(format!("rule{index}"))
-        .role("button")
-        .label(title.clone())
-        .focusable(true)
-        .focus_ring(2.0, -2.0, c.border_focus)
-        .min_h(if p.rows_v2 {
-            0.0
-        } else {
-            METRICS.row_h_described
-        })
-        .px(controls::row_px(p))
-        .py(if p.rows_v2 { 16.0 } else { 8.0 })
-        .center_y()
-        .radius(p.k.radius.lg)
-        .hover(c.hover)
-        .press(c.pressed)
-        .on_press(move |ui: &mut Ui| {
-            ui.output.expanded = if ui.output.expanded == Some(index) {
-                None
-            } else {
-                Some(index)
-            };
-        })
-        .child(lead_mark(icon))
-        .child(
-            col()
-                .key("copy")
-                .grow(1.0)
-                .shrink()
-                .gap(2.0)
-                .child(
-                    text(title)
-                        .key("title")
-                        .font(controls::row_title(p))
-                        .color(p.text())
-                        .truncate(),
-                )
-                .child(
-                    text(summary)
-                        .key("summary")
-                        .font(if p.rows_v2 {
-                            controls::row_description(p)
-                        } else {
-                            DESCRIPTION
-                        })
-                        .color(p.muted())
-                        .truncate(),
-                ),
-        )
-        .child(
-            rune::icon(chevron, 16.0)
-                .key("chevron")
-                .color(c.icon_muted)
-                .ml(TRAIL_GAP)
-                // The glyph, not its box, ends where the rows' controls do.
-                .mr(-CHEVRON_HANG),
-        )
-}
-
 // ---------------------------------------------------------------------------
 // Actions
-
-/// Allows the config whose files hash to `hash` to use `fetch` and
-/// programs, from the next transformation on.
-fn allow_config(ui: &mut Ui, hash: &str) {
-    if ui.live()
-        && let Err(error) = crate::personal_commands::approve_config(hash)
-    {
-        ui.error = Some(format!("{error:#}"));
-        return;
-    }
-    ui.modes.approved = Some(hash.into());
-}
 
 /// Fix this: copies the agent prompt naming the Try sentence and what Enbate7
 /// pastes for it (Labs › Fix results in Output).
@@ -690,8 +410,7 @@ fn fix_this(ui: &mut Ui, tx: &mut Tx) {
     ui.output.fix_copied = Some(trial);
 }
 
-/// What Fix this copies: where the steps live, their shape, the built-in ones,
-/// and how to change them while Enbate7 runs, so any coding agent can do it. It
+/// What Fix this copies: where the steps live, their shape, and how to change them while Enbate7 runs, so any coding agent can do it. It
 /// ends with what was `said`, what Enbate7 `pasted` for it, and asks for the
 /// right result.
 fn agent_prompt(said: &str, pasted: &str) -> String {
@@ -699,21 +418,13 @@ fn agent_prompt(said: &str, pasted: &str) -> String {
         |_| "Enbate7's settings.json".into(),
         |path| path.display().to_string(),
     );
-    let builtins = crate::personal_commands::builtin_transformation_ids()
-        .map(|id| format!("\"{id}\""))
-        .collect::<Vec<_>>()
-        .join(", ");
     format!(
         "I use Enbate7 for dictation. Change what it does to my words before it pastes them.\n\
          \n\
          The steps live in {path} under `dictation_processing`:\n\
          - `default_mode` runs on every dictation, in this order: `replacements` (a \
          list of {{\"matched_phrase\", \"output\"}}), then `post_processing` (an \
-         optional AI rewrite), then `transformations` (ids, in order).\n\
-         - `modes` are rules for some apps: each names `applications` (app names) or \
-         `browser_hosts` (sites). There, `default_mode`'s replacements run first, then \
-         the mode's own `replacements`, `post_processing`, and `transformations` \
-         instead of `default_mode`'s.\n\
+         optional AI rewrite).\n\
          \n\
          `post_processing` rewrites the text with a model: \
          {{\"enabled\": true, \"prompt\": \"<how to rewrite>\", \"model\": \
@@ -721,10 +432,6 @@ fn agent_prompt(said: &str, pasted: &str) -> String {
          claude-code/sonnet, claude-code/haiku and claude-code/opus through Claude Code, \
          and local/gemma-4-e4b on this computer. \
          If the rewrite fails or runs past the deadline, Enbate7 pastes the text without it.\n\
-         \n\
-         Built-in transformations: {builtins}. Others are functions in ~/.config/hex/hex.config.ts \
-         (run `enbate7 commands init` for its typings; the API, including fetch and \
-         node:child_process, is documented at {TRANSFORMS_DOCS}).\n\
          \n\
          Names Enbate7 should know (people, products, projects) go in a vocabulary, not in \
          replacements. Enbate7 hears them better and the AI rewrite spells them right. The \
@@ -746,81 +453,24 @@ fn agent_prompt(said: &str, pasted: &str) -> String {
 // ---------------------------------------------------------------------------
 // Fixture
 
-/// Every dictation corrects words, lowercases, and drops the final period,
-/// then a script; chat apps add one more step.
+/// Every dictation corrects words.
 pub(super) fn fixture(ui: &mut Ui) {
     use crate::dictation::text_replacements::TextReplacement;
-    use crate::personal_commands::StatusTransformation;
-    super::modes::fixture(ui);
     let pair = |phrase: &str, output: &str| TextReplacement {
         matched_phrase: phrase.into(),
         output: output.into(),
     };
-    let global = &mut ui.settings.dictation_processing.default_mode;
-    global.replacements = vec![
+    ui.settings.dictation_processing.default_mode.replacements = vec![
         pair("open code", "OpenCode"),
         pair("enbate7 app", "Enbate7"),
         pair("um", ""),
     ];
-    global.transformations = vec![
-        "lowercase".into(),
-        "no-trailing-punctuation".into(),
-        "smart-quotes".into(),
-    ];
-    ui.modes.status.transformations.push(StatusTransformation {
-        id: "smart-quotes".into(),
-        name: "Smart quotes".into(),
-        description: Some("Curly quotes around quoted words".into()),
-    });
-    let modes = &mut ui.settings.dictation_processing.modes;
-    modes[0].post_processing.enabled = false;
-    modes[0].transformations = vec!["smart-punctuation".into()];
-    modes[1].applications = vec!["WezTerm".into(), "Zed".into()];
-    modes[1].replacements = vec![pair("dash dash", "--")];
     ui.output.trial = TextEdit::new("Um, open code shipped the enbate7 app today.".to_string());
-}
-
-/// The fixture with a config asking to fetch and run programs.
-pub(super) fn trust_fixture(ui: &mut Ui) {
-    fixture(ui);
-    ui.modes.status.permissions = Some(crate::personal_commands::Permissions {
-        hash: "0".repeat(64),
-        fetch: true,
-        exec: true,
-        hosts: vec!["localhost".into()],
-        programs: vec!["pandoc".into(), "say".into()],
-        partial: false,
-    });
-    ui.pane = super::Pane::Output;
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn every_built_in_transformation_has_a_step_name() {
-        for id in crate::personal_commands::builtin_transformation_ids() {
-            assert!(builtin(id).is_some(), "{id:?} has no step name");
-        }
-    }
-
-    #[test]
-    fn the_preview_runs_corrections_then_built_in_steps_in_order() {
-        let mode = DictationMode {
-            replacements: vec![crate::dictation::text_replacements::TextReplacement {
-                matched_phrase: "open code".into(),
-                output: "OpenCode".into(),
-            }],
-            transformations: vec![
-                "lowercase".into(),
-                "a-script".into(),
-                "no-trailing-punctuation".into(),
-            ],
-            ..DictationMode::default()
-        };
-        assert_eq!(preview(&mode, "Open code shipped."), "opencode shipped");
-    }
 
     #[test]
     fn fix_this_ends_its_prompt_with_the_sentence_and_its_result() {

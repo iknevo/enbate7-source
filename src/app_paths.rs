@@ -218,31 +218,11 @@ pub fn local_api_discovery_file() -> Result<PathBuf> {
     Ok(support_dir()?.join("local-api.json"))
 }
 
-pub fn personal_commands_status_file() -> Result<PathBuf> {
-    Ok(support_dir()?.join("personal-commands.json"))
-}
-
-/// The config hash the person allowed to use `fetch` and run programs. It
-/// lives here, not in the config folder, so a config cannot allow itself.
-pub fn transform_trust_file() -> Result<PathBuf> {
-    Ok(support_dir()?.join("transform-trust.json"))
-}
-
 /// Bounded local confusion-pair counts for Labs › Learn from corrections,
 /// stored owner-only beside settings rather than inside `settings.json`.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn correction_pairs_file() -> Result<PathBuf> {
     Ok(support_dir()?.join("correction-pairs.json"))
-}
-
-pub fn personal_commands_workspace() -> Result<PathBuf> {
-    user_config_dir()
-}
-
-/// The per-user config folder holding `hex.config.ts` on every OS: `~/.config/hex`, or `~/.config/oolha` for Enbate7.
-fn user_config_dir() -> Result<PathBuf> {
-    let home = home_dir().ok_or_else(|| eyre!("home directory is unavailable"))?;
-    Ok(user_config_dir_in(&home, is_enbate7()))
 }
 
 /// The home folder. On Windows `USERPROFILE` names it, as `HOME` does
@@ -293,11 +273,6 @@ pub fn downloads_dir() -> Option<PathBuf> {
         return Some(profile.join("Downloads"));
     }
     dirs::download_dir().or_else(|| home_dir().map(|home| home.join("Downloads")))
-}
-
-fn user_config_dir_in(home: &std::path::Path, test_build: bool) -> PathBuf {
-    home.join(".config")
-        .join(if test_build { "oolha" } else { "hex" })
 }
 
 #[cfg(test)]
@@ -423,19 +398,6 @@ mod tests {
             assert!(line.contains("backtrace="), "{line}");
         });
         drop(std::panic::take_hook());
-    }
-
-    #[test]
-    fn each_build_has_its_own_config_folder() {
-        let home = std::path::Path::new("/Users/alex");
-        assert_eq!(
-            user_config_dir_in(home, false),
-            home.join(".config").join("hex")
-        );
-        assert_eq!(
-            user_config_dir_in(home, true),
-            home.join(".config").join("oolha")
-        );
     }
 
     #[test]

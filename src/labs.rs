@@ -1,9 +1,7 @@
 //! Labs: features we're unsure about, especially ones people asked for,
 //! each behind its own switch, off by default. There is no master switch:
 //! Settings › Labs lists every feature as a card with a toggle, under its
-//! group's collapsible header (`Feature::group`). A feature
-//! with its own pane (the Modes editor)
-//! joins the sidebar as a normal item while on and is hidden while off; a
+//! group's collapsible header (`Feature::group`). A
 //! behaviour-only feature is just its toggle.
 //!
 //! Each feature has an audience (`Feature::audience`): `Everyone` ships in
@@ -455,13 +453,12 @@ mod tests {
     }
 
     #[test]
-    fn labs_lock_holds_every_feature_and_app_model_switching_off() {
+    fn labs_lock_holds_every_feature_off() {
         let mut settings = AppSettings::default();
         for feature in Feature::ALL {
             feature.set_field(&mut settings, true);
             assert!(feature.on(&settings), "{} has no switch", feature.name());
         }
-        settings.labs.app_model_switching = true;
         crate::policy::Policy::default()
             .with(crate::policy::Lock::Labs)
             .enforce(&mut settings);
@@ -472,7 +469,6 @@ mod tests {
                 feature.name()
             );
         }
-        assert!(!settings.labs.app_model_switching);
     }
 
     #[test]

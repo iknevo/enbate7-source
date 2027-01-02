@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::Once;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
 use std::thread;
 use std::time::Instant;
@@ -279,12 +279,7 @@ impl WorkerState {
 }
 
 impl DictationWorker {
-    pub fn start(
-        activity: InputActivity,
-        transformations: Arc<crate::personal_commands::TransformationClient>,
-        history: Option<History>,
-        wake: ListenerWake,
-    ) -> Self {
+    pub fn start(activity: InputActivity, history: Option<History>, wake: ListenerWake) -> Self {
         const PROCESSOR_WORKERS: usize = 2;
         // Admission caps accepted jobs, so a submitted job always has a slot.
         let (inference_jobs, inference_receiver) =
@@ -346,10 +341,7 @@ impl DictationWorker {
                 let jobs = processor_receiver.clone();
                 let output = output_jobs.clone();
                 let events = event_sender.clone();
-                let transformations = transformations.clone();
-                thread::spawn(move || {
-                    run_processor_worker(&jobs, &output, &events, &transformations)
-                })
+                thread::spawn(move || run_processor_worker(&jobs, &output, &events))
             })
             .collect();
 
@@ -832,7 +824,6 @@ fn run_processor_worker(
     jobs: &Mutex<Receiver<ProcessorJob>>,
     output: &SyncSender<OutputJob>,
     events: &WakingSender<WorkerEvent>,
-    transformations: &crate::personal_commands::TransformationClient,
 ) {
     loop {
         let job = jobs
@@ -840,19 +831,13 @@ fn run_processor_worker(
             .unwrap_or_else(|error| error.into_inner())
             .recv();
         let Ok(job) = job else { break };
-        let mut processed =
+        let processed =
             process_job_text(&job, crate::dictation::config::dictation_profiles, || {
                 let _ = events.send(WorkerEvent::Stage {
                     job_id: job.job_id,
                     stage: DictationJobStage::Processing,
                 });
             });
-        processed.apply_transformations(
-            transformations,
-            &job.context,
-            &AtomicBool::new(false),
-            crate::dictation::processor::Source::Dictation,
-        );
         if let Some(observation) = &processed.observation
             && let Some(error) = &observation.fallback
         {
@@ -1307,32 +1292,23 @@ mod tests {
     }
 
     #[test]
-    fn ordinary_processing_snapshots_modes_before_stage_and_keeps_transformations() {
+    fn the_profiles_load_at_the_job_and_nothing_to_rewrite_shows_no_stage() {
         use crate::dictation::processor::{Profile, Profiles};
         use std::cell::Cell;
 
-        for transformations in [vec![], vec!["fixture-transform".to_string()]] {
-            let loaded = Cell::new(false);
-            let stage_sent = Cell::new(false);
-            let processed = process_job_text(
-                &processing_job(TranscriptionTarget::Paste),
-                || {
-                    assert!(!stage_sent.get());
-                    loaded.set(true);
-                    Profiles::new(
-                        Profile::new("Global", "").transformations(transformations.clone()),
-                    )
-                },
-                || {
-                    assert!(loaded.get());
-                    stage_sent.set(true);
-                },
-            );
-            assert!(loaded.get());
-            assert_eq!(stage_sent.get(), !transformations.is_empty());
-            assert_eq!(processed.text, "raw instruction");
-            assert_eq!(processed.transformations, transformations);
-        }
+        let loaded = Cell::new(false);
+        let stage_sent = Cell::new(false);
+        let processed = process_job_text(
+            &processing_job(TranscriptionTarget::Paste),
+            || {
+                loaded.set(true);
+                Profiles::new(Profile::new("Global", ""))
+            },
+            || stage_sent.set(true),
+        );
+        assert!(loaded.get());
+        assert!(!stage_sent.get());
+        assert_eq!(processed.text, "raw instruction");
     }
 
     #[test]

@@ -64,8 +64,6 @@ pub enum Pane {
     Settings,
     /// Settings with the transcription model picker open.
     Models,
-    #[value(alias = "replacements")]
-    Modes,
     History,
 }
 

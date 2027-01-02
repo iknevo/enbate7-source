@@ -46,8 +46,6 @@ mod net;
 mod parakeet;
 mod paste;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
-mod personal_commands;
-#[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
 mod policy;
 #[cfg(target_os = "macos")]
 mod recognition;
@@ -169,15 +167,7 @@ fn main() -> Result<()> {
                     None
                 }
             };
-            recognition::listen(
-                events,
-                device.as_deref(),
-                &SHUTDOWN,
-                None,
-                history,
-                None,
-                std::sync::Arc::new(personal_commands::TransformationClient::default()),
-            )
+            recognition::listen(events, device.as_deref(), &SHUTDOWN, None, history, None)
         }
         Command::Service { embedded } => {
             if !embedded {
@@ -287,7 +277,7 @@ mod tests {
 
         for (pane, expected) in [
             ("history", DeveloperPane::History),
-            ("replacements", DeveloperPane::Modes),
+            ("settings", DeveloperPane::Settings),
         ] {
             let cli = Cli::try_parse_from(["hex", "dev", "show", pane]).unwrap();
             let Some(Command::Dev {
@@ -324,7 +314,6 @@ mod tests {
 
     #[test]
     fn control_commands_parse_beside_the_read_commands() {
-        use crate::control::cli::CommandsCommand;
         use crate::control::transcript_cli;
         use clap::CommandFactory;
 
@@ -381,12 +370,6 @@ mod tests {
             ))))
         ));
         assert!(parse(&["hex", "history", "--limit", "5", "clear", "--yes"]).is_err());
-        assert!(matches!(
-            parse(&["hex", "commands", "check"]),
-            Ok(Some(Command::Control(ControlCli::Commands {
-                command: CommandsCommand::Check
-            })))
-        ));
         assert!(matches!(
             parse(&[
                 "hex",

@@ -133,7 +133,6 @@ pub struct WindowsDictationConfig {
     pub last_dictation: Arc<Mutex<Option<crate::dictation::paste_last::LastDictation>>>,
     pub indicator: Option<crate::rune_hud::HudSender>,
     pub mode_runtime: Arc<RwLock<crate::dictation::modes::ModeRuntime>>,
-    pub transformations: Arc<crate::personal_commands::TransformationClient>,
     pub fallback_to_default_device: bool,
     /// Terminal paste: Ctrl+Shift+V instead of Ctrl+V.
     pub paste_with_shift: bool,
@@ -204,7 +203,6 @@ impl WindowsDictationConfig {
             mode_runtime: Arc::new(RwLock::new(
                 crate::dictation::modes::ModeRuntime::from_settings(settings),
             )),
-            transformations: Arc::new(crate::personal_commands::TransformationClient::default()),
             fallback_to_default_device: true,
             paste_with_shift: settings.paste_with_shift,
             swap_failures: None,
@@ -244,7 +242,6 @@ pub fn run(
         last_dictation,
         indicator,
         mode_runtime,
-        transformations,
         fallback_to_default_device,
         paste_with_shift,
         swap_failures,
@@ -335,7 +332,6 @@ pub fn run(
                         history.as_ref(),
                         &last_dictation,
                         &mode_runtime,
-                        transformations.as_ref(),
                     ),
                     OutputJob::PasteLast => {
                         process_paste_last(&mut paster, history.as_ref(), &last_dictation)

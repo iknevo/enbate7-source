@@ -159,16 +159,12 @@ pub(super) fn wanted(path: &str) -> Result<bool, &'static str> {
     Ok(wanted.unwrap_or(false))
 }
 
-/// A processor over the Windows and Linux listeners' live mode runtime and
-/// the dictation pipeline's transformation client, so edits and the
-/// personal-commands host apply without a restart.
+/// A processor over the Windows and Linux listeners' live mode runtime, so
+/// edits apply without a restart.
 #[cfg(any(target_os = "linux", target_os = "windows"))]
-pub(crate) fn dictation_processor(
-    processing: crate::dictation::modes::ProcessingState,
-) -> Processor {
+pub(crate) fn dictation_processor(runtime: crate::dictation::modes::SharedRuntime) -> Processor {
     Arc::new(move |raw, language, cancelled| {
-        let modes = processing
-            .modes
+        let modes = runtime
             .read()
             .unwrap_or_else(|error| error.into_inner())
             .clone();
@@ -177,9 +173,7 @@ pub(crate) fn dictation_processor(
                 raw,
                 language,
                 &crate::dictation::context::ContextSnapshot::default(),
-                &processing.transformations,
                 cancelled,
-                crate::dictation::processor::Source::Dictation,
             )
             .text
     })
@@ -187,34 +181,22 @@ pub(crate) fn dictation_processor(
 
 /// The macOS app's processor, ready for [`super::LocalApiOptions::processing`].
 #[cfg(target_os = "macos")]
-pub(crate) fn profiles_processing(
-    transformations: Arc<crate::personal_commands::TransformationClient>,
-) -> Processing {
-    Processing::installed(profiles_processor(transformations))
+pub(crate) fn profiles_processing() -> Processing {
+    Processing::installed(profiles_processor())
 }
 
-/// A processor over the macOS profiles snapshot and the recognition loop's
-/// transformation client.
+/// A processor over the macOS profiles snapshot.
 #[cfg(target_os = "macos")]
-pub(crate) fn profiles_processor(
-    transformations: Arc<crate::personal_commands::TransformationClient>,
-) -> Processor {
+pub(crate) fn profiles_processor() -> Processor {
     Arc::new(move |raw, language, cancelled| {
-        let context = crate::dictation::context::ContextSnapshot::default();
-        let mut processed = crate::dictation::config::dictation_profiles().process_api_cancellable(
-            raw,
-            language,
-            &context,
-            cancelled,
-            crate::dictation::processor::Source::Dictation,
-        );
-        processed.apply_transformations(
-            &transformations,
-            &context,
-            cancelled,
-            crate::dictation::processor::Source::Dictation,
-        );
-        processed.text
+        crate::dictation::config::dictation_profiles()
+            .process_api_cancellable(
+                raw,
+                language,
+                &crate::dictation::context::ContextSnapshot::default(),
+                cancelled,
+            )
+            .text
     })
 }
 

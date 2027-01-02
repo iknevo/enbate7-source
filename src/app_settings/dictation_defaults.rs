@@ -25,12 +25,10 @@ pub(super) const fn default_learn_from_corrections() -> bool {
 }
 
 /// Every speech model and language a dictation can be asked for: the
-/// dictation's, the modes' own speech choices, and the keyboard layouts'
-/// while Labs › Switch model with keyboard language is on.
+/// dictation's, and the keyboard layouts' while Labs › Switch model with keyboard language is on.
 fn speech_choices(
     settings: &AppSettings,
 ) -> impl Iterator<Item = (crate::transcription::models::TranscriptionModelId, &str)> {
-    let processing = &settings.dictation_processing;
     let layouts = settings
         .keyboard_model_switching
         .enabled
@@ -40,10 +38,9 @@ fn speech_choices(
         settings.transcription.language.as_str(),
     ))
     .chain(
-        std::iter::once(&processing.default_mode)
-            .chain(&processing.modes)
-            .filter_map(|mode| mode.speech.as_ref())
-            .chain(layouts.into_iter().flat_map(|mappings| mappings.values()))
+        layouts
+            .into_iter()
+            .flat_map(|mappings| mappings.values())
             .map(|choice| (choice.model, choice.language.as_str())),
     )
 }
@@ -159,14 +156,6 @@ mod tests {
         };
         assert!(!clean_up_may_run(&settings));
         settings.transcription.language = "en".into();
-        assert!(clean_up_may_run(&settings));
-        // A mode on Auto with a reporting model prepares it too.
-        settings.transcription.language = "es".into();
-        settings.dictation_processing.default_mode.speech =
-            Some(crate::app_settings::KeyboardModelChoice {
-                model: TranscriptionModelId::Qwen3Asr06B,
-                language: "auto".into(),
-            });
         assert!(clean_up_may_run(&settings));
     }
 

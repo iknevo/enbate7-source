@@ -82,12 +82,10 @@ impl PendingContext {
             heard_language: None,
             application: self.application,
             browser_url,
-            window_title: None,
             input_revision: None,
             screen_terms: Vec::new(),
             caret_text: None,
             bundle_name: None,
-            mode: None,
         }
     }
 }
@@ -319,7 +317,6 @@ fn spawn_url_read(window: isize) -> Option<mpsc::Receiver<Option<String>>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dictation::modes::canonical_host;
 
     #[test]
     fn queued_context_keeps_the_stopped_application_and_page() {
@@ -344,28 +341,6 @@ mod tests {
     fn hosts_normalize_case_and_trailing_dots() {
         assert_eq!(normalize_host("X.com."), "x.com");
         assert_eq!(normalize_host("GitHub.COM"), "github.com");
-    }
-
-    #[test]
-    fn website_entries_accept_pasted_urls_ports_and_idn() {
-        assert_eq!(canonical_host("x.com").as_deref(), Some("x.com"));
-        assert_eq!(
-            canonical_host("https://x.com/home").as_deref(),
-            Some("x.com")
-        );
-        assert_eq!(
-            canonical_host("github.com/hex/pull/1").as_deref(),
-            Some("github.com")
-        );
-        assert_eq!(
-            canonical_host("localhost:3000").as_deref(),
-            Some("localhost")
-        );
-        assert_eq!(
-            canonical_host("bücher.de").as_deref(),
-            Some("xn--bcher-kva.de")
-        );
-        assert_eq!(canonical_host("   "), None);
     }
 
     #[test]

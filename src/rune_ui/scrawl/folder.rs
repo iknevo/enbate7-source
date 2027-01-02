@@ -11,7 +11,7 @@ pub(in crate::rune_ui) fn choose(ui: &mut Ui) {
     if ui.capture_folder.is_some() {
         return;
     }
-    let waker = ui.modes.waker.clone();
+    let waker = ui.waker.clone();
     let wake = move || {
         if let Some(waker) = &waker {
             waker();

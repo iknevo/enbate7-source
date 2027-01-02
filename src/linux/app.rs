@@ -167,9 +167,7 @@ struct LinuxDesktopHost {
     output: crate::linux::dictation::DictationOutput,
     /// The local API's `/dictations` controls, for whichever listener runs.
     dictations: crate::dictation::service::DictationQueue,
-    /// Hosts the personal transformations workspace while a mode uses one.
-    personal_commands: Option<crate::personal_commands::PersonalCommands>,
-    personal_commands_checked_at: Instant,
+    settings_checked_at: Instant,
     /// When `settings.json` was last seen changed, so an edit made outside
     /// the window (by hand or by an agent) is adopted instead of being
     /// overwritten by the next save (#970).
@@ -468,13 +466,13 @@ pub(crate) fn run(
     crate::transcription::local_transcriber::initialize_backends();
     let (control_calls, control_receiver) = mpsc::sync_channel(8);
     let (dictation_controls, dictations) = mpsc::sync_channel(8);
-    let processing = crate::dictation::modes::ProcessingState::from_settings(&launch.settings);
+    let mode_runtime = crate::dictation::modes::ModeRuntime::shared(&launch.settings);
     let local_api = crate::local_api::LocalApi::start_for_app(
         &event_path,
         control_calls,
         Some(dictation_controls),
         Some(crate::local_api::Processing::installed(
-            crate::local_api::processing::dictation_processor(processing.clone()),
+            crate::local_api::processing::dictation_processor(mode_runtime.clone()),
         )),
     );
     let enable_on_launch = launch.settings.enable_on_launch;
@@ -482,7 +480,7 @@ pub(crate) fn run(
         event_path,
         launch,
         crate::updater::Updater::start(),
-        processing,
+        mode_runtime,
     );
     let dictations = crate::dictation::service::DictationQueue::from(dictations);
     host.dictations = dictations.clone();
@@ -630,7 +628,7 @@ impl LinuxDesktopHost {
         event_path: PathBuf,
         launch: crate::app_settings::LaunchLoad,
         updater: crate::updater::Updater,
-        processing: crate::dictation::modes::ProcessingState,
+        mode_runtime: crate::dictation::modes::SharedRuntime,
     ) -> Self {
         let crate::app_settings::LaunchLoad { settings, note } = launch;
         let failed = matches!(note, Some(crate::app_settings::LaunchNote::Failed(_)));
@@ -647,7 +645,7 @@ impl LinuxDesktopHost {
                 .ok()
         };
         let output = crate::linux::dictation::DictationOutput::from_settings(&settings, history)
-            .sharing(processing);
+            .sharing(mode_runtime);
         // Known before the first poll, so launching keeps the saved model
         // instead of applying the current layout's mapping.
         let keyboard_switcher = crate::transcription::keyboard_model_switching::Switcher::new(
@@ -658,7 +656,7 @@ impl LinuxDesktopHost {
                 .then(crate::keyboard_input_sources::current)
                 .flatten(),
         );
-        let mut host = Self {
+        Self {
             event_reader,
             event_path,
             activity,
@@ -685,19 +683,16 @@ impl LinuxDesktopHost {
             updater,
             output,
             dictations: crate::dictation::service::DictationQueue::default(),
-            personal_commands: None,
-            personal_commands_checked_at: Instant::now(),
+            settings_checked_at: Instant::now(),
             settings_modified: settings_modified(),
             keyboard_switcher,
             input_sources: None,
             input_sources_polled_at: Instant::now(),
-        };
-        host.refresh_personal_commands();
-        host
+        }
     }
 
-    /// Applies saved settings the host owns: sounds, modes, history
-    /// retention, and the transformations workspace.
+    /// Applies saved settings the host owns: sounds, what happens to the text,
+    /// and history retention.
     fn apply_output_settings(&mut self) {
         crate::feedback::set_enabled(self.settings.sound_effects);
         crate::feedback::set_volume(self.settings.sound_effect_volume.clamp(0.0, 1.0));
@@ -713,11 +708,10 @@ impl LinuxDesktopHost {
         {
             tracing::warn!(%error, "could not apply the history retention");
         }
-        self.refresh_personal_commands();
     }
 
     /// Adopts `settings.json` when something other than Enbate7 changed it, so
-    /// its modes reach the listener and the window's next save keeps the
+    /// it reaches the listener and the window's next save keeps the
     /// edit. Enbate7's own saves read back equal and change nothing.
     fn reload_changed_settings(&mut self) {
         if cfg!(test) || self.shortcut_edit.is_some() {
@@ -746,26 +740,6 @@ impl LinuxDesktopHost {
                 self.adopt_settings(settings);
             }
             Err(error) => tracing::warn!(error = format!("{error:#}"), "could not reload settings"),
-        }
-    }
-
-    fn refresh_personal_commands(&mut self) {
-        if cfg!(test) {
-            return;
-        }
-        let enabled = crate::personal_commands::host_needed(
-            crate::personal_commands::custom_transformations_selected(
-                &self.settings.dictation_processing,
-            ),
-        );
-        match (enabled, self.personal_commands.is_some()) {
-            (true, false) => {
-                self.personal_commands = crate::personal_commands::PersonalCommands::start(
-                    self.output.transformations.clone(),
-                );
-            }
-            (false, true) => self.personal_commands = None,
-            _ => {}
         }
     }
 
@@ -925,10 +899,9 @@ impl LinuxDesktopHost {
             }
             None => {}
         }
-        // Settings may set up the transformations workspace at any time.
-        if self.personal_commands_checked_at.elapsed() >= Duration::from_secs(2) {
-            self.personal_commands_checked_at = Instant::now();
-            self.refresh_personal_commands();
+        // Settings may change outside Enbate7 at any time.
+        if self.settings_checked_at.elapsed() >= Duration::from_secs(2) {
+            self.settings_checked_at = Instant::now();
             self.reload_changed_settings();
         }
         let mut start_listener = false;
@@ -1484,12 +1457,12 @@ mod tests {
     use std::sync::atomic::{AtomicU8, AtomicU64};
 
     fn test_host(launch: crate::app_settings::LaunchLoad) -> LinuxDesktopHost {
-        let processing = crate::dictation::modes::ProcessingState::from_settings(&launch.settings);
+        let mode_runtime = crate::dictation::modes::ModeRuntime::shared(&launch.settings);
         LinuxDesktopHost::new(
             PathBuf::new(),
             launch,
             crate::updater::Updater::idle(),
-            processing,
+            mode_runtime,
         )
     }
 

@@ -273,7 +273,6 @@ fn extras_are_mac_only_and_numbered() {
         .push(crate::app_settings::ExtraDictationHotkey {
             binding: Some(binding("1")),
             mode: ExtraDictationMode::Tap,
-            dictation_mode: None,
         });
     settings
         .extra_dictation_hotkeys

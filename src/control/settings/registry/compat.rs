@@ -20,7 +20,6 @@ pub const NEEDS: &[(&str, &str)] = &[
     ("screen_vocabulary", "screen_vocabulary"),
     ("learn_from_corrections", "learn_from_corrections"),
     ("labs.hide_menu_bar_icon", "dock_icon"),
-    ("labs.app_model_switching", "app_model_switching"),
     ("keyboard_model_switching.", "keyboard_model_switching"),
     ("enable_on_launch", "listener_control"),
     ("share_dictation_shortcut", "share_shortcut"),

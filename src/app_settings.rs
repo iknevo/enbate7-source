@@ -68,7 +68,6 @@ static DOUBLE_TAP_LOCK: AtomicBool = AtomicBool::new(DEFAULT_DOUBLE_TAP_LOCK);
 static DOUBLE_TAP_ONLY: AtomicBool = AtomicBool::new(false);
 static SHORTCUT_TOGGLE: AtomicBool = AtomicBool::new(false);
 static MICROPHONE_POLICY: AtomicU8 = AtomicU8::new(0);
-static CUSTOM_TRANSFORMATIONS_SELECTED: AtomicBool = AtomicBool::new(false);
 static INDICATOR_POSITION: AtomicU8 = AtomicU8::new(0);
 #[cfg(test)]
 /// Distinct names for the tests' settings folders.
@@ -585,10 +584,6 @@ impl AppSettings {
             Ordering::Release,
         );
         crate::audio::set_avoid_bluetooth_microphone(self.avoid_bluetooth_microphone);
-        CUSTOM_TRANSFORMATIONS_SELECTED.store(
-            crate::personal_commands::custom_transformations_selected(&self.dictation_processing),
-            Ordering::Release,
-        );
         crate::feedback::set_enabled(self.sound_effects);
         crate::feedback::set_volume(self.sound_effect_volume.clamp(0.0, 1.0));
         crate::feedback::set_sound_set(self.sound_theme);
@@ -649,32 +644,6 @@ impl AppSettings {
         );
     }
 
-    /// Mode activations saved while Finder showed filename extensions carry a
-    /// `.app` suffix that never matched the foreground application name.
-    #[cfg(not(target_os = "macos"))]
-    fn normalize_mode_application_names(&mut self) {}
-
-    #[cfg(target_os = "macos")]
-    fn normalize_mode_application_names(&mut self) {
-        let modes = std::iter::once(&mut self.dictation_processing.default_mode)
-            .chain(self.dictation_processing.modes.iter_mut());
-        for mode in modes {
-            let mut mode_migrated = false;
-            for application in &mut mode.applications {
-                let normalized =
-                    crate::dictation::context::strip_bundle_extension(application).to_owned();
-                if normalized != *application {
-                    *application = normalized;
-                    mode_migrated = true;
-                }
-            }
-            if mode_migrated {
-                mode.applications.sort_by_key(|name| name.to_lowercase());
-                mode.applications.dedup();
-            }
-        }
-    }
-
     fn migrate_legacy_replacements(&mut self) {
         if self.text_replacements.is_empty() {
             return;
@@ -686,11 +655,6 @@ impl AppSettings {
             .is_empty()
         {
             self.dictation_processing.default_mode.replacements = self.text_replacements.clone();
-        }
-        for mode in &mut self.dictation_processing.modes {
-            if mode.replacements.is_empty() {
-                mode.replacements = self.text_replacements.clone();
-            }
         }
         self.text_replacements.clear();
     }
@@ -926,10 +890,6 @@ pub fn indicator_position() -> IndicatorPosition {
     }
 }
 
-pub fn custom_transformations_selected() -> bool {
-    CUSTOM_TRANSFORMATIONS_SELECTED.load(Ordering::Acquire)
-}
-
 pub fn double_tap_lock() -> bool {
     DOUBLE_TAP_LOCK.load(Ordering::Relaxed)
 }
@@ -1143,65 +1103,6 @@ mod tests {
             loaded.keyboard_model_switching.mappings,
             [("Russian".to_owned(), russian)].into()
         );
-    }
-
-    #[test]
-    fn app_model_switching_is_opt_in_and_mode_speech_choices_round_trip() {
-        let mut settings: AppSettings = serde_json::from_str("{}").unwrap();
-        assert!(!settings.labs.app_model_switching);
-        assert!(settings.dictation_processing.default_mode.speech.is_none());
-        let speech = KeyboardModelChoice {
-            model: TranscriptionModelId::ParakeetV3,
-            language: "es".into(),
-        };
-        settings.labs.app_model_switching = true;
-        settings.dictation_processing.default_mode.speech = Some(speech.clone());
-        let saved = serde_json::to_value(&settings).unwrap();
-        assert_eq!(saved["labs"]["app_model_switching"], true);
-        let restored: AppSettings = serde_json::from_value(saved).unwrap();
-        assert!(restored.labs.app_model_switching);
-        assert_eq!(
-            restored.dictation_processing.default_mode.speech,
-            Some(speech)
-        );
-        // A mode without a choice writes no `speech` at all.
-        let bare: AppSettings = serde_json::from_str("{}").unwrap();
-        let saved = serde_json::to_value(&bare).unwrap();
-        assert!(
-            saved["dictation_processing"]["default_mode"]
-                .get("speech")
-                .is_none()
-        );
-    }
-
-    #[test]
-    fn loading_drops_mode_speech_choices_that_no_longer_validate() {
-        let dir = TestSettingsDir::new("mode-speech");
-        let mut settings = AppSettings::default();
-        let russian = KeyboardModelChoice {
-            model: TranscriptionModelId::ParakeetV3,
-            language: "ru".into(),
-        };
-        settings.dictation_processing.modes = vec![
-            DictationMode {
-                name: "Russian".into(),
-                speech: Some(russian.clone()),
-                ..DictationMode::default()
-            },
-            DictationMode {
-                name: "Japanese".into(),
-                speech: Some(KeyboardModelChoice {
-                    model: TranscriptionModelId::ParakeetUnifiedEnglish,
-                    language: "ja".into(),
-                }),
-                ..DictationMode::default()
-            },
-        ];
-        settings.write_to(&dir.path).unwrap();
-        let loaded = AppSettings::load_from(&dir.path).unwrap();
-        assert_eq!(loaded.dictation_processing.modes[0].speech, Some(russian));
-        assert_eq!(loaded.dictation_processing.modes[1].speech, None);
-        assert_eq!(loaded.dictation_processing.modes[1].name, "Japanese");
     }
 
     #[test]
@@ -1722,28 +1623,6 @@ mod tests {
         assert!(completion_recorded_at(&dir.directory));
     }
 
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn loading_strips_finder_bundle_extensions_from_mode_applications() {
-        let dir = TestSettingsDir::new("mode-applications");
-        fs::write(
-            &dir.path,
-            br#"{"dictation_processing":{"modes":[{"name":"Code","applications":["Zed.app","Ghostty.app","Zed"]}]}}"#,
-        )
-        .unwrap();
-
-        let settings = AppSettings::load_from(&dir.path).unwrap();
-        assert_eq!(
-            settings.dictation_processing.modes[0].applications,
-            vec!["Ghostty".to_string(), "Zed".to_string()]
-        );
-        let persisted: AppSettings = serde_json::from_slice(&fs::read(&dir.path).unwrap()).unwrap();
-        assert_eq!(
-            persisted.dictation_processing.modes[0].applications,
-            vec!["Ghostty".to_string(), "Zed".to_string()]
-        );
-    }
-
     #[test]
     fn loading_persists_normalizations_only_when_they_change_settings() {
         let dir = TestSettingsDir::new("normalized-settings");
@@ -1985,8 +1864,10 @@ mod tests {
 
     #[test]
     fn failed_model_selection_save_preserves_selection_recents_and_unsaved_edits() {
-        let mut settings = AppSettings::default();
-        settings.dictation_processing.default_mode.name = "Unsaved mode".into();
+        let mut settings = AppSettings {
+            ui_language: Some("fr".into()),
+            ..AppSettings::default()
+        };
         let before = serde_json::to_value(&settings).unwrap();
         let candidate = TranscriptionSelection {
             model: TranscriptionModelId::WhisperLargeV3Turbo,
@@ -1995,7 +1876,7 @@ mod tests {
         let error = settings
             .save_transcription_with(candidate.clone(), |next| {
                 assert_eq!(next.transcription, candidate);
-                assert_eq!(next.dictation_processing.default_mode.name, "Unsaved mode");
+                assert_eq!(next.ui_language.as_deref(), Some("fr"));
                 Err(eyre!("fixture save failed"))
             })
             .unwrap_err();
@@ -2005,10 +1886,7 @@ mod tests {
             .save_transcription_with(candidate.clone(), |_| Ok(()))
             .unwrap();
         assert_eq!(settings.transcription, candidate);
-        assert_eq!(
-            settings.dictation_processing.default_mode.name,
-            "Unsaved mode"
-        );
+        assert_eq!(settings.ui_language.as_deref(), Some("fr"));
     }
 
     #[test]
@@ -2085,15 +1963,11 @@ mod tests {
     }
 
     #[test]
-    fn legacy_global_replacements_migrate_into_every_mode() {
+    fn legacy_global_replacements_migrate_into_the_mode() {
         let mut settings: AppSettings = serde_json::from_str(
             r#"{"text_replacements":[{"matched_phrase":"open code","output":"OpenCode"}]}"#,
         )
         .unwrap();
-        settings.dictation_processing.modes.push(DictationMode {
-            name: "Messages".into(),
-            ..DictationMode::default()
-        });
         settings.migrate_legacy_replacements();
 
         assert_eq!(
@@ -2102,10 +1976,6 @@ mod tests {
                 matched_phrase: "open code".into(),
                 output: "OpenCode".into(),
             }]
-        );
-        assert_eq!(
-            settings.dictation_processing.modes[0].replacements,
-            settings.dictation_processing.default_mode.replacements
         );
         assert!(settings.text_replacements.is_empty());
         assert!(

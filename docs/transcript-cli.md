@@ -53,10 +53,9 @@ ending today or, with none yet today, yesterday), and active days. The printed
 text names the five most used applications, and the JSON's `top_apps` carries
 the same five. `--json` also carries the last 30 local days' dictation counts
 (oldest first, empty days at zero) and each mode's Output time: its runs,
-median, and slowest processing time, rewrite plus any transformations. The
+median, and slowest processing time. The
 daily series always ends today and ignores `--until`, and it is empty when
-nothing matches the filters; Output time leaves out runs that fell back and
-runs that only applied transformations. With the toggle off it fails, naming
+nothing matches the filters; Output time leaves out runs that fell back. With the toggle off it fails, naming
 the command that turns it on, before History is read. `--since` and `--until`
 narrow it with the same time syntax; the retention window always applies. It
 counts only what History still holds: nothing is kept after retention removes
@@ -135,7 +134,7 @@ type HistoryStats = { // enbate7 history stats --json
   busiest_hour: number | null // 0–23, the earliest hour on a tie
   daily: { day: number; dictations: number }[] // the last 30 local days, oldest first, zero on empty days, always ending today; empty when nothing matches; day is days since 1970-01-01, local time
   top_apps: { application: string; dictations: number }[] // at most 5, most first
-  output_time: { profile: string; runs: number; median_ms: number; slowest_ms: number }[] // the 4 most run modes; an even count's median is the mean of its two middle runs, rounded down; fallback and transformation-only runs are left out
+  output_time: { profile: string; runs: number; median_ms: number; slowest_ms: number }[] // the 4 most run modes; an even count's median is the mean of its two middle runs, rounded down; fallback runs are left out
   yearly: { // always present; the command refuses while Labs › Dictation stats is off
     dictations: number // every kept day, not only what History still retains
     words: number

@@ -41,14 +41,13 @@ pub(super) struct OutputResult {
     pub(super) latency_ms: u32,
 }
 
-/// What happens to a transcript before and after it is pasted: the modes
+/// What happens to a transcript before and after it is pasted: the steps
 /// that process it and the history that keeps it. The host shares it
 /// with the listener so saved settings apply without a restart.
 #[derive(Clone)]
 pub(crate) struct DictationOutput {
     pub(crate) history: Option<crate::history::History>,
     pub(crate) modes: Arc<RwLock<crate::dictation::modes::ModeRuntime>>,
-    pub(crate) transformations: Arc<crate::personal_commands::TransformationClient>,
 }
 
 /// How a finished dictation is inserted (copy-only or paste + optional Return).
@@ -244,16 +243,13 @@ impl DictationOutput {
             modes: Arc::new(RwLock::new(
                 crate::dictation::modes::ModeRuntime::from_settings(settings),
             )),
-            transformations: Arc::new(crate::personal_commands::TransformationClient::default()),
         }
     }
 
-    /// Reuses the mode runtime and transformation client the local API's
-    /// `process=global` reads, so both see the same settings and personal
-    /// commands host.
-    pub(crate) fn sharing(mut self, processing: crate::dictation::modes::ProcessingState) -> Self {
-        self.modes = processing.modes;
-        self.transformations = processing.transformations;
+    /// Reuses the mode runtime the local API's `process=global` reads, so both
+    /// see the same settings.
+    pub(crate) fn sharing(mut self, modes: crate::dictation::modes::SharedRuntime) -> Self {
+        self.modes = modes;
         self
     }
 
@@ -282,13 +278,7 @@ impl DictationOutput {
                 .read()
                 .unwrap_or_else(|error| error.into_inner())
                 .clone();
-            modes.process(
-                &raw_text,
-                language,
-                &context,
-                &self.transformations,
-                crate::dictation::processor::Source::Dictation,
-            )
+            modes.process(&raw_text, language, &context)
         } else {
             crate::dictation::processor::Processed::unchanged(raw_text.trim())
         };

@@ -199,8 +199,7 @@ pub struct LabsSettings {
     /// compact strip above its list; it needs `history_stats` too.
     pub history_stats_strip: bool,
     /// History's detail card compares a dictation's cleaned text with its
-    /// original transcript, and copies a mode's transformed version of it
-    /// without touching the stored entry (Labs › History actions).
+    /// original transcript (Labs › History actions).
     pub history_actions: bool,
     pub recent_dictations: bool,
     pub skip_pauses: bool,
@@ -274,8 +273,8 @@ pub struct LabsSettings {
     pub annotate_pointer_screen: bool,
     /// Press Return after pasting a shortcut dictation.
     pub yolo_mode: bool,
-    /// The apps Labs › YOLO mode sends in, by the names
-    /// Modes match; empty means every app.
+    /// The apps Labs › YOLO mode sends in, by name;
+    /// empty means every app.
     pub yolo_mode_apps: Vec<String>,
     /// A cancelled dictation keeps what was said in History, labeled
     /// Cancelled, instead of discarding it (macOS; Labs › Keep cancelled
@@ -333,9 +332,6 @@ pub struct LabsSettings {
     /// "While dictating" applies only while the default output is speakers;
     /// headphones are left alone.
     pub speakers_only: bool,
-    /// A dictation mode's speech model and language follow the foreground
-    /// application (macOS and Windows).
-    pub app_model_switching: bool,
     /// `model_switch_hotkey` swaps the dictation selection with the saved
     /// other model and language, and back.
     pub model_switch_shortcut: bool,
@@ -354,7 +350,7 @@ pub struct LabsSettings {
     #[serde(deserialize_with = "deserialize_phrase")]
     pub voice_prompt_phrase: String,
     /// Every normal dictation is written in `dictation_style_choice`'s
-    /// style, after corrections and any rewrite and before transformations.
+    /// style, after corrections and any rewrite.
     pub dictation_style: bool,
     /// Which of the four styles it is written as while `dictation_style` is
     /// on.
@@ -390,9 +386,6 @@ pub struct LabsSettings {
     /// after it went down reaches the app in front and leaves the dictation
     /// recording, which the release still finishes (macOS and Windows).
     pub hold_through_keys: bool,
-    /// The Modes editor joins the sidebar: every mode's apps, corrections,
-    /// OpenCode rewrite, and transformations.
-    pub modes_editor: bool,
     /// Settings › Labs' groups opened or closed by hand, by `labs::Group`
     /// id; a group not here is open while it holds a lab that's on.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
@@ -563,7 +556,6 @@ impl Default for LabsSettings {
             api_processing: false,
             api_timestamps: false,
             speakers_only: false,
-            app_model_switching: false,
             model_switch_shortcut: false,
             pause_menu: false,
             dictation_menu: false,
@@ -579,7 +571,6 @@ impl Default for LabsSettings {
             clipboard_phrase: false,
             clipboard_phrase_text: crate::dictation::clipboard_phrase::DEFAULT_PHRASE.to_owned(),
             hold_through_keys: false,
-            modes_editor: false,
             gnome_annotate: false,
             annotate_pointer_screen: false,
             groups: std::collections::BTreeMap::new(),

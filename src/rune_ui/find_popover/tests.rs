@@ -545,19 +545,19 @@ fn expanding_labs_keeps_the_sidebar_matches_in_every_language() {
     for language in ["en", "de"] {
         let mut rt = sidebar_runtime();
         crate::desktop::i18n::apply(Some(language));
-        let hits: Vec<labs::Lab> = rank(&entries(&rt.state), "mic")
+        let hits: Vec<labs::Lab> = rank(&entries(&rt.state), "model")
             .into_iter()
             .filter_map(|entry| match entry.link {
                 Link::Lab(lab) => Some(lab),
                 _ => None,
             })
             .collect();
-        assert!(!hits.is_empty());
+        assert!(hits.len() > 3, "{language}: {}", hits.len());
         rt.update(|ui, tx| {
             labs::reveal(
                 ui,
                 &labs::LabsLink {
-                    search: Some("mic".into()),
+                    search: Some("model".into()),
                     ..Default::default()
                 },
                 tx,

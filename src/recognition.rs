@@ -1,5 +1,4 @@
 use std::collections::{BTreeMap, VecDeque};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError};
 use std::time::{Duration, Instant};
@@ -181,7 +180,6 @@ pub fn listen(
     indicator: Option<DictationIndicatorSender>,
     history: Option<crate::history::History>,
     controls: Option<Receiver<RecognitionControl>>,
-    transformations: Arc<crate::personal_commands::TransformationClient>,
 ) -> Result<()> {
     shutdown.store(false, Ordering::Relaxed);
     // Feedback admission is advisory: a cold audio stack can exceed the
@@ -214,12 +212,8 @@ pub fn listen(
     let (mut microphone_revision, microphone) = crate::app_settings::microphone_selection();
     #[cfg(hex_capture)]
     let paste_history = history.clone();
-    let dictation_worker = DictationWorker::start(
-        input_monitor.activity.clone(),
-        transformations.clone(),
-        history,
-        wake.clone(),
-    );
+    let dictation_worker =
+        DictationWorker::start(input_monitor.activity.clone(), history, wake.clone());
     // The Paste Last picker; Labs › Keep cancelled words follows its switch
     // on every pass, so turning it on or off applies without a restart.
     #[cfg(hex_capture)]
@@ -243,13 +237,6 @@ pub fn listen(
     #[cfg(hex_capture)]
     let mut capture_shortcut = crate::capture_host::CaptureShortcut::default();
     let (mut transcription_revision, _) = crate::app_settings::transcription_selection();
-    let mut personal_host_enabled = crate::personal_commands::host_needed(
-        crate::app_settings::custom_transformations_selected(),
-    );
-    let mut next_personal_host_check = Instant::now();
-    let mut personal_commands = personal_host_enabled
-        .then(|| crate::personal_commands::PersonalCommands::start(transformations.clone()))
-        .flatten();
     let mut next_programmatic_id = 1_u64;
     let mut programmatic = None::<ProgrammaticDictation>;
     let mut programmatic_lost = None::<LostProgrammaticDictation>;
@@ -677,25 +664,10 @@ pub fn listen(
             );
         }
         context.drain(&mut events)?;
-        if Instant::now() >= next_personal_host_check {
-            next_personal_host_check = Instant::now() + Duration::from_millis(250);
-            let next_personal_host_enabled = crate::personal_commands::host_needed(
-                crate::app_settings::custom_transformations_selected(),
-            );
-            if next_personal_host_enabled != personal_host_enabled {
-                personal_host_enabled = next_personal_host_enabled;
-                personal_commands = personal_host_enabled
-                    .then(|| {
-                        crate::personal_commands::PersonalCommands::start(transformations.clone())
-                    })
-                    .flatten();
-            }
-        }
         if hotkeys.configure(CaptureInstant::now()) {
             handle_hotkey_action(
                 HotkeyAction::Cancel,
                 false,
-                None,
                 None,
                 input.captured_through(),
                 &input,
@@ -721,7 +693,6 @@ pub fn listen(
             handle_hotkey_action(
                 HotkeyAction::Cancel,
                 false,
-                None,
                 None,
                 input.captured_through(),
                 &input,
@@ -843,15 +814,6 @@ pub fn listen(
                     action,
                     raw,
                     print,
-                    match shortcut {
-                        // Labs › Each shortcut picks a mode (macOS: the extra
-                        // shortcuts' own Lab).
-                        #[cfg(target_os = "macos")]
-                        Shortcut::Extra(index) if action == HotkeyAction::Start => {
-                            crate::app_settings::extra_dictation_picked_mode(index)
-                        }
-                        _ => None,
-                    },
                     capture_at,
                     &input,
                     &dictation_worker,
@@ -1151,7 +1113,6 @@ pub fn listen(
     if let Some(host) = &mut capture_host {
         host.shutdown(&input);
     }
-    drop(personal_commands);
     events.emit(&VoiceEvent::State {
         timestamp_ms: now_ms(),
         state: VoiceState::Stopping,

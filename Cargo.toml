@@ -82,14 +82,8 @@ fs2 = "0.4.3"
 getrandom = "0.4.3"
 hound = "3.5.1"
 libc = "0.2.191"
-oxc_allocator = "0.156.0"
-oxc_ast = "0.156.0"
-oxc_ast_visit = "0.156.0"
-oxc_parser = "0.156.0"
 opuscule = "0.2.2"
-oxc_span = "0.156.0"
 regex = "1.13.1"
-rquickjs = { version = "0.14.0", default-features = false, features = ["std", "loader"] }
 rodio = { version = "0.23.0", default-features = false, features = ["playback", "mp3"] }
 rubato = "5.0.1"
 same-file = "1.0.6"
@@ -108,8 +102,7 @@ transcribe-cpp = "=0.6.0"
 transcribe-rs = { git = "https://github.com/cjpais/transcribe-rs", rev = "e37c66b6df43af51fde8dec34f98a07aaf09564c", features = ["onnx"], optional = true }
 unicode-normalization = "0.1.25"
 url = "2.5.8"
-# Hex's HTTPS (`net`): model downloads, update checks, and transformation
-# scripts' `fetch`, over the platform's TLS and trusted roots.
+# Hex's HTTPS (`net`): model downloads and update checks, over the platform's TLS and trusted roots.
 # `native-tls`, not `native-tls-no-default`: ureq 3.4 checks the former's
 # name and panics on any https request without it.
 ureq = { version = "3.4.2", default-features = false, features = ["native-tls"] }

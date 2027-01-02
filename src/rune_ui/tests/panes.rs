@@ -197,16 +197,6 @@ fn clean_up_says_why_it_cannot_run_and_disables_its_switch() {
     assert!(!rt.state.settings.clean_up_what_i_say);
     tap(&mut rt, "clean-up-what-i-say");
     assert!(rt.state.settings.clean_up_what_i_say);
-
-    // An English mode keeps it running whatever the dictation language is.
-    rt.state.settings.transcription.model = TranscriptionModelId::ParakeetV3;
-    rt.state.settings.dictation_processing.default_mode.speech =
-        Some(crate::app_settings::KeyboardModelChoice {
-            model: TranscriptionModelId::WhisperLargeV3Turbo,
-            language: "en".into(),
-        });
-    refresh(&mut rt);
-    assert_eq!(note(&rt), None);
 }
 
 #[test]
@@ -2419,13 +2409,6 @@ fn macos_27_3_names_accessibility_without_a_dragged_tile() {
 #[test]
 fn experiment_goldens() {
     let _goldens = Goldens::collect();
-    for dark in [true, false] {
-        check_golden("mac-voice-filter", dark, PANE_SIZE);
-    }
-    check_golden("voice-filter-unavailable", true, PANE_SIZE);
-    check_golden("voice-filter", false, PANE_SIZE);
-    check_golden("mac-voice-filter-muted", true, PANE_SIZE);
-    check_golden("mac-voice-filter-driver-missing", false, PANE_SIZE);
     check_golden("mac-settings-sides", true, PANE_SIZE);
     check_golden("mac-local-build", true, PANE_SIZE);
 }

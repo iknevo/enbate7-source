@@ -19,8 +19,8 @@ pub(crate) use paint::Paint;
 pub(in crate::rune_ui) use paint::page_or_hang;
 use rows_v2::described_copy;
 pub(in crate::rune_ui) use rows_v2::{
-    ROW_PAD, VIEW_TITLE, label_gap, page, page_edge, panel_surface, row_description, row_px,
-    row_title, section_stack, settings_paint, style_primary_button,
+    ROW_PAD, VIEW_TITLE, label_gap, page, page_edge, panel_surface, row_px, row_title,
+    section_stack, settings_paint, style_primary_button,
 };
 
 use rune::{Color, El, LoopSpec, SpringPair, TextStyle, Transition, Tx, col, el, row, text};
@@ -410,15 +410,6 @@ pub(super) fn described_row(
 /// that row's title does.
 pub(super) fn nested(row: El) -> El {
     row.pl(METRICS.row_px + METRICS.icon_lead)
-}
-
-/// A nested row under the lab, aligned with an icon row's title rail.
-pub(in crate::rune_ui) fn nested_row(p: Paint, row: El) -> El {
-    if p.rows_v2 {
-        row.pl(row_px(p) + METRICS.icon_lead)
-    } else {
-        nested(row)
-    }
 }
 
 /// A numbered instruction or processing step. Explanations wrap under

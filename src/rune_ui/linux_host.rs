@@ -214,11 +214,6 @@ pub(super) fn validate_hotkey(
         .map_err(|_| tr("Add a key Linux can register"))
 }
 
-/// Wayland never says which application is focused.
-pub(super) fn focused_application_known() -> bool {
-    !crate::linux::session::LinuxSession::detect().is_wayland()
-}
-
 /// The XDG autostart entry is the source of truth, never `settings.json`.
 pub(super) fn launch_at_login() -> Option<Result<LoginItemStatus, String>> {
     Some(

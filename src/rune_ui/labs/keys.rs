@@ -76,7 +76,6 @@ pub(super) fn row_key(lab: super::Lab) -> &'static str {
         Feature::HudHeight => "lab-hud-height",
         Feature::IndicatorFollowsMouse => "lab-indicator-follows-mouse",
         Feature::HoldThroughKeys => "lab-hold-through-keys",
-        Feature::ModesEditor => "lab-modes-editor",
         Feature::SkipShortRewrites => "lab-skip-short-rewrites",
         Feature::VocabularyFiles => "lab-vocabulary-files",
         Feature::VocabularyMenu => "lab-vocabulary-menu",

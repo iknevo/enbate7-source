@@ -408,14 +408,6 @@ pub fn dictation_menu() -> bool {
     feature_on(Feature::DictationMenu)
 }
 
-/// Each extra dictation shortcut dictates with the mode it names, in place
-/// of the mode matching the app in front (macOS; read as each capture starts
-/// and when the row's picker shows).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn shortcut_picks_mode() -> bool {
-    feature_on(Feature::ShortcutPicksMode)
-}
-
 /// History's detail card compares the cleaned text with the original
 /// transcript and copies a mode's transformed version of an entry without
 /// touching what History stored (read as the card draws).

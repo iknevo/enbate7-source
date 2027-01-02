@@ -1,4 +1,3 @@
-pub(crate) mod app_model_switching;
 pub(crate) mod artifacts;
 pub(crate) mod auto_languages;
 #[cfg(target_os = "macos")]

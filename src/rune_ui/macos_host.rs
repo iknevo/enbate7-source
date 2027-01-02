@@ -451,11 +451,6 @@ pub(super) fn history(
     }
 }
 
-/// The listener knows the frontmost application.
-pub(super) fn focused_application_known() -> bool {
-    true
-}
-
 /// The native host reports the login item (`PlatformState::login_item`).
 pub(super) fn launch_at_login() -> Option<Result<LoginItemStatus, String>> {
     None

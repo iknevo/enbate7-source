@@ -96,7 +96,7 @@ pub fn run(command: Option<&LabsCommand>) -> Result<()> {
 
 /// The feature `name` names, if this OS has it and `reaches` admits it.
 /// Features that left Labs: `enbate7 labs` still knows their names.
-const GRADUATED: [(&str, &str); 24] = [
+const GRADUATED: [(&str, &str); 23] = [
     (
         "custom-models",
         "custom-models graduated: adding a model file and models found on this computer are always on now",
@@ -136,10 +136,6 @@ const GRADUATED: [(&str, &str); 24] = [
     (
         "release-notes-link",
         "release-notes-link graduated: select the version in the sidebar to read a published build's notes",
-    ),
-    (
-        "app-model-switching",
-        "app-model-switching left Labs: saved mode choices and the existing opt-in still work",
     ),
     (
         "quit-closes-window",

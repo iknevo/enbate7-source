@@ -93,7 +93,6 @@ mod tests {
         match name {
             "dock_icon" | "screen_vocabulary" | "learn_from_corrections" => os == Os::Macos,
             "keyboard_model_switching" => true,
-            "app_model_switching" => os != Os::Linux,
             "listener_control" => os != Os::Macos,
             "share_shortcut" => os == Os::Windows,
             _ => panic!("add a capability fixture for {name}"),

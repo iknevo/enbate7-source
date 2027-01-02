@@ -268,11 +268,6 @@ pub(super) fn error_section(ui: &Ui, p: Paint) -> Option<El> {
     ))
 }
 
-/// Whether an organization turned OpenCode processing off.
-pub(super) fn opencode_managed() -> bool {
-    crate::policy::Policy::current().locks(crate::policy::Lock::OpenCodeProcessing)
-}
-
 /// `target`'s modifier-only shortcut moved to `side`, unless that collides
 /// with another shortcut.
 pub(super) fn side_binding(

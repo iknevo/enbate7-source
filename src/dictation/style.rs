@@ -1,6 +1,6 @@
 //! Labs › Dictation style: the iPhone app's four ways to write a dictation,
-//! applied to a desktop dictation after its corrections and any rewrite and
-//! before the mode's transformations. Every rule is punctuation, case, and
+//! applied to a desktop dictation after its corrections and any rewrite.
+//! Every rule is punctuation, case, and
 //! word-list work, with no model. Verbatim only collapses spaces, so the
 //! model's words stay exactly as heard.
 //!
@@ -42,7 +42,7 @@ pub(crate) fn format(raw: &str, style: DictationStyle, language: &str) -> String
 
 /// Applies optional Labs › Dictation style and Chinese output formatting
 /// (`chinese_script` + `cjk_spacing`, strictly gated on `contains_cjk`) to a
-/// spoken dictation before mode transformations run.
+/// spoken dictation.
 pub(crate) fn format_dictation(
     text: &str,
     style: Option<DictationStyle>,

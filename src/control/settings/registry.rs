@@ -100,11 +100,6 @@ pub(super) const KEYS: &[Key] = &[
         "Input-source IDs mapped to a model and language; absent sources don't switch (macOS, Windows, X11)",
     ),
     key(
-        "labs.app_model_switching",
-        Kind::Bool,
-        "Saved opt-in: switch the speech model and language with the foreground application (macOS, Windows)",
-    ),
-    key(
         "release_microphone_while_idle",
         Kind::Bool,
         "Release the microphone between dictations",
@@ -302,12 +297,7 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "dictation_processing.default_mode",
         Kind::Json,
-        "The Global mode: replacements, transformations, and rewriting",
-    ),
-    key(
-        "dictation_processing.modes",
-        Kind::Json,
-        "Modes for specific apps and websites, as a JSON array",
+        "What happens to every dictation: replacements, vocabulary, and rewriting",
     ),
     key(
         "history_retention",
@@ -463,7 +453,7 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "labs.skip_short_rewrites",
         Kind::Bool,
-        "Labs: paste dictations shorter than a mode's word cutoff without the OpenCode rewrite; set the cutoff for each mode in Modes",
+        "Labs: paste dictations shorter than a mode's word cutoff without the OpenCode rewrite; the cutoff is dictation_processing.default_mode's skip_under_words",
     ),
     key(
         "labs.second_dictation_shortcut",
@@ -490,8 +480,7 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "labs.history_actions",
         Kind::Bool,
-        "Labs: History's detail compares a dictation with its original transcript and copies a \
-         mode's transformed version of it without changing the stored entry",
+        "Labs: History's detail compares a dictation with its original transcript",
     ),
     key(
         "labs.terminal_paste_shortcut",
@@ -536,13 +525,6 @@ pub(super) const KEYS: &[Key] = &[
         "Labs: a key or click joining a held shortcut with no key a second or more after it \
          went down reaches the app in front and leaves the dictation recording, which the \
          release still finishes (macOS and Windows)",
-    ),
-    key(
-        "labs.modes_editor",
-        Kind::Bool,
-        "Labs: a Modes pane in the main sidebar edits each mode's apps and websites, \
-         corrections, OpenCode rewrite (on or off, and its model), and transformations; \
-         Output stays the read-only view",
     ),
     key(
         "labs.benchmark_details",
@@ -726,7 +708,7 @@ pub(super) const KEYS: &[Key] = &[
         "labs.yolo_mode_apps",
         Kind::Json,
         "Labs: the apps YOLO mode presses Return in, as a JSON list of \
-         application names as Modes match them; an empty list means every app",
+         application names; an empty list means every app",
     ),
     key(
         "labs.keep_cancelled_words",
@@ -737,8 +719,8 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "labs.api_processing",
         Kind::Bool,
-        "Labs: apps using Enbate7's local API can ask for transcripts with Global mode's corrections, \
-         rewrite, and transformations applied (process=global)",
+        "Labs: apps using Enbate7's local API can ask for transcripts with your corrections \
+         and rewrite applied (process=global)",
     ),
     key(
         "labs.api_timestamps",

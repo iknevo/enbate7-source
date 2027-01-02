@@ -39,7 +39,6 @@ pub(super) use self::audio::AudioCopy;
 use self::audio::copy_audio;
 pub(super) use self::stats::modal as stats_modal;
 use self::versions::{model_label, versions_section};
-use super::output::preview;
 
 #[derive(Default)]
 pub(super) struct HistoryPane {
@@ -95,9 +94,6 @@ pub(super) struct HistoryPane {
     pub(super) version_copied: Option<(u64, usize)>,
     /// Labs › History actions: the entry whose Compare view is open.
     pub(super) compare: Option<u64>,
-    /// Labs › History actions: the entry whose transformed copy landed, and
-    /// the mode that made it.
-    pub(super) transformed: Option<(u64, String)>,
     /// Labs › Keep recordings: the entry playing through the output, if one
     /// started from the card.
     pub(super) playback: Option<Playback>,
@@ -331,25 +327,6 @@ impl HistoryPane {
 
     fn entry(&self, id: u64) -> Option<&HistoryEntry> {
         self.entries.iter().find(|entry| entry.id == id)
-    }
-
-    /// Labs › History actions: entry `id`'s original transcript rewritten by
-    /// `mode`, handed to `copy`; false when the entry is gone. History keeps
-    /// what it stored: this only copies text out.
-    pub(super) fn transform_into(
-        &mut self,
-        id: u64,
-        mode_name: &str,
-        mode: &crate::app_settings::DictationMode,
-        copy: impl FnOnce(String),
-    ) -> bool {
-        let Some(entry) = self.entries.iter().find(|entry| entry.id == id) else {
-            return false;
-        };
-        let text = preview(mode, &entry.raw_text);
-        copy(text);
-        self.transformed = Some((id, mode_name.to_string()));
-        true
     }
 
     /// Whether row `id` draws as selected: the one entry, or any of several.
@@ -681,7 +658,7 @@ fn transcribe_again(
         selection.language = language.into();
     }
     let (sender, receiver) = channel();
-    let waker = ui.modes.waker.clone();
+    let waker = ui.waker.clone();
     let started = std::thread::Builder::new()
         .name("hex-transcribe-again".into())
         .spawn(move || {
@@ -720,7 +697,7 @@ fn toggle_playback(ui: &mut Ui, id: u64) {
         ui.history.playback = Some(Playback::failed(id, "The recording is gone."));
         return;
     };
-    let waker = ui.modes.waker.clone();
+    let waker = ui.waker.clone();
     ui.history.playback = Some(Playback::start(id, &path, move || {
         if let Some(waker) = &waker {
             waker();
@@ -1107,9 +1084,6 @@ fn detail(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     if ui.settings.labs.keep_recordings && !entry.versions.is_empty() {
         body = body.child(versions_section(ui, p, entry));
     }
-    if crate::labs::history_actions() && !ui.settings.dictation_processing.modes.is_empty() {
-        body = body.child(actions::transform(ui, p, id, layer));
-    }
     let armed = pane.delete_armed == Some(id);
     let mut actions = Vec::new();
     let confirm = armed.then(|| {
@@ -1440,35 +1414,6 @@ fn language_row(ui: &Ui, p: Paint, pending: &Pending, layer: &mut Vec<El>) -> El
 mod tests {
     use super::*;
     use crate::history::{HistoryDraft, HistoryStore};
-
-    /// Labs › History actions: Transform and copy hands the mode's version of
-    /// the original transcript to the clipboard and leaves the entry exactly
-    /// as History stored it.
-    #[test]
-    fn transforming_an_entry_copies_it_and_leaves_history_alone() {
-        let mut pane = HistoryPane::fixture();
-        let id = pane.entries[0].id;
-        let raw = pane.entries[0].raw_text.clone();
-        let final_text = pane.entries[0].final_text.clone();
-        let mode = crate::app_settings::DictationMode {
-            name: "Lower".into(),
-            transformations: vec!["lowercase".into()],
-            ..Default::default()
-        };
-        let mut copied = None;
-        assert!(pane.transform_into(id, "Lower", &mode, |text| copied = Some(text)));
-        assert_eq!(copied, Some(raw.to_lowercase()));
-        assert_eq!(pane.entries[0].raw_text, raw, "the original stays");
-        assert_eq!(
-            pane.entries[0].final_text, final_text,
-            "the saved text stays"
-        );
-        assert_eq!(pane.transformed, Some((id, "Lower".into())));
-        // An entry that isn't there copies nothing.
-        let mut none = None;
-        assert!(!pane.transform_into(u64::MAX, "Lower", &mode, |text| none = Some(text)));
-        assert!(none.is_none());
-    }
 
     #[test]
     fn search_keystrokes_filter_entries_without_recomputing_store_stats() {

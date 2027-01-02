@@ -520,17 +520,17 @@ fn live_knobs_shared_controls_pick_edit_and_reset() {
             2,
         ),
         (
-            "mac-voice-filter",
-            "hex-mic-driver/controls/uninstall",
+            "output-english-local",
+            "local-delete",
             "Buttons",
-            "hex-mic-driver/controls/uninstall",
+            "local-delete",
             3,
         ),
         (
-            "mac-voice-filter",
-            "hex-mic-driver/copy/description",
+            "output-english-local",
+            "claude-backup/copy/description",
             "Descriptions",
-            "hex-mic-driver/copy/description",
+            "claude-backup/copy/description",
             1,
         ),
     ] {
@@ -557,8 +557,6 @@ fn live_knobs_pick_heading_gap_edit_and_reset() {
     for (scene, v2, group, heading) in [
         ("mac-settings", false, "audio", "header"),
         ("mac-settings-rows-knobs", true, "shortcut", "header"),
-        ("mac-voice-filter", false, "effect", "header"),
-        ("mac-voice-filter", true, "effect", "header"),
     ] {
         let mut rt = runtime(scene, (1100.0, 880.0));
         rt.update(|ui, _| ui.settings.labs.new_settings_window = v2);
@@ -598,18 +596,6 @@ fn live_knobs_pick_view_title_gap_edit_and_reset() {
             "shortcut/header",
             "microphone/header",
         ),
-        (
-            "mac-voice-filter",
-            false,
-            "fun-hex-microphone",
-            "effect/header",
-        ),
-        (
-            "mac-voice-filter",
-            true,
-            "fun-hex-microphone",
-            "effect/header",
-        ),
     ] {
         let mut rt = runtime(scene, (1100.0, 880.0));
         rt.update(|ui, _| ui.settings.labs.new_settings_window = v2);
@@ -647,8 +633,6 @@ fn live_knobs_preview_title_gap_drag_in_groups_and_filtered_results() {
             "clean-up-output/header",
             "clean-up-output/card",
         ),
-        ("capture", "", "shortcuts/header", "shortcuts/card"),
-        ("voice-filter", "", "fun-hex-microphone", "effect/header"),
         ("labs", "", "chip-all", "scroll"),
         ("labs", "labs-tab/segment1", "chip-all", "scroll"),
     ] {

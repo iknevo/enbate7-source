@@ -108,7 +108,7 @@ dictation records or transcribes unless `--force`. Linux runs the same
 control commands as macOS ([docs/cli.md](cli.md)): `settings`, `model`,
 `window`, `vocabulary`, `history clear`, `check-for-updates`, `onboarding
 reset`, `annotate status`, `launch-at-login` (the XDG autostart entry),
-`logs`, `commands init|check`, and `history`.
+`logs`, and `history`.
 
 A launch first asks the running Enbate7 over its socket. If one answers, it
 forwards `Activate` with the launcher's `XDG_ACTIVATION_TOKEN` or
@@ -228,22 +228,20 @@ Start/Stop, and operational errors. Changing a shortcut or a setting the
 listener reads at start temporarily stops listening and restores the previous
 running state after the edit.
 
-Modes apply corrections, rewriting, and transformations per
-application or website; the application picker lists `.desktop` entries. On
+The rewrite is told which application and site a dictation lands in. On
 X11, Enbate7 reads the focused application from the active window's process name
 (`code`, `chrome`). On Wayland, compositors with the foreign-toplevel protocol
 (wlroots compositors such as Sway, niri, Hyprland) report the activated
 window's app ID, which Enbate7 names by its `.desktop` entry
-(`google-chrome-stable`, `firefox`). GNOME and KDE don't report it, so the
-Global mode applies there.
+(`google-chrome-stable`, `firefox`). GNOME and KDE don't report it.
 
-Website rules read the focused page's address through AT-SPI, the desktop
+Enbate7 reads the focused page's address through AT-SPI, the desktop
 accessibility bus, on X11 and Wayland. Firefox exposes it whenever the
 accessibility bus is running. Chrome and other Chromium browsers expose it
 only with accessibility turned on: launch them with
 `--force-renderer-accessibility` (for example in
 `~/.config/chrome-flags.conf`), or run a screen reader. Without it, the
-application rule applies. Completed dictations are kept in History.
+rewrite is told only the application. Completed dictations are kept in History.
 
 **Turn off the mic when not dictating** (General) releases the microphone between dictations; it then opens
 on the shortcut press without pre-roll. The start sound and the HUD answer the

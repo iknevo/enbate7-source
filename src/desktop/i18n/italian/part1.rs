@@ -39,8 +39,6 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("Compare a dictation with the transcript it started from, and copy an old dictation rewritten by one of your modes", "Confronta una dettatura con la trascrizione da cui è partita e copia una vecchia dettatura riscritta da una delle tue modalità"),
     ("Compare", "Confronta"),
     ("Hide compare", "Nascondi confronto"),
-    ("Transform and copy", "Trasforma e copia"),
-    ("The {} version is on the clipboard", "La versione {} è negli appunti"),
     ("Type into Omnissa Horizon", "Digita in Omnissa Horizon"),
     ("Type dictations into Omnissa Horizon one key at a time instead of pasting, for sessions that block the clipboard", "Digita le dettature in Omnissa Horizon un tasto alla volta invece di incollarle, per le sessioni che bloccano gli appunti"),
     ("HUD height", "Altezza dell'indicatore"),

@@ -129,7 +129,6 @@ pub(super) fn process_dictation_job(
     history: Option<&crate::history::History>,
     last_dictation: &Mutex<Option<LastDictation>>,
     mode_runtime: &std::sync::RwLock<crate::dictation::modes::ModeRuntime>,
-    transformations: &crate::personal_commands::TransformationClient,
 ) -> JobResult {
     let started = Instant::now();
     let target = match OutputTarget::from_flavour(job.flavour, job.print.is_some()) {
@@ -179,13 +178,7 @@ pub(super) fn process_dictation_job(
                 .read()
                 .unwrap_or_else(|error| error.into_inner())
                 .clone();
-            mode_runtime.process(
-                &raw_text,
-                &job.language,
-                &context,
-                transformations,
-                crate::dictation::processor::Source::Dictation,
-            )
+            mode_runtime.process(&raw_text, &job.language, &context)
         } else {
             crate::dictation::processor::Processed::unchanged(&raw_text)
         };

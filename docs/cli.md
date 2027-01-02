@@ -50,11 +50,8 @@ hex
 │   ├── repair <id>                rehash Enbate7's copy; ready again if it still matches
 │   ├── remove <id>                a downloaded model or an import (not the selected model)
 │   └── status|devices|check|transcribe <wav>  Linux and Windows, run in this process
-├── commands
-│   ├── init                       create ~/.config/oolha (local, no running Enbate7 needed)
-│   └── check                      validate ~/.config/oolha/hex.config.ts transformations
 ├── window
-│   ├── show [settings|models|modes|history]
+│   ├── show [settings|models|history]
 │   └── hide                       close the window; Enbate7 stays in the menu bar
 ├── onboarding reset (alias restart)  replay the first run now; every OS (below)
 ├── history clear --yes            delete every retained dictation
@@ -90,8 +87,7 @@ however long the backend takes, for the transcript and writes it to stdout
 instead of pasting it. Enbate7 sets no fixed deadline for that wait, so a remote
 request may take as long as the provider needs, and a caller's own client or
 runtime may give up first. The text gets the same processing as a paste
-(global replacements, the mode's corrections, rewriting, and
-transformations). History keeps it as `printed`, and Paste Last skips it. No
+(replacements and rewriting). History keeps it as `printed`, and Paste Last skips it. No
 speech (nothing recorded yet, a silent clip, or an empty transcript) exits 4
 with code `no-speech` and prints nothing; with nothing recording it refuses
 with `not-recording`. A failure prints nothing, exits 1, and never falls back
@@ -505,7 +501,7 @@ model.backend       {"kind", "device", "crash_fallback"} for the model actually 
 model.fallback      {"id", "name", "language", "reason": "missing" | "changed" | "labs-off"}, the
                     model Enbate7 runs while the saved one can't, or null
 permissions.*       ready | needs-request | needs-settings | needs-restart
-window.pane         settings | modes | history | …
+window.pane         settings | history | …
 update              current | checking | available | unavailable
 ```
 
@@ -576,24 +572,6 @@ reapply it. Wayland has no general
 protocol for the active layout, so there Enbate7 keeps the settings but does not
 observe input-source changes or show these controls.
 
-On macOS and Windows, `labs.app_model_switching` opts into switching the
-shared speech-model picker per dictation mode. Each mode, Global included, may
-carry `speech`, a model and a language it supports, for example
-`{"model":"parakeet_v3","language":"es"}` in
-`dictation_processing.default_mode` or `dictation_processing.modes[]`; omit it
-for "Don't switch". When the app in front changes, Enbate7 matches the mode by
-application, waits 300 ms, then prepares its choice through the same
-installed-only path as a manual pick; it never downloads a model and a
-dictation holds a due switch until it is idle. Matching is by application on
-both macOS and Windows, and a mode's website rules are ignored, so a mode
-chosen only by website never switches. Enbate7's own window, and a moment with no
-app in front, are ignored: they neither schedule nor cancel a switch, so
-enabling the lab while Enbate7 is in front applies nothing until you next focus
-another app. Editing a mode's choice applies when you next focus an app whose
-mode carries it. With keyboard switching also on, the switch that is due
-later wins, and an app switch wins a tie in the same tick. Linux does not
-support this lab.
-
 - Booleans take `on`/`off`, `true`/`false`, `yes`/`no`, or `1`/`0`.
 - Optional settings take `none` to clear them.
 - `microphone` takes a device name exactly as Settings lists it, or
@@ -645,7 +623,7 @@ support this lab.
   `double_tap` needs a binding with a key and otherwise reads as
   `hold_or_double_tap`, except that Labs › Double-tap Option, Command, or Globe also
   allows a binding without one. Turning the Lab off keeps the rows saved.
-- `json` settings (modes, extra dictation shortcuts) take the JSON value the file stores.
+- `json` settings (`dictation_processing.default_mode`, extra dictation shortcuts) take the JSON value the file stores.
 - `ui_language` takes `en`, `pl`, `zh` (Simplified Chinese), `zh-Hant`
   (Traditional Chinese), `ja`, `de`, `es`, `uk`, `pt`, `fr`, `ru`, `hu`,
   `tr`, `it`, `nl`, or `none` (follow the system language), the same languages Settings offers.
@@ -678,9 +656,9 @@ Writable keys: `release_microphone_while_idle`,
 `shortcut_mode`, `arabic_dialect`, `dictation_hotkey`, `paste_last_hotkey`, `raw_dictation_hotkey`,
 `second_dictation_hotkey`, `model_switch_hotkey`, `model_switch_other`,
 `labs.model_switch_shortcut`, `extra_dictation_hotkeys`, `labs.second_dictation_shortcut`,
-`labs.more_dictation_shortcuts`, `labs.standalone_special_keys`, `labs.app_model_switching`, `show_dock_icon`, `vocabulary_boost`,
+`labs.more_dictation_shortcuts`, `labs.standalone_special_keys`, `show_dock_icon`, `vocabulary_boost`,
 `labs.hud_height`, `labs.hud_bottom_gap`,
-`dictation_processing.default_mode`, `dictation_processing.modes`,
+`dictation_processing.default_mode`,
 `history_retention`,
 `enable_on_launch`,
 `paste_with_shift`, `ui_language`, `indicator_position`.

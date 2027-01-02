@@ -6,10 +6,9 @@ local `transcribe.cpp` transcription, a global shortcut, and generation-safe
 automatic paste. Its daily-use surface includes live microphone, model, and
 shortcut settings, Hold, Tap, and double-tap shortcut modes, Paste Last
 Dictation, recording tones, a click-through HUD, retained History, text
-replacements, a resident system tray, and per-user Launch at login. Global and
-contextual Modes can rewrite completed dictation through the same
-deadline-bounded processing policy as macOS, then run ordered built-in
-or user-defined TypeScript transformations.
+replacements, a resident system tray, and per-user Launch at login. A completed
+dictation can be rewritten through the same deadline-bounded processing policy
+as macOS.
 
 The default shortcut is the left **Alt** key alone, the key under your thumb
 where Option sits on a Mac.
@@ -149,7 +148,7 @@ Changing the
 transcription model, microphone, dictation shortcut, double-tap behavior, or
 Paste Last setting automatically restarts the listener; you do not need to
 stop it first. Text replacements and feedback volume apply without a model
-reload. Mode rules and ordered transformations are
+reload. The rewrite's settings are
 snapshotted by the output worker and apply to the next completed dictation
 without restarting capture. The command-line listener uses the settings saved
 by the app:
@@ -184,39 +183,24 @@ The `hex` control commands ([docs/cli.md](cli.md)) drive the running tray app
 as they do on macOS: `status`, `start`, `quit`, `restart`, `dictation
 start|stop|cancel|toggle` (with `stop --print`), `paste-last`, `settings`,
 `model`, `window`, `vocabulary`, `history clear`, `check-for-updates`,
-`launch-at-login` (the Run key), `onboarding reset`, `logs`, and `commands
-init|check`, `annotate`, and `history`. They reach it through its local API (`local-api.json` in
+`launch-at-login` (the Run key), `onboarding reset`, `logs`, `annotate`, and
+`history`. They reach it through its local API (`local-api.json` in
 `%APPDATA%\oolha` and the bearer-authenticated `POST /control`). Dictation commands go
 to the listener's own loop as a shortcut press would, and `annotate`
 start, stop, cancel, and status wait for its capture host. `history`
 works as on macOS. `enbate7 restart` quits, waits for the drain, and starts `enbate7 app --hidden` again.
 
-## Custom Transformations
-
-The Transformations card in Modes always offers the built-in transformations.
-Choose **Set up** there to create `~/.config/oolha/hex.config.ts` and load any
-transformations registered by that config. Enbate7 runs the config in its embedded
-JavaScript engine (QuickJS), so nothing else needs installing.
-
-Transformations run in the displayed order after mode corrections and the
-optional rewrite. Reordering, adding, or removing them persists in the
-global or contextual mode and applies to the next output job. Each
-transformation call is limited to one second and the engine to 64 MiB; a
-failed step preserves the previous pipeline output. Saving the config reloads
-it; a config that fails to load keeps the previous one and shows its error in
-the card.
-
 ## The App
 
 `enbate7 app` (`--hidden` for a login launch) runs the tray app on Rune. Snapshot
-fixtures without starting anything: `enbate7 app -- --snap out.png --scene modes`.
+fixtures without starting anything: `enbate7 app -- --snap out.png --scene output-english`.
 
 ```ts
 enbate7 app
 ├── named event already held -> signal it (the running app shows its window) -> exit
 └── becomes the app                                   // windows::rune::open
     ├── the local API's POST /control -> control::host::answer
-    ├── runtime thread: WindowsDesktopHost (listener, model preparation, transformations, updater), publishes every 250 ms
+    ├── runtime thread: WindowsDesktopHost (listener, model preparation, updater), publishes every 250 ms
     ├── main thread: rune::App's winit loop and the window; rune::Tray runs on its own thread
     ├── --hidden -> windowless start; close -> hide (keep_running)
     ├── tray Show or a relaunch -> AppHandle::open (shows and focuses)
@@ -225,7 +209,7 @@ enbate7 app
 
 - Quit Enbate7 in the window or the tray stops the listener and ends the app;
   closing the window only hides it.
-- The window uses the shared Rune panes (General, Modes,
+- The window uses the shared Rune panes (General, Output,
   History, the transcription picker, first-run setup) with Windows rows:
   Launch at login (the current-user Run key), no terminal-paste row. The
   sidebar footer holds Check for updates, and Download update for copies the

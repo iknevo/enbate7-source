@@ -40,6 +40,7 @@ macro_rules! pickable {
     }};
 }
 
+mod applications;
 #[cfg(hex_capture)]
 mod capture;
 #[cfg(hex_capture)]
@@ -73,7 +74,6 @@ pub(crate) mod live_text;
 mod model_details;
 mod model_import;
 mod models;
-mod modes;
 mod onboarding;
 mod onboarding_kit;
 mod output;
@@ -314,7 +314,6 @@ pub(crate) enum Destination {
     Settings,
     /// Settings with the transcription picker open.
     Models,
-    Modes,
     History,
 }
 
@@ -325,7 +324,6 @@ pub(crate) fn destination(pane: Option<crate::control::Pane>) -> Destination {
     match pane {
         None | Some(Named::Settings) => Destination::Settings,
         Some(Named::Models) => Destination::Models,
-        Some(Named::Modes) => Destination::Modes,
         Some(Named::History) => Destination::History,
     }
 }
@@ -334,13 +332,6 @@ pub(crate) fn destination(pane: Option<crate::control::Pane>) -> Destination {
 pub(crate) fn show(ui: &mut Ui, destination: Destination, tx: &mut Tx) {
     let pane = match &destination {
         Destination::Settings | Destination::Models => Pane::General,
-        Destination::Modes => {
-            if crate::labs::Feature::ModesEditor.on(&ui.settings) {
-                Pane::Modes
-            } else {
-                Pane::Output
-            }
-        }
         Destination::History => Pane::History,
     };
     ui.close_dialogs();
@@ -525,7 +516,9 @@ pub(crate) struct Ui {
     captures: captures::CapturesPane,
     #[cfg(all(hex_capture, not(target_os = "macos")))]
     capture_folder: Option<crate::desktop::file_dialog::Pending>,
-    modes: modes::ModesPane,
+    applications: applications::Applications,
+    /// Wakes the window from another thread; set in `setup`.
+    waker: Option<Waker>,
     output: output::OutputPane,
     picker: picker::Picker,
     /// Speech models already on this computer, and choosing one.
@@ -550,7 +543,6 @@ pub(crate) struct Ui {
 /// Which of the window's text editors hold unsaved typing.
 #[derive(Clone, Copy, Debug)]
 struct Drafts {
-    modes: bool,
     vocabulary: bool,
     labs: labs::LabDrafts,
 }
@@ -600,7 +592,6 @@ impl Ui {
         }
         ui.history = history::HistoryPane::shared(store);
         ui.output = output::OutputPane::live();
-        ui.modes.load_personal_commands();
         ui.tour = onboarding::Tour::start(&ui.settings, &ui.platform);
         onboarding_kit::live::open(&mut ui);
         ui.platform.set_login_item(host::launch_at_login());
@@ -608,7 +599,6 @@ impl Ui {
     }
 
     fn with(settings: AppSettings, service: Service) -> Self {
-        let modes = modes::ModesPane::new(&settings);
         let vocabulary = vocabulary::VocabularyEditor::new(&settings.vocabulary);
         Self {
             #[cfg(hex_live_knobs)]
@@ -653,7 +643,8 @@ impl Ui {
             captures: captures::CapturesPane::default(),
             #[cfg(all(hex_capture, not(target_os = "macos")))]
             capture_folder: None,
-            modes,
+            applications: applications::Applications::default(),
+            waker: None,
             output: output::OutputPane::default(),
             picker: picker::Picker::default(),
             found: found::FoundState::default(),
@@ -687,7 +678,7 @@ impl Ui {
     /// live-updating pane that benefits from the 250 ms tick. At rest on static
     /// panes like General, the window falls back to `IDLE_WINDOW_TICK`.
     fn needs_fast_tick(&self) -> bool {
-        let live_pane = matches!(self.pane, Pane::History | Pane::Modes | Pane::Output);
+        let live_pane = matches!(self.pane, Pane::History | Pane::Output);
         #[cfg(hex_capture)]
         let live_pane = live_pane || self.pane == Pane::Annotate;
         self.preparing.is_some()
@@ -756,7 +747,6 @@ impl Ui {
         }
         self.lab_store.rebase_labs(&submitted.labs, &candidate.labs);
         self.settings = candidate;
-        self.modes.committed(&self.settings);
         self.vocabulary.committed();
         self.draft_since = None;
         self.settings_changed();
@@ -777,7 +767,6 @@ impl Ui {
 
     fn drafted_inner(&self, check_all: bool) -> AppSettings {
         let mut candidate = self.settings.clone();
-        self.modes.project(&mut candidate);
         if (check_all || self.vocabulary.drafts_dirty)
             && !self.vocabulary.matches_saved(&self.settings.vocabulary)
         {
@@ -790,10 +779,7 @@ impl Ui {
     /// Which editors hold typing the saved settings don't have yet.
     fn drafts(&self) -> Drafts {
         let settings = &self.settings;
-        let mut modes = settings.clone();
-        self.modes.project(&mut modes);
         Drafts {
-            modes: modes.dictation_processing != settings.dictation_processing,
             vocabulary: self.vocabulary.drafts_dirty
                 && !self.vocabulary.matches_saved(&settings.vocabulary),
             labs: self.lab_store.drafts(settings),
@@ -942,7 +928,6 @@ impl Ui {
         let changed = service != self.settings;
         if changed {
             let drafts = self.drafts();
-            self.modes.adopt(&service, drafts.modes);
             if service.dictation_processing != self.settings.dictation_processing {
                 self.open = None;
             }
@@ -1029,7 +1014,6 @@ impl Ui {
         self.history.delete_armed = None;
         history::words::leave(self);
         self.history.selection.delete_armed = false;
-        self.modes.delete_armed = None;
         #[cfg(hex_capture)]
         {
             self.captures.confirm_trash = None;
@@ -1124,15 +1108,14 @@ fn on_key(ui: &mut Ui, event: &rune::KeyEvent, tx: &mut Tx) -> bool {
         match ui.pane {
             Pane::General => ui.history.cancel_clear(tx),
             Pane::History => ui.history.cancel_delete(tx),
-            Pane::Modes => modes::cancel_delete(ui, tx),
             _ => false,
         }
     }
 }
 
 fn setup(ui: &mut Ui, waker: Waker) {
-    ui.modes.waker = Some(waker.clone());
-    ui.modes.icon_cache = Some(rune::ImageCache::new(waker.clone()));
+    ui.waker = Some(waker.clone());
+    ui.applications.icon_cache = Some(rune::ImageCache::new(waker.clone()));
     #[cfg(hex_capture)]
     ui.captures.set_cache(rune::ImageCache::new(waker.clone()));
     if let Service::Pending(connect) = &mut ui.service {
@@ -1170,13 +1153,10 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
     let now = Instant::now();
     let mut changed = ui.save_drafts(now);
     changed |= paste_access::poll(ui);
-    // The list of models is read only while a pane that uses it shows:
-    // Modes, or Output.
-    changed |= ui.models.poll(
-        ui.live()
-            && (ui.pane == Pane::Modes || (ui.pane == Pane::Output && output::english::shown(ui)))
-            && on_screen,
-    );
+    // The list of models is read only while Output shows.
+    changed |= ui
+        .models
+        .poll(ui.live() && ui.pane == Pane::Output && output::english::shown(ui) && on_screen);
     changed |= history::poll(ui);
     #[cfg(hex_capture)]
     let mut changed = capture::poll(ui) | changed;
@@ -1184,19 +1164,8 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
     {
         changed |= history::unified::poll(ui);
     }
-    // Mode rows show their applications' icons, which the catalog locates.
-    if matches!(ui.pane, Pane::Modes | Pane::Output)
-        && ui
-            .settings
-            .dictation_processing
-            .modes
-            .iter()
-            .any(|mode| !mode.applications.is_empty())
-    {
-        ui.modes.ensure_applications();
-    }
-    changed |= ui.modes.poll(ui.live());
-    changed |= modes::poll_chooser(ui);
+    changed |= ui.applications.poll();
+    changed |= applications::poll_chooser(ui);
     changed |= model_import::poll(ui);
     changed |= vocabulary::poll(ui);
     changed |= found::poll(ui);
@@ -1303,7 +1272,6 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
         Pane::General => (Vec::new(), general::pane(ui, p, &mut layer)),
         Pane::Shortcuts => shortcuts::pane(ui, p),
         Pane::Output => (Vec::new(), output::pane(ui, p, &mut layer)),
-        Pane::Modes => modes::pane(ui, p, &mut layer),
         Pane::History => history::pane(ui, p, &mut layer),
         #[cfg(hex_capture)]
         Pane::Annotate => (Vec::new(), capture::annotate_pane(ui, p, &mut layer)),

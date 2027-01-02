@@ -367,20 +367,6 @@ pub fn apply(
                     .map_err(|error| invalid(name, &error.to_string()))?;
             }
         }
-        "dictation_processing.default_mode" => {
-            candidate.dictation_processing.default_mode.name = "Global".into();
-            validate_mode_speech(name, &candidate.dictation_processing.default_mode)?;
-        }
-        "dictation_processing.modes" => {
-            let mut names = std::collections::HashSet::new();
-            for mode in &candidate.dictation_processing.modes {
-                let mode_name = mode.name.trim();
-                if mode_name.is_empty() || !names.insert(mode_name.to_lowercase()) {
-                    return Err(invalid(name, "every mode needs a unique, non-empty name"));
-                }
-                validate_mode_speech(name, mode)?;
-            }
-        }
         #[cfg(hex_capture)]
         "capture.enabled"
             if candidate.capture.enabled
@@ -540,19 +526,6 @@ fn invalid(name: &str, why: &str) -> ControlError {
         "invalid-value",
         format!("invalid value for `{name}`: {why}"),
     )
-}
-
-/// A mode's speech choice must name a model and a language it supports.
-fn validate_mode_speech(
-    name: &str,
-    mode: &crate::app_settings::DictationMode,
-) -> Result<(), ControlError> {
-    if let Some(choice) = &mode.speech {
-        choice
-            .validate()
-            .map_err(|error| invalid(name, &error.to_string()))?;
-    }
-    Ok(())
 }
 
 fn parse(key: &Key, raw: &str, shortcuts: &ShortcutRules) -> Result<Value, ControlError> {
@@ -1072,34 +1045,6 @@ mod tests {
     }
 
     #[test]
-    fn app_model_switching_is_named_and_modes_validate_their_speech_choice() {
-        let settings = apply(
-            &AppSettings::default(),
-            "labs.app_model_switching",
-            "on",
-            &rules(),
-        )
-        .unwrap()
-        .settings;
-        assert!(settings.labs.app_model_switching);
-        let modes = r#"[{"name":"Spanish","applications":["Notes"],"speech":{"model":"parakeet_v3","language":"es"}}]"#;
-        let change = apply(&settings, "dictation_processing.modes", modes, &rules()).unwrap();
-        assert_eq!(
-            change.settings.dictation_processing.modes[0].speech,
-            Some(crate::app_settings::KeyboardModelChoice {
-                model: crate::transcription::models::TranscriptionModelId::ParakeetV3,
-                language: "es".into(),
-            })
-        );
-        let invalid =
-            r#"[{"name":"Japanese","speech":{"model":"parakeet_unified_en","language":"ja"}}]"#;
-        assert!(
-            apply(&settings, "dictation_processing.modes", invalid, &rules()).is_err(),
-            "a language the model lacks was accepted"
-        );
-    }
-
-    #[test]
     fn keyboard_model_switching_settings_map_sources_to_a_model_and_its_language() {
         let settings = apply(
             &AppSettings::default(),
@@ -1203,7 +1148,7 @@ mod tests {
             ("capture.folder", "relative/path"),
             ("labs.dictation_style_choice", "loud"),
             ("labs.appearance_theme", "sepia"),
-            ("dictation_processing.modes", "[{"),
+            ("dictation_processing.default_mode", "{["),
         ] {
             assert_eq!(
                 apply(&settings, key, value, &rules()).unwrap_err().code,

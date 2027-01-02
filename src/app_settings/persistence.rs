@@ -272,7 +272,6 @@ impl AppSettings {
             settings.recording_duck_volume = Self::default().recording_duck_volume;
             repaired = true;
         }
-        settings.dictation_processing.default_mode.name = "Global".into();
         settings.repair_bare_primary_clicks();
         #[cfg(target_os = "macos")]
         settings.repair_mouse_shortcuts();
@@ -284,7 +283,6 @@ impl AppSettings {
         settings.normalize_double_tap_settings();
         settings.repair_extra_dictation_shortcuts();
         settings.migrate_legacy_replacements();
-        settings.normalize_mode_application_names();
         settings.migrate_disabled_transcription_model();
         for hints in &hints {
             crate::dictation::vocabulary::fold_hints(&mut settings.vocabulary, hints);
@@ -295,19 +293,6 @@ impl AppSettings {
             .keyboard_model_switching
             .mappings
             .retain(|_, choice| choice.validate().is_ok());
-        // A mode's speech choice that no longer validates is forgotten; the
-        // mode itself and its applications stay.
-        for mode in std::iter::once(&mut settings.dictation_processing.default_mode)
-            .chain(settings.dictation_processing.modes.iter_mut())
-        {
-            if mode
-                .speech
-                .as_ref()
-                .is_some_and(|choice| choice.validate().is_err())
-            {
-                mode.speech = None;
-            }
-        }
         // A saved import that can't run stays saved (`validate_saved`).
         if let Err(error) = crate::transcription::models::validate_saved(&settings.transcription) {
             warn("transcription", &error.to_string());

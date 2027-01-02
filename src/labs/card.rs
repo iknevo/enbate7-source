@@ -66,7 +66,6 @@ impl Feature {
             Self::CopyDictationAudio => "Copy dictation audio",
             Self::StopPhrase => "Stop phrase",
             Self::HoldThroughKeys => "Hold through other keys",
-            Self::ModesEditor => "Modes editor",
             Self::SkipShortRewrites => "Paste short dictations fast",
             Self::KeepCancelledWords => "Keep cancelled words",
             Self::VocabularyFiles => "Vocabulary files",
@@ -268,9 +267,6 @@ impl Feature {
             }
             Self::HoldThroughKeys => {
                 "If a shortcut is made only of Option, Command, Shift, Control, or Globe, with no letter or number key, pressing another key or clicking after the first second no longer ends the dictation. Let go to finish."
-            }
-            Self::ModesEditor => {
-                "Edit each mode's apps, corrections and OpenCode rewrite in a Modes pane"
             }
             Self::SkipShortRewrites => {
                 "Short dictations paste without the OpenCode rewrite, under a word count you set per mode"

@@ -10,11 +10,6 @@ static SETTINGS_ICON: Icon = Icon {
     view: 24.0,
     body: include_str!("../../assets/icons/settings.svg"),
 };
-static MODES_ICON: Icon = Icon {
-    name: "hex-modes",
-    view: 24.0,
-    body: include_str!("../../assets/icons/modes.svg"),
-};
 static OUTPUT_ICON: Icon = Icon {
     name: "hex-output",
     view: 24.0,
@@ -41,12 +36,9 @@ pub(super) enum Pane {
     General,
     /// Read-only reference for the current settings and platform.
     Shortcuts,
-    /// What Enbate7 does to every dictation and in some apps, read-only: the
+    /// What Enbate7 does to every dictation, read-only: the
     /// person's agent edits it.
     Output,
-    /// The old per-app editor, in the sidebar while Labs › Modes editor is on
-    /// (the `--snap` scenes render it directly).
-    Modes,
     History,
     /// Annotate's switch, shortcut, retention, folder, transcriber, and
     /// optional agent setup.
@@ -60,7 +52,6 @@ impl Pane {
         Pane::General,
         Pane::Shortcuts,
         Pane::Output,
-        Pane::Modes,
         Pane::History,
         #[cfg(hex_capture)]
         Pane::Annotate,
@@ -69,8 +60,6 @@ impl Pane {
     pub(super) fn shown(self, ui: &Ui) -> bool {
         match self {
             Pane::Shortcuts => shortcuts::available(ui),
-            // Labs › Modes editor; scenes render the pane without the lab.
-            Pane::Modes => ui.settings.labs.modes_editor,
             #[cfg(hex_capture)]
             Pane::Annotate => ui.platform.scrawl.is_some(),
             _ => true,
@@ -87,7 +76,6 @@ impl Pane {
             Pane::General => tr("General"),
             Pane::Shortcuts => tr("Shortcuts"),
             Pane::Output => tr("Output"),
-            Pane::Modes => tr("Modes"),
             Pane::History => tr("History"),
             #[cfg(hex_capture)]
             Pane::Annotate => tr("Annotate"),
@@ -101,7 +89,6 @@ impl Pane {
             Pane::General => "General",
             Pane::Shortcuts => "Shortcuts",
             Pane::Output => "Output",
-            Pane::Modes => "Modes",
             Pane::History => "History",
             #[cfg(hex_capture)]
             Pane::Annotate => "Annotate",
@@ -113,7 +100,6 @@ impl Pane {
             Pane::General => "nav-general",
             Pane::Shortcuts => "nav-shortcuts",
             Pane::Output => "nav-output",
-            Pane::Modes => "nav-modes",
             Pane::History => "nav-history",
             #[cfg(hex_capture)]
             Pane::Annotate => "nav-annotate",
@@ -125,7 +111,6 @@ impl Pane {
             Pane::General => &SETTINGS_ICON,
             Pane::Shortcuts => &icons::KEYBOARD,
             Pane::Output => &OUTPUT_ICON,
-            Pane::Modes => &MODES_ICON,
             Pane::History => &HISTORY_ICON,
             #[cfg(hex_capture)]
             Pane::Annotate => &SCRAWL_ICON,

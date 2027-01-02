@@ -44,9 +44,6 @@ pub(super) struct Capabilities {
     /// Input-source changes can operate the installed-model picker (macOS,
     /// Windows, and Linux on X11; Wayland has no general layout protocol).
     pub(super) keyboard_model_switching: bool,
-    /// A mode's speech model and language follow the frontmost application
-    /// (macOS and Windows; Labs › Switch model with app).
-    pub(super) app_model_switching: bool,
     /// Words on screen: read names and terms visible in the focused window
     /// through Accessibility as temporary vocabulary (macOS).
     pub(super) screen_vocabulary: bool,
@@ -70,7 +67,6 @@ impl Capabilities {
         practice_dictation: true,
         modifier_sides: false,
         keyboard_model_switching: true,
-        app_model_switching: false,
         screen_vocabulary: false,
         learn_from_corrections: false,
         cli_link: false,
@@ -87,7 +83,6 @@ impl Capabilities {
         practice_dictation: true,
         modifier_sides: true,
         keyboard_model_switching: true,
-        app_model_switching: true,
         screen_vocabulary: true,
         learn_from_corrections: true,
         cli_link: true,
@@ -104,7 +99,6 @@ impl Capabilities {
         practice_dictation: true,
         modifier_sides: true,
         keyboard_model_switching: true,
-        app_model_switching: true,
         screen_vocabulary: false,
         learn_from_corrections: false,
         cli_link: false,
@@ -614,13 +608,6 @@ const DIFFERENCES: &[(&str, Difference)] = &[
         Difference::Impossible("X11 grabs and the Wayland portal see no sides"),
     ),
     (
-        "app_model_switching",
-        Difference::Pending(
-            "the Linux service has no foreground-mode model switch; X11 could watch the \
-             focused app the way mode matching already does",
-        ),
-    ),
-    (
         "screen_vocabulary",
         Difference::Pending(
             "only macOS reads terms from the focused window through Accessibility so far",
@@ -643,7 +630,7 @@ const DIFFERENCES: &[(&str, Difference)] = &[
 impl Capabilities {
     /// Every capability by name. Destructuring makes a new capability a
     /// compile error here until it is named.
-    pub(super) fn fields(self) -> [(&'static str, bool); 13] {
+    pub(super) fn fields(self) -> [(&'static str, bool); 12] {
         let Self {
             os: _,
             permissions,
@@ -655,7 +642,6 @@ impl Capabilities {
             practice_dictation,
             modifier_sides,
             keyboard_model_switching,
-            app_model_switching,
             screen_vocabulary,
             learn_from_corrections,
             cli_link,
@@ -670,7 +656,6 @@ impl Capabilities {
             ("practice_dictation", practice_dictation),
             ("modifier_sides", modifier_sides),
             ("keyboard_model_switching", keyboard_model_switching),
-            ("app_model_switching", app_model_switching),
             ("screen_vocabulary", screen_vocabulary),
             ("learn_from_corrections", learn_from_corrections),
             ("cli_link", cli_link),

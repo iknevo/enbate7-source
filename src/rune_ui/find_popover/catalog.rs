@@ -70,7 +70,6 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
     let mut c = Catalog::default();
     general(ui, &mut c);
     output(ui, &mut c);
-    modes(ui, &mut c);
     #[cfg(hex_capture)]
     annotate(ui, &mut c);
     for pane in labs::main_panes(ui) {
@@ -80,7 +79,6 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
                 Pane::General => "settings preferences",
                 Pane::Output => "processing cleanup rewrite format",
                 Pane::History => "dictations transcripts past previous",
-                Pane::Modes => "apps prompts",
                 #[cfg(hex_capture)]
                 Pane::Annotate => "annotate scrawl draw narrate screen",
                 _ => "",
@@ -510,25 +508,6 @@ fn output(ui: &Ui, c: &mut Catalog) {
         .about(tr("After the rewrite"))
         .keywords("dictation style tone casual formal rewrite");
     }
-}
-
-/// Dev's Modes pane (Labs › Modes editor): its settings rows.
-fn modes(ui: &Ui, c: &mut Catalog) {
-    if !Pane::Modes.shown(ui) {
-        return;
-    }
-    let m = Pane::Modes;
-    c.add(m, "global", None, tr_both("Global"))
-        .about(tr("Used unless a more specific mode matches."))
-        .keywords("modes global default fallback app application");
-    c.add(
-        m,
-        "processing-enabled",
-        Some(tr("Processing")),
-        tr_both("Rewrite with OpenCode"),
-    )
-    .about(tr("Sends the transcript to your OpenCode model"))
-    .keywords("modes processing rewrite opencode post processing");
 }
 
 /// Annotate's settings, or its setup screen's while Annotate is off.

@@ -62,7 +62,7 @@ pub(super) fn scan(ui: &mut Ui) {
     }
     ui.found.scanned = true;
     let (sender, receiver) = channel();
-    let wake = wake(ui.modes.waker.clone());
+    let wake = wake(ui.waker.clone());
     let started = std::thread::Builder::new()
         .name("hex-found-models".into())
         .spawn(move || {
@@ -165,7 +165,7 @@ pub(super) fn adopt(ui: &mut Ui, found: Found, onboarding: bool) {
     }
     ui.found.error = None;
     let (sender, receiver) = channel();
-    let wake = wake(ui.modes.waker.clone());
+    let wake = wake(ui.waker.clone());
     let started = std::thread::Builder::new()
         .name("hex-found-adopt".into())
         .spawn(move || {

@@ -104,7 +104,6 @@ pub(crate) fn begin_capture(read_page: bool) -> PendingContext {
     PendingContext {
         snapshot: ContextSnapshot {
             application,
-            window_title: window.title,
             ..Default::default()
         },
         accessible,
@@ -292,7 +291,6 @@ mod tests {
         let pending = PendingContext {
             snapshot: ContextSnapshot {
                 application: Some("editor".into()),
-                window_title: Some("Draft".into()),
                 ..Default::default()
             },
             accessible: Some(receiver),
@@ -307,7 +305,6 @@ mod tests {
             .unwrap();
         let context = pending.finish();
         assert_eq!(context.application.as_deref(), Some("editor"));
-        assert_eq!(context.window_title.as_deref(), Some("Draft"));
         assert_eq!(context.browser_host(), Some("example.com"));
     }
 

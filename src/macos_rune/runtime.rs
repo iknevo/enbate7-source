@@ -44,14 +44,6 @@ pub(super) fn run_runtime(
             settings.keyboard_model_switching.clone(),
             initial_input_source,
         ),
-        app_switcher: crate::transcription::app_model_switching::Switcher::new(
-            settings.labs.app_model_switching,
-            settings
-                .labs
-                .app_model_switching
-                .then(|| crate::transcription::app_model_switching::startup_choice(&settings))
-                .flatten(),
-        ),
         automatic_preparation: None,
         pending_swap: None,
         hud: hud.clone(),
@@ -182,7 +174,6 @@ pub(super) fn launch_ready(settings: &AppSettings) -> bool {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum AutomaticSwitch {
     Keyboard,
-    App,
     /// Labs › Model switch shortcut: the preparation swaps both selections.
     Swap,
 }
@@ -191,8 +182,6 @@ pub(super) struct Runtime {
     pub(super) settings: AppSettings,
     pub(super) preparation: TranscriptionPreparation,
     pub(super) keyboard_switcher: crate::transcription::keyboard_model_switching::Switcher,
-    /// Labs › Switch model with app: the foreground application's mode choice.
-    pub(super) app_switcher: crate::transcription::app_model_switching::Switcher,
     pub(super) automatic_preparation: Option<AutomaticSwitch>,
     /// The selection a running swap preparation swaps back to.
     pub(super) pending_swap: Option<crate::app_settings::KeyboardModelChoice>,
@@ -323,7 +312,6 @@ impl Runtime {
             || self.preparation.is_active()
             || self.recognition_start.is_some()
             || self.keyboard_switcher.has_pending()
-            || self.settings.labs.app_model_switching
             || matches!(
                 self.activity.state,
                 Some(VoiceState::Dictating | VoiceState::Transcribing | VoiceState::Stopping)
@@ -344,12 +332,6 @@ impl Runtime {
                 {
                     self.supersede_automatic();
                 }
-                if self
-                    .app_switcher
-                    .configure(settings.labs.app_model_switching)
-                {
-                    self.supersede_automatic();
-                }
                 self.settings = settings;
                 true
             }
@@ -363,7 +345,6 @@ impl Runtime {
 
     fn manual_choice(&mut self) {
         self.keyboard_switcher.manual_choice();
-        self.app_switcher.manual_choice();
         self.supersede_automatic();
     }
 
@@ -381,7 +362,6 @@ impl Runtime {
             self.preparation.cancel();
             match source {
                 AutomaticSwitch::Keyboard => self.keyboard_switcher.cancel_applying(),
-                AutomaticSwitch::App => self.app_switcher.cancel_applying(),
                 AutomaticSwitch::Swap => self.pending_swap = None,
             }
         }
@@ -437,69 +417,16 @@ impl Runtime {
             ..self.settings.transcription_for_model(choice.model)
         };
         if !same_model_and_language(&selection, &self.settings.transcription) {
-            if self.automatic_preparation == Some(AutomaticSwitch::App) {
-                self.app_switcher.cancel_applying();
-            }
             self.start_preparation(selection, true);
             self.automatic_preparation = Some(AutomaticSwitch::Keyboard);
         } else {
             // The debounced choice keeps the current model, but must
             // still prevent an older manual preparation replacing it.
             self.keyboard_switcher.commit();
-            if self.automatic_preparation.take() == Some(AutomaticSwitch::App) {
-                self.app_switcher.cancel_applying();
-            }
+            self.automatic_preparation = None;
             self.pending_swap = None;
             self.preparation.cancel();
         }
-        true
-    }
-
-    /// Feeds one foreground read to the app switcher. Enbate7's own window and a
-    /// moment with no application in front carry no mode, so they leave the
-    /// last match and any switch it scheduled alone. A dictation that records
-    /// or transcribes holds a due switch until it finishes.
-    pub(super) fn follow_app(
-        &mut self,
-        observation: crate::transcription::app_model_switching::Observation<'_>,
-        now: Instant,
-    ) -> bool {
-        if !self.settings.labs.app_model_switching {
-            return false;
-        }
-        let mut changed = false;
-        if self.app_switcher.observe(
-            observation,
-            |application, bundle_name| {
-                crate::transcription::app_model_switching::mode_choice(
-                    &self.settings,
-                    application,
-                    bundle_name,
-                )
-            },
-            now,
-        ) {
-            self.supersede_automatic();
-            changed = true;
-        }
-        if crate::transcription::app_model_switching::automatic_switch_held() {
-            return changed;
-        }
-        let Some(choice) = self
-            .app_switcher
-            .take_due(now, &self.settings.transcription)
-        else {
-            return changed;
-        };
-        let selection = TranscriptionSelection {
-            language: choice.language,
-            ..self.settings.transcription_for_model(choice.model)
-        };
-        if self.automatic_preparation == Some(AutomaticSwitch::Keyboard) {
-            self.keyboard_switcher.cancel_applying();
-        }
-        self.start_preparation(selection, true);
-        self.automatic_preparation = Some(AutomaticSwitch::App);
         true
     }
 
@@ -520,19 +447,6 @@ impl Runtime {
             changed = true;
         }
         changed |= self.switch_with_keyboard(now);
-        // Read the frontmost application only while the lab is on. Enbate7's own
-        // window names no mode and is ignored.
-        if self.settings.labs.app_model_switching {
-            let (application, bundle_name) =
-                crate::dictation::context::frontmost_other_application().unzip();
-            changed |= self.follow_app(
-                crate::transcription::app_model_switching::Observation::frontmost(
-                    application.as_deref(),
-                    bundle_name.flatten().as_deref(),
-                ),
-                now,
-            );
-        }
         if let Some(result) = self.preparation.poll() {
             changed = true;
             let automatic = self.automatic_preparation.take();
@@ -565,7 +479,6 @@ impl Runtime {
                 Ok(()) => {
                     match automatic {
                         Some(AutomaticSwitch::Keyboard) => self.keyboard_switcher.commit(),
-                        Some(AutomaticSwitch::App) => self.app_switcher.commit(),
                         Some(AutomaticSwitch::Swap) | None => {}
                     }
                     self.preparation.set_error(None);
@@ -573,7 +486,6 @@ impl Runtime {
                 Err(error) => {
                     match automatic {
                         Some(AutomaticSwitch::Keyboard) => self.keyboard_switcher.fail(now),
-                        Some(AutomaticSwitch::App) => self.app_switcher.fail(now),
                         Some(AutomaticSwitch::Swap) | None => {}
                     }
                     tracing::warn!(%error, "could not select transcription model");

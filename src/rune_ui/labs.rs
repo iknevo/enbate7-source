@@ -2,9 +2,7 @@
 //! (`crate::labs`), each off by default. Discover shows what's new, then
 //! every lab as a card under its group's collapsible header, and Enabled
 //! what's on. Each card shows its description and switch, and while on any
-//! settings the lab has of its own. A feature with its own pane (Modes
-//! editor) joins the main sidebar while on and is hidden
-//! while off.
+//! settings the lab has of its own.
 
 mod clipboard_phrase;
 mod group;
@@ -52,9 +50,6 @@ pub(super) fn main_panes(ui: &Ui) -> Vec<Pane> {
         panes.push(Pane::Shortcuts);
     }
     panes.push(Pane::Output);
-    if Pane::Modes.shown(ui) {
-        panes.push(Pane::Modes);
-    }
     panes.push(Pane::History);
     let optional = [
         #[cfg(hex_capture)]
@@ -759,7 +754,7 @@ fn rows(ui: &Ui) -> Vec<Row> {
     rows.push(row(Feature::ItalianCleanup, None));
 
     // Every OS writes each dictation in the chosen style after its
-    // corrections and before its transformations.
+    // corrections.
     rows.push(row(Feature::DictationStyle, None));
     rows.push(row(Feature::HistoryStats, None));
     rows.push(row(Feature::HistoryStatsStrip, None));
@@ -770,8 +765,6 @@ fn rows(ui: &Ui) -> Vec<Row> {
         rows.push(row(Feature::KeepCancelledWords, None));
     }
     rows.push(row(Feature::OutputFixes, Some(&BOOK)));
-    // The Modes editor's card carries its pane.
-    rows.push(row(Feature::ModesEditor, Some(Pane::Modes.icon())));
     rows.push(row(Feature::SkipShortRewrites, Some(&TIMER)));
     rows.push(row(Feature::VoicePrompt, None));
     // macOS's Accessibility reads the text element's caret and nearby text.
@@ -894,9 +887,7 @@ fn flip(ui: &mut Ui, lab: Lab) {
         Feature::KeyboardModelSwitching => ui.open = None,
         // Its application picker closes with it.
         Feature::YoloMode => {
-            if ui.modes.picker_target == super::modes::PickerTarget::YoloMode {
-                ui.modes.application_picker_open = false;
-            }
+            ui.applications.picker_open = false;
         }
         // The phrase field starts at the saved phrase, and an invalid draft
         // leaves with its lab.
