@@ -274,69 +274,6 @@ mod tests {
         assert_eq!(labs.labs_lock(feature), Some(Lock::Labs));
     }
 
-    /// No Annotate-group lab may escape DisableAnnotate: every one reports
-    /// `Lock::Annotate` from `labs_lock` and `setting_lock` (including companion
-    /// keys), is forced off by `enforce`, and is preserved by `keep_saved`.
-    #[test]
-    fn every_annotate_group_lab_is_locked_by_disable_annotate() {
-        use crate::labs::{Feature, Group};
-        let annotate = Policy::default().with(Lock::Annotate);
-        let annotate_features: Vec<_> = Feature::ALL
-            .into_iter()
-            .filter(|feature| feature.group() == Group::Annotate)
-            .collect();
-        assert!(annotate_features.contains(&Feature::AnnotatePointerScreen));
-        assert!(annotate_features.contains(&Feature::GnomeAnnotate));
-
-        let mut saved = AppSettings::default();
-        for &feature in &annotate_features {
-            assert_eq!(
-                annotate.labs_lock(feature),
-                Some(Lock::Annotate),
-                "{} escaped DisableAnnotate in labs_lock",
-                feature.name()
-            );
-            assert_eq!(
-                annotate.setting_lock(feature.settings_key()),
-                Some(Lock::Annotate),
-                "{} escaped DisableAnnotate in setting_lock",
-                feature.settings_key()
-            );
-            for extra in feature.extra_settings_keys() {
-                assert_eq!(
-                    annotate.setting_lock(extra),
-                    Some(Lock::Annotate),
-                    "companion key {extra} escaped DisableAnnotate"
-                );
-            }
-            feature.set_field(&mut saved, true);
-        }
-
-        let mut loaded = saved.clone();
-        annotate.enforce(&mut loaded);
-        for &feature in &annotate_features {
-            assert!(
-                !feature.on(&loaded),
-                "{} remained on after DisableAnnotate enforce",
-                feature.name()
-            );
-        }
-        #[cfg(hex_capture)]
-        assert!(!loaded.capture.enabled);
-
-        let mut written = loaded.clone();
-        annotate.keep_saved(&mut written, &saved);
-        for &feature in &annotate_features {
-            assert!(
-                feature.on(&written),
-                "{} was not restored by DisableAnnotate keep_saved",
-                feature.name()
-            );
-        }
-        #[cfg(hex_capture)]
-        assert_eq!(written.capture.enabled, saved.capture.enabled);
-    }
-
     #[test]
     fn the_opencode_lock_turns_only_the_voice_prompt_off_and_keeps_it_saved() {
         let mut saved = AppSettings::default();
@@ -375,7 +312,7 @@ mod tests {
         assert!(!loaded.labs.voice_prompt);
         assert!(!loaded.keyboard_model_switching.enabled);
         for feature in crate::labs::Feature::ALL {
-            assert!(!feature.on(&loaded), "{} reads on", feature.name());
+            assert!(!feature.on(&loaded), "{feature:?} reads on");
         }
 
         // An unrelated edit saves with the user's own values kept.

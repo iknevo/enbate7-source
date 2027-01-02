@@ -1,13 +1,5 @@
-//! Labs: features we're unsure about, especially ones people asked for,
-//! each behind its own switch, off by default. There is no master switch:
-//! Settings › Labs lists every feature as a card with a toggle, under its
-//! group's collapsible header (`Feature::group`). A
-//! behaviour-only feature is just its toggle.
-//!
-//! Each feature has an audience (`Feature::audience`): `Everyone` ships in
-//! every build; `Dev` exists only in dev builds (`dev_build::is_dev_build`:
-//! debug, local, test, and dev-channel builds). A stable build never lists,
-//! accepts, or runs a Dev feature, and keeps its saved setting untouched.
+//! Labs: features we're unsure about, each behind its own switch, off by
+//! default.
 //!
 //! Gate a feature where its work starts (the worker, thread, or capture
 //! that does it), not only where its UI shows.
@@ -16,33 +8,14 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex, RwLock};
 
 use crate::app_settings::{
-    AppSettings, AppearanceTheme, DictationStyle, HUD_BOTTOM_GAP_DEFAULT, HUD_BOTTOM_GAP_MAX,
-    LabsSettings,
+    AppSettings, DictationStyle, HUD_BOTTOM_GAP_DEFAULT, HUD_BOTTOM_GAP_MAX, LabsSettings,
 };
 
-mod card;
-mod cli;
-mod description;
 mod feature;
 mod gates;
-mod group;
 
-pub use self::cli::{LabsCommand, run, run_retired_experiments};
 pub use self::feature::Feature;
 pub use self::gates::*;
-pub use self::group::Group;
-
-/// Where people send feedback on Labs features.
-pub const FEEDBACK_URL: &str = "https://github.com/anomalyco/hex/issues/new";
-
-/// Who a Labs feature is for.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Audience {
-    /// Ships in every build.
-    Everyone,
-    /// Only dev builds have it.
-    Dev,
-}
 
 /// An OS Enbate7 runs on.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -63,55 +36,26 @@ impl Os {
     };
 }
 
-impl Audience {
-    /// Whether a build of this kind has features for it.
-    pub const fn reaches(self, dev_build: bool) -> bool {
-        match self {
-            Self::Everyone => true,
-            Self::Dev => dev_build,
-        }
-    }
-
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Everyone => "everyone",
-            Self::Dev => "dev",
-        }
-    }
-}
-
 impl Feature {
-    /// The features this OS and build have.
-    pub fn available() -> impl Iterator<Item = Self> {
-        Self::available_where(Self::shipped)
-    }
-
-    /// The features on this OS that `reaches` admits.
-    fn available_where(reaches: impl Fn(Self) -> bool) -> impl Iterator<Item = Self> {
-        Self::ALL
-            .into_iter()
-            .filter(move |feature| feature.on_this_os() && reaches(*feature))
-    }
-
-    /// Whether this build has the feature: its audience reaches a dev or
-    /// stable build.
-    pub fn shipped(self) -> bool {
-        self.audience().reaches(crate::dev_build::is_dev_build())
-    }
-
     /// The managed lock that holds this feature off, if any.
     pub fn managed(self) -> Option<crate::policy::Lock> {
         crate::policy::Policy::current().labs_lock(self)
     }
 
-    /// Whether `settings` turn this feature on in this build and OS under
+    /// Whether saved `settings` turn this on in this build, without applying
+    /// them to this process's switches ([`apply`]).
+    pub fn saved_on(self, settings: &AppSettings) -> bool {
+        self.enabled_under(settings, crate::policy::Policy::current())
+    }
+
+    /// Whether `settings` turn this feature on on this OS under
     /// `policy`, without reading the process's runtime switch bank.
     pub(crate) fn enabled_under(
         self,
         settings: &AppSettings,
         policy: crate::policy::Policy,
     ) -> bool {
-        self.on(settings) && self.shipped() && self.on_this_os() && policy.labs_lock(self).is_none()
+        self.on(settings) && self.on_this_os() && policy.labs_lock(self).is_none()
     }
 }
 
@@ -119,7 +63,7 @@ impl Feature {
 const BANK_WORDS: usize = Feature::ALL.len().div_ceil(64);
 
 /// Encoded runtime switches: one bit per [`Feature`], indexed by
-/// `feature as usize`, with build audience, OS availability, and managed
+/// `feature as usize`, with OS availability, and managed
 /// policy already applied.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 struct SwitchBank([u64; BANK_WORDS]);
@@ -133,12 +77,6 @@ impl SwitchBank {
     fn set(&mut self, feature: Feature) {
         let (word, mask) = Self::bit(feature);
         self.0[word] |= mask;
-    }
-
-    #[cfg(test)]
-    const fn is_on(self, feature: Feature) -> bool {
-        let (word, mask) = Self::bit(feature);
-        self.0[word] & mask != 0
     }
 }
 
@@ -299,9 +237,7 @@ fn store_dictation_style_choice(style: DictationStyle) {
 
 fn store_all(settings: &LabsSettings) {
     let policy = crate::policy::Policy::current();
-    let reaches = |feature: Feature| {
-        feature.shipped() && feature.on_this_os() && policy.labs_lock(feature).is_none()
-    };
+    let reaches = |feature: Feature| feature.on_this_os() && policy.labs_lock(feature).is_none();
     let bank = encode_where(settings, reaches);
     // Publish payloads before bank bits so any reader observing a bit enabled
     // sees the matching companion value.
@@ -331,29 +267,6 @@ fn store_all(settings: &LabsSettings) {
     }
 }
 
-/// Whether the main window draws dark: the OS's appearance, unless Labs ›
-/// Appearance is on and names one. Resolved for each view, so System keeps
-/// following the OS live. Overlay windows (the HUD, capsules, live text) keep
-/// following the OS themselves.
-pub fn window_dark(labs: &LabsSettings, system_dark: bool) -> bool {
-    if !Feature::Appearance.shipped() || !labs.appearance {
-        return system_dark;
-    }
-    match labs.appearance_theme {
-        AppearanceTheme::System => system_dark,
-        AppearanceTheme::Light => false,
-        AppearanceTheme::Dark => true,
-    }
-}
-
-/// Whether `labs` turn on Labs › Refined navigation: an underline rail in
-/// Labs, drill-in Settings, and anchored split dividers. Read by the views it
-/// restyles, so a stable build ignores a saved switch (and keeps it in
-/// settings.json).
-pub(crate) fn refined_navigation(labs: &LabsSettings) -> bool {
-    Feature::RefinedNavigation.shipped() && labs.refined_navigation
-}
-
 /// Records the switches the loaded or saved settings hold.
 pub(crate) fn apply(settings: &LabsSettings) {
     {
@@ -364,14 +277,6 @@ pub(crate) fn apply(settings: &LabsSettings) {
     // Labs › Pause from menu bar: turning it off resumes at once, without
     // waiting for the menu to refresh; the menu row hides itself there.
     crate::shortcut_pause::reconcile(pause_menu());
-}
-
-#[cfg(test)]
-fn encode(settings: &LabsSettings) -> SwitchBank {
-    let policy = crate::policy::Policy::current();
-    encode_where(settings, |feature| {
-        feature.shipped() && feature.on_this_os() && policy.labs_lock(feature).is_none()
-    })
 }
 
 /// The switches `settings` hold for the features `reaches` admits; the
@@ -386,14 +291,6 @@ fn encode_where(settings: &LabsSettings, reaches: impl Fn(Feature) -> bool) -> S
     bank
 }
 
-/// The names of the features on, for `enbate7 status`.
-pub fn active_names(settings: &AppSettings) -> Vec<String> {
-    Feature::available()
-        .filter(|feature| feature.on(settings))
-        .map(|feature| feature.name().into())
-        .collect()
-}
-
 /// Logs the switches to process.log; call once logging is up in a long-lived Enbate7.
 pub fn log_launch() {
     tracing::info!(
@@ -406,585 +303,4 @@ pub fn log_launch() {
         hold_through_keys = hold_through_keys(),
         "labs"
     );
-}
-
-#[cfg(test)]
-mod tests {
-    use super::cli::resolve;
-    use super::*;
-
-    #[test]
-    fn graduated_features_answer_by_name() {
-        let error = resolve("custom-models", |_| true).unwrap_err().to_string();
-        assert!(error.contains("graduated"), "{error}");
-        assert_eq!(Feature::from_name("custom-models"), None);
-        // Yearly stats is part of Dictation stats now.
-        let error = resolve("yearly-stats", |_| true).unwrap_err().to_string();
-        assert!(error.contains("history-stats"), "{error}");
-        assert_eq!(Feature::from_name("yearly-stats"), None);
-        for name in [
-            "clean-up-what-i-say",
-            "clean-up-what-i-say-v2",
-            "screen-vocabulary",
-            "learn-from-corrections",
-            "failure-notices",
-            "confirm-long-cancels",
-            "paste-last-picker",
-        ] {
-            let error = resolve(name, |_| true).unwrap_err().to_string();
-            assert!(error.contains("graduated"), "{name}: {error}");
-            assert_eq!(Feature::from_name(name), None);
-        }
-    }
-
-    #[test]
-    fn every_feature_is_off_by_default_and_round_trips() {
-        let mut settings = AppSettings::default();
-        for feature in Feature::ALL {
-            assert!(
-                !feature.on(&settings),
-                "{} is on by default",
-                feature.name()
-            );
-            assert_eq!(Feature::from_name(feature.name()), Some(feature));
-            feature.set(&mut settings, true);
-            assert!(feature.on(&settings));
-        }
-    }
-
-    #[test]
-    fn labs_lock_holds_every_feature_off() {
-        let mut settings = AppSettings::default();
-        for feature in Feature::ALL {
-            feature.set_field(&mut settings, true);
-            assert!(feature.on(&settings), "{} has no switch", feature.name());
-        }
-        crate::policy::Policy::default()
-            .with(crate::policy::Lock::Labs)
-            .enforce(&mut settings);
-        for feature in Feature::ALL {
-            assert!(
-                !feature.on(&settings),
-                "{} escaped Lock::Labs",
-                feature.name()
-            );
-        }
-    }
-
-    #[test]
-    fn copy_dictation_audio_requires_both_switches_and_no_policy_lock() {
-        let none = crate::policy::Policy::default();
-        let locked = none.with(crate::policy::Lock::Labs);
-        for (keep, copy) in [(false, false), (true, false), (false, true), (true, true)] {
-            let mut settings = AppSettings::default();
-            settings.labs.keep_recordings = keep;
-            settings.labs.copy_dictation_audio = copy;
-            let expected = keep && copy;
-            assert_eq!(
-                copy_dictation_audio_enabled_under(&settings, none),
-                expected,
-                "keep={keep}, copy={copy}"
-            );
-            assert!(
-                !copy_dictation_audio_enabled_under(&settings, locked),
-                "Lock::Labs must hold copy_dictation_audio off"
-            );
-            let bank = encode(&settings.labs);
-            assert_eq!(
-                bank.is_on(Feature::CopyDictationAudio) && bank.is_on(Feature::KeepRecordings),
-                expected
-            );
-        }
-    }
-
-    #[test]
-    fn history_stats_strip_requires_dictation_stats_and_no_policy_lock() {
-        let none = crate::policy::Policy::default();
-        let locked = none.with(crate::policy::Lock::Labs);
-        for (stats, strip) in [(false, false), (true, false), (false, true), (true, true)] {
-            let mut settings = AppSettings::default();
-            settings.labs.history_stats = stats;
-            settings.labs.history_stats_strip = strip;
-            let expected = stats && strip;
-            assert_eq!(
-                history_stats_strip_enabled_under(&settings, none),
-                expected,
-                "stats={stats}, strip={strip}"
-            );
-            assert!(
-                !history_stats_strip_enabled_under(&settings, locked),
-                "Lock::Labs must hold the strip off"
-            );
-        }
-    }
-
-    #[test]
-    fn an_audience_reaches_the_builds_it_names() {
-        assert!(Audience::Everyone.reaches(false));
-        assert!(Audience::Everyone.reaches(true));
-        assert!(Audience::Dev.reaches(true));
-        assert!(!Audience::Dev.reaches(false));
-    }
-
-    #[test]
-    fn the_developer_tools_are_dev_only() {
-        for feature in [Feature::KeyboardShortcuts, Feature::RefinedNavigation] {
-            assert_eq!(feature.audience(), Audience::Dev, "{}", feature.name());
-            assert!(resolve(feature.name(), |f| f.audience().reaches(false)).is_err());
-        }
-        let labs = LabsSettings {
-            keyboard_shortcuts: true,
-            refined_navigation: true,
-            ..LabsSettings::default()
-        };
-        let stable = encode_where(&labs, |f| f.audience().reaches(false));
-        assert!(!stable.is_on(Feature::KeyboardShortcuts));
-        assert!(!stable.is_on(Feature::RefinedNavigation));
-    }
-
-    /// Stands in for a Dev feature in a stable build.
-    fn stable(feature: Feature) -> bool {
-        feature != Feature::LiveText
-    }
-
-    #[test]
-    fn a_dev_feature_in_a_stable_build_is_unlisted_refused_and_off() {
-        assert!(Feature::available_where(stable).all(|feature| feature != Feature::LiveText));
-        assert!(Feature::available_where(|_| true).any(|feature| feature == Feature::LiveText));
-        assert!(resolve("live-text", stable).is_err());
-        assert!(resolve("filler-words", stable).is_ok());
-        let labs = LabsSettings {
-            live_text: true,
-            filler_words: true,
-            ..LabsSettings::default()
-        };
-        let bank = encode_where(&labs, stable);
-        assert!(!bank.is_on(Feature::LiveText));
-        assert!(bank.is_on(Feature::FillerWords));
-        assert!(encode_where(&labs, |_| true).is_on(Feature::LiveText));
-        assert!(labs.live_text, "the saved setting is kept");
-    }
-
-    #[test]
-    fn settings_keys_name_their_feature() {
-        for feature in Feature::ALL {
-            assert_eq!(
-                Feature::for_settings_key(feature.settings_key()),
-                Some(feature)
-            );
-            for extra in feature.extra_settings_keys() {
-                assert_eq!(Feature::for_settings_key(extra), Some(feature));
-            }
-        }
-        assert_eq!(Feature::for_settings_key("dictation_hotkey"), None);
-    }
-
-    #[test]
-    fn the_vocabulary_menu_is_a_macos_dictation_lab_off_by_default() {
-        let feature = Feature::VocabularyMenu;
-        assert_eq!(feature.name(), "vocabulary-menu");
-        assert_eq!(feature.group(), Group::Dictation);
-        assert_eq!(feature.audience(), Audience::Everyone);
-        assert_eq!(feature.oses(), &[Os::Macos]);
-        assert_eq!(feature.added(), 20261123);
-        assert!(!feature.on(&AppSettings::default()));
-        assert_eq!(feature.on_this_os(), cfg!(target_os = "macos"));
-        assert_eq!(Feature::from_name("vocabulary-menu"), Some(feature));
-    }
-
-    #[test]
-    fn tech_words_is_an_output_lab_for_everyone_off_by_default() {
-        let feature = Feature::TechWords;
-        assert_eq!(feature.name(), "tech-words");
-        assert_eq!(feature.settings_key(), "labs.tech_words");
-        assert_eq!(feature.group(), Group::Output);
-        assert_eq!(feature.audience(), Audience::Everyone);
-        assert_eq!(feature.added(), 20261210);
-        assert!(!feature.on(&AppSettings::default()));
-        assert_eq!(feature.title(), "Tech terms");
-        assert_eq!(Feature::from_name("tech-words"), Some(feature));
-        assert_eq!(Feature::for_settings_key("labs.tech_words"), Some(feature));
-    }
-
-    #[test]
-    fn clean_up_italian_is_an_output_lab_for_everyone_off_by_default() {
-        let feature = Feature::ItalianCleanup;
-        assert_eq!(feature.name(), "italian-cleanup");
-        assert_eq!(feature.settings_key(), "labs.italian_cleanup");
-        assert_eq!(feature.group(), Group::Output);
-        assert_eq!(feature.audience(), Audience::Everyone);
-        assert_eq!(feature.oses(), &[Os::Macos, Os::Windows, Os::Linux]);
-        assert_eq!(feature.added(), 20261210);
-        assert!(!feature.on(&AppSettings::default()));
-        assert_eq!(feature.title(), "Clean up Italian");
-        assert_eq!(Feature::from_name("italian-cleanup"), Some(feature));
-        assert_eq!(
-            Feature::for_settings_key("labs.italian_cleanup"),
-            Some(feature)
-        );
-    }
-
-    #[test]
-    fn keep_cancelled_words_is_a_macos_history_lab_for_everyone_off_by_default() {
-        let feature = Feature::KeepCancelledWords;
-        assert_eq!(feature.name(), "keep-cancelled-words");
-        assert_eq!(feature.settings_key(), "labs.keep_cancelled_words");
-        assert_eq!(feature.group(), Group::History);
-        assert_eq!(feature.audience(), Audience::Everyone);
-        assert_eq!(feature.oses(), &[Os::Macos]);
-        assert_eq!(feature.added(), 20261209);
-        assert!(!feature.on(&AppSettings::default()));
-        assert_eq!(feature.title(), "Keep cancelled words");
-        assert_eq!(Feature::from_name("keep-cancelled-words"), Some(feature));
-        assert_eq!(
-            Feature::for_settings_key("labs.keep_cancelled_words"),
-            Some(feature)
-        );
-    }
-
-    #[test]
-    fn the_dictation_menu_is_a_macos_shortcuts_lab_off_by_default() {
-        let feature = Feature::DictationMenu;
-        assert_eq!(feature.name(), "dictation-menu");
-        assert_eq!(feature.settings_key(), "labs.dictation_menu");
-        assert_eq!(feature.title(), "Dictate from menu bar");
-        assert_eq!(feature.group(), Group::Shortcuts);
-        assert_eq!(feature.audience(), Audience::Everyone);
-        assert_eq!(feature.oses(), &[Os::Macos]);
-        assert_eq!(feature.added(), 20261130);
-        assert!(!feature.on(&AppSettings::default()));
-        assert_eq!(feature.on_this_os(), cfg!(target_os = "macos"));
-        assert_eq!(Feature::from_name("dictation-menu"), Some(feature));
-    }
-
-    #[test]
-    fn the_liquid_glass_hud_lab_is_a_macos_dictation_lab_off_by_default() {
-        let feature = Feature::LiquidGlassHud;
-        assert_eq!(feature.name(), "liquid-glass-hud");
-        assert_eq!(feature.settings_key(), "labs.liquid_glass_hud");
-        assert_eq!(feature.title(), "Liquid Glass HUD");
-        assert_eq!(feature.group(), Group::Dictation);
-        assert_eq!(feature.audience(), Audience::Everyone);
-        assert_eq!(feature.oses(), &[Os::Macos]);
-        assert_eq!(feature.added(), 20261130);
-        assert!(!feature.on(&AppSettings::default()));
-        assert_eq!(feature.on_this_os(), cfg!(target_os = "macos"));
-        assert_eq!(Feature::from_name("liquid-glass-hud"), Some(feature));
-    }
-
-    #[test]
-    fn the_dictation_mic_lab_is_a_macos_dictation_lab_off_by_default() {
-        let feature = Feature::DictationMic;
-        assert_eq!(feature.name(), "dictation-mic");
-        assert_eq!(feature.settings_key(), "labs.dictation_mic");
-        assert_eq!(feature.title(), "Pick the microphone from the CLI");
-        assert_eq!(feature.group(), Group::Dictation);
-        assert_eq!(feature.audience(), Audience::Everyone);
-        assert_eq!(feature.oses(), &[Os::Macos]);
-        assert_eq!(feature.added(), 20261210);
-        assert!(!feature.on(&AppSettings::default()));
-        assert_eq!(Feature::from_name("dictation-mic"), Some(feature));
-        assert_eq!(
-            Feature::for_settings_key("labs.dictation_mic"),
-            Some(feature)
-        );
-    }
-
-    #[test]
-    fn the_paste_dictation_audio_lab_is_a_macos_output_lab_off_by_default() {
-        let feature = Feature::PasteDictationAudio;
-        assert_eq!(feature.name(), "paste-dictation-audio");
-        assert_eq!(feature.settings_key(), "labs.paste_dictation_audio");
-        assert_eq!(feature.title(), "Paste dictation audio");
-        assert_eq!(feature.group(), Group::Output);
-        assert_eq!(feature.audience(), Audience::Everyone);
-        assert_eq!(feature.oses(), &[Os::Macos]);
-        assert_eq!(feature.added(), 20261212);
-        assert!(!feature.on(&AppSettings::default()));
-        assert_eq!(feature.on_this_os(), cfg!(target_os = "macos"));
-        assert_eq!(Feature::from_name("paste-dictation-audio"), Some(feature));
-        assert_eq!(
-            Feature::for_settings_key("labs.paste_dictation_audio"),
-            Some(feature)
-        );
-    }
-
-    #[test]
-    fn the_horizon_typing_lab_is_a_macos_output_lab_off_by_default() {
-        let feature = Feature::HorizonTyping;
-        assert_eq!(feature.name(), "horizon-typing");
-        assert_eq!(feature.settings_key(), "labs.horizon_typing");
-        assert_eq!(feature.title(), "Type into Omnissa Horizon");
-        assert_eq!(feature.group(), Group::Output);
-        assert_eq!(feature.audience(), Audience::Everyone);
-        assert_eq!(feature.oses(), &[Os::Macos]);
-        assert_eq!(feature.added(), 20261208);
-        assert!(!feature.on(&AppSettings::default()));
-        assert_eq!(feature.on_this_os(), cfg!(target_os = "macos"));
-        assert_eq!(Feature::from_name("horizon-typing"), Some(feature));
-        assert_eq!(
-            Feature::for_settings_key("labs.horizon_typing"),
-            Some(feature)
-        );
-    }
-
-    #[test]
-    fn the_vocabulary_spellings_lab_is_a_dictation_lab_on_every_os_off_by_default() {
-        let feature = Feature::VocabularySpellings;
-        assert_eq!(feature.name(), "vocabulary-spellings");
-        assert_eq!(feature.settings_key(), "labs.vocabulary_spellings");
-        assert_eq!(feature.title(), "Misheard as for every model");
-        assert_eq!(feature.group(), Group::Dictation);
-        assert_eq!(feature.audience(), Audience::Everyone);
-        assert_eq!(feature.oses(), &[Os::Macos, Os::Windows, Os::Linux]);
-        assert!(!feature.on(&AppSettings::default()));
-        assert!(feature.on_this_os());
-        assert_eq!(
-            Feature::for_settings_key("labs.vocabulary_spellings"),
-            Some(feature)
-        );
-        // Saved under the key it first shipped as, it still loads on.
-        let saved: crate::app_settings::LabsSettings =
-            serde_json::from_str(r#"{"cohere_spellings": true}"#).unwrap();
-        assert!(saved.vocabulary_spellings);
-    }
-
-    #[test]
-    fn the_sound_alike_vocabulary_lab_is_a_dictation_lab_on_every_os_off_by_default() {
-        let feature = Feature::SoundAlikeVocabulary;
-        assert_eq!(feature.name(), "sound-alike-vocabulary");
-        assert_eq!(feature.settings_key(), "labs.sound_alike_vocabulary");
-        assert_eq!(feature.title(), "Sound-alike vocabulary");
-        assert_eq!(feature.group(), Group::Dictation);
-        assert_eq!(feature.audience(), Audience::Everyone);
-        assert_eq!(feature.oses(), &[Os::Macos, Os::Windows, Os::Linux]);
-        assert!(!feature.on(&AppSettings::default()));
-        assert_eq!(
-            Feature::for_settings_key("labs.sound_alike_vocabulary"),
-            Some(feature)
-        );
-    }
-
-    #[test]
-    fn the_only_my_languages_lab_is_a_models_lab_on_every_os_off_by_default() {
-        let feature = Feature::OnlyMyLanguages;
-        assert_eq!(feature.name(), "only-my-languages");
-        assert_eq!(feature.settings_key(), "labs.only_my_languages");
-        assert_eq!(feature.title(), "Only my languages");
-        assert_eq!(feature.group(), Group::Models);
-        assert_eq!(feature.audience(), Audience::Everyone);
-        assert_eq!(feature.oses(), &[Os::Macos, Os::Windows, Os::Linux]);
-        let settings = AppSettings::default();
-        assert!(!feature.on(&settings));
-        assert!(settings.labs.auto_languages.is_empty());
-        assert_eq!(
-            Feature::for_settings_key("labs.auto_languages"),
-            Some(feature)
-        );
-    }
-
-    #[test]
-    fn the_classic_indicator_lab_ships_on_every_os_and_is_off_by_default() {
-        let feature = Feature::ClassicIndicator;
-        assert_eq!(feature.settings_key(), "labs.classic_indicator");
-        assert_eq!(feature.name(), "classic-indicator");
-        assert_eq!(feature.title(), "Classic indicator");
-        assert_eq!(feature.group(), Group::Dictation);
-        assert_eq!(feature.audience(), Audience::Everyone);
-        assert_eq!(feature.oses(), &[Os::Macos, Os::Windows, Os::Linux]);
-        assert_eq!(feature.added(), 20261202);
-        assert!(!feature.on(&AppSettings::default()));
-        assert!(feature.on_this_os());
-        assert_eq!(Feature::from_name("classic-indicator"), Some(feature));
-        assert_eq!(
-            Feature::for_settings_key("labs.classic_indicator"),
-            Some(feature)
-        );
-    }
-
-    #[test]
-    fn every_labs_feature_encodes_independently_in_the_switch_bank() {
-        let default_bank = encode_where(&LabsSettings::default(), |_| true);
-        for feature in Feature::ALL {
-            assert!(
-                !default_bank.is_on(feature),
-                "{} is set in the default bank",
-                feature.name()
-            );
-        }
-
-        for feature in Feature::ALL {
-            let mut settings = AppSettings::default();
-            feature.set(&mut settings, true);
-            let stored_in_labs = feature.on_labs(&settings.labs);
-            let unrestricted = encode_where(&settings.labs, |_| true);
-            for other in Feature::ALL {
-                let expected = stored_in_labs && other == feature;
-                assert_eq!(
-                    unrestricted.is_on(other),
-                    expected,
-                    "toggling {} unexpectedly changed {} in the bank",
-                    feature.name(),
-                    other.name()
-                );
-            }
-            let encoded = encode(&settings.labs);
-            let expected_live = stored_in_labs
-                && feature.shipped()
-                && feature.on_this_os()
-                && feature.managed().is_none();
-            assert_eq!(
-                encoded.is_on(feature),
-                expected_live,
-                "encode() disagreed with shipped/on_this_os/managed for {}",
-                feature.name()
-            );
-        }
-    }
-
-    #[test]
-    fn encode_blocks_features_from_other_oses() {
-        let labs = LabsSettings {
-            notch_indicator: true,
-            live_text: true,
-            ..LabsSettings::default()
-        };
-        let bank = encode(&labs);
-        assert!(bank.is_on(Feature::LiveText));
-        assert_eq!(
-            bank.is_on(Feature::NotchIndicator),
-            cfg!(target_os = "macos")
-        );
-    }
-
-    #[test]
-    fn unload_idle_clamps_its_minutes() {
-        let mut labs = LabsSettings::default();
-        assert_eq!(labs.unload_idle_minutes, 15);
-        assert_eq!(unload_idle_minutes(&labs), 15);
-        labs.unload_idle_minutes = 0;
-        assert_eq!(unload_idle_minutes(&labs), 1);
-        labs.unload_idle_minutes = 30;
-        assert_eq!(unload_idle_minutes(&labs), 30);
-        labs.unload_idle_minutes = 10_000;
-        assert_eq!(unload_idle_minutes(&labs), 24 * 60);
-    }
-
-    #[test]
-    fn hud_gap_clamps_to_offered_maximum() {
-        let mut labs = LabsSettings::default();
-        assert_eq!(labs.hud_bottom_gap, HUD_BOTTOM_GAP_DEFAULT);
-        assert_eq!(hud_gap_points(&labs), u64::from(HUD_BOTTOM_GAP_DEFAULT));
-        labs.hud_bottom_gap = HUD_BOTTOM_GAP_MAX + 120;
-        assert_eq!(hud_gap_points(&labs), u64::from(HUD_BOTTOM_GAP_MAX));
-    }
-
-    #[test]
-    fn the_window_follows_the_os_unless_appearance_forces_it() {
-        let labs = LabsSettings::default();
-        assert!(window_dark(&labs, true));
-        assert!(!window_dark(&labs, false));
-        let appearance = |theme| LabsSettings {
-            appearance: true,
-            appearance_theme: theme,
-            ..LabsSettings::default()
-        };
-        assert!(window_dark(&appearance(AppearanceTheme::System), true));
-        assert!(!window_dark(&appearance(AppearanceTheme::System), false));
-        assert!(!window_dark(&appearance(AppearanceTheme::Light), true));
-        assert!(window_dark(&appearance(AppearanceTheme::Dark), false));
-    }
-
-    #[test]
-    fn companion_defaults_match_their_domains() {
-        let labs = LabsSettings::default();
-        assert_eq!(labs.dictation_style_choice, DictationStyle::Polished);
-        assert_eq!(
-            labs.voice_prompt_phrase,
-            crate::dictation::voice_prompt::DEFAULT_PHRASE
-        );
-        assert_eq!(
-            labs.stop_phrase_text,
-            crate::dictation::stop_phrase::DEFAULT_PHRASE
-        );
-        assert_eq!(
-            labs.signature_text,
-            crate::dictation::signature::DEFAULT_TEXT
-        );
-        assert_eq!(
-            labs.clipboard_phrase_text,
-            crate::dictation::clipboard_phrase::DEFAULT_PHRASE
-        );
-    }
-
-    #[test]
-    fn keyboard_shortcuts_is_opt_in_and_ignored_in_stable_builds() {
-        let feature = Feature::KeyboardShortcuts;
-        let mut settings = AppSettings::default();
-        assert!(!feature.on(&settings));
-        feature.set(&mut settings, true);
-        assert!(feature.saved_on(&settings));
-        let _stable = crate::dev_build::pretend_stable();
-        assert!(!feature.saved_on(&settings));
-        assert!(!encode(&settings.labs).is_on(feature));
-        assert!(resolve("keyboard-shortcuts", Feature::shipped).is_err());
-        assert!(feature.on(&settings));
-    }
-
-    #[test]
-    fn the_labs_lock_holds_keyboard_shortcuts_off_and_keeps_its_switch_saved() {
-        let feature = Feature::KeyboardShortcuts;
-        let policy = crate::policy::Policy::default().with(crate::policy::Lock::Labs);
-        assert_eq!(policy.labs_lock(feature), Some(crate::policy::Lock::Labs));
-        assert_eq!(
-            policy.setting_lock("labs.keyboard_shortcuts"),
-            Some(crate::policy::Lock::Labs)
-        );
-        let mut saved = AppSettings::default();
-        saved.labs.keyboard_shortcuts = true;
-        assert!(!feature.enabled_under(&saved, policy));
-        let mut loaded = saved.clone();
-        policy.enforce(&mut loaded);
-        assert!(!loaded.labs.keyboard_shortcuts);
-        let mut written = loaded.clone();
-        policy.keep_saved(&mut written, &saved);
-        assert!(written.labs.keyboard_shortcuts);
-    }
-
-    #[test]
-    fn refined_navigation_is_opt_in_and_ignored_in_stable_builds() {
-        let feature = Feature::RefinedNavigation;
-        let mut settings = AppSettings::default();
-        assert!(!feature.on(&settings));
-        assert!(!refined_navigation(&settings.labs));
-        feature.set(&mut settings, true);
-        assert!(feature.saved_on(&settings));
-        assert!(refined_navigation(&settings.labs));
-        let _stable = crate::dev_build::pretend_stable();
-        assert!(!feature.saved_on(&settings));
-        assert!(!refined_navigation(&settings.labs));
-        assert!(!encode(&settings.labs).is_on(feature));
-        assert!(resolve("refined-navigation", Feature::shipped).is_err());
-        assert!(feature.on(&settings));
-    }
-
-    #[test]
-    fn the_labs_lock_holds_refined_navigation_off_and_keeps_its_switch_saved() {
-        let feature = Feature::RefinedNavigation;
-        let policy = crate::policy::Policy::default().with(crate::policy::Lock::Labs);
-        assert_eq!(policy.labs_lock(feature), Some(crate::policy::Lock::Labs));
-        assert_eq!(
-            policy.setting_lock("labs.refined_navigation"),
-            Some(crate::policy::Lock::Labs)
-        );
-        let mut saved = AppSettings::default();
-        saved.labs.refined_navigation = true;
-        assert!(!feature.enabled_under(&saved, policy));
-        let mut loaded = saved.clone();
-        policy.enforce(&mut loaded);
-        assert!(!loaded.labs.refined_navigation);
-        let mut written = loaded.clone();
-        policy.keep_saved(&mut written, &saved);
-        assert!(written.labs.refined_navigation);
-    }
 }

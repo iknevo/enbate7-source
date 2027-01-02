@@ -420,7 +420,6 @@ impl HostHandle {
         }
         Status {
             desktop,
-            labs: crate::labs::active_names(&snapshot.settings),
             settings: snapshot.settings,
             editing: snapshot.editing,
             hud_limitation,

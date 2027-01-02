@@ -13,22 +13,17 @@ use strings::TRANSLATIONS;
 
 mod arabic_dialect;
 mod chinese_output;
-mod classic_indicator;
 mod cleanup;
 mod cleanup_language;
-mod clipboard_phrase;
 mod clock;
 mod cohere_v2;
-mod compositor_shortcuts;
 mod confirm_cancel;
 mod dictation_menu;
-mod dictation_mic;
 mod dutch;
 mod failures;
 mod french;
 mod history;
 mod history_actions;
-mod horizon_typing;
 mod hud_height;
 mod hungarian;
 mod italian;
@@ -40,33 +35,24 @@ pub(crate) mod numbers;
 mod onboarding;
 mod one_language;
 mod only_my_languages;
-mod paste_dictation_audio;
 mod paste_inspector;
 mod portuguese;
 mod rise_and_fall;
 mod routing;
 mod russian;
 mod settings;
-mod settings_rows;
 mod settings_search;
 mod shared;
-mod shortcut_paste;
-mod shortcut_picks_mode;
 mod shortcuts;
 mod signature;
-mod sound_alike_vocabulary;
 mod sound_server;
-mod start_in_menu_bar;
 mod strings;
 mod style;
 mod text_language;
-mod toggle_stop_immediately;
 mod traditional_chinese;
 mod translate_lab;
 mod turkish;
-mod vocabulary_spellings;
 mod window_refresh;
-mod windows_proxy_sign_in;
 
 pub(crate) use clock::clock_time;
 #[cfg(test)]
@@ -360,13 +346,10 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         shared::TRANSLATIONS,
         labs::TRANSLATIONS,
         dictation_menu::TRANSLATIONS,
-        windows_proxy_sign_in::TRANSLATIONS,
         confirm_cancel::TRANSLATIONS,
-        shortcut_paste::TRANSLATIONS,
         paste_inspector::TRANSLATIONS,
         style::TRANSLATIONS,
         signature::TRANSLATIONS,
-        clipboard_phrase::TRANSLATIONS,
         failures::TRANSLATIONS,
         onboarding::TRANSLATIONS,
         menu::TRANSLATIONS,
@@ -375,27 +358,16 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         arabic_dialect::TRANSLATIONS,
         chinese_output::TRANSLATIONS,
         cohere_v2::TRANSLATIONS,
-        classic_indicator::TRANSLATIONS,
-        dictation_mic::TRANSLATIONS,
         rise_and_fall::TRANSLATIONS,
         window_refresh::TRANSLATIONS,
-        horizon_typing::TRANSLATIONS,
-        paste_dictation_audio::TRANSLATIONS,
-        vocabulary_spellings::TRANSLATIONS,
-        sound_alike_vocabulary::TRANSLATIONS,
         only_my_languages::TRANSLATIONS,
-        settings_rows::TRANSLATIONS,
-        shortcut_picks_mode::TRANSLATIONS,
         navigation::TRANSLATIONS,
         shortcuts::TRANSLATIONS,
-        compositor_shortcuts::TRANSLATIONS,
         history_actions::TRANSLATIONS,
-        start_in_menu_bar::TRANSLATIONS,
         cleanup_language::TRANSLATIONS,
         settings::TRANSLATIONS,
         settings_search::TRANSLATIONS,
         sound_server::TRANSLATIONS,
-        toggle_stop_immediately::TRANSLATIONS,
         translate_lab::TRANSLATIONS,
     ];
     TABLES.iter().flat_map(|table| table.iter())
@@ -726,26 +698,15 @@ mod tests {
         include_str!("../rune_ui/general/chinese.rs"),
         include_str!("../rune_ui/general/extra_shortcuts.rs"),
         include_str!("../rune_ui/general/page.rs"),
-        include_str!("../rune_ui/general/page_v2.rs"),
         include_str!("../rune_ui/general/shortcuts.rs"),
         include_str!("../rune_ui/find_popover.rs"),
         include_str!("../rune_ui/find_popover/catalog.rs"),
         include_str!("../rune_ui/find_popover/rank.rs"),
-        include_str!("../rune_ui/find_popover/sidebar.rs"),
         include_str!("../rune_ui/history.rs"),
         include_str!("../rune_ui/history/heatmap.rs"),
         include_str!("../rune_ui/history/stats.rs"),
         include_str!("../rune_ui/history/versions.rs"),
         include_str!("../rune_ui/history/selection.rs"),
-        include_str!("../rune_ui/labs.rs"),
-        include_str!("../rune_ui/labs/group.rs"),
-        include_str!("../rune_ui/labs/clipboard_phrase.rs"),
-        include_str!("../rune_ui/labs/hud_height.rs"),
-        include_str!("../rune_ui/labs/live_text.rs"),
-        include_str!("../rune_ui/labs/signature.rs"),
-        include_str!("../rune_ui/labs/store.rs"),
-        include_str!("../rune_ui/labs/stop_phrase.rs"),
-        include_str!("../rune_ui/labs/voice_prompt.rs"),
         include_str!("../rune_ui/linux_host.rs"),
         include_str!("../rune_ui/list_detail.rs"),
         include_str!("../rune_ui/lists.rs"),
@@ -755,7 +716,6 @@ mod tests {
         include_str!("../rune_ui/found_choice.rs"),
         include_str!("../rune_ui/model_details.rs"),
         include_str!("../rune_ui/model_import.rs"),
-        include_str!("../rune_ui/applications.rs"),
         include_str!("../rune_ui/onboarding_kit/first_run.rs"),
         include_str!("../rune_ui/onboarding_kit/flows.rs"),
         include_str!("../rune_ui/onboarding_kit/game.rs"),
@@ -935,37 +895,6 @@ mod tests {
         }
     }
 
-    /// Each Labs card translates its feature's title and line, and each
-    /// group header its title (`labs::Feature::title`, `summary`,
-    /// `labs::Group::title`), which are not literals at the
-    /// call.
-    #[test]
-    fn every_lab_card_string_has_every_language() {
-        use crate::labs::Feature;
-        let table: std::collections::HashMap<_, _> = all_translations().copied().collect();
-        let strings = Feature::ALL
-            .into_iter()
-            .flat_map(|feature| [feature.title(), feature.summary()])
-            .chain(crate::labs::Group::ALL.map(crate::labs::Group::title));
-        for english in strings {
-            assert_every_language(&table, english);
-        }
-    }
-
-    /// The special-keys lab names one OS's keys in its summary, so a given
-    /// build's `Feature::summary` is only one of the two sentences. Both are
-    /// shown to someone, and both need every language on every OS.
-    #[test]
-    fn both_special_key_summaries_have_every_language() {
-        let table: std::collections::HashMap<_, _> = all_translations().copied().collect();
-        for english in [
-            "Use Menu, Pause, or Scroll Lock as a shortcut by itself, such as Caps Lock remapped to Menu",
-            "Use Insert, Home, End, Page Up, or Page Down as a shortcut by itself",
-        ] {
-            assert_every_language(&table, english);
-        }
-    }
-
     /// The listener card translates the status each OS's host publishes,
     /// which is not a literal at the call.
     #[test]
@@ -973,17 +902,6 @@ mod tests {
         use crate::desktop::host::ListenerStatus;
         let table: std::collections::HashMap<_, _> = all_translations().copied().collect();
         for english in ListenerStatus::ALL.into_iter().map(ListenerStatus::name) {
-            assert_every_language(&table, english);
-        }
-    }
-
-    /// The Appearance lab's theme picker translates each choice's name, which
-    /// is not a literal at the call.
-    #[test]
-    fn every_appearance_theme_string_has_every_language() {
-        use crate::app_settings::AppearanceTheme;
-        let table: std::collections::HashMap<_, _> = all_translations().copied().collect();
-        for english in AppearanceTheme::ALL.into_iter().map(AppearanceTheme::name) {
             assert_every_language(&table, english);
         }
     }

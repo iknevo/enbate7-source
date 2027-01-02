@@ -1,43 +1,11 @@
-//! Linux applications from their `.desktop` entries, named by executable
-//! ("code", "firefox") as the Linux mode matcher sees the frontmost
-//! process.
+//! The name of the application a `.desktop` entry starts ("code", "firefox"),
+//! as Linux sees the frontmost process.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use color_eyre::eyre::{Result, eyre};
-
-use super::InstalledApplication;
-
-pub(super) fn applications() -> Vec<InstalledApplication> {
-    let own = std::env::current_exe()
-        .ok()
-        .and_then(|path| executable_name(&path.to_string_lossy()));
-    data_directories()
-        .iter()
-        .flat_map(|directory| desktop_files(&directory.join("applications")))
-        .filter_map(|path| desktop_application(&path))
-        .filter(|application| Some(&application.name) != own.as_ref())
-        .collect()
-}
-
-pub(super) fn metadata(path: &Path) -> Result<InstalledApplication> {
-    if path
-        .extension()
-        .is_some_and(|extension| extension == "desktop")
-    {
-        return desktop_application(path)
-            .ok_or_else(|| eyre!("{} does not launch an application", path.display()));
-    }
-    let name = executable_name(&path.to_string_lossy())
-        .ok_or_else(|| eyre!("{} has no executable name", path.display()))?;
-    Ok(InstalledApplication {
-        name,
-        bundle_id: None,
-        path: path.to_owned(),
-    })
-}
-
+/// The name of the application whose desktop entry is `app_id`; Wayland
+/// compositors report a window's app ID as its desktop file name.
 pub(super) fn desktop_application_name(app_id: &str) -> Option<String> {
     let lowercase = app_id.to_lowercase();
     [app_id, lowercase.as_str()]
@@ -78,29 +46,9 @@ fn data_directories() -> Vec<PathBuf> {
         .collect()
 }
 
-fn desktop_files(directory: &Path) -> Vec<PathBuf> {
-    let Ok(entries) = fs::read_dir(directory) else {
-        return Vec::new();
-    };
-    let mut files = Vec::new();
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            files.extend(desktop_files(&path));
-        } else if path
-            .extension()
-            .is_some_and(|extension| extension == "desktop")
-        {
-            files.push(path);
-        }
-    }
-    files
-}
-
 #[derive(Default)]
 struct DesktopEntry {
     exec: Option<String>,
-    hidden: bool,
     application: bool,
 }
 
@@ -120,24 +68,10 @@ fn parse_desktop_entry(text: &str) -> DesktopEntry {
         match key.trim() {
             "Type" => entry.application = value == "Application",
             "Exec" => entry.exec = Some(value.into()),
-            "NoDisplay" | "Hidden" => entry.hidden |= value == "true",
             _ => {}
         }
     }
     entry
-}
-
-fn desktop_application(path: &Path) -> Option<InstalledApplication> {
-    let entry = parse_desktop_entry(&fs::read_to_string(path).ok()?);
-    if !entry.application || entry.hidden {
-        return None;
-    }
-    let name = executable_name(entry.exec.as_deref()?)?;
-    Some(InstalledApplication {
-        name,
-        bundle_id: None,
-        path: path.to_owned(),
-    })
 }
 
 /// The process name an `Exec` line starts: the program's file name, past
@@ -185,13 +119,12 @@ mod tests {
     }
 
     #[test]
-    fn hidden_and_non_application_entries_are_skipped() {
+    fn entries_read_their_type_and_program() {
         let entry = parse_desktop_entry(
             "[Desktop Entry]\nType=Application\nExec=code\nIcon=vscode\n\n[Desktop Action new]\nExec=other\n",
         );
-        assert!(entry.application && !entry.hidden);
+        assert!(entry.application);
         assert_eq!(entry.exec.as_deref(), Some("code"));
-        assert!(parse_desktop_entry("[Desktop Entry]\nType=Application\nNoDisplay=true").hidden);
         assert!(!parse_desktop_entry("[Desktop Entry]\nType=Link").application);
     }
 }

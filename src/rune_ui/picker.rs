@@ -211,13 +211,13 @@ pub(super) fn show(ui: &mut Ui, view: View) {
 /// Whether Labs › Sort and filter models is on.
 fn sort_filter_on(ui: &Ui) -> bool {
     let feature = crate::labs::Feature::PickerSortFilter;
-    feature.shipped() && feature.on(&ui.settings)
+    feature.on(&ui.settings)
 }
 
 /// Whether Labs › Downloaded models only is on.
 fn downloaded_on(ui: &Ui) -> bool {
     let feature = crate::labs::Feature::PickerDownloaded;
-    feature.shipped() && feature.on(&ui.settings)
+    feature.on(&ui.settings)
 }
 
 /// Whether the full list shows only downloaded models now.
@@ -278,7 +278,7 @@ fn list_first(ui: &Ui) -> Option<TranscriptionModelId> {
 /// Whether Labs › Model test details is on.
 pub(super) fn benchmark_details_on(ui: &Ui) -> bool {
     let feature = crate::labs::Feature::BenchmarkDetails;
-    feature.shipped() && feature.on(&ui.settings)
+    feature.on(&ui.settings)
 }
 
 /// The badge a card shows. With Model test details on, "Most accurate" stays

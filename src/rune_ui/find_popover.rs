@@ -1,7 +1,6 @@
-//! Find a setting or lab in this window. Every result is a destination, never
-//! an action. One index ([`catalog`]) and one ranking ([`rank`]) serve the
-//! ⌘K popover and, while Labs › New settings window is on, the sidebar's
-//! own field ([`sidebar`]).
+//! Find a setting in this window. Every result is a destination, never an
+//! action. One index ([`catalog`]) and one ranking ([`rank`]) serve the ⌘K
+//! popover.
 use super::*;
 
 use rune::KeyEvent;
@@ -17,8 +16,6 @@ pub(super) struct Find {
     field: TextEdit,
     highlight: controls::Highlight,
     entries: Vec<Entry>,
-    /// The sidebar's field and its results (Labs › New settings window).
-    pub(super) sidebar: sidebar::SidebarFind,
     /// The row a result opened, shaded until [`LANDING`] has passed.
     landing: Option<(&'static str, Instant)>,
     /// A result could not open because typing elsewhere wasn't saved yet.
@@ -32,7 +29,6 @@ const LANDING: Duration = Duration::from_millis(1800);
 enum Link {
     Setting(Pane, &'static str), // pane and stable row key
     Pane(Pane),
-    Lab(labs::Lab),
 }
 
 /// One thing search finds: public UI copy and where it leads, never a
@@ -53,24 +49,6 @@ struct Entry {
     off: Option<&'static str>,
 }
 
-impl From<labs::SearchEntry> for Entry {
-    fn from(lab: labs::SearchEntry) -> Self {
-        Self {
-            link: Link::Lab(lab.lab),
-            title: lab.title,
-            english: lab.english,
-            keywords: lab.english_about,
-            about: lab.about,
-            section: Some(lab.group),
-            off: None,
-        }
-    }
-}
-
-pub(super) fn matches_lab(lab: labs::SearchEntry, query: &str) -> bool {
-    rank::hit(&Entry::from(lab), query).is_some()
-}
-
 impl Entry {
     fn about(&mut self, about: impl Into<Cow<'static, str>>) -> &mut Self {
         self.about = about.into();
@@ -86,7 +64,6 @@ impl Entry {
     fn area(&self) -> &'static str {
         match self.link {
             Link::Setting(pane, _) | Link::Pane(pane) => pane.title(),
-            Link::Lab(_) => tr("Labs"),
         }
     }
 
@@ -129,7 +106,6 @@ fn english_only(english: &'static str) -> Words {
 mod catalog;
 mod palette;
 mod rank;
-pub(super) mod sidebar;
 use catalog::entries;
 use rank::rank;
 
@@ -137,19 +113,15 @@ use rank::rank;
 mod tests;
 
 impl Find {
-    pub(super) fn local_find_allowed(&self, e: &KeyEvent) -> bool {
+    fn local_find_allowed(&self, e: &KeyEvent) -> bool {
         e.is_command('f') && !e.mods.shift && !e.mods.alt && self.clear_layer.get()
     }
 }
 
 pub(super) fn open_key(ui: &mut Ui, e: &KeyEvent, tx: &mut Tx) -> bool {
-    // ⌘K opens the pop-up. ⌘F finds where Labs has no search of its own:
-    // the sidebar's field while Labs › New settings window is on, else
-    // the pop-up from General.
-    let local_find = !ui.labs_open && ui.find.local_find_allowed(e);
-    let sidebar_find = local_find && sidebar::on(ui);
-    let general_find = local_find && ui.pane == Pane::General;
-    if !(e.is_command('k') || sidebar_find || general_find) || e.mods.shift || e.mods.alt || (cfg!(target_os="macos") && e.mods.ctrl)
+    // ⌘K opens the pop-up, and ⌘F does from General.
+    let general_find = ui.find.local_find_allowed(e) && ui.pane == Pane::General;
+    if !(e.is_command('k') || general_find) || e.mods.shift || e.mods.alt || (cfg!(target_os="macos") && e.mods.ctrl)
         || !ui.find.clear_layer.get() || ui.tour.is_some() || ui.open.is_some()
         // Rune Kit's TextInput and TextArea focus their inner `input` element.
         || matches!(ui.capture, settings::Capture::Listening { .. } | settings::Capture::Saving { .. })
@@ -157,11 +129,7 @@ pub(super) fn open_key(ui: &mut Ui, e: &KeyEvent, tx: &mut Tx) -> bool {
     {
         return false;
     }
-    if sidebar_find {
-        sidebar::focus(ui);
-    } else {
-        open(ui);
-    }
+    open(ui);
     true
 }
 
@@ -175,26 +143,14 @@ fn shortcut_hint() -> &'static str {
     }
 }
 
-/// The sidebar field's shortcut, as OpenCode's Settings search uses.
-fn find_hint() -> &'static str {
-    if cfg!(target_os = "macos") {
-        "⌘F"
-    } else {
-        "Ctrl+F"
-    }
-}
-
 /// Global search is available even on setup screens, where there is no pane header.
 pub(super) fn trigger(ui: &Ui, p: Paint) -> El {
-    if sidebar::on(ui) {
-        return sidebar::field(ui, p);
-    }
     let c = &p.k.c;
     let shortcut = shortcut_hint();
     row()
         .key(TRIGGER)
         .role("button")
-        .label(tr("Find a setting or lab"))
+        .label(tr("Find a setting"))
         .description(shortcut)
         .expanded(ui.find.open)
         .focusable(true)
@@ -280,10 +236,7 @@ pub(super) fn landing(ui: &Ui) -> Option<&'static str> {
 /// typing elsewhere is still waiting to be saved.
 fn reveal(ui: &mut Ui, tx: &mut Tx, link: Link) -> bool {
     // A service update can remove a destination between opening and Return.
-    let exists = match link {
-        Link::Setting(Pane::Shortcuts, key) => shortcuts::entries(ui).iter().any(|e| e.id == key),
-        _ => entries(ui).iter().any(|e| e.link == link),
-    };
+    let exists = entries(ui).iter().any(|e| e.link == link);
     if !exists {
         close(ui);
         return false;
@@ -297,7 +250,6 @@ fn reveal(ui: &mut Ui, tx: &mut Tx, link: Link) -> bool {
     ui.find.blocked = false;
     close(ui);
     match link {
-        Link::Lab(lab) => labs::reveal_card(ui, lab, tx),
         Link::Pane(pane) => {
             ui.select_pane(pane, tx);
             tx.focus(pane.key(), true);
@@ -305,8 +257,6 @@ fn reveal(ui: &mut Ui, tx: &mut Tx, link: Link) -> bool {
         Link::Setting(pane, key) => {
             ui.select_pane(pane, tx);
             match pane {
-                // Clear both the local filter and its field before scrolling.
-                Pane::Shortcuts => ui.shortcuts = Default::default(),
                 #[cfg(hex_capture)]
                 Pane::Annotate => capture::open_fold_for_key(ui, key),
                 _ => {}

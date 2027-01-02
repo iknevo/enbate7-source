@@ -113,34 +113,26 @@ impl AppSettings {
     /// Menu, Pause, or Scroll Lock; on Windows, which takes those anyway,
     /// a navigation key alone.
     pub fn special_keys_allowed(&self) -> bool {
-        cfg!(any(target_os = "linux", target_os = "windows"))
-            && self.labs.standalone_special_keys
-            && crate::labs::Feature::StandaloneSpecialKeys.shipped()
+        cfg!(any(target_os = "linux", target_os = "windows")) && self.labs.standalone_special_keys
     }
 
     /// Whether Labs › § key alone is on: on Linux and macOS a shortcut
     /// may be the ISO section key, left of 1, with no modifier.
     pub fn section_key_allowed(&self) -> bool {
-        cfg!(any(target_os = "linux", target_os = "macos"))
-            && self.labs.section_key_alone
-            && crate::labs::Feature::SectionKeyAlone.shipped()
+        cfg!(any(target_os = "linux", target_os = "macos")) && self.labs.section_key_alone
     }
 
     /// Whether Labs › Microphone key alone is on: on macOS a shortcut may be
     /// the microphone (dictation) key in a laptop keyboard's top row with no
     /// modifier.
     pub fn microphone_key_allowed(&self) -> bool {
-        cfg!(target_os = "macos")
-            && self.labs.microphone_key
-            && crate::labs::Feature::MicrophoneKeyAlone.shipped()
+        cfg!(target_os = "macos") && self.labs.microphone_key
     }
 
     /// Whether Labs › Double-tap Option, Command, or Globe is on: Double-tap
     /// shortcut mode accepts a dictation shortcut without a key (macOS).
     pub fn double_tap_modifiers_allowed(&self) -> bool {
-        cfg!(target_os = "macos")
-            && self.labs.double_tap_modifiers
-            && crate::labs::Feature::DoubleTapModifiers.shipped()
+        cfg!(target_os = "macos") && self.labs.double_tap_modifiers
     }
 
     /// Clears a double-tap-only choice a shortcut can't support: the lock

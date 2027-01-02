@@ -331,7 +331,7 @@ pub(super) fn leave(ui: &mut Ui) -> bool {
     let open = ui
         .history
         .selected
-        .filter(|_| ui.pane == Pane::History && !ui.labs_open && ui.history.selection.len() < 2);
+        .filter(|_| ui.pane == Pane::History && ui.history.selection.len() < 2);
     ui.history
         .fixed
         .as_mut()

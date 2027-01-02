@@ -812,7 +812,6 @@ fn status(
             pane: open.then(|| current_pane(window)).flatten(),
         },
         update: control::update_label(&published.update_status).into(),
-        labs: crate::labs::active_names(settings),
         capabilities: crate::rune_ui::capabilities(),
     })))
 }

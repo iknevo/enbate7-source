@@ -7,8 +7,8 @@ use serde_json::Value;
 
 use super::{Kind, ShortcutRules, apply, get, keys};
 use crate::app_settings::{
-    AppSettings, AppearanceTheme, ChineseScript, DictationStyle, HotkeyKey, HotkeySlot,
-    IndicatorPosition, RecordingAudioBehavior, TranscriptionDevice, UNLOAD_IDLE_MINUTES,
+    AppSettings, ChineseScript, DictationStyle, HotkeyKey, HotkeySlot, IndicatorPosition,
+    RecordingAudioBehavior, TranscriptionDevice, UNLOAD_IDLE_MINUTES,
 };
 
 fn test_rules() -> ShortcutRules {
@@ -109,10 +109,6 @@ fn every_choice_key_matches_its_enum_serde_names() {
             "shortcut_mode" => serde_names(&crate::dictation::ShortcutMode::ALL),
             "vocabulary_boost" => serde_names(&crate::dictation::vocabulary::VocabularyBoost::ALL),
             "history_retention" => serde_names(&crate::history::HistoryRetention::ALL),
-            "labs.new_settings_window_icons" => {
-                serde_names(&crate::app_settings::SettingsRowsIcons::ALL)
-            }
-            "labs.appearance_theme" => serde_names(&AppearanceTheme::ALL),
             "labs.dictation_style_choice" => serde_names(&DictationStyle::ALL),
             "ui_language" => crate::desktop::i18n::LANGUAGE_CHOICES
                 .iter()

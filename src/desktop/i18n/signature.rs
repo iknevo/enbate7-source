@@ -6,30 +6,7 @@
 /// Ukrainian.
 #[rustfmt::skip]
 pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
-    ("Signature", ["Podpis", "签名", "署名", "Signatur", "Firma", "Підпис"]),
-    (
-        "Add a line to the end of each dictation, such as \"Sent from Enbate7\"",
-        [
-            "Dodawaj wiersz na końcu każdego dyktowania, np. „Sent from Enbate7”",
-            "在每次听写末尾添加一行，例如“Sent from Enbate7”",
-            "各音声入力の末尾に「Sent from Enbate7」などの一行を追加します",
-            "Füge am Ende jedes Diktats eine Zeile wie „Sent from Enbate7“ hinzu",
-            "Añade una línea al final de cada dictado, como «Sent from Enbate7»",
-            "Додавайте рядок у кінець кожного диктування, наприклад «Sent from Enbate7»",
-        ],
-    ),
     ("Use one line", ["Użyj jednego wiersza", "请使用一行", "1 行にしてください", "Verwende eine Zeile", "Usa una sola línea", "Використовуйте один рядок"]),
-    (
-        "Put it on the same line",
-        [
-            "Umieść w tym samym wierszu",
-            "放在同一行",
-            "同じ行に続けて入力",
-            "In dieselbe Zeile setzen",
-            "Poner en la misma línea",
-            "Додавати в тому самому рядку",
-        ],
-    ),
     (
         "Use 200 characters or fewer",
         [
@@ -45,58 +22,31 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
 
 #[rustfmt::skip]
 pub(super) const FRENCH: &[(&str, &str)] = &[
-    ("Signature", "Signature"),
-    (
-        "Add a line to the end of each dictation, such as \"Sent from Enbate7\"",
-        "Ajoutez une ligne à la fin de chaque dictée, par exemple « Sent from Enbate7 »",
-    ),
     ("Use one line", "Utilisez une seule ligne"),
     ("Use 200 characters or fewer", "Utilisez 200 caractères ou moins"),
-    ("Put it on the same line", "Mettre sur la même ligne"),
 ];
 
 #[rustfmt::skip]
 pub(super) const PORTUGUESE: &[(&str, &str)] = &[
-    ("Signature", "Assinatura"),
-    (
-        "Add a line to the end of each dictation, such as \"Sent from Enbate7\"",
-        "Adicione uma linha ao final de cada ditado, como “Sent from Enbate7”",
-    ),
     ("Use one line", "Use uma linha só"),
     ("Use 200 characters or fewer", "Use no máximo 200 caracteres"),
-    ("Put it on the same line", "Colocar na mesma linha"),
 ];
 
 #[rustfmt::skip]
 pub(super) const RUSSIAN: &[(&str, &str)] = &[
-    ("Signature", "Подпись"),
-    (
-        "Add a line to the end of each dictation, such as \"Sent from Enbate7\"",
-        "Добавляйте строку в конец каждого диктанта, например «Sent from Enbate7»",
-    ),
     ("Use one line", "Используйте одну строку"),
     ("Use 200 characters or fewer", "Используйте не более 200 символов"),
-    ("Put it on the same line", "Добавлять в ту же строку"),
 ];
 
 /// Hungarian, for the strings above.
 #[rustfmt::skip]
 pub(super) const HUNGARIAN: &[(&str, &str)] = &[
-    ("Signature", "Aláírás"),
-    (
-        "Add a line to the end of each dictation, such as \"Sent from Enbate7\"",
-        "Adjon hozzá egy sort minden diktálás végéhez, például: „Sent from Enbate7”",
-    ),
     ("Use one line", "Használjon egy sort"),
     ("Use 200 characters or fewer", "Használjon legfeljebb 200 karaktert"),
-    ("Put it on the same line", "Ugyanabba a sorba kerüljön"),
 ];
 
 #[rustfmt::skip]
 pub(super) const TURKISH: &[(&str, &str)] = &[
-    ("Signature", "İmza"),
-    ("Add a line to the end of each dictation, such as \"Sent from Enbate7\"", "Her diktenin sonuna “Sent from Enbate7” gibi bir satır ekleyin"),
     ("Use one line", "Tek satır kullanın"),
     ("Use 200 characters or fewer", "En fazla 200 karakter kullanın"),
-    ("Put it on the same line", "Aynı satıra ekle"),
 ];

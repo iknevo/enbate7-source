@@ -158,17 +158,6 @@ pub enum ControlCli {
     /// it in the running Enbate7 (`enbate7 history clear --yes`).
     #[command(args_conflicts_with_subcommands = true)]
     History(crate::control::transcript_cli::HistoryArgs),
-    /// List the Labs features, or turn one on or off.
-    Labs {
-        #[command(subcommand)]
-        command: Option<crate::labs::LabsCommand>,
-    },
-    /// Replaced by `enbate7 labs`.
-    #[command(hide = true)]
-    Experiments {
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
-        args: Vec<String>,
-    },
     /// Annotate: record your screen with drawing and narration in the
     /// running Enbate7, then list and send what you recorded (`enbate7 capture`
     /// still works).
@@ -513,8 +502,6 @@ pub fn run(command: ControlCli, top_level: impl FnOnce() -> clap::Command) -> u8
             ..
         }) => clear_history(yes, output),
         ControlCli::History(args) => report(crate::control::transcript_cli::history(&args)),
-        ControlCli::Labs { command } => report(crate::labs::run(command.as_ref())),
-        ControlCli::Experiments { .. } => report(crate::labs::run_retired_experiments()),
         ControlCli::Annotate { command } => capture(command),
     }
 }
@@ -991,18 +978,6 @@ fn running() -> bool {
     crate::local_api::running_pid().is_some()
 }
 
-/// `enbate7 settings set key value` in the running Enbate7, which saves and applies
-/// it; `None` when no Enbate7 runs.
-pub(crate) fn set_in_running_hex(key: &str, value: &str) -> Option<ControlReply> {
-    running().then(|| {
-        call(ControlRequest::new(ControlCommand::SettingsSet {
-            key: key.into(),
-            value: value.into(),
-        }))
-        .map_or_else(|reply| reply, |response| response.reply)
-    })
-}
-
 fn call(request: ControlRequest) -> Result<ControlResponse, ControlReply> {
     if !running() {
         return Err(absent());
@@ -1237,9 +1212,6 @@ mod tests {
         let text = human_status(&report);
         assert!(text.starts_with("Enbate7 2.3.1 (pid 42, 412 MB)\n"));
         assert!(text.contains("release mic while idle off, history day\n"));
-        assert!(text.ends_with("Labs         none\n"));
-        report.labs = vec!["live-text".into(), "model-switch-shortcut".into()];
-        assert!(human_status(&report).ends_with("Labs         live-text, model-switch-shortcut\n"));
     }
 
     #[test]
@@ -1260,18 +1232,5 @@ mod tests {
         // A stopped or unloaded model reports no device, so the line goes.
         report.model.backend = None;
         assert!(!human_status(&report).contains("Speech       "));
-    }
-
-    #[test]
-    fn status_reports_labs_and_reads_older_replies_without_it() {
-        let report = StatusReport {
-            labs: vec!["live-text".into()],
-            ..Default::default()
-        };
-        let mut json = serde_json::to_value(&report).unwrap();
-        assert_eq!(json["labs"], serde_json::json!(["live-text"]));
-        json.as_object_mut().unwrap().remove("labs");
-        let older: StatusReport = serde_json::from_value(json).unwrap();
-        assert!(older.labs.is_empty());
     }
 }

@@ -343,18 +343,6 @@ pub(super) const KEYS: &[Key] = &[
          that sounds the same take their Vocabulary spelling",
     ),
     key(
-        "labs.new_settings_window",
-        Kind::Bool,
-        "Labs: every settings view in flat groups, with General grouped by job, plainer names \
-         and one-click controls",
-    ),
-    key(
-        "labs.new_settings_window_icons",
-        Kind::Choice(&["all", "limited", "none"]),
-        "Labs: which rows lead with an icon in New settings window: all, limited (only General's \
-         Transcription, App and Agents) or none",
-    ),
-    key(
         "labs.only_my_languages",
         Kind::Bool,
         "Labs: with Language on Auto, a dictation is transcribed only in the languages \
@@ -602,16 +590,6 @@ pub(super) const KEYS: &[Key] = &[
         "Labs: the cancel shortcut (cancel_hotkey) discards a recording in every trigger mode, including a held Hold capture and a double-tap lock, not only in Toggle",
     ),
     key(
-        "labs.appearance",
-        Kind::Bool,
-        "Labs: force the main window to light or dark instead of following the system appearance",
-    ),
-    key(
-        "labs.appearance_theme",
-        Kind::Choice(&["system", "light", "dark"]),
-        "Labs: the appearance the main window uses while Labs › Appearance is on",
-    ),
-    key(
         "labs.notch_indicator",
         Kind::Bool,
         "Labs: on a screen with a notch, the recording indicator grows out of the notch at either visible position; Hidden still hides it, and flat screens keep the Top or Bottom setting (macOS)",
@@ -812,16 +790,6 @@ pub(super) const KEYS: &[Key] = &[
         Kind::Choice(&["polished", "casual", "notes", "verbatim"]),
         "Labs: the style every normal dictation is written as while Labs › Dictation style \
          is on; polished by default",
-    ),
-    key(
-        "labs.keyboard_shortcuts",
-        Kind::Bool,
-        "Labs: a read-only Shortcuts pane lists every available keyboard shortcut in one place (dev builds)",
-    ),
-    key(
-        "labs.refined_navigation",
-        Kind::Bool,
-        "Labs: refined navigation and view switching (dev builds)",
     ),
     key(
         "enable_on_launch",

@@ -7,9 +7,6 @@ pub const RETIRED: &[(&str, &str)] = &[
     ("labs.cleanup_tagger_v2", "clean_up_what_i_say true"),
     ("labs.screen_vocabulary", "screen_vocabulary true"),
     ("labs.learn_from_corrections", "learn_from_corrections true"),
-    ("labs.sidebar_search", "labs.new_settings_window true"),
-    ("labs.settings_rows", "labs.new_settings_window"),
-    ("labs.settings_rows_icons", "labs.new_settings_window_icons"),
 ];
 
 /// Settings that act only where Enbate7 has a capability (by its

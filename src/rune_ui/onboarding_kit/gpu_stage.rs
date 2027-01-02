@@ -131,7 +131,7 @@ impl OnboardingGpu {
     /// Takes this frame's HUD frames and fireworks; call before drawing.
     pub(crate) fn begin(&mut self, f: &Frame<'_, Ui>) {
         let (device, queue) = (f.device, f.queue);
-        self.dark = crate::labs::window_dark(&f.rt.state.settings.labs, f.rt.env().system_dark);
+        self.dark = f.rt.env().system_dark;
         self.fireworks
             .get_or_insert_with(|| fireworks::Painter::new(device))
             .begin(device, queue);

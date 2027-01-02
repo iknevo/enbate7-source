@@ -238,7 +238,6 @@ impl Pane {
 pub(in crate::rune_ui) fn poll(ui: &mut Ui) -> bool {
     if !super::dispatch::should_poll(ui)
         || ui.pane != Destination::History
-        || ui.labs_open
         || ui.captures.fixture
         || ui.window.as_ref().is_some_and(|w| !w.is_visible())
     {

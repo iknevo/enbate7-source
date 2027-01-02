@@ -7,17 +7,6 @@
 #[rustfmt::skip]
 pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("Dictation style", ["Styl dyktowania", "听写风格", "音声入力のスタイル", "Diktierstil", "Estilo de dictado", "Стиль диктування"]),
-    (
-        "Format every dictation as Polished, Casual, Notes, or Verbatim, like the iPhone app, without an AI model",
-        [
-            "Formatuj każde dyktowanie jako Dopracowane, Swobodne, Notatki lub Dosłowne, jak w aplikacji na iPhone'a, bez modelu AI",
-            "像 iPhone 应用一样，把每次听写整理成润色、随意、笔记或原文，不需要 AI 模型",
-            "iPhone アプリのように、各音声入力を整文・カジュアル・メモ・そのままのいずれかで整えます。AI モデルは不要です",
-            "Formatiere jedes Diktat als Ausgefeilt, Locker, Notizen oder Wörtlich, wie in der iPhone-App, ohne KI-Modell",
-            "Da forma a cada dictado como Pulido, Informal, Notas o Literal, como en la app del iPhone, sin un modelo de IA",
-            "Оформлюйте кожне диктування як Вигладжене, Невимушене, Нотатки або Дослівне, як у застосунку для iPhone, без моделі ШІ",
-        ],
-    ),
     ("Polished", ["Dopracowane", "润色", "整文", "Ausgefeilt", "Pulido", "Вигладжене"]),
     ("Casual", ["Swobodne", "随意", "カジュアル", "Locker", "Informal", "Невимушене"]),
     ("Notes", ["Notatki", "笔记", "メモ", "Notizen", "Notas", "Нотатки"]),
@@ -33,10 +22,6 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
 #[rustfmt::skip]
 pub(super) const FRENCH: &[(&str, &str)] = &[
     ("Dictation style", "Style de dictée"),
-    (
-        "Format every dictation as Polished, Casual, Notes, or Verbatim, like the iPhone app, without an AI model",
-        "Mettez en forme chaque dictée en Soigné, Décontracté, Notes ou Mot pour mot, comme dans l’app iPhone, sans modèle d’IA",
-    ),
     ("Polished", "Soigné"),
     ("Casual", "Décontracté"),
     ("Notes", "Notes"),
@@ -52,10 +37,6 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
 #[rustfmt::skip]
 pub(super) const PORTUGUESE: &[(&str, &str)] = &[
     ("Dictation style", "Estilo do ditado"),
-    (
-        "Format every dictation as Polished, Casual, Notes, or Verbatim, like the iPhone app, without an AI model",
-        "Formate cada ditado como Polido, Casual, Notas ou Literal, como no app do iPhone, sem um modelo de IA",
-    ),
     ("Polished", "Polido"),
     ("Casual", "Casual"),
     ("Notes", "Notas"),
@@ -71,10 +52,6 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
 #[rustfmt::skip]
 pub(super) const RUSSIAN: &[(&str, &str)] = &[
     ("Dictation style", "Стиль диктовки"),
-    (
-        "Format every dictation as Polished, Casual, Notes, or Verbatim, like the iPhone app, without an AI model",
-        "Оформляйте каждую диктовку как Отточенная, Свободная, Заметки или Дословная, как в приложении для iPhone, без модели ИИ",
-    ),
     ("Polished", "Отточенная"),
     ("Casual", "Свободная"),
     ("Notes", "Заметки"),
@@ -91,10 +68,6 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
 #[rustfmt::skip]
 pub(super) const HUNGARIAN: &[(&str, &str)] = &[
     ("Dictation style", "Diktálási stílus"),
-    (
-        "Format every dictation as Polished, Casual, Notes, or Verbatim, like the iPhone app, without an AI model",
-        "Formázza minden diktálását Csiszolt, Kötetlen, Jegyzet vagy Szó szerinti stílusban, mint az iPhone-alkalmazásban, AI-modell nélkül",
-    ),
     ("Polished", "Csiszolt"),
     ("Casual", "Kötetlen"),
     ("Notes", "Jegyzet"),
@@ -110,7 +83,6 @@ pub(super) const HUNGARIAN: &[(&str, &str)] = &[
 #[rustfmt::skip]
 pub(super) const TURKISH: &[(&str, &str)] = &[
     ("Dictation style", "Dikte stili"),
-    ("Format every dictation as Polished, Casual, Notes, or Verbatim, like the iPhone app, without an AI model", "iPhone uygulamasındaki gibi, yapay zekâ modeli olmadan her dikteyi Düzenli, Gündelik, Notlar veya Birebir olarak biçimlendirin"),
     ("Polished", "Düzenli"),
     ("Casual", "Gündelik"),
     ("Notes", "Notlar"),

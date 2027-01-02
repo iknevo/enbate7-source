@@ -11,7 +11,6 @@ mod accessibility;
 mod app_paths;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
 mod app_settings;
-mod application_catalog;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
 mod audio;
 #[cfg(hex_capture)]
@@ -393,35 +392,6 @@ mod tests {
             }))) if output.json
         ));
         assert!(parse(&["hex", "vocabulary", "remove"]).is_err());
-    }
-
-    #[test]
-    fn labs_parse_as_a_read_command() {
-        use super::labs::LabsCommand;
-
-        assert!(matches!(
-            Cli::try_parse_from(["hex", "labs", "on", "live-text"]).map(|cli| cli.command),
-            Ok(Some(Command::Control(ControlCli::Labs {
-                command: Some(LabsCommand::On { feature })
-            }))) if feature == "live-text"
-        ));
-        assert!(matches!(
-            Cli::try_parse_from(["hex", "labs"]).map(|cli| cli.command),
-            Ok(Some(Command::Control(ControlCli::Labs { command: None })))
-        ));
-        assert!(Cli::try_parse_from(["hex", "labs", "off"]).is_err());
-        #[cfg(target_os = "macos")]
-        assert!(matches!(
-            Cli::try_parse_from(["hex", "labs", "link", "live-text"]).map(|cli| cli.command),
-            Ok(Some(Command::Control(ControlCli::Labs {
-                command: Some(LabsCommand::Link { feature })
-            }))) if feature == "live-text"
-        ));
-        assert!(matches!(
-            Cli::try_parse_from(["hex", "experiments", "enable", "live-text"])
-                .map(|cli| cli.command),
-            Ok(Some(Command::Control(ControlCli::Experiments { .. })))
-        ));
     }
 
     #[test]

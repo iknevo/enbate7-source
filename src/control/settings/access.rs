@@ -64,10 +64,6 @@ fn unsupported(key: &Key, env: &Environment<'_>) -> Option<ControlError> {
     let name = key.key;
     let feature = Feature::for_settings_key(name);
     let why = if let Some(feature) = feature
-        && !feature.audience().reaches(env.dev_build)
-    {
-        "belongs to a Labs feature that only dev builds have".to_owned()
-    } else if let Some(feature) = feature
         && name.starts_with("labs.")
         && !(env.feature_on_os)(feature)
     {
@@ -156,7 +152,7 @@ mod tests {
                         assert_eq!(describe(key, &json, &env).available, os == Os::Macos);
                         for key in keys().filter(|key| key.key.starts_with("labs.")) {
                             if let Some(feature) = Feature::for_settings_key(key.key)
-                                && (!features(feature) || !feature.audience().reaches(dev_build))
+                                && !features(feature)
                             {
                                 assert!(!describe(key, &json, &env).available, "{}", key.key);
                             }

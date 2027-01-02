@@ -767,9 +767,8 @@ fn delete(ui: &mut Ui, id: u64) {
 /// Polls History and closes the Dictation stats dialog when leaving History,
 /// turning the lab off, or emptying the stats.
 pub(super) fn poll(ui: &mut Ui) -> bool {
-    let visible = ui.pane == Pane::History
-        && !ui.labs_open
-        && ui.window.as_ref().is_none_or(rune::AppHandle::is_visible);
+    let visible =
+        ui.pane == Pane::History && ui.window.as_ref().is_none_or(rune::AppHandle::is_visible);
     let stats_on = ui.settings.labs.history_stats;
     let mut changed = rewrite::poll(ui);
     changed |= ui.history.poll(

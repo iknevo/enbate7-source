@@ -430,17 +430,7 @@ impl AppSettings {
             for (parent, keys) in [
                 ("", &["text_replacements"][..]),
                 ("/transcription", &["recognition_hints"][..]),
-                (
-                    "/labs",
-                    &[
-                        "yearly_stats",
-                        "sidebar_search",
-                        "cohere_spellings",
-                        "settings_rows",
-                        "settings_rows_icons",
-                        "settings_rows_agents_done",
-                    ][..],
-                ),
+                ("/labs", &["yearly_stats", "cohere_spellings"][..]),
             ] {
                 if let Some(Value::Object(object)) = original.pointer_mut(parent) {
                     for key in keys {
@@ -465,7 +455,6 @@ impl AppSettings {
         let mut saved = saved.map_or_else(Self::default, |data| decode(data).0);
         // A file from before Yearly stats merged keeps its choice under a lock.
         saved.migrate_yearly_stats_lab();
-        saved.migrate_sidebar_search_lab();
         let mut written = self.clone();
         policy.keep_saved(&mut written, &saved);
         Cow::Owned(written)
@@ -672,11 +661,8 @@ fn decode(data: &[u8]) -> (AppSettings, bool) {
 /// Old key names a field still reads through `#[serde(alias)]`, as
 /// (object, old key, current key). serde rejects an object holding both as a
 /// duplicate field, so the old key is dropped when the current one is there.
-const SHADOWED_ALIASES: [(&str, &str, &str); 3] = [
-    ("/labs", "cohere_spellings", "vocabulary_spellings"),
-    ("/labs", "settings_rows", "new_settings_window"),
-    ("/labs", "settings_rows_icons", "new_settings_window_icons"),
-];
+const SHADOWED_ALIASES: [(&str, &str, &str); 1] =
+    [("/labs", "cohere_spellings", "vocabulary_spellings")];
 
 fn drop_shadowed_aliases(value: &mut Value) {
     for (parent, old, current) in SHADOWED_ALIASES {

@@ -31,7 +31,6 @@ pub(in crate::rune_ui) mod dialect;
 mod model_switch;
 pub(in crate::rune_ui) mod my_languages;
 mod page;
-mod page_v2;
 mod select;
 mod shortcuts;
 
@@ -40,7 +39,6 @@ mod shortcuts;
 mod extra_shortcuts;
 
 pub(super) use self::page::{pane, shows_keep_audio};
-pub(super) use self::page_v2::{rows_v2, search_copy, search_group, v2_copy};
 pub(super) use self::select::quiet_select;
 pub(super) use self::shortcuts::shortcut_rows;
 
@@ -289,9 +287,6 @@ fn configure_shortcuts_row(ui: &Ui, p: Paint) -> Option<El> {
 
 /// State the active microphone policy alongside the device.
 fn microphone_release_row(ui: &Ui, p: Paint) -> CardRow {
-    if rows_v2(ui) {
-        return page_v2::keep_mic_ready_row(ui, p);
-    }
     let release = ui.settings.release_microphone_while_idle;
     let description = if !release {
         tr("The mic stays ready so dictation starts instantly. Your system shows it in use.")
@@ -346,7 +341,7 @@ fn language_row(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         p,
         "transcription-language",
         &LANGUAGES,
-        v2_copy(rows_v2(ui), tr("Dictation language"), tr("Language")),
+        tr("Language"),
         fallback.as_deref(),
         control,
     )
@@ -632,7 +627,7 @@ impl MicLevel {
 /// never opens a microphone, including one released while idle. True when
 /// the row changed.
 pub(super) fn poll_level(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
-    if ui.pane != Pane::General || ui.labs_open || ui.tour.is_some() {
+    if ui.pane != Pane::General || ui.tour.is_some() {
         return false;
     }
     let visible = ui.window.as_ref().is_none_or(rune::AppHandle::is_visible);
@@ -686,11 +681,7 @@ fn launch_at_login_rows(ui: &Ui, p: Paint) -> Vec<CardRow> {
         p,
         "launch-at-login",
         &POWER,
-        v2_copy(
-            rows_v2(ui),
-            tr("Open Enbate7 at login"),
-            tr("Launch at login"),
-        ),
+        tr("Launch at login"),
         None,
         control,
     );
@@ -713,12 +704,9 @@ fn launch_at_login_rows(ui: &Ui, p: Paint) -> Vec<CardRow> {
 /// Vocabulary and per-language recognition.
 fn dictation(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
     let settings = &ui.settings;
-    let v2 = rows_v2(ui);
     let mut rows = Vec::<CardRow>::new();
     let vocabulary_note = super::vocabulary::unused_note(ui);
-    let vocabulary_note = vocabulary_note
-        .as_deref()
-        .or(v2.then(|| tr("Names and terms Enbate7 should spell your way")));
+    let vocabulary_note = vocabulary_note.as_deref();
     // Enbate7 keeps saved words in History, beside the dictations they fix.
     if !ui.history.words {
         rows.push(
@@ -767,12 +755,8 @@ fn dictation(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
                 p,
                 "screen-vocabulary",
                 &PANEL,
-                v2_copy(v2, tr("Use names on screen"), tr("Words on screen")),
-                v2_copy(
-                    v2,
-                    tr("Spells names from the window you're dictating into. Never saved"),
-                    tr("Names in the window you're dictating into help Enbate7 spell them. Never saved"),
-                ),
+                tr("Words on screen"),
+                tr("Names in the window you're dictating into help Enbate7 spell them. Never saved"),
                 settings.screen_vocabulary,
                 |ui: &mut Ui| {
                     let enabled = !ui.settings.screen_vocabulary;
@@ -788,12 +772,8 @@ fn dictation(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
                 p,
                 "learn-from-corrections",
                 &PEN,
-                v2_copy(v2, tr("Learn from your fixes"), tr("Learn from corrections")),
-                v2_copy(
-                    v2,
-                    tr("When you correct a pasted word, Enbate7 adds it to Vocabulary"),
-                    tr("When you fix a name in text Enbate7 just pasted, Enbate7 adds the corrected spelling to Vocabulary"),
-                ),
+                tr("Learn from corrections"),
+                tr("When you fix a name in text Enbate7 just pasted, Enbate7 adds the corrected spelling to Vocabulary"),
                 settings.learn_from_corrections,
                 |ui: &mut Ui| {
                     let enabled = !ui.settings.learn_from_corrections;
@@ -807,10 +787,6 @@ fn dictation(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     if ui.platform.caps.os != super::platform::Os::Macos {
         rows.push(speech_engine_row(ui, p, layer));
-    }
-    if v2 {
-        rows.push(page_v2::indicator_row(ui, p, layer));
-        return rows;
     }
     rows.push(pick_row(
         ui,
@@ -842,7 +818,6 @@ fn dictation(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
 /// The input device and what happens to other audio during dictation.
 fn audio(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
     let settings = &ui.settings;
-    let v2 = rows_v2(ui);
     let mut rows = microphone_rows(ui, p, layer);
     rows.push(microphone_release_row(ui, p));
     rows.push(
@@ -850,17 +825,12 @@ fn audio(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
             p,
             "avoid-bluetooth-microphone",
             &BLUETOOTH,
-            match (v2, ui.platform.caps.os == super::platform::Os::Macos) {
-                (true, true) => tr("Prefer the Mac's mic over AirPods"),
-                (true, false) => tr("Prefer another mic over Bluetooth"),
-                (false, true) => tr("Use the Mac's microphone instead of Bluetooth"),
-                (false, false) => tr("Use another microphone instead of Bluetooth"),
+            if ui.platform.caps.os == super::platform::Os::Macos {
+                tr("Use the Mac's microphone instead of Bluetooth")
+            } else {
+                tr("Use another microphone instead of Bluetooth")
             },
-            v2_copy(
-                v2,
-                tr("Bluetooth headsets sound worse while their mic is on"),
-                tr("Keeps AirPods and other headsets out of call-quality audio"),
-            ),
+            tr("Keeps AirPods and other headsets out of call-quality audio"),
             ui.settings.avoid_bluetooth_microphone,
             |ui: &mut Ui| {
                 let enabled = !ui.settings.avoid_bluetooth_microphone;
@@ -875,7 +845,7 @@ fn audio(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
         p,
         "while-dictating",
         &MUTE,
-        v2_copy(v2, tr("Other audio while dictating"), tr("While dictating")),
+        tr("While dictating"),
         behaviors
             .iter()
             .map(|behavior| tr(behavior.label()))
@@ -976,7 +946,6 @@ fn clipboard_note_shown(ui: &Ui) -> bool {
 /// Login and launch, the Dock icon, sounds, and the interface language.
 pub(super) fn application(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
     let settings = &ui.settings;
-    let v2 = rows_v2(ui);
     let mut rows = launch_at_login_rows(ui, p);
     if ui.platform.caps.listener_control {
         rows.push(
@@ -1001,8 +970,8 @@ pub(super) fn application(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow
                 p,
                 "dock-icon",
                 &DOCK,
-                v2_copy(v2, tr("Show in Dock"), tr("Show Dock icon")),
-                v2.then(|| tr("Enbate7 always stays in the menu bar")),
+                tr("Show Dock icon"),
+                None,
                 settings.show_dock_icon,
                 |ui: &mut Ui| {
                     let show = !ui.settings.show_dock_icon;
@@ -1029,8 +998,8 @@ pub(super) fn application(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow
             p,
             "sound-set",
             &VOLUME,
-            v2_copy(v2, tr("Dictation sounds"), tr("Sounds")),
-            v2.then(|| tr("Play when dictation starts and stops")),
+            tr("Sounds"),
+            None,
             value_button(
                 p,
                 "sound-set-control",
@@ -1048,7 +1017,7 @@ pub(super) fn application(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow
         p,
         "interface-language",
         &GLOBE,
-        v2_copy(v2, tr("App language"), tr("Interface language")),
+        tr("Interface language"),
         languages.iter().map(|(_, name)| tr(name)).collect(),
         languages
             .iter()
@@ -1076,9 +1045,6 @@ pub(super) fn side_row(
     layer: &mut Vec<El>,
 ) -> CardRow {
     use super::platform_settings::SIDES;
-    if rows_v2(ui) {
-        return page_v2::side_row(ui, p, key, side, pick, layer);
-    }
     pick_row(
         ui,
         p,
@@ -1254,20 +1220,24 @@ pub(super) fn keys_button(ui: &Ui, p: Paint, target: ShortcutTarget) -> El {
     let unbound =
         matches!(face, Face::Shortcut { .. }) && s::binding(&ui.settings, target).is_none();
     let content = match face {
-        Face::Listening(_) => {
-            let erasable = (p.rows_v2 && s::can_turn_off(target)).then_some(target);
-            s::recorder_face(p, face, true, erasable).key("face")
-        }
+        Face::Listening(_) => s::recorder_face(p, face, true).key("face"),
         Face::Shortcut { saved } => {
             let keys = match s::binding(&ui.settings, target) {
                 Some(binding) => {
                     let caps = s::shortcut_caps(binding, false);
-                    page_v2::shortcut_keys(p, &caps)
+                    key_tray(
+                        p,
+                        "keys",
+                        KeySize::Small,
+                        caps.iter()
+                            .enumerate()
+                            .map(|(index, cap)| keycap(p, index, cap, KeySize::Small, false)),
+                    )
                 }
                 None => row()
                     .key("off")
-                    .h(s::recorder_height(p))
-                    .px(if p.rows_v2 { 4.0 } else { OFF_PX })
+                    .h(s::RECORDER_HEIGHT)
+                    .px(OFF_PX)
                     .center()
                     .child(
                         text(tr("Off"))
@@ -1293,21 +1263,11 @@ pub(super) fn keys_button(ui: &Ui, p: Paint, target: ShortcutTarget) -> El {
         .role("button")
         .label(s::face_label(face))
         .center_y();
-    let button = if p.rows_v2 {
-        button.h(26.0).px(4.0)
-    } else {
-        button.padding(2.0)
-    };
     let mut button = button
+        .padding(2.0)
         // A key tray ends on the control rail; "Off" has no tray, so its
         // word does, and the hover fill hangs past it.
-        .mr(if p.rows_v2 {
-            if unbound { -8.0 } else { -4.0 }
-        } else if unbound {
-            -3.0 - OFF_PX
-        } else {
-            -3.0
-        })
+        .mr(if unbound { -3.0 - OFF_PX } else { -3.0 })
         .radius(p.k.radius.md)
         // While listening, keys reach the recorder rather than pressing it again.
         .focusable(!listening)
@@ -1315,7 +1275,7 @@ pub(super) fn keys_button(ui: &Ui, p: Paint, target: ShortcutTarget) -> El {
         .on_press(move |ui: &mut Ui| s::begin_capture(ui, target))
         .child(col().key("content").child(content));
     if listening {
-        button = button.fill(page_v2::recording_fill(p));
+        button = button.fill(p.k.c.bg_button_neutral);
     } else {
         button = button.hover(c.hover).press(c.pressed);
     }

@@ -76,29 +76,6 @@ fn tap(rt: &mut Runtime<Ui>, key: &str) {
     settle(rt);
 }
 
-/// Presses a lab's switch, scrolling the Labs store to it first: the store
-/// is taller than most windows.
-fn tap_lab(rt: &mut Runtime<Ui>, key: &str) {
-    for _ in 0..400 {
-        let Some(view) = rt
-            .elements()
-            .into_iter()
-            .find(|e| !e.exiting && e.key.as_deref() == Some("scroll"))
-        else {
-            break;
-        };
-        let (view, target) = (view.rect, element(rt, key).rect);
-        if target[1] >= view[1] && target[1] + target[3] <= view[1] + view[3] {
-            break;
-        }
-        // A positive delta moves the content down.
-        let dy = if target[1] < view[1] { 20.0 } else { -20.0 };
-        rt.wheel(view[0] + view[2] / 2.0, view[1] + view[3] / 2.0, dy);
-        rt.frame(1.0 / 60.0);
-    }
-    tap(rt, key);
-}
-
 /// Wheels a scrolling body until `key` sits inside it, for a page taller
 /// than the window.
 fn scroll_into_view(rt: &mut Runtime<Ui>, key: &str, viewport: &str) {
@@ -114,24 +91,6 @@ fn scroll_into_view(rt: &mut Runtime<Ui>, key: &str, viewport: &str) {
         rt.frame(1.0 / 60.0);
     }
     panic!("{key} never scrolled into {viewport}");
-}
-
-/// Opens Labs with every group unfolded, so each card is on screen.
-fn open_labs(rt: &mut Runtime<Ui>) {
-    tap(rt, "nav-labs");
-    unfold_labs(rt);
-}
-
-fn unfold_labs(rt: &mut Runtime<Ui>) {
-    for group in crate::labs::Group::ALL {
-        rt.state
-            .settings
-            .labs
-            .groups
-            .insert(group.id().to_string(), true);
-    }
-    rt.invalidate();
-    settle(rt);
 }
 
 /// Chooses option `index` from the quiet select keyed `{key}-control`.
@@ -391,11 +350,9 @@ fn gnome_desktops_point_to_the_clipboard_lab_until_it_is_on() {
     rt.invalidate();
     settle(&mut rt);
     assert!(rt.find("clipboard-restore-note").is_some());
-    open_labs(&mut rt);
-    tap_lab(&mut rt, "lab-gnome-clipboard-restore");
-    assert!(rt.state.settings.labs.gnome_clipboard_restore);
-    tap(&mut rt, "nav-general");
-    assert!(rt.find("terminal-paste").is_some(), "back on General");
+    rt.state.settings.labs.gnome_clipboard_restore = true;
+    rt.invalidate();
+    settle(&mut rt);
     assert!(rt.find("clipboard-restore-note").is_none());
 }
 
@@ -466,26 +423,6 @@ fn backspace_in_an_optional_recorder_turns_the_shortcut_off() {
             ..
         }
     ));
-}
-
-/// Labs › New settings window: no hint under the title; an optional
-/// shortcut's recorder has a ⌫ key that turns it off, and the dictation
-/// shortcut's has none.
-#[test]
-fn the_new_layout_turns_a_shortcut_off_from_its_recorder_key() {
-    let hint = "Press Backspace to turn it off";
-    let mut rt = runtime("portal", true, TALL_SIZE);
-    rt.state.settings.labs.new_settings_window = true;
-    redraw(&mut rt);
-    assert!(rt.state.settings.paste_last_hotkey.is_some());
-    tap(&mut rt, "paste-last-hotkey");
-    assert!(!texts(&rt).iter().any(|text| text == hint));
-    tap(&mut rt, "erase");
-    assert_eq!(rt.state.settings.paste_last_hotkey, None);
-    assert!(!matches!(rt.state.capture, Capture::Listening { .. }));
-
-    tap(&mut rt, "dictation-hotkey");
-    assert!(rt.find("erase").is_none());
 }
 
 #[test]
@@ -948,7 +885,6 @@ fn the_sidebar_switches_on_press_not_release() {
 #[test]
 fn switching_panes_is_instant() {
     let mut rt = runtime("portal", true, PANE_SIZE);
-    tap(&mut rt, "nav-labs");
     settle(&mut rt);
     let (x, y) = rt.find("nav-output").expect("the Output item");
     rt.pointer_down(x, y);
@@ -965,8 +901,8 @@ fn switching_panes_is_instant() {
             .any(|e| e.key.as_deref() == Some("output-content"))
     );
     assert!(
-        !panel.iter().any(|e| e.key.as_deref() == Some("labs-store")),
-        "Labs left at once"
+        !panel.iter().any(|e| e.key.as_deref() == Some("basics")),
+        "General left at once"
     );
     // Rune's scrollbar has its own visibility: even at rest its unpainted
     // hit strips aren't opaque.
@@ -1011,21 +947,9 @@ fn nav_items(rt: &Runtime<Ui>) -> Vec<(Pane, [f32; 4])> {
 /// A sidebar row: its pane and rect.
 type NavRow = (Pane, [f32; 4]);
 
-/// Neighbouring sidebar items with nothing but a gap between them: the
-/// Labs row sits below the panes.
-fn nav_neighbours(rt: &Runtime<Ui>) -> Vec<(NavRow, NavRow)> {
-    let labs = rt
-        .elements()
-        .into_iter()
-        .find(|e| e.key.as_deref() == Some("nav-labs"))
-        .map(|e| e.rect);
-    nav_items(rt)
-        .windows(2)
-        .map(|pair| (pair[0], pair[1]))
-        .filter(|((_, a), (_, b))| {
-            labs.is_none_or(|labs| labs[1] + labs[3] <= a[1] + a[3] || labs[1] >= b[1])
-        })
-        .collect()
+/// Each sidebar item with the one below it.
+fn neighbours(items: &[NavRow]) -> Vec<(NavRow, NavRow)> {
+    items.windows(2).map(|pair| (pair[0], pair[1])).collect()
 }
 
 /// The items whose hover shows, after one short frame: hover is instant.
@@ -1046,21 +970,12 @@ fn hovered_items(rt: &mut Runtime<Ui>, x: f32, y: f32) -> Vec<Pane> {
         .collect()
 }
 
-/// A sidebar with Labs features turned on, as a developer sees it.
-fn grouped_sidebar() -> Runtime<Ui> {
-    let mut rt = runtime("mac-settings", true, PANE_SIZE);
-    rt.state.labs_open = true;
-    rt.invalidate();
-    settle(&mut rt);
-    rt
-}
-
 #[test]
 fn the_nearest_sidebar_item_hovers_in_every_gap() {
-    let mut rt = grouped_sidebar();
+    let mut rt = runtime("mac-settings", true, PANE_SIZE);
     let items = nav_items(&rt);
     let x = items[0].1[0] + 40.0;
-    for ((above, a), (below, b)) in nav_neighbours(&rt) {
+    for ((above, a), (below, b)) in neighbours(&items) {
         let (gap_top, gap_bottom) = (a[1] + a[3], b[1]);
         let middle = (gap_top + gap_bottom) / 2.0;
         assert_eq!(hovered_items(&mut rt, x, a[1] + a[3] / 2.0), [above]);
@@ -1078,14 +993,14 @@ fn the_nearest_sidebar_item_hovers_in_every_gap() {
 
 #[test]
 fn a_press_in_a_sidebar_gap_selects_the_nearest_item() {
-    let mut rt = grouped_sidebar();
+    let mut rt = runtime("mac-settings", true, PANE_SIZE);
     let items = nav_items(&rt);
     let x = items[0].1[0] + 40.0;
-    for ((above, a), (below, b)) in nav_neighbours(&rt) {
+    for ((above, a), (below, b)) in neighbours(&items) {
         let middle = (a[1] + a[3] + b[1]) / 2.0;
         for (y, pane) in [(middle - 0.5, above), (middle + 0.5, below)] {
-            // A fresh sidebar each time: choosing a main pane folds Labs.
-            rt = grouped_sidebar();
+            // A fresh sidebar each time.
+            rt = runtime("mac-settings", true, PANE_SIZE);
             rt.pointer_move(x, y);
             rt.pointer_down(x, y);
             rt.frame(1.0 / 60.0);
@@ -1252,21 +1167,6 @@ fn arrow_keys_move_the_search_highlight_and_enter_picks_it() {
         Some("claude-code/haiku")
     );
     assert!(!rt.state.models.picker.is_open());
-
-    let mut rt = runtime("mac-labs-yolo-mode-picker", true, GOLDEN_SIZE);
-    tap(&mut rt, "application-search");
-    // Visual Studio Code, WezTerm, Zed.
-    for _ in 0..3 {
-        key(&mut rt, Key::Down, Mods::default());
-    }
-    key(&mut rt, Key::Enter, Mods::default());
-    assert!(
-        rt.state
-            .settings
-            .labs
-            .yolo_mode_apps
-            .contains(&"Zed".to_string())
-    );
 }
 
 #[test]
@@ -2698,31 +2598,6 @@ fn escape_restores_a_slider_dragged_from_its_press() {
 }
 
 #[test]
-fn a_chosen_file_joins_the_catalog_and_the_list() {
-    let mut rt = runtime("mac-labs-yolo-mode-picker", true, GOLDEN_SIZE);
-    let application = crate::application_catalog::InstalledApplication {
-        name: "helix".into(),
-        bundle_id: None,
-        path: "/usr/bin/helix".into(),
-    };
-    applications::chosen_application(&mut rt.state, Ok(Some(application)));
-    assert!(
-        rt.state
-            .settings
-            .labs
-            .yolo_mode_apps
-            .contains(&"helix".to_string())
-    );
-    applications::chosen_application(&mut rt.state, Ok(None));
-    assert!(rt.state.applications.error.is_none());
-    applications::chosen_application(&mut rt.state, Err("no file chooser portal".into()));
-    assert_eq!(
-        rt.state.applications.error.as_deref(),
-        Some("no file chooser portal")
-    );
-}
-
-#[test]
 fn the_transcription_picker_asks_the_service_for_a_model() {
     let mut rt = runtime("picker", true, PANE_SIZE);
     tap(&mut rt, "model2/action/cell/slot/choose-model");
@@ -3309,7 +3184,7 @@ fn the_sidebar_moves_with_arrows_and_command_numbers() {
         cmd: true,
         ..Mods::default()
     };
-    let shown = labs::order(&rt.state);
+    let shown = sidebar::main_panes(&rt.state);
     key(&mut rt, Key::Command('3'), command);
     assert_eq!(rt.state.pane, shown[2]);
     assert!(
@@ -3322,7 +3197,7 @@ fn the_sidebar_moves_with_arrows_and_command_numbers() {
     assert_eq!(rt.state.pane, Pane::General, "no ninth pane");
     key(&mut rt, Key::Up, Mods::default());
     assert_eq!(rt.state.pane, Pane::General, "Up stops at the first pane");
-    let main = labs::main_panes(&rt.state);
+    let main = sidebar::main_panes(&rt.state);
     let last = *main.last().unwrap();
     key(
         &mut rt,
@@ -3330,17 +3205,7 @@ fn the_sidebar_moves_with_arrows_and_command_numbers() {
         command,
     );
     key(&mut rt, Key::Down, Mods::default());
-    assert!(rt.state.labs_open, "Down from the last pane opens Labs");
-    assert!(
-        focused(&rt).ends_with("nav-labs"),
-        "focus follows to the Labs item: {}",
-        focused(&rt)
-    );
-    key(&mut rt, Key::Down, Mods::default());
-    assert!(rt.state.labs_open, "Down stops before Quit");
-    key(&mut rt, Key::Up, Mods::default());
-    assert_eq!(rt.state.pane, last, "Up returns to the last pane");
-    assert!(!rt.state.labs_open);
+    assert_eq!(rt.state.pane, last, "Down stops at the last pane");
 }
 
 #[test]
@@ -4083,14 +3948,6 @@ impl Drop for Goldens {
     }
 }
 
-#[test]
-fn shortcut_reset_goldens() {
-    let _goldens = Goldens::collect();
-    for dark in [true, false] {
-        check_golden("mac-settings-rows-reset", dark, PANE_SIZE);
-    }
-}
-
 /// Every pane in both appearances; General at its full height.
 #[test]
 fn goldens() {
@@ -4100,9 +3957,6 @@ fn goldens() {
         for scene in [
             "history",
             "history-stats-strip",
-            "mac-labs",
-            "mac-labs-link",
-            "mac-labs-yolo-mode",
             // Labs › Cancel in any mode: Hold's cancel row (issue 3399).
             "hold-cancel",
             "output",
@@ -4120,15 +3974,11 @@ fn goldens() {
     check_golden("picker-custom-models", false, PANE_SIZE);
     check_golden("picker-found", false, PANE_SIZE);
     check_golden("vocabulary-budget", false, PANE_SIZE);
-    check_golden("windows-labs", false, PANE_SIZE);
-    check_golden("linux-labs", false, PANE_SIZE);
 }
 
-mod application_picker;
 mod my_languages;
 mod onboarding_check;
 mod panes;
-mod refined_nav;
 mod settings_window;
 
 /// Rune hands focus back to a menu's trigger when it closes. A key the

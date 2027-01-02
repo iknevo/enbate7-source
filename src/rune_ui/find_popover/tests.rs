@@ -71,7 +71,7 @@ fn every_settings_row_can_be_found_by_its_title_and_section() {
         .filter(|(name, _)| *name != "live")
     {
         let mut rt = runtime(scene);
-        for pane in labs::main_panes(&rt.state) {
+        for pane in sidebar::main_panes(&rt.state) {
             show(&mut rt, pane);
             let index = entries(&rt.state);
             let elements = rt.elements();
@@ -152,7 +152,6 @@ fn indexed_settings_focus_their_own_control_without_saving() {
             let target = match entry.link {
                 Link::Setting(_, row) => row,
                 Link::Pane(pane) => pane.key(),
-                Link::Lab(_) => continue,
             };
             let link = entry.link;
             rt.update(move |ui, tx| {
@@ -255,10 +254,10 @@ fn settings_of_a_feature_that_is_off_lead_to_turning_it_on() {
     assert!(rt.state.settings == before);
 }
 
-/// Typing in a Labs text field that is still waiting to be saved.
+/// Typing that is still waiting to be saved.
 fn make_draft(ui: &mut Ui) {
-    ui.lab_store.signature = TextEdit::new("Sent with Enbate7".to_owned());
-    ui.lab_store.signature_synced = true;
+    ui.vocabulary
+        .push(TextEdit::new("Enbate7".to_owned()), TextEdit::default());
     assert!(ui.drafted() != ui.settings);
 }
 
@@ -274,20 +273,6 @@ fn a_draft_waiting_to_save_keeps_the_search_open_and_says_why() {
 }
 
 #[test]
-fn typing_yolo_and_return_only_reveals_its_off_switch() {
-    let mut rt = runtime("mac-settings");
-    let before = rt.state.settings.clone();
-    send(&mut rt, Key::Command('k'));
-    send(&mut rt, Key::Text("YOLO".into()));
-    assert_eq!(results(&rt.state.find)[0].title, "YOLO mode");
-    send(&mut rt, Key::Enter);
-    assert!(rt.state.labs_open && !rt.state.find.open);
-    assert!(focus(&rt).unwrap_or_default().ends_with("/lab-yolo-mode"));
-    assert!(rt.state.settings == before);
-    assert_eq!(rt.state.saved, 0);
-}
-
-#[test]
 fn find_restores_focus_and_respects_local_search() {
     let mut rt = runtime("mac-settings");
     send(&mut rt, Key::Tab);
@@ -297,23 +282,6 @@ fn find_restores_focus_and_respects_local_search() {
     assert!(rt.state.find.open);
     send(&mut rt, Key::Escape);
     assert_eq!(focus(&rt), initial);
-    rt.update(|ui, tx| labs::reveal(ui, &Default::default(), tx));
-    rt.frame(0.0);
-    send(&mut rt, Key::Command('f'));
-    assert!(rt.state.lab_store.search.focused);
-    send(&mut rt, Key::Command('k'));
-    assert!(!rt.state.find.open);
-}
-
-#[test]
-fn an_old_opt_in_is_ignored_without_changing_other_labs() {
-    let settings: AppSettings = serde_json::from_value(
-        serde_json::json!({"labs": {"settings_search":true,"appearance":true}}),
-    )
-    .unwrap();
-    let labs = &serde_json::to_value(settings).unwrap()["labs"];
-    assert_eq!(labs["appearance"], true);
-    assert!(labs.get("settings_search").is_none());
 }
 
 #[test]
@@ -336,239 +304,6 @@ fn an_unavailable_shortcut_is_not_a_setting_hit() {
     let rt = runtime("mac-settings");
     let second = Link::Setting(Pane::General, "second-dictation-shortcut");
     assert!(!entries(&rt.state).iter().any(|e| e.link == second));
-    // People can still find the lab that offers it, without enabling it.
-    assert!(entries(&rt.state).iter().any(|e| e.link
-        == Link::Lab(labs::Lab::Feature(
-            crate::labs::Feature::SecondDictationShortcut
-        ))));
-}
-
-#[cfg(hex_capture)]
-#[test]
-fn annotate_only_lists_when_the_store_has_its_card() {
-    let mut rt = runtime("mac-scrawl");
-    let lab = Link::Lab(labs::Lab::Annotate);
-    assert!(entries(&rt.state).iter().any(|e| e.link == lab));
-    let before = rt.state.settings.clone();
-    rt.update(move |ui, tx| {
-        reveal(ui, tx, lab);
-    });
-    rt.frame(0.0);
-    assert!(focus(&rt).unwrap_or_default().ends_with("/lab-annotate"));
-    assert!(rt.state.settings == before);
-    rt.state.platform.scrawl = None;
-    assert!(!entries(&rt.state).iter().any(|e| e.link == lab));
-}
-
-/// The sidebar's field, with Labs › New settings window on.
-fn sidebar_runtime() -> Runtime<Ui> {
-    let mut rt = runtime("mac-sidebar-search-idle");
-    rt.frame(0.0);
-    rt
-}
-
-#[test]
-fn the_sidebar_field_takes_command_f_and_its_results_replace_the_navigation() {
-    let mut rt = sidebar_runtime();
-    assert!(rt.find("find-settings").is_none());
-    assert!(rt.find("nav").is_some());
-    send(&mut rt, Key::Command('f'));
-    assert!(!rt.state.find.open, "the popover stays closed");
-    assert!(rt.state.find.sidebar.field.focused);
-    send(&mut rt, Key::Text("mic".into()));
-    assert!(rt.find("nav").is_none());
-    assert!(rt.find("sidebar-results").is_some());
-    assert_eq!(
-        rt.elements()
-            .iter()
-            .find(|e| e.path.ends_with("/sidebar-result-0"))
-            .and_then(|e| e.label.clone())
-            .as_deref(),
-        Some("Microphone, Microphone")
-    );
-    // The first Escape clears, the next leaves the field.
-    send(&mut rt, Key::Escape);
-    assert!(rt.find("nav").is_some());
-    assert!(rt.state.find.sidebar.field.focused);
-    send(&mut rt, Key::Escape);
-    assert!(!rt.state.find.sidebar.field.focused);
-}
-
-#[test]
-fn command_k_keeps_the_popover_beside_the_sidebar_field() {
-    let mut rt = sidebar_runtime();
-    send(&mut rt, Key::Command('k'));
-    assert!(rt.state.find.open);
-    assert!(!rt.state.find.sidebar.field.focused);
-    assert!(rt.find("find-popover").is_some());
-    assert!(rt.find("nav").is_some(), "the navigation stays");
-    send(&mut rt, Key::Escape);
-    assert!(!rt.state.find.open);
-    // In Labs, ⌘F keeps searching labs.
-    rt.update(|ui, tx| labs::reveal(ui, &Default::default(), tx));
-    rt.frame(0.0);
-    send(&mut rt, Key::Command('f'));
-    assert!(rt.state.lab_store.search.focused);
-    assert!(!rt.state.find.sidebar.field.focused);
-}
-
-#[test]
-fn a_sidebar_result_opens_its_row_and_the_results_stay() {
-    let mut rt = sidebar_runtime();
-    let before = rt.state.settings.clone();
-    send(&mut rt, Key::Command('f'));
-    send(&mut rt, Key::Text("vocab".into()));
-    send(&mut rt, Key::Enter);
-    assert!(
-        focus(&rt)
-            .unwrap_or_default()
-            .split('/')
-            .any(|part| part == "vocabulary")
-    );
-    assert!(rt.find("sidebar-results").is_some());
-    assert_eq!(
-        rt.state.find.sidebar.picked.map(|(link, _)| link),
-        Some(Link::Setting(Pane::General, "vocabulary"))
-    );
-    assert_eq!(landing(&rt.state), Some("vocabulary"));
-    assert!(rt.state.settings == before);
-    assert_eq!(rt.state.saved, 0);
-}
-
-#[test]
-fn sidebar_shortcut_results_follow_visibility_and_reveal_the_unfiltered_row() {
-    use crate::labs::Feature;
-
-    let mut rt = sidebar_runtime();
-    assert!(catalog::shortcut_hits(&rt.state, "⇧").is_empty());
-    rt.update(|ui, _| {
-        Feature::KeyboardShortcuts.set(&mut ui.settings, true);
-        ui.shortcuts.replace_text("xylophone");
-    });
-    let before = rt.state.settings.clone();
-    let query = "⌘K";
-    let hits = catalog::shortcut_hits(&rt.state, query);
-    let Link::Setting(Pane::Shortcuts, key) = hits[0].link else {
-        panic!("a shortcut result must lead to its own row");
-    };
-    assert!(catalog::shortcut_hits(&rt.state, "").is_empty());
-    send(&mut rt, Key::Command('f'));
-    send(&mut rt, Key::Text(query.into()));
-    send(&mut rt, Key::Enter);
-    assert_eq!(rt.state.pane, Pane::Shortcuts);
-    assert!(rt.state.shortcuts.text.is_empty());
-    assert!(rt.find(key).is_some());
-    assert_eq!(landing(&rt.state), Some(key));
-    assert!(sidebar::active(&rt.state));
-    assert!(rt.state.settings == before);
-    assert_eq!(rt.state.saved, 0);
-
-    let _stable = crate::dev_build::pretend_stable();
-    assert!(catalog::shortcut_hits(&rt.state, query).is_empty());
-    rt.update(move |ui, tx| {
-        assert!(!reveal(ui, tx, Link::Setting(Pane::Shortcuts, key)));
-    });
-}
-
-#[test]
-fn arrows_wrap_through_the_sidebar_results() {
-    let mut rt = sidebar_runtime();
-    send(&mut rt, Key::Command('f'));
-    send(&mut rt, Key::Text("mic".into()));
-    let count = sidebar::tests_count(&rt.state);
-    assert!(count > 1);
-    send(&mut rt, Key::Up);
-    assert_eq!(sidebar::tests_highlight(&rt.state), Some(count - 1));
-    send(&mut rt, Key::Down);
-    assert_eq!(sidebar::tests_highlight(&rt.state), Some(0));
-}
-
-#[test]
-fn labs_stop_at_three_and_show_all_opens_labs_with_the_query() {
-    let mut rt = sidebar_runtime();
-    send(&mut rt, Key::Command('f'));
-    send(&mut rt, Key::Text("paste".into()));
-    let labs = rank(&entries(&rt.state), "paste")
-        .iter()
-        .filter(|e| matches!(e.link, Link::Lab(_)))
-        .count();
-    assert!(labs > 3, "only {labs} labs mention paste");
-    let words = format!("Show all {labs} labs");
-    let show_all = rt
-        .elements()
-        .into_iter()
-        .find(|e| e.label.as_deref() == Some(words.as_str()))
-        .expect("Show all labs");
-    let (x, y) = (
-        show_all.rect[0] + show_all.rect[2] / 2.0,
-        show_all.rect[1] + show_all.rect[3] / 2.0,
-    );
-    rt.pointer_down(x, y);
-    rt.pointer_up(x, y);
-    rt.settle_all();
-    rt.frame(0.0);
-    assert!(rt.state.labs_open);
-    assert_eq!(rt.state.lab_store.search.text, "paste");
-}
-
-#[test]
-fn show_all_labs_waits_for_unsaved_drafts() {
-    let mut rt = sidebar_runtime();
-    send(&mut rt, Key::Command('f'));
-    send(&mut rt, Key::Text("paste".into()));
-    rt.update(|ui, _| make_draft(ui));
-    let all = rt
-        .elements()
-        .into_iter()
-        .find(|e| {
-            e.label
-                .as_deref()
-                .is_some_and(|s| s.starts_with("Show all "))
-        })
-        .unwrap();
-
-    let (x, y) = (
-        all.rect[0] + all.rect[2] / 2.0,
-        all.rect[1] + all.rect[3] / 2.0,
-    );
-    rt.pointer_down(x, y);
-    rt.pointer_up(x, y);
-    rt.frame(0.0);
-    assert!(!rt.state.labs_open);
-    assert!(rt.state.find.blocked);
-    assert_eq!(rt.state.saved, 0);
-}
-
-#[test]
-fn expanding_labs_keeps_the_sidebar_matches_in_every_language() {
-    let _restore = RestoreLanguage;
-    for language in ["en", "de"] {
-        let mut rt = sidebar_runtime();
-        crate::desktop::i18n::apply(Some(language));
-        let hits: Vec<labs::Lab> = rank(&entries(&rt.state), "model")
-            .into_iter()
-            .filter_map(|entry| match entry.link {
-                Link::Lab(lab) => Some(lab),
-                _ => None,
-            })
-            .collect();
-        assert!(hits.len() > 3, "{language}: {}", hits.len());
-        rt.update(|ui, tx| {
-            labs::reveal(
-                ui,
-                &labs::LabsLink {
-                    search: Some("model".into()),
-                    ..Default::default()
-                },
-                tx,
-            )
-        });
-        rt.frame(0.0);
-        for lab in hits {
-            let key = format!("lab-{}", lab.id());
-            assert!(rt.find(&key).is_some(), "{language}: {key} disappeared");
-        }
-    }
 }
 
 /// What one letter finds, in English and German, for deciding whether

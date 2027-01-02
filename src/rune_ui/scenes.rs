@@ -7,12 +7,9 @@ mod base_fixtures;
 #[cfg(hex_live_knobs)]
 mod knobs_preview;
 mod lab_fixtures;
-mod refined_nav;
 use self::base_fixtures::enbate7_update;
 pub(super) use self::base_fixtures::{fixture, mac_fixture, portal_fixture};
-use find_popover::sidebar::scene as sidebar_search;
-use lab_fixtures::{auto_languages, labs_with_some_on};
-use lab_fixtures::{settings_current, settings_ready, settings_window};
+use lab_fixtures::auto_languages;
 use onboarding_kit::scenes::{FirstRun, first_run, mac_first_run, model_choice};
 
 /// A named starting state for `--scene`.
@@ -484,51 +481,11 @@ pub(super) const SCENES: &[Scene] = &[
     }),
     // macOS and Windows surfaces, from preview data (see `platform`).
     ("mac-settings", |ui| *ui = mac_fixture()),
+    #[cfg(hex_live_knobs)]
+    ("knobs-annotate", knobs_preview::scene),
     ("mac-settings-search", |ui| {
         *ui = mac_fixture();
         find_popover::fixture(ui, "microphone");
-    }),
-    // Labs › New settings window's sidebar search (`find_popover::sidebar::scene`).
-    ("mac-sidebar-search-idle", |ui| sidebar_search(ui, "idle")),
-    ("mac-sidebar-search", |ui| sidebar_search(ui, "results")),
-    ("mac-sidebar-search-letter", |ui| {
-        sidebar_search(ui, "letter")
-    }),
-    ("mac-sidebar-search-empty", |ui| sidebar_search(ui, "empty")),
-    ("mac-sidebar-search-picked", |ui| {
-        sidebar_search(ui, "picked")
-    }),
-    ("mac-sidebar-search-german", |ui| {
-        sidebar_search(ui, "german")
-    }),
-    // Labs › New settings window: the same settings grouped by job.
-    ("mac-settings-rows", settings_window),
-    ("mac-shortcuts", |ui| lab_fixtures::shortcuts(ui, "")),
-    ("mac-shortcuts-filtered", |ui| {
-        lab_fixtures::shortcuts(ui, "Esc")
-    }),
-    ("mac-settings-rows-reset", |ui| {
-        settings_window(ui);
-        ui.settings.shortcut_mode = crate::dictation::ShortcutMode::Toggle;
-        ui.settings.cancel_hotkey = HotkeyBinding::paste_last_default();
-        ui.settings.paste_last_hotkey = None;
-    }),
-    // Local Knobs preview: `mac-settings-rows` with Annotate available
-    // in the sidebar.
-    #[cfg(hex_live_knobs)]
-    ("mac-settings-rows-knobs", knobs_preview::scene),
-    ("mac-settings-rows-no-icons", |ui| {
-        *ui = mac_fixture();
-        ui.settings.labs.new_settings_window = true;
-        ui.settings.labs.new_settings_window_icons = crate::app_settings::SettingsRowsIcons::None;
-        crate::labs::apply(&ui.settings.labs);
-    }),
-    ("mac-settings-rows-limited-icons", |ui| {
-        *ui = mac_fixture();
-        ui.settings.labs.new_settings_window = true;
-        ui.settings.labs.new_settings_window_icons =
-            crate::app_settings::SettingsRowsIcons::Limited;
-        crate::labs::apply(&ui.settings.labs);
     }),
     // Paste last dictation changed from its default, then off: Reset brings
     // the default back.
@@ -740,11 +697,6 @@ pub(super) const SCENES: &[Scene] = &[
         *ui = mac_fixture();
         ui.update_asked = true;
     }),
-    // Labs › New settings window's sidebar footer: idle, after a check the
-    // person asked for, and with an update staged.
-    ("mac-settings-rows-update-idle", settings_window),
-    ("mac-settings-rows-update-current", settings_current),
-    ("mac-settings-rows-update-ready", settings_ready),
     ("mac-update-downloading", |ui| {
         *ui = mac_fixture();
         if let Some(view) = &mut ui.view {
@@ -780,66 +732,6 @@ pub(super) const SCENES: &[Scene] = &[
             view.screen_recording = false;
             view.screen_needs_restart = true;
         })
-    }),
-    ("mac-labs", labs_with_some_on),
-    ("mac-labs-refined", refined_nav::labs),
-    ("mac-labs-refined-enabled", refined_nav::labs_enabled),
-    // Where hex://labs/live-text lands: its group's chip.
-    ("mac-labs-link", |ui| {
-        *ui = mac_fixture();
-        ui.labs_open = true;
-        ui.lab_store.group = Some(crate::labs::Feature::LiveText.group());
-    }),
-    ("mac-labs-on", |ui| {
-        labs_with_some_on(ui);
-        ui.lab_store.tab = labs::Tab::On;
-    }),
-    ("mac-labs-category", |ui| {
-        labs_with_some_on(ui);
-        ui.lab_store.group = Some(crate::labs::Group::Shortcuts);
-    }),
-    ("mac-labs-search", |ui| {
-        labs_with_some_on(ui);
-        ui.lab_store.search = rune::TextEdit::new("paste".to_string());
-    }),
-    // A lab's own settings on its card while it's on.
-    ("mac-labs-settings", |ui| {
-        labs_with_some_on(ui);
-        ui.settings.labs.unload_idle = true;
-        ui.lab_store.group = Some(crate::labs::Feature::UnloadIdle.group());
-    }),
-    // Labs › YOLO mode's card while on, limited to two apps.
-    ("mac-labs-yolo-mode", |ui| {
-        labs_with_some_on(ui);
-        ui.settings.labs.yolo_mode = true;
-        ui.settings.labs.yolo_mode_apps = vec!["Messages".into(), "Slack".into()];
-        crate::labs::apply(&ui.settings.labs);
-        ui.lab_store.search = rune::TextEdit::new("YOLO".to_owned());
-    }),
-    // The same card with its Only in picker open over the cards below.
-    ("mac-labs-yolo-mode-picker", |ui| {
-        labs_with_some_on(ui);
-        ui.settings.labs.yolo_mode = true;
-        ui.settings.labs.yolo_mode_apps = vec!["Slack".into()];
-        crate::labs::apply(&ui.settings.labs);
-        ui.lab_store.group = Some(crate::labs::Feature::YoloMode.group());
-        applications::fixture_catalog(ui);
-        ui.applications.picker_open = true;
-    }),
-    // Labs on Windows and Linux: only their OS's labs, groups holding a
-    // lab that's on open.
-    ("windows-labs", |ui| {
-        *ui = fixture(DesktopShortcuts::Registered);
-        ui.platform = platform::PlatformState::preview(platform::Capabilities::WINDOWS);
-        ui.host = platform::PlatformHost::Fixture(Vec::new());
-        ui.settings.paste_with_shift = true;
-        ui.labs_open = true;
-    }),
-    ("linux-labs", |ui| {
-        *ui = portal_fixture();
-        ui.platform.caps = platform::Capabilities::LINUX;
-        ui.settings.labs.skip_pauses = true;
-        ui.labs_open = true;
     }),
     ("mac-production", |ui| {
         *ui = mac_fixture();

@@ -67,7 +67,7 @@ pub(super) fn add_button(ui: &Ui, p: Paint) -> El {
 /// Whether Labs › Use model files where they are is on.
 pub(super) fn in_place_on(ui: &Ui) -> bool {
     let feature = crate::labs::Feature::ModelInPlace;
-    feature.shipped() && feature.managed().is_none() && feature.on(&ui.settings)
+    feature.managed().is_none() && feature.on(&ui.settings)
 }
 
 /// The header's "Use model file where it is…" while its Labs toggle is on.

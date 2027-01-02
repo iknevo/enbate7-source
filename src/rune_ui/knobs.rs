@@ -1,6 +1,6 @@
 //! The settings window's in-memory inspector. Only the window owns Knobs;
 //! Paint carries a Copy snapshot for the current render, never a global theme.
-use super::{El, METRICS, Paint, Ui, sidebar, sidebar_v2};
+use super::{El, METRICS, Paint, Ui, sidebar};
 use rune_knobs::{Group, Knob, Knobs, Style};
 
 const fn points(name: &'static str, default: f32, min: f32, max: f32) -> Knob {
@@ -26,83 +26,64 @@ const fn corner(name: &'static str) -> Knob {
     Knob::choice(name, &["Default", "xs", "sm", "md", "lg", "xl"], 0)
 }
 
-// Declare each control once. Rune needs static group slices; the two layouts
-// have different defaults and hit targets. Only resolve explicit edits:
-// individual controls can have different defaults within the same layout.
+// Declare each control once. Rune needs static group slices. Only resolve
+// explicit edits: individual controls can have different defaults.
 macro_rules! catalog {
-    ($v2:ident; $($group:literal, $region:expr => { $($field:ident: $def:expr),+ $(,)? }),+ $(,)?) => {
+    ($($group:literal, $region:expr => { $($field:ident: $def:expr),+ $(,)? }),+ $(,)?) => {
         #[derive(Clone, Copy)]
         pub(super) struct Values {
             $($(pub(super) $field: Option<f32>,)+)+
         }
 
         impl Values {
-            fn read(k: &Knobs, $v2: bool) -> Self {
+            fn read(k: &Knobs) -> Self {
                 Self { $($($field: k.values.get(($def).name).map(|_| k.get(&$def)),)+)+ }
             }
         }
 
-        fn groups(new_layout: bool) -> &'static [Group] {
-            const CLASSIC: &[Group] = {
-                #[allow(non_upper_case_globals)] const $v2: bool = false;
-                &[$({
-                    const KNOBS: &[Knob] = &[$($def),+];
-                    Group::new($group, $region, KNOBS)
-                },)+
-                ]
-            };
-            const NEW: &[Group] = {
-                #[allow(non_upper_case_globals)] const $v2: bool = true;
-                &[$({
-                    const KNOBS: &[Knob] = &[$($def),+];
-                    Group::new($group, $region, KNOBS)
-                },)+
-                ]
-            };
-            if new_layout { NEW } else { CLASSIC }
-        }
+        const GROUPS: &[Group] = &[$({
+            const KNOBS: &[Knob] = &[$($def),+];
+            Group::new($group, $region, KNOBS)
+        },)+
+        ];
     };
 }
 
-catalog! { v2;
+catalog! {
     "Sidebar", "sidebar" => {
-        sidebar_w: points("Sidebar width", if v2 { sidebar_v2::WIDTH } else { METRICS.sidebar_w }, 176.0, 320.0),
-        sidebar_pad: points("Sidebar padding", if v2 { sidebar_v2::EDGE } else { sidebar::SIDEBAR_PAD }, 4.0, 16.0),
-        nav_h: points("Item height", if v2 { sidebar_v2::ITEM_H } else { METRICS.nav_h }, 28.0, 48.0),
-        nav_pad: points("Item padding", if v2 { sidebar_v2::INSET } else { sidebar::SIDEBAR_PAD }, 2.0, 16.0),
-        nav_gap: points("Item label gap", if v2 { sidebar_v2::LABEL_GAP } else { 8.0 }, 2.0, 16.0),
+        sidebar_w: points("Sidebar width", METRICS.sidebar_w, 176.0, 320.0),
+        sidebar_pad: points("Sidebar padding", sidebar::SIDEBAR_PAD, 4.0, 16.0),
+        nav_h: points("Item height", METRICS.nav_h, 28.0, 48.0),
+        nav_pad: points("Item padding", sidebar::SIDEBAR_PAD, 2.0, 16.0),
+        nav_gap: points("Item label gap", 8.0, 2.0, 16.0),
         nav_radius: corner("Item radius"),
     },
     "Settings rows", "dictation-shortcut" => {
-        row_px: points("Row inset", if v2 { super::controls::ROW_PAD } else { METRICS.row_px }, 4.0, 32.0),
-        row_h: points("Minimum height", if v2 { 0.0 } else { METRICS.row_h }, 0.0, 80.0),
-        described_h: points("Described minimum", if v2 { 0.0 } else { METRICS.row_h_described }, 0.0, 96.0),
+        row_px: points("Row inset", METRICS.row_px, 4.0, 32.0),
+        row_h: points("Minimum height", METRICS.row_h, 0.0, 80.0),
+        described_h: points("Described minimum", METRICS.row_h_described, 0.0, 96.0),
         row_icon: points("Row icon size", METRICS.icon, 12.0, 20.0),
         row_ink: Knob::choice("Title color", &["Base", "Muted", "Faint", "Accent"], 0),
         icon_lead: points("Icon column", METRICS.icon_lead, METRICS.icon, 48.0),
         row_font: Knob::choice("Title type", &["Default", "UI medium", "Body", "Body medium"], 0),
     },
     "Section headings", "header" => {
-        heading_pad: points("Heading inset", if v2 { 0.0 } else { METRICS.row_px }, 0.0, 32.0),
+        heading_pad: points("Heading inset", METRICS.row_px, 0.0, 32.0),
         heading_font: Knob::choice("Heading type", &["Default", "UI", "UI medium", "Body medium"], 0),
-        heading_ink: if v2 {
-            Knob::choice("Heading color", &["Base", "Muted", "Faint", "Accent"], 0)
-        } else {
-            Knob::choice("Heading color", &["Muted", "Base", "Faint", "Accent"], 0)
-        },
+        heading_ink: Knob::choice("Heading color", &["Muted", "Base", "Faint", "Accent"], 0),
     },
-    "Groups", if v2 { "shortcut" } else { "basics" } => {
-        section_gap: points("Gap between groups", METRICS.section_gap + if v2 { 8.0 } else { 0.0 }, 4.0, 48.0),
-        label_gap: points("Heading to group gap", if v2 { 16.0 } else { METRICS.label_gap }, 0.0, 24.0),
+    "Groups", "basics" => {
+        section_gap: points("Gap between groups", METRICS.section_gap, 4.0, 48.0),
+        label_gap: points("Heading to group gap", METRICS.label_gap, 0.0, 24.0),
         title_gap: points("Gap below view title", super::list_detail::TITLE_GAP, 0.0, 48.0),
         group_radius: corner("Group radius"),
         group_fill: Knob::choice("Group fill", &["Default", "Surface", "Layer 01", "Layer 02", "Background"], 0),
         divider_ink: Knob::choice("Divider color", &["Muted", "Weak", "Base", "Hidden"], 0),
-        divider: points("Divider inset", if v2 { super::controls::ROW_PAD } else { 0.0 }, 0.0, 40.0),
+        divider: points("Divider inset", 0.0, 0.0, 40.0),
     },
-    "Search", if v2 { "sidebar-search" } else { "find-settings" } => {
-        search_h: points("Search height", if v2 { sidebar_v2::SEARCH_H } else { METRICS.nav_h }, 28.0, 48.0),
-        search_gap: points("Search bottom gap", if v2 { sidebar_v2::SEARCH_GAP } else { sidebar::SIDEBAR_PAD }, 0.0, 24.0),
+    "Search", "find-settings" => {
+        search_h: points("Search height", METRICS.nav_h, 28.0, 48.0),
+        search_gap: points("Search bottom gap", sidebar::SIDEBAR_PAD, 0.0, 24.0),
         search_radius: corner("Search radius"),
         search_fill: Knob::choice("Search fill", &["Default", "Surface", "Layer 01", "Layer 02", "Background"], 0),
         palette_h: points("Palette input height", METRICS.row_h_compact, 24.0, 48.0),
@@ -113,14 +94,14 @@ catalog! { v2;
         window_fill: Knob::choice("Window fill", &["Default", "Surface", "Layer 01", "Layer 02", "Background"], 0),
     },
     "View container", "panel" => {
-        edge: points("Page edge", if v2 { 20.0 } else { METRICS.edge() }, 4.0, 40.0),
+        edge: points("Page edge", METRICS.edge(), 4.0, 40.0),
         panel_inset: points("Inner padding", 0.0, 0.0, 24.0),
         panel_fill: Knob::choice("View fill", &["Default", "Surface", "Layer 01", "Layer 02", "Background"], 0),
         panel_radius: corner("Panel radius"),
     },
     "View heading", "pane-title" => {
-        header_h: points("Header height", METRICS.header_h - if v2 { 4.0 } else { 0.0 }, 44.0, 80.0),
-        header_top: points("Header top", if v2 { 2.0 } else { 0.0 }, 0.0, 16.0),
+        header_h: points("Header height", METRICS.header_h, 44.0, 80.0),
+        header_top: points("Header top", 0.0, 0.0, 16.0),
         header_gap: points("Title to switch", 16.0, 8.0, 32.0),
         view_font: title_type("View type"),
         view_ink: Knob::choice("View color", &["Base", "Muted", "Faint", "Accent"], 0),
@@ -133,7 +114,7 @@ catalog! { v2;
         segment_radius: corner("Track radius"),
     },
     "Descriptions", "description" => {
-        row_gap: points("Description gap", if v2 { 4.0 } else { 2.0 }, 0.0, 12.0),
+        row_gap: points("Description gap", 2.0, 0.0, 12.0),
         desc_font: Knob::choice("Description type", &["Default", "Small", "Description", "UI", "Body"], 0),
         desc_ink: Knob::choice("Description color", &["Muted", "Base", "Faint", "Accent"], 0),
     },
@@ -212,7 +193,7 @@ impl Paint {
         match n as usize {
             1 => self.k.ty.ui_medium,
             2 => self.k.ty.body_medium,
-            3 => super::controls::VIEW_TITLE,
+            3 => rune::TextStyle::new(17.0, 600.0).lh(22.0),
             4 => self.display().tracking(-0.3),
             5 => rune::TextStyle::new(22.0, 600.0).lh(28.0).tracking(-0.3),
             _ => default,
@@ -298,7 +279,7 @@ impl Paint {
 
 pub(super) fn paint(mut p: Paint, ui: &Ui) -> Paint {
     if !ui.knobs.values.is_empty() && crate::dev_build::is_local_build() {
-        p.tuning = Some(Values::read(&ui.knobs, p.rows_v2));
+        p.tuning = Some(Values::read(&ui.knobs));
     }
     p
 }
@@ -435,7 +416,6 @@ fn hover(ui: &mut Ui, hits: Vec<rune::Picked>, tx: &mut rune::Tx) {
         // Measure the first visible control, including pinned rows outside
         // the scroll area. The pane title is independent of section labels.
         let first_key = match ui.pane {
-            _ if ui.labs_open => "chips/chip-all",
             Pane::Output => "inset/output-content",
             Pane::History => "search-row/history-search",
             _ => "inset/content",
@@ -551,7 +531,7 @@ fn picker(ui: &Ui, p: Paint, width: f32) -> El {
             if let Some(t) = ui.knob_target.take() {
                 tx.instant();
                 ui.knobs.pick(t.name);
-                if let Some(i) = groups(p.rows_v2).iter().position(|g| g.name == t.name) {
+                if let Some(i) = GROUPS.iter().position(|g| g.name == t.name) {
                     tx.scroll_into_view(format!("knobs-sec-{i}"));
                 }
             }
@@ -591,7 +571,6 @@ pub(super) fn root(ui: &Ui, p: Paint, width: f32, window: El, layers: Vec<El>) -
     if !k.open || !crate::dev_build::is_local_build() {
         return rune_kit::root(window, layers);
     }
-    let groups = groups(p.rows_v2);
     // A settings sheet traps input in Enbate7, leaving the inspector interactive.
     let page = rune_kit::root(window, layers).key("knobs-content");
     // Dock only when Enbate7 still fits at its minimum width. Keep the threshold
@@ -599,19 +578,17 @@ pub(super) fn root(ui: &Ui, p: Paint, width: f32, window: El, layers: Vec<El>) -
     let docked = width >= super::MIN_WINDOW_SIZE.0 + rune_knobs::SIDE_W;
     let style = panel_style(p, docked);
     if docked {
-        let side = rune_knobs::side(page, k, groups, style, |ui: &mut Ui| &mut ui.knobs);
+        let side = rune_knobs::side(page, k, GROUPS, style, |ui: &mut Ui| &mut ui.knobs);
         return side.children(k.picking.then(|| picker(ui, p, width - k.side_w())));
     }
     // Move the floating panel out of the way so it can't hide a target.
     if k.picking {
         return rune_kit::root(page, [picker(ui, p, width)]);
     }
-    let layer = rune_knobs::layer(k, groups, style, |ui: &mut Ui| &mut ui.knobs);
+    let layer = rune_knobs::layer(k, GROUPS, style, |ui: &mut Ui| &mut ui.knobs);
     rune_kit::root(page, [layer])
 }
 
 pub(super) fn key(ui: &mut Ui, event: &rune::KeyEvent, tx: &mut rune::Tx) -> bool {
-    let v2 = crate::labs::Feature::NewSettingsWindow.on(&ui.settings);
-    let groups = groups(v2);
-    crate::dev_build::is_local_build() && rune_knobs::key_groups(&mut ui.knobs, groups, event, tx)
+    crate::dev_build::is_local_build() && rune_knobs::key_groups(&mut ui.knobs, GROUPS, event, tx)
 }

@@ -3,29 +3,15 @@
 use super::*;
 
 #[test]
-fn keyboard_shortcuts_goldens() {
-    let _goldens = Goldens::collect();
-    for dark in [true, false] {
-        check_golden("mac-shortcuts", dark, PANE_SIZE);
-        check_golden("mac-shortcuts-filtered", dark, PANE_SIZE);
-    }
-}
-
-#[test]
 fn leaving_a_recorder_releases_the_keyboard() {
     let mut general = runtime("mac-settings-recording", true, PANE_SIZE);
     assert!(matches!(general.state.capture, Capture::Listening { .. }));
-    let (x, y) = general.find("nav-labs").unwrap();
+    let (x, y) = general.find("nav-output").unwrap();
     general.pointer_down(x, y);
     general.frame(1.0 / 60.0);
-    assert!(
-        general.state.labs_open,
-        "Labs selects on press like its neighbours"
-    );
+    assert_eq!(general.state.pane, Pane::Output, "a press selects");
     assert_eq!(general.state.capture, Capture::Idle);
     general.pointer_up(x, y);
-    key(&mut general, Key::Command('f'), Mods::default());
-    assert!(general.state.lab_store.search.focused);
 
     #[cfg(hex_capture)]
     {
@@ -78,27 +64,6 @@ fn search_has_a_visible_anchor_even_during_setup() {
         "{control:?}"
     );
     assert!(initial == rt.state.settings);
-}
-
-/// A missing groove is too small to trip the whole-window pixel threshold.
-#[test]
-fn the_selected_tab_sits_inside_the_track_at_either_end() {
-    for (scene, dark) in [("mac-labs", true), ("mac-labs-on", false)] {
-        let rt = runtime(scene, dark, (860.0, 560.0));
-        let track = element(&rt, "labs-tab");
-        let tab = element(&rt, "labs-tab/indicator");
-        let [x, y, w, h] = track.rect;
-        let [u, v, width, height] = tab.rect;
-        let end = (u - x).min(x + w - u - width);
-        for gap in [end, v - y, y + h - v - height] {
-            assert!(
-                gap > 0.0 && (gap + tab.radius - track.radius).abs() < 0.5,
-                "{scene}: gap {gap}, radii {} and {}",
-                tab.radius,
-                track.radius
-            );
-        }
-    }
 }
 
 #[test]
@@ -213,24 +178,6 @@ fn system_text_scale_zooms_the_window_and_keeps_panes_unclipped() {
                 "{scene} at {scale}× fits setup column in panel: {column:?} vs {panel:?}"
             );
         }
-    }
-
-    // Labs keeps its pane title visible alongside tabs and search at 1.5× and 2.0×.
-    for scale in [1.5_f32, 2.0] {
-        let mut rt = runtime("mac-labs", true, PANE_SIZE);
-        rt.set_system_text_scale(scale);
-        settle(&mut rt);
-        let title = element(&rt, "pane-title").rect;
-        let search = element(&rt, "labs-search").rect;
-        let panel = element(&rt, "panel").rect;
-        assert!(
-            title[2] >= 28.0,
-            "Labs title stays visible at {scale}×: {title:?}"
-        );
-        assert!(
-            search[0] + search[2] <= panel[0] + panel[2] + 0.5,
-            "Labs search stays in panel at {scale}×: {search:?} vs {panel:?}"
-        );
     }
 
     // Modals (picker compare/all, shortcut mode, vocabulary, stats) stay

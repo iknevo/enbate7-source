@@ -481,10 +481,10 @@ fn enbate7_never_offers_to_send_an_annotation() {
     }
 }
 
-/// Enbate7's window has no Labs, and no search result or link still leads to
+/// Enbate7's window leaves out Keep recordings, and no search result leads to
 /// it.
 #[test]
-fn enbate7_leaves_out_labs() {
+fn enbate7_leaves_out_keep_recordings() {
     for enbate7 in [false, true] {
         let mut rt = runtime("mac-settings");
         rt.state.pared_down = enbate7;
@@ -492,9 +492,8 @@ fn enbate7_leaves_out_labs() {
         settle(&mut rt);
         let general = texts(&rt);
         let has = |shown: &[String], text: &str| shown.iter().any(|t| t == text);
-        for gone in ["Labs", "Keep recordings"] {
-            assert_eq!(has(&general, gone), !enbate7, "{gone}: {general:?}");
-        }
+        let gone = "Keep recordings";
+        assert_eq!(has(&general, gone), !enbate7, "{gone}: {general:?}");
         for kept in [
             "General",
             "Output",
@@ -505,7 +504,6 @@ fn enbate7_leaves_out_labs() {
             assert!(has(&general, kept), "{kept}: {general:?}");
         }
         let found: Vec<_> = find_popover::entry_titles(&rt.state);
-        let gone = "Keep recordings";
         assert_eq!(found.contains(&gone), !enbate7, "{gone}: {found:?}");
         rt.update(|ui, tx| ui.select_pane(Pane::Output, tx));
         settle(&mut rt);
@@ -513,9 +511,6 @@ fn enbate7_leaves_out_labs() {
         assert_eq!(output.contains("Every dictation"), !enbate7, "{output}");
         assert!(output.contains("Clean up what I say"), "{output}");
         assert!(output.contains("Dictate without processing"), "{output}");
-        rt.update(labs::open);
-        settle(&mut rt);
-        assert_eq!(rt.state.labs_open, !enbate7);
     }
 }
 
@@ -527,10 +522,10 @@ fn enbate7s_pages_show_nothing_from_labs_or_meetings() {
     rt.state.pared_down = true;
     rt.state.history.words = true;
     assert_eq!(
-        labs::main_panes(&rt.state),
+        sidebar::main_panes(&rt.state),
         [Pane::General, Pane::Output, Pane::History, Pane::Annotate]
     );
-    for pane in labs::main_panes(&rt.state) {
+    for pane in sidebar::main_panes(&rt.state) {
         rt.update(|ui, tx| ui.select_pane(pane, tx));
         settle(&mut rt);
         let shown = texts(&rt);
@@ -681,7 +676,7 @@ fn enbate7s_long_notes_fit_in_the_smallest_window() {
             found.unwrap_or_else(|| panic!("no {key}")).rect
         };
         let end = |key: &str| rect(key)[1] + rect(key)[3];
-        let pages = labs::main_panes(&rt.state);
+        let pages = sidebar::main_panes(&rt.state);
         let last = format!("{}-slot", pages.last().unwrap().key());
         assert!(end(&last) <= rect("sidebar-update")[1], "{size:?}");
         let mut above = end("whats-new");

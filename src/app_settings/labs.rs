@@ -2,34 +2,6 @@
 
 use super::*;
 
-/// Which rows lead with an icon under Labs › New settings window.
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SettingsRowsIcons {
-    /// Every row that has an icon shows it.
-    All,
-    /// Only General's groups of unlike rows (Transcription, App, Agents) keep
-    /// theirs; the rest read by their heading.
-    Limited,
-    /// No row shows an icon.
-    #[default]
-    None,
-}
-
-impl SettingsRowsIcons {
-    /// Every choice, in the order the window shows them.
-    pub const ALL: [Self; 3] = [Self::All, Self::Limited, Self::None];
-
-    /// The English label the window shows.
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::All => "All",
-            Self::Limited => "Limited",
-            Self::None => "None",
-        }
-    }
-}
-
 /// How a normal dictation's text is written (Labs › Dictation style): the
 /// iPhone app's four styles. Every choice is punctuation and case rules
 /// only, with no model.
@@ -70,34 +42,6 @@ impl DictationStyle {
             Self::Casual => "Texting: lowercase start, no final period",
             Self::Notes => "Short lines, a list for several items",
             Self::Verbatim => "Exact words from the model",
-        }
-    }
-}
-
-/// The main window's appearance: the OS's, or one forced on it (Labs ›
-/// Appearance).
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum AppearanceTheme {
-    /// Follow the OS.
-    #[default]
-    System,
-    /// Always light, whatever the OS shows.
-    Light,
-    /// Always dark, whatever the OS shows.
-    Dark,
-}
-
-impl AppearanceTheme {
-    /// Every choice, in the order the window shows them.
-    pub const ALL: [Self; 3] = [Self::System, Self::Light, Self::Dark];
-
-    /// The English label the window shows.
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::System => "System",
-            Self::Light => "Light mode",
-            Self::Dark => "Dark mode",
         }
     }
 }
@@ -235,11 +179,6 @@ pub struct LabsSettings {
     /// A manual launch leaves the window closed even with the Dock icon
     /// shown; the menu bar icon opens it (Labs > Start in the menu bar).
     pub start_in_menu_bar: bool,
-    /// The main window is forced light or dark instead of following the OS
-    /// (Labs › Appearance).
-    pub appearance: bool,
-    /// Which appearance the window shows while `appearance` is on.
-    pub appearance_theme: AppearanceTheme,
     /// A paste restores the clipboard through a running XWayland on Wayland desktops without data-control, such as GNOME (Linux, issue 1111).
     pub gnome_clipboard_restore: bool,
     /// At either visible indicator position, the HUD grows out of the notch on a screen with one (macOS).
@@ -300,21 +239,6 @@ pub struct LabsSettings {
     /// Auto picks only among `auto_languages` on a model that can be
     /// limited (Labs › Only my languages).
     pub only_my_languages: bool,
-    /// Every settings view in flat groups, with General grouped by job, plainer
-    /// names and one-click controls (Labs › New settings window).
-    /// Also read from the key this lab first shipped under.
-    #[serde(alias = "settings_rows")]
-    pub new_settings_window: bool,
-    /// Labs › New settings window: which rows lead with an icon.
-    #[serde(alias = "settings_rows_icons")]
-    pub new_settings_window_icons: SettingsRowsIcons,
-    /// A read-only Shortcuts pane lists every available keyboard shortcut in
-    /// one place (every OS, dev builds; Labs › Keyboard shortcuts).
-    pub keyboard_shortcuts: bool,
-    /// The window uses the refined navigation layout: an underline rail in
-    /// Labs, drill-in Settings, and anchored split dividers (every OS, dev
-    /// builds; Labs › Refined navigation).
-    pub refined_navigation: bool,
     /// The languages Labs › Only my languages limits Auto to, as language
     /// codes, for every model; each model reads the ones it supports, and
     /// none of them leaves Auto as it was.
@@ -395,15 +319,7 @@ pub struct LabsSettings {
     /// heatmap are part of Dictation stats now. Never written.
     #[serde(skip_serializing)]
     pub yearly_stats: Option<bool>,
-    /// Retired: `labs.sidebar_search`, read into `new_settings_window` once by the
-    /// `sidebar-search-merge` migration, since the inline sidebar search is
-    /// part of New settings window now. Never written.
-    #[serde(skip_serializing)]
-    pub sidebar_search: Option<bool>,
 }
-
-/// The idle times Labs › Free memory when idle offers, in minutes.
-pub const UNLOAD_IDLE_MINUTES: [u32; 5] = [1, 5, 15, 30, 60];
 
 /// The gap above the Dock or the screen's bottom edge the dictation HUD
 /// keeps while Labs › HUD height is off, in points.
@@ -411,28 +327,17 @@ pub const HUD_BOTTOM_GAP_DEFAULT: u16 = 24;
 
 /// The highest gap Labs › HUD height offers, in points. Placement clamps it
 /// further so the plate stays inside the visible frame.
+/// The idle minutes `labs.unload_idle_minutes` offers.
+#[cfg(test)]
+pub const UNLOAD_IDLE_MINUTES: [u32; 5] = [1, 5, 15, 30, 60];
+
 pub const HUD_BOTTOM_GAP_MAX: u16 = 400;
 
 /// The retired Yearly stats lab merged into Dictation stats: its daily
 /// rollup and year heatmap are part of the one lab now.
 pub(super) const YEARLY_STATS_MERGE_MIGRATION: &str = "yearly-stats-merge";
 
-/// The retired Inline settings search lab merged into New settings window:
-/// its sidebar field is part of the one lab now.
-pub(super) const SIDEBAR_SEARCH_MERGE_MIGRATION: &str = "sidebar-search-merge";
-
 impl AppSettings {
-    /// A saved `labs.sidebar_search` reads into `labs.new_settings_window` once, so
-    /// someone who had the inline search on keeps it without a second
-    /// switch. A later choice sticks.
-    pub(super) fn migrate_sidebar_search_lab(&mut self) {
-        if !self.has_migration(SIDEBAR_SEARCH_MERGE_MIGRATION) {
-            self.labs.new_settings_window |= self.labs.sidebar_search == Some(true);
-            self.migrations.push(SIDEBAR_SEARCH_MERGE_MIGRATION.into());
-        }
-        self.labs.sidebar_search = None;
-    }
-
     /// A saved `labs.yearly_stats` reads into `labs.history_stats` once, so
     /// someone who had Yearly stats on keeps their heatmap and all-time
     /// totals without a second switch. A later choice sticks.
@@ -529,8 +434,6 @@ impl Default for LabsSettings {
             copy_dictation_audio: false,
             hide_menu_bar_icon: false,
             start_in_menu_bar: false,
-            appearance: false,
-            appearance_theme: AppearanceTheme::System,
             gnome_clipboard_restore: false,
             notch_indicator: false,
             hud_height: false,
@@ -547,10 +450,6 @@ impl Default for LabsSettings {
             vocabulary_spellings: false,
             sound_alike_vocabulary: false,
             only_my_languages: false,
-            new_settings_window: false,
-            new_settings_window_icons: SettingsRowsIcons::None,
-            keyboard_shortcuts: false,
-            refined_navigation: false,
             auto_languages: Vec::new(),
             annotate_shortcut_pastes: false,
             api_processing: false,
@@ -575,7 +474,6 @@ impl Default for LabsSettings {
             annotate_pointer_screen: false,
             groups: std::collections::BTreeMap::new(),
             yearly_stats: None,
-            sidebar_search: None,
         }
     }
 }

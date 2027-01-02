@@ -101,50 +101,6 @@ fn a_retired_yearly_stats_key_never_returns_to_the_file() {
     assert_eq!(saved["labs"]["history_stats"], json!(true));
 }
 
-/// The retired Inline settings search switch loads into New settings window
-/// and never returns to the file.
-#[test]
-fn a_retired_sidebar_search_key_turns_on_new_settings_window() {
-    let file = SettingsFile::new(br#"{"labs":{"sidebar_search":true}}"#);
-    let settings = AppSettings::load_from(&file.path).unwrap();
-    assert!(settings.labs.new_settings_window);
-    let saved: Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
-    assert!(
-        saved["labs"].get("sidebar_search").is_none(),
-        "the retired key is stripped: {saved}"
-    );
-    assert_eq!(saved["labs"]["new_settings_window"], json!(true));
-}
-
-/// New settings window first shipped as `settings_rows`: its saved switch
-/// and choices load under the new keys and are written back only there.
-#[test]
-fn new_settings_window_reads_its_first_keys() {
-    let file =
-        SettingsFile::new(br#"{"labs":{"settings_rows":true,"settings_rows_icons":"none"}}"#);
-    let (settings, issue) = AppSettings::load_checked_from(&file.path).unwrap();
-    assert!(issue.is_none());
-    assert!(settings.labs.new_settings_window);
-    assert_eq!(
-        settings.labs.new_settings_window_icons,
-        crate::app_settings::SettingsRowsIcons::None
-    );
-    let mut changed = settings.clone();
-    changed.sound_effect_volume = 0.37;
-    settings
-        .update_at(&changed, &file.path, Policy::default())
-        .unwrap();
-    let saved: Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
-    for old in [
-        "settings_rows",
-        "settings_rows_icons",
-        "settings_rows_agents_done",
-    ] {
-        assert!(saved["labs"].get(old).is_none(), "{old}: {saved}");
-    }
-    assert_eq!(saved["labs"]["new_settings_window"], json!(true));
-}
-
 #[test]
 fn an_old_lab_key_beside_its_new_name_keeps_every_lab() {
     let file = SettingsFile::new(
@@ -387,7 +343,7 @@ fn a_fresh_reader_cannot_authorize_a_failed_base() {
 #[test]
 fn update_preserves_locked_values_and_backups_invalid_fields() {
     let original =
-        br#"{"sound_effect_volume":"bad","labs":{"live_text":true,"appearance_theme":"invalid"}}"#;
+        br#"{"sound_effect_volume":"bad","labs":{"live_text":true,"dictation_style_choice":"invalid"}}"#;
     let file = SettingsFile::new(original);
     let policy = Policy::default().with(crate::policy::Lock::Labs);
     let base = AppSettings::read_managed_from(&file.path, policy)
@@ -400,7 +356,7 @@ fn update_preserves_locked_values_and_backups_invalid_fields() {
     assert!(!saved.labs.live_text);
     let raw: Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
     assert_eq!(raw["labs"]["live_text"], true);
-    assert_ne!(raw["labs"]["appearance_theme"], "invalid");
+    assert_ne!(raw["labs"]["dictation_style_choice"], "invalid");
     assert_eq!(fs::read(&file.backups()[0]).unwrap(), original);
 }
 
@@ -548,21 +504,6 @@ fn invalid_enum_resets_only_that_field_and_leaves_disk_alone() {
         RecordingAudioBehavior::default()
     );
     assert_eq!(settings.sound_effect_volume, 0.37);
-    assert!(settings.labs.live_text);
-    assert_eq!(fs::read(&file.path).unwrap(), original);
-    assert!(file.backups().is_empty());
-}
-
-#[test]
-fn an_invalid_appearance_theme_resets_only_that_field() {
-    let original = br#"{"labs":{"appearance":true,"appearance_theme":"sepia","live_text":true}}"#;
-    let file = SettingsFile::new(original);
-    let settings = AppSettings::load_from(&file.path).unwrap();
-    assert!(settings.labs.appearance);
-    assert_eq!(
-        settings.labs.appearance_theme,
-        crate::app_settings::AppearanceTheme::default()
-    );
     assert!(settings.labs.live_text);
     assert_eq!(fs::read(&file.path).unwrap(), original);
     assert!(file.backups().is_empty());

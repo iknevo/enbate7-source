@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 use rune::{Edge, El, Key, KeyEvent, Transition, Tx, col, row, spacer, text};
 
 use super::controls::{
-    ButtonKind, Choice, DESCRIPTION, FLAT_KEYCAP_GAP, KEY_GAP, KeySize, METRICS, Paint,
-    flat_keycap, keycap, note, pulsing_dot, row_px, section, setting_row, status_dot,
+    ButtonKind, Choice, DESCRIPTION, KEY_GAP, KeySize, METRICS, Paint, keycap, note, pulsing_dot,
+    row_px, section, setting_row, status_dot,
 };
 use super::host;
 use super::{Menu, Request, Service, ShortcutTarget, Ui};
@@ -998,11 +998,6 @@ pub(super) enum Prompt {
 }
 
 pub(super) const RECORDER_HEIGHT: f32 = 28.0;
-/// The recorder's height, shorter under Labs › New settings window for its
-/// compact keycaps.
-pub(super) fn recorder_height(p: Paint) -> f32 {
-    if p.rows_v2 { 26.0 } else { RECORDER_HEIGHT }
-}
 /// Between the recorder's edge and a keycap at that edge.
 const RECORDER_CAP_INSET: f32 = 3.0;
 /// How far held keys that overflow the recorder fade out, and the room
@@ -1079,23 +1074,11 @@ pub(super) fn face_label(face: Face) -> &'static str {
 
 /// One face of the recorder at its full height. Only the shown face
 /// (`live`) pulses.
-pub(super) fn recorder_face(
-    p: Paint,
-    face: Face,
-    live: bool,
-    erasable: Option<ShortcutTarget>,
-) -> El {
-    // Labs › New settings window draws compact flat keycaps.
-    let cap = |index: usize, label: &str, down: bool| {
-        if p.rows_v2 {
-            flat_keycap(p, index, label, down)
-        } else {
-            keycap(p, index, label, KeySize::Small, down)
-        }
-    };
+pub(super) fn recorder_face(p: Paint, face: Face, live: bool) -> El {
+    let cap = |index: usize, label: &str, down: bool| keycap(p, index, label, KeySize::Small, down);
     let label_style = p.k.ty.ui_medium.lh(16.0);
     let label = |key: &str, copy: &str, color| text(copy).key(key).font(label_style).color(color);
-    let face_row = |key: &str| row().key(key).h(recorder_height(p)).gap(8.0).center_y();
+    let face_row = |key: &str| row().key(key).h(RECORDER_HEIGHT).gap(8.0).center_y();
     match face {
         Face::Shortcut { saved } => {
             let what = if saved {
@@ -1140,14 +1123,11 @@ pub(super) fn recorder_face(
                         .pr(HELD_FADE)
                         .clip_fade_x_edges(0.0, HELD_FADE)
                         .child(
-                            row()
-                                .key("keys")
-                                .gap(if p.rows_v2 { FLAT_KEYCAP_GAP } else { KEY_GAP })
-                                .children(
-                                    held.iter()
-                                        .enumerate()
-                                        .map(|(index, cap_label)| cap(index, cap_label, true)),
-                                ),
+                            row().key("keys").gap(KEY_GAP).children(
+                                held.iter()
+                                    .enumerate()
+                                    .map(|(index, cap_label)| cap(index, cap_label, true)),
+                            ),
                         )
                         .child(label("ellipsis", "…", p.muted()))
                 }
@@ -1161,23 +1141,11 @@ pub(super) fn recorder_face(
             if prompt == Prompt::Saving {
                 return face;
             }
-            // A shortcut that can be off offers its ⌫ as a key to press,
-            // so no hint under the row's title has to say so.
-            let erase_key = erasable.map(|target| {
-                cap(1, ERASE_KEYCAP, false)
-                    .key("erase")
-                    .role("button")
-                    .label(tr("Turn off shortcut"))
-                    .on_press(move |ui: &mut Ui| erase(ui, target))
-            });
-            let gap = if p.rows_v2 { FLAT_KEYCAP_GAP } else { KEY_GAP };
-            face.child(spacer())
-                .children(erase_key.map(|key| key.mr(gap)))
-                .child(
-                    cap(0, ESCAPE_KEYCAP, false)
-                        .key("escape")
-                        .label(tr("Esc to cancel")),
-                )
+            face.child(spacer()).child(
+                cap(0, ESCAPE_KEYCAP, false)
+                    .key("escape")
+                    .label(tr("Esc to cancel")),
+            )
         }
     }
 }
@@ -1187,13 +1155,6 @@ const ESCAPE_KEYCAP: &str = if cfg!(target_os = "macos") {
     "esc"
 } else {
     "Esc"
-};
-
-/// The Backspace key's legend, as the keyboard prints it.
-const ERASE_KEYCAP: &str = if cfg!(target_os = "macos") {
-    "⌫"
-} else {
-    "Backspace"
 };
 
 /// The keys held while recording, each with its side, so an extra key or

@@ -219,11 +219,6 @@ fn the_sidebar_says_which_pane_shows_and_switches_through_accessibility() {
     assert_eq!(name(&node(&rt, "pane-title")), "History");
 
     assert_eq!(rt.find("quit").is_some(), host::QUIT_IN_WINDOW);
-
-    assert!(rt.accessibility_action("nav-labs", Action::Click, None));
-    settle(&mut rt);
-    assert!(!states(&node(&rt, "nav-history")).contains(&"selected"));
-    assert!(states(&node(&rt, "nav-labs")).contains(&"selected"));
 }
 
 /// History's list says how many entries it holds and each row its place,
@@ -405,35 +400,4 @@ fn settings_reopened_sends_its_whole_tree_to_the_new_adapter() {
             .any(|(_, node)| node.author_id() == Some("transcription-control")),
         "the reopened window shows Settings"
     );
-}
-
-#[test]
-fn classic_indicator_lab_switch_is_off_by_default_and_flips_through_accessibility() {
-    let mut rt = runtime("mac-labs");
-    assert!(!rt.state.settings.labs.classic_indicator);
-    let row = node(&rt, "lab-classic-indicator");
-    assert_eq!(row["role"], "switch");
-    assert_eq!(name(&row), "Classic indicator");
-    assert!(!states(&row).contains(&"checked"));
-
-    assert!(rt.accessibility_action("lab-classic-indicator", Action::Click, None));
-    settle(&mut rt);
-    assert!(rt.state.settings.labs.classic_indicator);
-    assert!(states(&node(&rt, "lab-classic-indicator")).contains(&"checked"));
-}
-
-#[cfg(target_os = "macos")]
-#[test]
-fn liquid_glass_hud_lab_switch_is_off_by_default_and_flips_through_accessibility() {
-    let mut rt = runtime("mac-labs");
-    assert!(!rt.state.settings.labs.liquid_glass_hud);
-    let row = node(&rt, "lab-liquid-glass-hud");
-    assert_eq!(row["role"], "switch");
-    assert_eq!(name(&row), "Liquid Glass HUD");
-    assert!(!states(&row).contains(&"checked"));
-
-    assert!(rt.accessibility_action("lab-liquid-glass-hud", Action::Click, None));
-    settle(&mut rt);
-    assert!(rt.state.settings.labs.liquid_glass_hud);
-    assert!(states(&node(&rt, "lab-liquid-glass-hud")).contains(&"checked"));
 }

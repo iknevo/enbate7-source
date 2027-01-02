@@ -205,9 +205,6 @@ pub(super) struct PlatformState {
     /// A Wayland desktop without data-control (GNOME): a paste can't put
     /// the clipboard back unless Labs › Restore clipboard on GNOME is on.
     pub(super) clipboard_unrestorable: bool,
-    /// This Wayland compositor offers `xx-hotkey-v1`, so Labs › Compositor
-    /// shortcuts can bind there (Hyprland 0.57+). Fixtures keep it false.
-    pub(super) compositor_hotkeys: bool,
     /// A scene's state: [`Self::setup_status`] reports `permissions` on
     /// every OS rather than asking this computer.
     preview: bool,
@@ -264,7 +261,6 @@ impl PlatformState {
             relaunch_failed: false,
             paste: None,
             clipboard_unrestorable: false,
-            compositor_hotkeys: false,
             preview: false,
             accessibility_renamed: false,
             accessibility_drag_supported: true,

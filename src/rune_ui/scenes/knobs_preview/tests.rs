@@ -40,8 +40,7 @@ fn tap(rt: &mut Runtime<Ui>, key: &str) {
 
 #[test]
 fn preview_scene_exposes_annotate_with_fixture_state() {
-    let mut rt = runtime("mac-settings-rows-knobs");
-    assert!(rt.state.settings.labs.new_settings_window);
+    let mut rt = runtime("knobs-annotate");
     assert!(rt.state.settings.capture.enabled);
     assert!(
         rt.state
@@ -84,7 +83,7 @@ fn preview_scene_exposes_annotate_with_fixture_state() {
 
 #[test]
 fn the_regular_settings_scene_keeps_annotate_out_of_its_fixture() {
-    let rt = runtime("mac-settings-rows");
+    let rt = runtime("mac-settings");
     assert!(rt.state.platform.scrawl.is_none());
     assert!(rt.find("nav-annotate").is_none());
 }
@@ -93,6 +92,6 @@ fn the_regular_settings_scene_keeps_annotate_out_of_its_fixture() {
 #[test]
 fn stable_builds_keep_annotate() {
     let _stable = crate::dev_build::pretend_stable();
-    let rt = runtime("mac-settings-rows-knobs");
+    let rt = runtime("knobs-annotate");
     assert!(rt.find("nav-annotate").is_some());
 }

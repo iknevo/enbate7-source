@@ -628,26 +628,6 @@ mod tests {
         assert!(unavailable_under("labs.live_text", Policy::default()).is_none());
     }
 
-    #[test]
-    fn a_labs_switch_for_another_os_is_refused() {
-        let refused = unavailable_under("labs.notch_indicator", crate::policy::Policy::default())
-            .map(|error| error.code);
-        if cfg!(target_os = "macos") {
-            assert_eq!(refused, None);
-        } else {
-            assert_eq!(refused, Some("unsupported"));
-        }
-        // Stop every call recording ships on all three OSes.
-        assert!(
-            unavailable_under(
-                "labs.stop_any_call_recording",
-                crate::policy::Policy::default()
-            )
-            .is_none(),
-            "the lab is refused on this OS"
-        );
-    }
-
     fn rules() -> ShortcutRules {
         ShortcutRules {
             key_named: |name| match name.to_ascii_lowercase().as_str() {
@@ -737,87 +717,6 @@ mod tests {
         names.sort_unstable();
         names.dedup();
         assert_eq!(names.len(), keys().count(), "a key is listed twice");
-    }
-
-    /// Fails when a Labs feature's `settings_key()` is missing from `keys()`,
-    /// is not a boolean key, or points to a different `AppSettings` field than
-    /// `Feature::on` / `Feature::set`.
-    #[test]
-    fn every_labs_feature_has_a_matching_bool_cli_key() {
-        for feature in crate::labs::Feature::ALL {
-            let name = feature.settings_key();
-            let key = keys().find(|key| key.key == name).unwrap_or_else(|| {
-                panic!(
-                    "Labs feature `{}` names no `enbate7 settings` key `{name}`",
-                    feature.name()
-                )
-            });
-            assert!(
-                matches!(key.kind, Kind::Bool),
-                "Labs feature `{}` key `{name}` is {:?}, expected Bool",
-                feature.name(),
-                key.kind
-            );
-
-            let default = AppSettings::default();
-            assert!(!feature.on(&default), "{} defaults on", feature.name());
-            assert_eq!(
-                get(&default, name).unwrap()[0].value,
-                Value::Bool(false),
-                "`{name}` did not read false for default {}",
-                feature.name()
-            );
-
-            let mut via_feature = default.clone();
-            feature.set(&mut via_feature, true);
-            assert!(feature.on(&via_feature), "{}", feature.name());
-            assert_eq!(
-                get(&via_feature, name).unwrap()[0].value,
-                Value::Bool(true),
-                "`{name}` does not read the bool `Feature::set` wrote for {}",
-                feature.name()
-            );
-
-            let via_cli = apply(&default, name, "true", &rules()).unwrap().settings;
-            assert!(
-                feature.on(&via_cli),
-                "applying `{name} true` did not turn on `Feature::on` for {}",
-                feature.name()
-            );
-            assert_eq!(
-                via_cli,
-                via_feature,
-                "applying `{name} true` diverged from `Feature::set(true)` for {}",
-                feature.name()
-            );
-
-            let mut off_via_feature = via_feature.clone();
-            feature.set(&mut off_via_feature, false);
-            let off_via_cli = apply(&via_feature, name, "false", &rules())
-                .unwrap()
-                .settings;
-            assert!(!feature.on(&off_via_cli), "{}", feature.name());
-            assert_eq!(
-                off_via_cli,
-                off_via_feature,
-                "applying `{name} false` diverged from `Feature::set(false)` for {}",
-                feature.name()
-            );
-
-            for extra in feature.extra_settings_keys() {
-                assert!(
-                    keys().any(|key| key.key == *extra),
-                    "Labs feature `{}` companion key `{extra}` is missing from `keys()`",
-                    feature.name()
-                );
-                assert_eq!(
-                    crate::labs::Feature::for_settings_key(extra),
-                    Some(feature),
-                    "companion key `{extra}` did not map back to `{}`",
-                    feature.name()
-                );
-            }
-        }
     }
 
     #[test]
@@ -1147,7 +1046,6 @@ mod tests {
             ("labs.unload_idle_minutes", "3"),
             ("capture.folder", "relative/path"),
             ("labs.dictation_style_choice", "loud"),
-            ("labs.appearance_theme", "sepia"),
             ("dictation_processing.default_mode", "{["),
         ] {
             assert_eq!(
@@ -1173,15 +1071,6 @@ mod tests {
         );
         let change = apply(&settings, "labs.unload_idle_minutes", "30", &rules()).unwrap();
         assert_eq!(change.settings.labs.unload_idle_minutes, 30);
-        let change = apply(&settings, "labs.appearance_theme", "dark", &rules()).unwrap();
-        assert_eq!(
-            change.settings.labs.appearance_theme,
-            crate::app_settings::AppearanceTheme::Dark
-        );
-        assert_eq!(
-            get(&change.settings, "labs.appearance_theme").unwrap()[0].value,
-            Value::String("dark".into())
-        );
         let change = apply(&settings, "labs.dictation_style", "on", &rules()).unwrap();
         assert!(change.settings.labs.dictation_style);
         assert_eq!(

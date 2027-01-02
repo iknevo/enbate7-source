@@ -121,8 +121,7 @@ fn one_letter(
     }
 }
 
-/// The entries `query` finds, best first. Ties keep the catalog's order, so
-/// settings come before labs.
+/// The entries `query` finds, best first. Ties keep the catalog's order.
 pub(super) fn rank<'a>(entries: &'a [Entry], query: &str) -> Vec<&'a Entry> {
     let mut hits: Vec<(Hit, &Entry)> = entries
         .iter()

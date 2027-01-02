@@ -212,8 +212,8 @@ pub(super) fn update_shown_permissions(ui: &mut Ui) {
     let visible = ui.window.as_ref().is_none_or(rune::AppHandle::is_visible);
     let mut shown = Vec::new();
     if visible && ui.platform.caps.permissions {
-        let setup_showing = ui.first_run.is_some()
-            || (ui.tour.is_none() && !ui.labs_open && ui.pane == Pane::General);
+        let setup_showing =
+            ui.first_run.is_some() || (ui.tour.is_none() && ui.pane == Pane::General);
         if setup_showing
             && matches!(
                 ui.platform.permissions.accessibility,
@@ -222,7 +222,7 @@ pub(super) fn update_shown_permissions(ui: &mut Ui) {
         {
             shown.push(PermissionKind::Accessibility);
         }
-        if ui.tour.is_none() && !ui.labs_open {
+        if ui.tour.is_none() {
             #[cfg(hex_capture)]
             if ui.pane == Pane::Annotate
                 && ui.settings.capture.enabled

@@ -36,14 +36,6 @@ line_icon!(
     ]
 );
 line_icon!(
-    CAMERA,
-    "hex-row-camera",
-    [
-        "M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z",
-        "M15 13a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
-    ]
-);
-line_icon!(
     BLUETOOTH,
     "hex-row-bluetooth",
     ["m7 7 10 10-5 5V2l5 5L7 17"]
@@ -108,15 +100,7 @@ line_icon!(
         "M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15",
     ]
 );
-line_icon!(
-    TIMER,
-    "hex-row-timer",
-    [
-        "M10 2h4",
-        "m12 14 3-3",
-        "M4 14a8 8 0 1 0 16 0a8 8 0 1 0-16 0",
-    ]
-);
+#[cfg(not(target_os = "macos"))]
 line_icon!(
     ZAP,
     "hex-row-zap",
@@ -214,13 +198,6 @@ line_icon!(
     ]
 );
 line_icon!(
-    SPARKLES,
-    "hex-row-sparkles",
-    [
-        "M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z",
-    ]
-);
-line_icon!(
     SPEAKER,
     "hex-row-speaker",
     [
@@ -233,14 +210,6 @@ line_icon!(
     CLOCK,
     "hex-row-clock",
     ["M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0", "M12 6v6l4 2"]
-);
-line_icon!(
-    MOUSE,
-    "hex-row-mouse",
-    [
-        "M12 2a6 6 0 0 1 6 6v8a6 6 0 0 1-12 0V8a6 6 0 0 1 6-6z",
-        "M12 6v4"
-    ]
 );
 line_icon!(
     ERASER,

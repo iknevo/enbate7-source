@@ -5,7 +5,6 @@ use rune::El;
 use rune_kit::TextInput;
 
 use crate::desktop::i18n::tr;
-use crate::rune_ui::controls::search::FilledSearch;
 use crate::rune_ui::{Paint, Ui};
 
 /// Whether History draws the unified pane.
@@ -46,24 +45,13 @@ pub(super) fn clear_labels(ui: &Ui) -> (&'static str, &'static str) {
     (label, label)
 }
 
-/// The History list's search field: refined navigation's filled search, or
-/// the existing bordered input.
+/// The History list's search field.
 pub(super) fn search_field(ui: &Ui, p: Paint) -> El {
-    if p.refined {
-        FilledSearch::new(
-            "history-search",
-            &ui.history.search,
-            tr("Search history"),
-            |ui| &mut ui.history.search,
-        )
-        .build(p)
-    } else {
-        TextInput::new(&ui.history.search)
-            .placeholder(tr("Search history"))
-            .width(None)
-            .leading_icon(p.k.glyph.search)
-            .on_edit(|ui: &mut Ui| &mut ui.history.search)
-            .build(p.k)
-            .key("history-search")
-    }
+    TextInput::new(&ui.history.search)
+        .placeholder(tr("Search history"))
+        .width(None)
+        .leading_icon(p.k.glyph.search)
+        .on_edit(|ui: &mut Ui| &mut ui.history.search)
+        .build(p.k)
+        .key("history-search")
 }

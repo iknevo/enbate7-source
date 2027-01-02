@@ -77,7 +77,7 @@ pub(super) fn clean_up_what_i_say(ui: &Ui, p: Paint) -> El {
     section(p, "clean-up-output", tr("Cleanup"), vec![blocked]).child(
         row()
             .key("clean-up-blocked")
-            .pl(controls::row_px(p) + if p.icons { METRICS.icon_lead } else { 0.0 })
+            .pl(controls::row_px(p) + METRICS.icon_lead)
             .pr(controls::row_px(p))
             .child(
                 text(reason)

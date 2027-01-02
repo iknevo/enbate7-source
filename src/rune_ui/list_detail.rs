@@ -78,14 +78,11 @@ fn split_mode(p: Paint) -> SplitMode {
 /// The pane's body, a full-bleed split under the pane header: `list` (a
 /// [`list_column`]), a hairline divider, and the detail filling the panel
 /// to its right and bottom edges. Stacks vertically when a zoomed viewport
-/// is too narrow for two side-by-side columns. Under refined navigation the
-/// side-by-side split draws its own full-width `split-top-rule` so the
-/// vertical divider meets it cleanly, while empty states stay borderless.
+/// is too narrow for two side-by-side columns.
 pub(super) fn body(p: Paint, key: &str, list: El, detail: El) -> El {
-    let edge = super::controls::page_or_hang(p);
+    let edge = METRICS.edge();
     let inset = tune!(p, detail_pad, DETAIL_X);
     let mode = split_mode(p);
-    let draw_top_rule = p.refined && !matches!(&mode, SplitMode::Stacked { .. });
     let detail_card = col()
         .key("detail-card")
         .grow(1.0)
@@ -122,19 +119,7 @@ pub(super) fn body(p: Paint, key: &str, list: El, detail: El) -> El {
             .child(hairline(p, "split-rule").w_full().h(p.hair))
             .child(detail_card.w_full().min_w(0.0)),
     };
-    let pane = col().key(key).grow(1.0).shrink().min_h(0.0);
-    if draw_top_rule {
-        pane.child(
-            el().key("split-top-rule")
-                .w_full()
-                .h(p.hair)
-                .fill(p.k.c.border_weak)
-                .a11y_hidden(),
-        )
-        .child(split)
-    } else {
-        pane.child(split)
-    }
+    col().key(key).grow(1.0).shrink().min_h(0.0).child(split)
 }
 
 fn hairline(p: Paint, key: &str) -> El {
@@ -181,7 +166,7 @@ pub(super) fn list_column_with_rail(
     } else {
         LIST_FADE
     };
-    let edge = super::controls::page_or_hang(p);
+    let edge = METRICS.edge();
     column
         .child(
             col()
@@ -216,19 +201,6 @@ pub(super) fn notices(children: Vec<El>) -> El {
         .gap(8.0)
         .children(children)
 }
-
-/// A folded section's chevron, pointing at its label.
-pub(super) static FOLDED: Icon = Icon {
-    name: "hex-fold-closed",
-    view: 16.0,
-    body: r#"<path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>"#,
-};
-/// An open section's chevron, pointing down at its content.
-pub(super) static UNFOLDED: Icon = Icon {
-    name: "hex-fold-open",
-    view: 16.0,
-    body: r#"<path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>"#,
-};
 
 /// One list row's words: the title over its meta line, and the time (or
 /// another short value) on the right, aligned down the list. `hover` takes
@@ -471,7 +443,7 @@ pub(super) fn card_scroll(p: Paint, key: &str, content: El) -> El {
     // The viewport spans the detail's whole width, so its bar runs down the
     // panel's right edge; the content keeps the detail's inset.
     let inset = tune!(p, detail_pad, DETAIL_X);
-    let edge = super::controls::page_or_hang(p);
+    let edge = METRICS.edge();
     faded_body(p.k, key, content.pl(inset).pr(edge), LIST_FADE)
         .ml(-inset)
         .mr(-edge)

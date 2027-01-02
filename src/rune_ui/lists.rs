@@ -5,7 +5,7 @@
 use rune::{Color, El, Spring, Tx, col, el, row, text};
 
 use super::Ui;
-use super::controls::{self, ButtonKind, DESCRIPTION, METRICS, Paint, PushSize, pulsing_dot};
+use super::controls::{ButtonKind, DESCRIPTION, METRICS, Paint, PushSize, pulsing_dot};
 use crate::desktop::i18n::tr;
 
 /// A [`list_row`]'s text inset.
@@ -14,6 +14,8 @@ static CLOSE: &rune::Icon = &rune_theme_opencode::icons::CLOSE;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Tone {
+    /// Worn by the same picker's dictations.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     Neutral,
     Accent,
     /// Only the Paste Last picker, which is macOS only, wears it.
@@ -74,28 +76,9 @@ pub(super) fn tone_tag(p: Paint, key: &str, label: &str, tone: Tone) -> El {
         )
 }
 
-/// The Lab tag on a row a lab adds. Under Labs › New settings window it is
-/// the Figma Badge: 16 pt tall, 4 pt in, layer-04 fill, base text, no border.
+/// The Lab tag on a row a lab adds.
 pub(super) fn lab_tag(p: Paint) -> El {
-    if !p.rows_v2 {
-        return tone_tag(p, "lab", tr("Lab"), Tone::Accent);
-    }
-    let label = tr("Lab");
-    row()
-        .key("lab")
-        .role("status")
-        .label(label)
-        .h(16.0)
-        .px(4.0)
-        .center()
-        .radius(p.k.radius.sm)
-        .fill(p.k.c.layer_04)
-        .child(
-            text(label)
-                .key("label")
-                .font(p.k.ty.small_medium.lh(16.0))
-                .color(p.k.c.text_base),
-        )
+    tone_tag(p, "lab", tr("Lab"), Tone::Accent)
 }
 
 /// A list's group heading (a task, a day).
@@ -354,15 +337,11 @@ pub(super) fn row_button(
         ButtonKind::Secondary => rune_kit::ButtonVariant::Neutral,
         ButtonKind::Danger => rune_kit::ButtonVariant::Danger,
     };
-    let button = controls::style_primary_button(
-        p,
-        kind,
-        rune_kit::Button::new(label)
-            .variant(variant)
-            .on_press(press),
-    )
-    .build_small_push(p.k)
-    .key(key);
+    let button = rune_kit::Button::new(label)
+        .variant(variant)
+        .on_press(press)
+        .build_small_push(p.k)
+        .key(key);
     #[cfg(hex_live_knobs)]
     let button = p.action(button, true);
     button

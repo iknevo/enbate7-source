@@ -327,7 +327,6 @@ const MIGRATIONS: &[&str] = &[
     ANNOTATE_DEFAULT_MIGRATION,
     ANOMALY_IDENTITY_MIGRATION,
     labs::YEARLY_STATS_MERGE_MIGRATION,
-    labs::SIDEBAR_SEARCH_MERGE_MIGRATION,
     ENBATE7_ENGLISH_MIGRATION,
     ENBATE7_MENU_BAR_MIGRATION,
 ];
@@ -676,7 +675,6 @@ impl AppSettings {
             self.migrations.push(STREAMING_ENGLISH_MIGRATION.into());
         }
         self.migrate_yearly_stats_lab();
-        self.migrate_sidebar_search_lab();
         #[cfg(hex_capture)]
         if !self.has_migration(ANNOTATE_DEFAULT_MIGRATION) {
             self.capture.enabled = true;
@@ -999,31 +997,6 @@ mod tests {
         settings.capture.enabled = false;
         settings.apply_one_time_migrations_with(|_| true);
         assert!(!settings.capture.enabled, "only once");
-    }
-
-    /// The retired Inline settings search lab is part of New settings window
-    /// now: a saved switch turns that lab on once, and is never written back.
-    #[test]
-    fn retired_sidebar_search_becomes_new_settings_window_once() {
-        let migrated = |json: &str| {
-            let mut settings: AppSettings = serde_json::from_str(json).unwrap();
-            settings.apply_one_time_migrations_with(|_| true);
-            assert!(settings.has_migration(labs::SIDEBAR_SEARCH_MERGE_MIGRATION));
-            let written = serde_json::to_value(&settings).unwrap();
-            assert!(written["labs"].get("sidebar_search").is_none());
-            settings.labs
-        };
-        assert!(migrated(r#"{"labs":{"sidebar_search":true}}"#).new_settings_window);
-        assert!(!migrated(r#"{"labs":{"sidebar_search":false}}"#).new_settings_window);
-        assert!(!migrated("{}").new_settings_window);
-
-        let mut settings: AppSettings = serde_json::from_str(
-            r#"{"labs":{"new_settings_window":false,"sidebar_search":true},"migrations":["sidebar-search-merge"]}"#,
-        )
-        .unwrap();
-        settings.apply_one_time_migrations_with(|_| true);
-        assert!(!settings.labs.new_settings_window, "a later choice sticks");
-        assert!(AppSettings::default().has_migration(labs::SIDEBAR_SEARCH_MERGE_MIGRATION));
     }
 
     /// The retired Yearly stats lab is part of Dictation stats now: a saved

@@ -593,9 +593,6 @@ pub struct StatusReport {
     pub window: WindowReport,
     /// current, checking, available, or unavailable.
     pub update: String,
-    /// The Labs features turned on (`crate::labs`), by `enbate7 labs` name.
-    #[serde(default)]
-    pub labs: Vec<String>,
     /// What this OS's Enbate7 can do, by capability name (`rune_ui::platform`).
     /// A command for one it can't do answers `unsupported`.
     #[serde(default)]

@@ -72,7 +72,7 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
     output(ui, &mut c);
     #[cfg(hex_capture)]
     annotate(ui, &mut c);
-    for pane in labs::main_panes(ui) {
+    for pane in sidebar::main_panes(ui) {
         c.pane(
             pane,
             match pane {
@@ -81,55 +81,8 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
                 Pane::History => "dictations transcripts past previous",
                 #[cfg(hex_capture)]
                 Pane::Annotate => "annotate scrawl draw narrate screen",
-                _ => "",
             },
         );
-    }
-    // Labs › New settings window: General's rows by the lab's names and
-    // groups, so a result reads as the row it lands on. The old title stays
-    // as the English words it's found by.
-    if general::rows_v2(ui) {
-        for entry in &mut c.all {
-            let Link::Setting(Pane::General, key) = entry.link else {
-                continue;
-            };
-            if entry.off.is_some() {
-                continue;
-            }
-            if let Some((key, title, about)) = general::search_copy(ui, key, entry.title) {
-                entry.link = Link::Setting(Pane::General, key);
-                entry.title = title.unwrap_or(entry.title);
-                if let Some(about) = about {
-                    entry.about = about.into();
-                }
-            }
-            if let Link::Setting(_, key) = entry.link {
-                entry.section = Some(general::search_group(key));
-            }
-        }
-    }
-    if !ui.pared_down {
-        c.all.extend(labs::search_entries(ui).map(Entry::from));
-    }
-    c.all
-}
-
-/// Match the live keycaps only in sidebar search. Keep bindings out of the
-/// popover's cached index and preserve the pane's task order.
-pub(super) fn shortcut_hits(ui: &Ui, query: &str) -> Vec<Entry> {
-    if query.trim().is_empty() {
-        return Vec::new();
-    }
-    let mut c = Catalog::default();
-    for entry in shortcuts::entries(ui) {
-        if shortcuts::matches(&entry, query) {
-            c.add(
-                Pane::Shortcuts,
-                entry.id,
-                Some(tr(entry.group)),
-                tr_both(entry.action),
-            );
-        }
     }
     c.all
 }

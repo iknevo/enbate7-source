@@ -5,6 +5,7 @@ pub(crate) mod audio_control;
 pub(crate) mod background;
 pub(crate) mod clipboard;
 pub(crate) mod context;
+mod desktop_entry;
 pub(crate) mod dictation;
 pub(crate) mod dictation_helpers;
 pub(crate) mod gnome_shortcuts;

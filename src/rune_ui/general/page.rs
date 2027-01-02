@@ -4,9 +4,6 @@ use crate::rune_ui::controls::section;
 use crate::rune_ui::{platform_settings as os, settings_body};
 
 pub(in crate::rune_ui) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
-    if rows_v2(ui) {
-        return super::page_v2::pane(ui, p, layer);
-    }
     let mut content = controls::page(p, "content")
         .children(os::permissions_section(ui, p))
         .children(os::error_section(ui, p));
@@ -36,9 +33,7 @@ pub(in crate::rune_ui) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
 
 pub(in crate::rune_ui) fn shows_keep_audio(ui: &Ui) -> bool {
     let feature = crate::labs::Feature::KeepRecordings;
-    !ui.pared_down
-        && feature.audience().reaches(crate::dev_build::is_dev_build())
-        && feature.managed().is_none()
+    !ui.pared_down && feature.managed().is_none()
 }
 
 /// History's settings: how long dictations are kept, Labs › Keep recordings
@@ -51,7 +46,6 @@ fn history_section(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
 pub(super) fn history_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
     use crate::history::HistoryRetention;
     use crate::rune_ui::history;
-    let v2 = rows_v2(ui);
     let saved = ui.settings.history_retention;
     let selected = HistoryRetention::ALL
         .iter()
@@ -62,7 +56,7 @@ pub(super) fn history_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRo
             p,
             "history-retention-row",
             &CLOCK,
-            v2_copy(v2, tr("Keep history for"), tr("Retention")),
+            tr("Retention"),
             Some(if saved.is_off() {
                 tr("Keeps no new dictations")
             } else {
@@ -95,11 +89,7 @@ pub(super) fn history_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRo
                     &crate::rune_ui::icons::SPEAKER,
                     tr("Keep recordings"),
                     Some(crate::rune_ui::lists::lab_tag(p)),
-                    Some(v2_copy(
-                        v2,
-                        tr("Saves the audio so you can transcribe a dictation again"),
-                        tr("Lets you transcribe a dictation again"),
-                    )),
+                    Some(tr("Lets you transcribe a dictation again")),
                     controls::row_switch(p, on),
                 ),
                 on,
@@ -111,11 +101,6 @@ pub(super) fn history_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRo
         );
     }
     let (title, confirm) = history::clear_labels(ui);
-    let title = if v2 && !ui.history.clear_armed {
-        tr("Delete all history")
-    } else {
-        title
-    };
     let control = if ui.history.clear_armed {
         row()
             .key("history-clear-asking")
@@ -141,7 +126,7 @@ pub(super) fn history_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRo
         row_button(
             p,
             "history-clear",
-            v2_copy(v2, tr("Delete…"), tr("Clear…")),
+            tr("Clear…"),
             ButtonKind::Secondary,
             |ui: &mut Ui, tx| {
                 history::clear(ui);

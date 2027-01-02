@@ -12,7 +12,6 @@ use std::time::Duration;
 
 use url::Url;
 use windows::Win32::UI::Accessibility::{IUIAutomation, IUIAutomationElement};
-use windows_sys::Win32::Foundation::{HWND, LPARAM};
 
 use crate::dictation::context::ContextSnapshot;
 use crate::dictation::modes::normalize_host;
@@ -88,41 +87,6 @@ impl PendingContext {
             bundle_name: None,
         }
     }
-}
-
-/// The top-level windows showing an application in the taskbar: visible,
-/// titled, unowned, and not tool windows. The application catalog lists their
-/// executables.
-pub(crate) fn taskbar_windows() -> Vec<HWND> {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GW_OWNER, GWL_EXSTYLE, GetWindow, GetWindowLongPtrW, GetWindowTextLengthW,
-        IsWindowVisible, WS_EX_TOOLWINDOW,
-    };
-
-    unsafe extern "system" fn collect(window: HWND, windows: LPARAM) -> i32 {
-        // SAFETY: `taskbar_windows` passes the address of its own vector.
-        let windows = unsafe { &mut *(windows as *mut Vec<HWND>) };
-        windows.push(window);
-        1
-    }
-    let mut windows: Vec<HWND> = Vec::new();
-    // SAFETY: `collect` only appends the handles EnumWindows yields, and
-    // `windows` outlives the call.
-    unsafe {
-        EnumWindows(Some(collect), (&raw mut windows) as LPARAM);
-    }
-    windows
-        .into_iter()
-        .filter(|&window| {
-            // SAFETY: the handle came from EnumWindows and is only queried.
-            unsafe {
-                IsWindowVisible(window) != 0
-                    && GetWindowTextLengthW(window) > 0
-                    && GetWindow(window, GW_OWNER).is_null()
-                    && GetWindowLongPtrW(window, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW == 0
-            }
-        })
-        .collect()
 }
 
 fn browser_url(url: &str) -> Option<Url> {
