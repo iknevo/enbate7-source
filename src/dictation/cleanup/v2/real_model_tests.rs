@@ -4,7 +4,7 @@
 //! the model folder, so it runs by hand:
 //!
 //! ```sh
-//! HEX_CLEANUP_V2_DIR=<folder> cargo test --locked --bin hex the_real_v2_model -- --ignored --nocapture
+//! HEX_CLEANUP_V2_DIR=<folder> cargo test --locked --bin enbate7 the_real_v2_model -- --ignored --nocapture
 //! ```
 //!
 //! Set an explicit schema-2 override: the live default is now schema 3.

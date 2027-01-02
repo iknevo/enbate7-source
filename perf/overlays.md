@@ -159,7 +159,7 @@ not a portable substitute—on this Rune pin macOS retains prewarmed panels
 instead of applying the delay.
 
 For a permissioned, isolated native run, enable DEBUG for
-`hex::rune_ui::capture_capsule::picker::presentation`. Each show registers
+`enbate7::rune_ui::capture_capsule::picker::presentation`. Each show registers
 `after_presented` and logs `elapsed_us`, `configures`, `presents` and the
 presentation outcome. That interval starts immediately before the show
 request, **not at the hotkey**; include permission, capture-session and

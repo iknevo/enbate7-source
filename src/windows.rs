@@ -235,7 +235,7 @@ pub fn run(shutdown: &'static AtomicBool) -> Result<()> {
     }
 }
 
-/// hex.exe is a GUI program, so Windows gives it no console of its own and
+/// enbate7.exe is a GUI program, so Windows gives it no console of its own and
 /// an Explorer, Start menu, or login launch shows no terminal window. Run
 /// from a terminal, it joins its parent's console, so Ctrl+C reaches it, and
 /// points any standard handle it wasn't given there, so commands, `--help`,

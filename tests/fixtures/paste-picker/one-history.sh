@@ -17,4 +17,4 @@ pin https://huggingface.co/handy-computer/silero-vad-v6.2-gguf/resolve/a9b2d61c2
 # -o writes the synthetic voice directly to a file, never to speakers.
 /usr/bin/say -v Samantha -o "$scratch/fixture.aiff" 'Remember the purple notebook.'
 /usr/bin/afconvert -f WAVE -d LEI16@48000 -c 1 "$scratch/fixture.aiff" "$HEX_PROOF_WAV"
-cargo nextest run --locked --bin hex --run-ignored only --success-output immediate actual_cancel_to_mixed_history
+cargo nextest run --locked --bin enbate7 --run-ignored only --success-output immediate actual_cancel_to_mixed_history

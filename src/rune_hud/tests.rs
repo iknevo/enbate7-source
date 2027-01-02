@@ -216,7 +216,7 @@ fn backdrop(
 /// at 60 fps over a desktop colour, from a fixed schedule:
 ///
 /// ```sh
-/// HEX_HUD_FRAMES=/tmp/frames cargo test --bin hex rune_hud_frames -- --ignored
+/// HEX_HUD_FRAMES=/tmp/frames cargo test --bin enbate7 rune_hud_frames -- --ignored
 /// ```
 ///
 /// `HEX_HUD_TUNING` overrides Dot scope's tuning as JSON, such as

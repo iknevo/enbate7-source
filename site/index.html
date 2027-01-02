@@ -135,6 +135,11 @@ kbd{display:inline-grid;place-items:center;min-width:42px;height:40px;margin-inl
 .command pre{flex:1;font:16px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .pane .copy{--c:var(--sub);min-width:96px;min-height:38px;margin:4px;padding:0 14px;color:var(--ink);font-size:18px}.pane .copy:hover{--c:#fff3a3}
 #download .command :focus-visible{outline-color:var(--cream)}
+.remove{grid-column:1/-1}
+.remove summary{width:fit-content;padding:6px 0;color:#5d3c0c;font-weight:700;cursor:pointer}
+.remove summary:hover,.remove[open] summary{color:var(--ink)}
+.remove pre span{white-space:nowrap}
+.remove p code{font:.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap}
 .need{display:grid;gap:22px;margin-top:clamp(56px,6vw,88px)}
 .need div{display:grid;grid-template-columns:minmax(150px,.42fr) minmax(0,1fr);gap:4px 32px}
 .need dt{font-weight:700}.need dd{margin:0;max-width:66ch}
@@ -237,9 +242,14 @@ html:not(.js) .tabs,html:not(.js) .hold{display:none}
   <div class="pane" id="mac" role="tabpanel" aria-labelledby="tab-mac">
     <div><h3>Enbate7 for Mac</h3><p>macOS 15 or later, on Apple silicon. Unzip it and move Enbate7 to Applications.</p><p>The first time you open it, macOS blocks it. Go to System Settings, Privacy &amp; Security, and press Open Anyway.</p><a class="button" href="https://github.com/iknevo/enbate7/releases/latest/download/Enbate7-macos-arm64.zip">Download for Mac</a></div>
     <div><h3>Or paste this into Terminal</h3><p>Installs and opens Enbate7, and skips the Open Anyway step.</p><div class="command"><pre><code>curl -fsSL https://<wbr>iknevo.github.io/<wbr>enbate7/<wbr>install.sh | sh</code></pre></div></div>
+    <details class="remove"><summary>Remove Enbate7</summary><p>Paste this into Terminal to remove Enbate7 and delete its settings, history, annotations and speech models. This can't be undone. To keep them, leave out <code>--delete-data</code>.</p><div class="command"><pre><code>curl -fsSL https://<wbr>iknevo.github.io/<wbr>enbate7/<wbr>install.sh | sh -s -- <span>--uninstall</span> <span>--delete-data</span></code></pre></div></details>
   </div>
-  <div class="pane one" id="windows" role="tabpanel" aria-labelledby="tab-windows"><div><h3>Paste this into PowerShell on Windows</h3><p>Installs and opens Enbate7, and adds it to the Start menu. Remove it from Settings, Apps. The Windows version is early.</p><div class="command"><pre><code>irm https://<wbr>iknevo.github.io/<wbr>enbate7/<wbr>install.ps1 | iex</code></pre></div></div></div>
-  <div class="pane one" id="linux" role="tabpanel" aria-labelledby="tab-linux"><div><h3>Paste this into a terminal on Linux</h3><p>Installs Enbate7, adds it to your apps, and lists any system libraries you're missing. The Linux version is early.</p><p><b>On NixOS, use the same command.</b> It builds Enbate7 with Nix, which takes a while the first time.</p><div class="command"><pre><code>curl -fsSL https://<wbr>iknevo.github.io/<wbr>enbate7/<wbr>install.sh | sh</code></pre></div></div></div>
+  <div class="pane one" id="windows" role="tabpanel" aria-labelledby="tab-windows"><div><h3>Paste this into PowerShell on Windows</h3><p>Installs and opens Enbate7, and adds it to the Start menu. The Windows version is early.</p><div class="command"><pre><code>irm https://<wbr>iknevo.github.io/<wbr>enbate7/<wbr>install.ps1 | iex</code></pre></div></div>
+    <details class="remove"><summary>Remove Enbate7</summary><p>Paste this into PowerShell to remove Enbate7 and delete its settings, history, annotations and speech models. This can't be undone. To keep them, remove Enbate7 from Settings, Apps instead.</p><div class="command"><pre><code>irm https://<wbr>iknevo.github.io/<wbr>enbate7/<wbr>uninstall.ps1 | iex</code></pre></div></details>
+  </div>
+  <div class="pane one" id="linux" role="tabpanel" aria-labelledby="tab-linux"><div><h3>Paste this into a terminal on Linux</h3><p>Installs Enbate7, adds it to your apps, and lists any system libraries you're missing. The Linux version is early.</p><p><b>On NixOS, use the same command.</b> It builds Enbate7 with Nix, which takes a while the first time.</p><div class="command"><pre><code>curl -fsSL https://<wbr>iknevo.github.io/<wbr>enbate7/<wbr>install.sh | sh</code></pre></div></div>
+    <details class="remove"><summary>Remove Enbate7</summary><p>Paste this into a terminal to remove Enbate7 and delete its settings, history, annotations and speech models. This can't be undone. To keep them, leave out <code>--delete-data</code>.</p><div class="command"><pre><code>curl -fsSL https://<wbr>iknevo.github.io/<wbr>enbate7/<wbr>install.sh | sh -s -- <span>--uninstall</span> <span>--delete-data</span></code></pre></div></details>
+  </div>
   <dl class="need">
     <div><dt>To write in English</dt><dd>You need one of these two:<ul><li><b>Claude</b>, on Mac, Windows or Linux. Install <a href="https://claude.com/claude-code">Claude Code</a> and sign in.</li><li><b>Gemma 4</b>, on Mac or Linux for now. Download it in Enbate7, on the Output page: 4.2 GB, no account, and it works offline.</li></ul></dd></div>
     <div><dt>The first time</dt><dd>Enbate7 asks which speech model to download: QwenCleo, about 2.2 GB and better at English words, or TinyASR Arabic, 33 MB.</dd></div>

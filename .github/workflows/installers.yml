@@ -107,6 +107,27 @@ jobs:
             if (Get-ChildItem "$env:LOCALAPPDATA\Programs" -Force -Filter '.Oolha-update-*') { throw 'The failed update left its files behind' }
             cmd /c (Get-ItemProperty $key).UninstallString
             if ((Test-Path $program) -or (Test-Path $shortcut) -or (Test-Path $key)) { throw 'Something was left behind' }
+            if (-not (Test-Path "$env:LOCALAPPDATA\oolha")) { throw 'Removing it deleted its data' }
+            # With its data too: first the app and its data, then data alone.
+            $data = "$env:APPDATA\oolha", "$env:LOCALAPPDATA\oolha", "$env:LOCALAPPDATA\Enbate7", "$env:USERPROFILE\.config\oolha"
+            $others = "$env:LOCALAPPDATA\oolha-signing", "$env:APPDATA\hex", "$env:RUNNER_TEMP\elsewhere"
+            foreach ($folder in $others) { New-Item -ItemType Directory -Force $folder | Out-Null; Set-Content "$folder\mine" 'mine' }
+            Get-Content -Raw site/install.ps1 | Invoke-Expression
+            foreach ($installed in $true, $false) {
+              foreach ($folder in $data) {
+                New-Item -ItemType Directory -Force "$folder\inside" | Out-Null
+                Set-Content "$folder\inside\file" 'data'
+                (Get-Item "$folder\inside\file").IsReadOnly = $true
+              }
+              New-Item -ItemType Junction -Path "$env:LOCALAPPDATA\oolha\link" -Target "$env:RUNNER_TEMP\elsewhere" | Out-Null
+              if ((Test-Path $program) -ne $installed) { throw 'The test expected otherwise of the app' }
+              Get-Content -Raw site/uninstall.ps1 | Invoke-Expression
+              foreach ($path in @($program, $shortcut, $key) + $data) { if (Test-Path $path) { throw "$path was left behind" } }
+              foreach ($folder in $others) { if ((Get-Content "$folder\mine") -ne 'mine') { throw "$folder was changed" } }
+            }
+            $why = ''
+            try { Get-Content -Raw site/uninstall.ps1 | Invoke-Expression } catch { $why = "$_" }
+            if ($why -notlike '*no data to delete*') { throw "With nothing to remove, it said: $why" }
           } catch {
             # Why: how it ended, what Windows says of a crash, what Enbate7 is
             # doing, what it answers, and its own log.
@@ -234,6 +255,17 @@ jobs:
           test ! -L "$HOME/.local/bin/enbate7"
           test ! -L "$HOME/.local/bin/oolha"
           test ! -e "$HOME/.local/share/applications/io.github.iknevo.oolha.desktop"
+          # With its data too.
+          share="$HOME/.local/share"
+          mkdir -p "$share/oolha/models" "$share/enbate7/annotations" "$HOME/.config/oolha" "$share/oolha-signing"
+          sh site/install.sh
+          sh site/install.sh --uninstall --delete-data
+          test ! -e "$HOME/.local/opt/enbate7"
+          test ! -L "$HOME/.local/bin/enbate7"
+          test ! -e "$share/oolha"
+          test ! -e "$share/enbate7"
+          test ! -e "$HOME/.config/oolha"
+          test -d "$share/oolha-signing"
 
   linux-nix:
     name: Linux with Nix

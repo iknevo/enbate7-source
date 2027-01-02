@@ -24,9 +24,15 @@ commands the page shows. They download the latest release, check it against its
 Enbate7's own signature: `install.sh` holds a copy of
 `app/enbate7-update-requirement.txt`, and `tests/update/installer.sh` fails when
 the two differ. `ENBATE7_DOWNLOADS` points them at
-another folder or address for a test. On NixOS, `install.sh` builds the latest
-release's tag with Nix instead, never `main`; `ENBATE7_FLAKE` is another flake to
-build.
+another folder or address for a test.
+
+`install.sh --uninstall` removes the app, and with `--delete-data` its data too.
+On Windows `uninstall.ps1` does both, as a script run with `iex` takes no
+options. Both delete data by exact name: a new place where the app keeps
+something has to be added to them.
+
+On NixOS, `install.sh` builds the latest release's tag with Nix instead, never
+`main`; `ENBATE7_FLAKE` is another flake to build.
 
 GitHub Pages serves the `gh-pages` branch at https://iknevo.github.io/enbate7/.
 `scripts/publish-release.sh` copies this folder there, so a change here is public

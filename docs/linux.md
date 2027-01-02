@@ -209,7 +209,7 @@ Build Enbate7 as your desktop user, then open it:
 git clone https://github.com/iknevo/enbate7.git
 cd enbate7
 cargo build --locked --release
-./target/release/hex
+./target/release/enbate7
 ```
 
 `scripts/build-linux-release.sh` builds the portable program the **Build Enbate7**

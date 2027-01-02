@@ -193,7 +193,7 @@ fn start_reply() -> ControlReply {
 
 /// Windows hands a child every inheritable handle its parent holds, not only
 /// the standard ones it was given. This `hex`'s standard handles are
-/// inheritable when a shell started `hex.exe` with a pipe. Left so, the
+/// inheritable when a shell started `enbate7.exe` with a pipe. Left so, the
 /// resident Enbate7 would hold the caller's pipe open for as long as it runs,
 /// and a shell, `| head`, or `timeout` reading it would wait for Enbate7 to
 /// quit. Enbate7 gets NUL for all three, so none of them is needed past this

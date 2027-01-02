@@ -17,5 +17,5 @@ explain parts of the code:
 - [`cleanup-v3-runtime.md`](cleanup-v3-runtime.md): "Clean up what I say".
 - [`perf.md`](perf.md): the benchmarks.
 
-They also cover Labs, which Enbate7 hides. The program is `enbate7` in the Mac app and in the downloads, and `target/*/hex` when
+They also cover Labs, which Enbate7 hides. The program is `enbate7` in the Mac app and in the downloads, and `target/*/enbate7` when
 cargo builds it.

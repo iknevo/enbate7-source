@@ -15,6 +15,5 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
 else
     # A synced worker has sources but no Git metadata. Run the same scoped
     # nextest stage; run the Git-based code shape and pin checks in the checkout.
-    pkgid=$(cargo pkgid)
-    cargo nextest run --locked -p "hex@${pkgid##*[#@]}" -p scrawl-router -p scrawl-capture "${filters[@]}"
+    cargo nextest run --locked -p enbate7 -p scrawl-router -p scrawl-capture "${filters[@]}"
 fi

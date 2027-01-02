@@ -516,7 +516,7 @@ impl Host for HexHost {
     }
 
     fn metric(&self, name: &str, ms: f64) {
-        tracing::debug!(target: "hex::capture", name, ms, "capture metric");
+        tracing::debug!(target: "enbate7::capture", name, ms, "capture metric");
     }
 
     fn own_windows(&self) -> OwnWindows {
