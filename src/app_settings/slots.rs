@@ -13,8 +13,6 @@ pub enum HotkeySlot {
     RawDictation,
     /// Labs › Transform typed text's shortcut (Linux).
     TypedText,
-    /// Labs › Translate's hold shortcut (macOS).
-    Translate,
     #[cfg(hex_capture)]
     Capture,
     /// Labs › Second dictation shortcut.
@@ -126,15 +124,6 @@ impl HotkeySlot {
             reset: |s| s.typed_text_hotkey = None,
             clear: Some(|s| s.typed_text_hotkey = None),
             reserved_against: |s, _| cfg!(target_os = "linux") && s.labs.typed_text,
-        },
-        SlotDescriptor {
-            slot: Self::Translate,
-            key: "translate_hotkey",
-            get: |s| s.translate_hotkey.as_ref(),
-            set: |s, b| s.translate_hotkey = Some(b),
-            reset: |s| s.translate_hotkey = None,
-            clear: Some(|s| s.translate_hotkey = None),
-            reserved_against: |s, _| crate::labs::Feature::Translate.saved_on(s),
         },
         SlotDescriptor {
             slot: Self::TerminalPaste,
@@ -265,7 +254,6 @@ impl AppSettings {
             model_switch: self
                 .active_model_switch_hotkey()
                 .map(HotkeyBinding::runtime),
-            translate: self.active_translate_hotkey().map(HotkeyBinding::runtime),
             extra_dictation: std::array::from_fn(|index| {
                 self.active_extra_dictation_hotkey(index)
                     .map(HotkeyBinding::runtime)
@@ -274,15 +262,6 @@ impl AppSettings {
             cancel: self.active_cancel_hotkey().map(HotkeyBinding::runtime),
             cancel_any_mode: self.cancel_in_any_mode(),
         }
-    }
-
-    fn active_translate_hotkey(&self) -> Option<&HotkeyBinding> {
-        if !crate::labs::Feature::Translate.saved_on(self) {
-            return None;
-        }
-        self.translate_hotkey
-            .as_ref()
-            .filter(|binding| !self.hotkey_in_use(HotkeySlot::Translate, binding))
     }
 
     /// Whether `binding` overlaps a shortcut `slot` must not share: every

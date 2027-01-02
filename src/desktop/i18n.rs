@@ -67,7 +67,6 @@ mod traditional_chinese;
 mod translate_lab;
 mod turkish;
 mod vocabulary_spellings;
-mod voice_remote;
 mod window_refresh;
 mod windows_proxy_sign_in;
 
@@ -382,7 +381,6 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         classic_indicator::TRANSLATIONS,
         dictation_mic::TRANSLATIONS,
         rise_and_fall::TRANSLATIONS,
-        voice_remote::TRANSLATIONS,
         window_refresh::TRANSLATIONS,
         horizon_typing::TRANSLATIONS,
         paste_dictation_audio::TRANSLATIONS,
@@ -752,10 +750,6 @@ mod tests {
         include_str!("../rune_ui/labs/signature.rs"),
         include_str!("../rune_ui/labs/store.rs"),
         include_str!("../rune_ui/labs/stop_phrase.rs"),
-        include_str!("../rune_ui/labs/translate.rs"),
-        include_str!("../rune_ui/translate.rs"),
-        include_str!("../rune_ui/translate/view.rs"),
-        include_str!("../translate/session.rs"),
         include_str!("../rune_ui/labs/voice_prompt.rs"),
         include_str!("../rune_ui/linux_host.rs"),
         include_str!("../rune_ui/list_detail.rs"),
@@ -837,7 +831,6 @@ mod tests {
         include_str!("../windows/rune.rs"),
         include_str!("../rune_hud.rs"),
         include_str!("../rune_hud/hover_lock.rs"),
-        include_str!("../voice_remote/hud.rs"),
     ];
 
     /// The string literals passed to `tr`, `tr_fill`, `tr_named`, and

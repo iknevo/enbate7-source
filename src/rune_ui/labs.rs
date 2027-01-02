@@ -17,7 +17,6 @@ mod new_settings;
 mod signature;
 mod stop_phrase;
 mod store;
-mod translate;
 mod voice_prompt;
 mod yolo_mode;
 
@@ -671,12 +670,6 @@ fn rows(ui: &Ui) -> Vec<Row> {
     // Every OS's output stage reads its clipboard before its own paste
     // replaces it.
     rows.push(row(Feature::ClipboardPhrase, None));
-    // macOS's Translation framework translates one hold dictation into the
-    // chosen language.
-    if caps.os == super::platform::Os::Macos && (Feature::Translate.on_this_os() || ui.is_fixture())
-    {
-        rows.push(row(Feature::Translate, Some(&LANGUAGES)));
-    }
     // Every OS's paster can press Return after its paste.
     rows.push(row(Feature::YoloMode, None));
     if matches!(
@@ -743,9 +736,6 @@ fn rows(ui: &Ui) -> Vec<Row> {
             // macOS's HUD and floating surfaces draw the glass shell, and
             // the HUD reveals Lock -> Submit on hover while recording.
             rows.push(row(Feature::LiquidGlassHud, Some(&SPARKLES)));
-            // macOS's AppKit URL opener and CoreGraphics pixel scroll wheel
-            // drive silent navigation with a companion HUD echo.
-            rows.push(row(Feature::VoiceRemote, Some(&WAVE)));
             // Enbate7's session tap hands a finished capsule the capture shortcut.
             #[cfg(hex_capture)]
             if ui.platform.scrawl.is_some() {
@@ -1071,7 +1061,6 @@ fn extras(ui: &Ui, p: Paint, entry: &Row, layer: &mut Vec<El>) -> Option<El> {
         Lab::Feature(Feature::StopPhrase) => Some(stop_phrase::body(ui, p)),
         Lab::Feature(Feature::Signature) => Some(signature::body(ui, p)),
         Lab::Feature(Feature::ClipboardPhrase) => Some(clipboard_phrase::body(ui, p)),
-        Lab::Feature(Feature::Translate) => Some(translate::body(ui, p, layer)),
         #[cfg(target_os = "macos")]
         Lab::Feature(Feature::HudHeight) => Some(hud_height::body(ui, p)),
         Lab::Feature(Feature::DictationStyle) => Some(

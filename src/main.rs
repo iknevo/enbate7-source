@@ -46,7 +46,6 @@ mod local_time;
 #[cfg(target_os = "macos")]
 mod macos_rune;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod middle_mouse_dictation;
 mod net;
 #[cfg(target_os = "macos")]
@@ -65,10 +64,7 @@ mod shortcut_pause;
 #[cfg(target_os = "macos")]
 mod suppression;
 mod transcription;
-mod translate;
 mod updater;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-mod voice_remote;
 #[cfg(target_os = "windows")]
 mod windows;
 

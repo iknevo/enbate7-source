@@ -68,7 +68,7 @@ pub(in crate::rune_ui) fn portal_grant(
         #[cfg(not(target_os = "linux"))]
         ShortcutTarget::ModelSwitch => return None,
         #[cfg(target_os = "macos")]
-        ShortcutTarget::Translate | ShortcutTarget::ExtraDictation(_) => return None,
+        ShortcutTarget::ExtraDictation(_) => return None,
     };
     granted.iter().find(|shortcut| shortcut.name == name)
 }

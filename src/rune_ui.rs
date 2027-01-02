@@ -101,7 +101,6 @@ mod sidebar_v2;
 mod sound_sets;
 mod speech_model;
 pub(crate) mod theme;
-pub(crate) mod translate;
 pub(crate) mod vocabulary;
 mod window_lifecycle;
 
@@ -516,7 +515,6 @@ pub(crate) struct Ui {
     /// A scene showing the Paste Last picker over the window.
     #[cfg(all(target_os = "macos", hex_capture))]
     paste_preview: paste_picker::Preview,
-    translation_preview: Option<crate::translate::ResultView>,
     capture: Capture,
     vocabulary: vocabulary::VocabularyEditor,
     /// The model the service was last seen preparing, and since when.
@@ -655,7 +653,6 @@ impl Ui {
             build_preview: None,
             #[cfg(all(target_os = "macos", hex_capture))]
             paste_preview: paste_picker::Preview::default(),
-            translation_preview: None,
             capture: Capture::Idle,
             vocabulary,
             preparing: None,
@@ -1384,7 +1381,6 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     }
     #[cfg(all(target_os = "macos", hex_capture))]
     layer.extend(paste_picker::preview(ui, p));
-    layer.extend(translate::preview(ui, p));
     if let Some(first_run) = onboarding_kit::live::overlay(ui, p, cx.is_reduced_motion()) {
         layer.push(first_run);
     }

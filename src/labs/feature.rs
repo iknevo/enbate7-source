@@ -218,7 +218,6 @@ define_features! {
     MiddleMouseDictation => labs(middle_mouse_dictation), "middle-mouse-dictation", Shortcuts, Everyone, MACOS, 20261125;
     DictationMenu => labs(dictation_menu), "dictation-menu", Shortcuts, Everyone, MACOS, 20261130;
     LiquidGlassHud => labs(liquid_glass_hud), "liquid-glass-hud", Dictation, Everyone, MACOS, 20261130;
-    VoiceRemote => labs(voice_remote), "voice-remote", Dictation, Dev, MACOS, 20261201;
     ClassicIndicator => labs(classic_indicator), "classic-indicator", Dictation, Everyone, EVERY, 20261202;
     RiseAndFallSounds => labs(rise_and_fall_sounds), "rise-and-fall-sounds", Dictation, Everyone, EVERY, 20261204;
     DictationMic => labs(dictation_mic), "dictation-mic", Dictation, Everyone, MACOS, 20261210;
@@ -233,7 +232,6 @@ define_features! {
     NewSettingsWindow => labs(new_settings_window), "new-settings-window", Dictation, Everyone, EVERY, 20261214, extra: ["labs.new_settings_window_icons"];
     ToggleStopImmediately => labs(toggle_stop_immediately), "toggle-stop-immediately", Dictation, Everyone, MACOS, 20261214;
     WindowsProxySignIn => labs(windows_proxy_sign_in), "windows-proxy-sign-in", Models, Everyone, WINDOWS, 20261217;
-    Translate => labs(translate), "translate", Output, Dev, MACOS, 20261214, extra: ["translate_hotkey", "translate_target", "translate_speak"];
     LocalOcr => labs(local_ocr), "local-ocr", Dictation, Everyone, EVERY, 20261218;
     KeyboardShortcuts => labs(keyboard_shortcuts), "keyboard-shortcuts", Shortcuts, Dev, EVERY, 20261218;
     RefinedNavigation => labs(refined_navigation), "refined-navigation", Dictation, Dev, EVERY, 20261222;
@@ -295,7 +293,6 @@ impl Feature {
     pub fn on_this_os(self) -> bool {
         match self {
             Self::KeyboardModelSwitching => crate::keyboard_input_sources::available(),
-            Self::Translate => crate::translate::available() && Os::CURRENT == Os::Macos,
             _ => self.oses().contains(&Os::CURRENT),
         }
     }
@@ -330,7 +327,6 @@ impl Feature {
             Self::StandaloneSpecialKeys => settings.repair_special_keys(),
             Self::SectionKeyAlone => settings.repair_section_key(),
             Self::MicrophoneKeyAlone => settings.repair_microphone_key(),
-            Self::Translate => settings.repair_translate_hotkey(),
             _ => {}
         }
     }

@@ -211,21 +211,6 @@ pub(super) fn append(ui: &Ui, rows: &mut Vec<Entry>) {
         ));
     }
 
-    if enabled(ui, Feature::Translate) {
-        rows.push(Entry::new(
-            "shortcuts-translate",
-            DICTATION,
-            "Translate",
-            "Hold",
-            settings
-                .translate_hotkey
-                .as_ref()
-                .map(HotkeyBinding::keycaps)
-                .unwrap_or_default(),
-            "translation translate dictation",
-        ));
-    }
-
     // Paste and recover text
     let paste_keys = keys_for(
         ui,
@@ -353,7 +338,6 @@ fn enabled(ui: &Ui, feature: Feature) -> bool {
         && feature.managed().is_none()
         && match feature {
             Feature::MoreDictationShortcuts | Feature::CapsLockDictation => is_mac(ui),
-            Feature::Translate => is_mac(ui) && feature.on_this_os(),
             Feature::TypedText => ui.platform.caps.os == Os::Linux,
             Feature::TerminalPasteShortcut => {
                 matches!(ui.platform.caps.os, Os::Linux | Os::Windows)

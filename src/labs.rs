@@ -542,33 +542,18 @@ mod tests {
 
     #[test]
     fn the_developer_tools_are_dev_only() {
-        for feature in [Feature::VoiceRemote, Feature::Translate] {
+        for feature in [Feature::KeyboardShortcuts, Feature::RefinedNavigation] {
             assert_eq!(feature.audience(), Audience::Dev, "{}", feature.name());
             assert!(resolve(feature.name(), |f| f.audience().reaches(false)).is_err());
         }
         let labs = LabsSettings {
-            voice_remote: true,
-            translate: true,
+            keyboard_shortcuts: true,
+            refined_navigation: true,
             ..LabsSettings::default()
         };
         let stable = encode_where(&labs, |f| f.audience().reaches(false));
-        assert!(!stable.is_on(Feature::VoiceRemote));
-        assert!(!stable.is_on(Feature::Translate));
-    }
-
-    #[test]
-    fn translate_is_a_dev_macos_lab_off_by_default() {
-        let feature = Feature::Translate;
-        assert_eq!(feature.name(), "translate");
-        assert_eq!(feature.settings_key(), "labs.translate");
-        assert_eq!(feature.group(), Group::Output);
-        assert_eq!(feature.audience(), Audience::Dev);
-        assert_eq!(feature.oses(), &[Os::Macos]);
-        assert_eq!(feature.added(), 20261214);
-        assert_eq!(feature.title(), "Translate");
-        assert!(!feature.on(&AppSettings::default()));
-        assert_eq!(Feature::from_name("translate"), Some(feature));
-        assert_eq!(Feature::for_settings_key("labs.translate"), Some(feature));
+        assert!(!stable.is_on(Feature::KeyboardShortcuts));
+        assert!(!stable.is_on(Feature::RefinedNavigation));
     }
 
     /// Stands in for a Dev feature in a stable build.
@@ -712,22 +697,6 @@ mod tests {
         assert!(!feature.on(&AppSettings::default()));
         assert_eq!(feature.on_this_os(), cfg!(target_os = "macos"));
         assert_eq!(Feature::from_name("liquid-glass-hud"), Some(feature));
-    }
-
-    #[test]
-    fn the_voice_remote_lab_is_a_dev_macos_dictation_lab_off_by_default() {
-        let feature = Feature::VoiceRemote;
-        assert_eq!(feature.name(), "voice-remote");
-        assert_eq!(feature.settings_key(), "labs.voice_remote");
-        assert_eq!(feature.title(), "Voice remote");
-        assert_eq!(feature.group(), Group::Dictation);
-        assert_eq!(feature.audience(), Audience::Dev);
-        assert_eq!(feature.oses(), &[Os::Macos]);
-        assert_eq!(feature.added(), 20261201);
-        assert!(!feature.on(&AppSettings::default()));
-        assert_eq!(feature.on_this_os(), cfg!(target_os = "macos"));
-        assert!(resolve(feature.name(), |f| f.audience().reaches(false)).is_err());
-        assert_eq!(Feature::from_name("voice-remote"), Some(feature));
     }
 
     #[test]

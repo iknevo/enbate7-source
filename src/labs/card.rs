@@ -87,7 +87,6 @@ impl Feature {
             Self::MiddleMouseDictation => "Middle mouse dictation",
             Self::DictationMenu => "Dictate from menu bar",
             Self::LiquidGlassHud => "Liquid Glass HUD",
-            Self::VoiceRemote => "Voice remote",
             Self::ClassicIndicator => "Classic indicator",
             Self::RiseAndFallSounds => "Rise and fall sounds",
             Self::DictationMic => "Pick the microphone from the CLI",
@@ -99,7 +98,6 @@ impl Feature {
             Self::OnlyMyLanguages => "Only my languages",
             Self::NewSettingsWindow => "New settings window",
             Self::ToggleStopImmediately => "Stop immediately in Toggle mode",
-            Self::Translate => "Translate",
             Self::WindowsProxySignIn => "Sign in to proxies with Windows",
             Self::LocalOcr => "Read text from screen",
             Self::KeyboardShortcuts => "Keyboard shortcuts",
@@ -343,9 +341,6 @@ impl Feature {
             Self::LiquidGlassHud => {
                 "Give the dictation HUD and Enbate7's floating panels a smoked Liquid Glass shell, and a hover button to lock or finish dictation"
             }
-            Self::VoiceRemote => {
-                "Scroll windows and switch OpenCode sessions silently by voice, with a brief HUD echo and no spoken reply"
-            }
             Self::ClassicIndicator => {
                 "Show Enbate7's classic slim red recording bar instead of the dot indicator"
             }
@@ -379,7 +374,6 @@ impl Feature {
             Self::ToggleStopImmediately => {
                 "Stop listening when you press the shortcut again. Text can appear sooner, but pressing too early can cut off your last word."
             }
-            Self::Translate => "Translate your speech into another language.",
             Self::WindowsProxySignIn => {
                 "When your network's proxy asks for a sign-in, Enbate7 signs in with your Windows account so model downloads get through."
             }

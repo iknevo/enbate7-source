@@ -226,22 +226,6 @@ pub(super) const KEYS: &[Key] = &[
          (the default) turns it off",
     ),
     optional(
-        "translate_hotkey",
-        Kind::Shortcut(HotkeySlot::Translate),
-        "Labs: hold to speak and translate into translate_target (macOS, with labs.translate); \
-         none (the default) turns it off",
-    ),
-    key(
-        "translate_target",
-        Kind::Choice(crate::app_settings::TRANSLATE_TARGETS),
-        "Labs: the language Translate writes and speaks in; ja by default",
-    ),
-    key(
-        "translate_speak",
-        Kind::Bool,
-        "Labs: speak each finished translation aloud; on by default",
-    ),
-    optional(
         "terminal_paste_hotkey",
         Kind::Shortcut(HotkeySlot::TerminalPaste),
         "Labs: another shortcut that dictates like dictation_hotkey and always pastes with \
@@ -835,12 +819,6 @@ pub(super) const KEYS: &[Key] = &[
          does what the dictation shortcut and `enbate7 dictation toggle` do (macOS)",
     ),
     key(
-        "labs.voice_remote",
-        Kind::Bool,
-        "Labs: short standalone spoken commands scroll and switch OpenCode sessions silently \
-         with a brief HUD echo instead of pasting (macOS, developer builds)",
-    ),
-    key(
         "labs.voice_prompt",
         Kind::Bool,
         "Labs: a spoken phrase inside a dictation hands the mode's OpenCode model a one-off \
@@ -906,11 +884,6 @@ pub(super) const KEYS: &[Key] = &[
         Kind::Choice(&["polished", "casual", "notes", "verbatim"]),
         "Labs: the style every normal dictation is written as while Labs › Dictation style \
          is on; polished by default",
-    ),
-    key(
-        "labs.translate",
-        Kind::Bool,
-        "Labs: hold translate_hotkey to speak and translate into translate_target, then show and speak the result (macOS 26+)",
     ),
     key(
         "labs.local_ocr",

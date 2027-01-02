@@ -2705,24 +2705,17 @@ fn a_managed_lock_holds_the_drop_transcribe_lab_off() {
 fn a_stable_build_has_no_dev_only_labs() {
     let _stable = crate::dev_build::pretend_stable();
     let mut rt = runtime("mac-settings", true, (980.0, 4000.0));
-    rt.state.settings.labs.voice_remote = true;
-    rt.state.settings.labs.translate = true;
+    rt.state.settings.labs.refined_navigation = true;
     refresh(&mut rt);
     open_labs(&mut rt);
     unfold_labs(&mut rt);
     assert!(rt.find("lab-live-text").is_some());
-    assert!(rt.find("lab-voice-remote").is_none());
-    assert!(rt.find("lab-translate").is_none());
-    assert!(rt.find("translate-speak").is_none());
+    assert!(rt.find("lab-refined-navigation").is_none());
     assert!(
-        super::super::labs::search_entries(&rt.state).all(|entry| entry.lab.id() != "translate"),
+        super::super::labs::search_entries(&rt.state)
+            .all(|entry| entry.lab.id() != "refined-navigation"),
         "Labs search hides Dev labs too"
     );
-    let rt = runtime("mac-labs-translate", true, PANE_SIZE);
-    assert!(rt.state.settings.labs.translate);
-    assert!(rt.find("lab-translate").is_none());
-    assert!(rt.find("translate-speak").is_none());
-    assert!(rt.find("empty-copy").is_some());
 }
 
 /// The Labs store uses the same pane thumb, clearly visible once the pointer

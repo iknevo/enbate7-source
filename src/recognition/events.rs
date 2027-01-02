@@ -39,17 +39,13 @@ pub(super) fn handle_dictation_event(
                 | TranscriptionTarget::CopyOnlyPaste
                 | TranscriptionTarget::RawCopyOnlyPaste
                 | TranscriptionTarget::RawPaste => DictationPhase::Pasted,
-                TranscriptionTarget::Print
-                | TranscriptionTarget::RawPrint
-                | TranscriptionTarget::Translate => DictationPhase::Printed,
+                TranscriptionTarget::Print | TranscriptionTarget::RawPrint => {
+                    DictationPhase::Printed
+                }
                 TranscriptionTarget::Service => return Ok(()),
             };
             feedback::play(Tone::DictationDone);
-            if matches!(target, TranscriptionTarget::Translate) {
-                events.dictation(phase, "")?;
-            } else {
-                events.processed_dictation(phase, text, processing)?;
-            }
+            events.processed_dictation(phase, text, processing)?;
             indicator.send(DictationIndicatorEvent::JobCompleted {
                 job_id: job_id.value(),
             });

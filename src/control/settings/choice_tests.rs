@@ -116,10 +116,6 @@ fn every_choice_key_matches_its_enum_serde_names() {
             }
             "labs.appearance_theme" => serde_names(&AppearanceTheme::ALL),
             "labs.dictation_style_choice" => serde_names(&DictationStyle::ALL),
-            "translate_target" => crate::app_settings::TRANSLATE_TARGETS
-                .iter()
-                .map(|target| (*target).to_owned())
-                .collect(),
             "ui_language" => crate::desktop::i18n::LANGUAGE_CHOICES
                 .iter()
                 .filter_map(|(code, _)| code.map(str::to_owned))

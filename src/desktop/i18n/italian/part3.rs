@@ -326,7 +326,6 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("Every registered transformation is already included.", "Tutte le trasformazioni registrate sono già incluse."),
     ("Finding applications…", "Ricerca delle applicazioni…"),
     ("Input device for dictation and commands", "Dispositivo di ingresso per dettatura e comandi"),
-    ("OpenCode isn't running", "OpenCode non è in esecuzione"),
     ("Instructions", "Istruzioni"),
     ("Keep Enbate7 in the menu bar when Settings is closed", "Mantieni Enbate7 nella barra dei menu quando le Impostazioni sono chiuse"),
     ("Keeps the microphone open for instant start and pre-roll", "Tiene il microfono aperto per un avvio immediato e il pre-roll"),

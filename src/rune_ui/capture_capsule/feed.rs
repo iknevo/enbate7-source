@@ -244,10 +244,7 @@ impl CaptureOverlays {
         self.picker.show_in_recordings(shown);
         self.ink.show_in_recordings(shown);
         #[cfg(target_os = "macos")]
-        {
-            crate::rune_ui::paste_picker::show_in_recordings(shown);
-            crate::rune_ui::translate::show_in_recordings(shown);
-        }
+        crate::rune_ui::paste_picker::show_in_recordings(shown);
     }
 }
 

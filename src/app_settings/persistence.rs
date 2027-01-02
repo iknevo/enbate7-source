@@ -283,7 +283,6 @@ impl AppSettings {
         settings.repair_microphone_key();
         settings.normalize_double_tap_settings();
         settings.repair_extra_dictation_shortcuts();
-        settings.repair_translate_hotkey();
         settings.migrate_legacy_replacements();
         settings.normalize_mode_application_names();
         settings.migrate_disabled_transcription_model();
@@ -362,7 +361,6 @@ impl AppSettings {
         // The merge can land the dictation shortcut on a shortcut the file
         // already had, so both are held to the same rule a load repairs.
         merged.clear_shortcuts_sharing_dictation();
-        merged.repair_translate_hotkey();
         merged.write_locked(path, policy)?;
         policy.enforce(&mut merged);
         stamp(&mut merged, path, true, &mut revision);

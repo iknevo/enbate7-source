@@ -1,7 +1,6 @@
 //! Smoked obsidian Liquid Glass: the one shell every floating surface wears
-//! while Labs › Liquid Glass HUD is on (the capture
-//! capsule and its session list, the Paste Last picker,
-//! and the voice remote echo). The dictation HUD draws the same recipe in
+//! while Labs › Liquid Glass HUD is on (the capture capsule and its session
+//! list, and the Paste Last picker). The dictation HUD draws the same recipe in
 //! `rune_hud.wgsl`; the numbers here are that shader's, so a capsule beside
 //! the HUD reads as the same piece of glass.
 //!
@@ -189,15 +188,6 @@ pub(crate) fn shell(shell: El, lift: Lift) -> El {
     shell
 }
 
-/// A surface's shell as shipped (`plain`), or as glass while the lab is on.
-pub(crate) fn dress(shell: El, lift: Lift, plain: impl FnOnce(El) -> El) -> El {
-    if on() {
-        self::shell(shell, lift)
-    } else {
-        plain(shell)
-    }
-}
-
 /// The lift a shell `height` pt tall takes: a pill up to two rows.
 pub(crate) fn lift_for(height: f32) -> Lift {
     if height <= 64.0 {
@@ -210,8 +200,6 @@ pub(crate) fn lift_for(height: f32) -> Lift {
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
-
-    use rune::el;
 
     use super::*;
 
@@ -229,23 +217,15 @@ mod tests {
 
     #[test]
     fn a_surface_draws_as_shipped_until_the_lab_is_on() {
-        let dressed_plain = |lift| {
-            let mut plain = false;
-            dress(el(), lift, |shell| {
-                plain = true;
-                shell
-            });
-            plain
-        };
-        assert!(dressed_plain(Lift::Pill) && dressed_plain(Lift::Card));
+        assert!(!on());
         assert!(!paint(false, 2.0).k.dark, "a light desktop keeps its kit");
         worn(|| {
-            assert!(!dressed_plain(Lift::Pill) && !dressed_plain(Lift::Card));
+            assert!(on());
             let p = paint(false, 2.0);
             assert!(p.k.dark, "glass is dark over a light desktop too");
             assert_eq!(p.hair, 0.5);
         });
-        assert!(dressed_plain(Lift::Pill), "and as shipped again after it");
+        assert!(!on(), "and as shipped again after it");
     }
 
     #[test]

@@ -593,7 +593,6 @@ const TRANSLATIONS: &[(&str, &str)] = &[
     ("Every registered transformation is already included.", "Все зарегистрированные преобразования уже добавлены."),
     ("Finding applications…", "Поиск приложений…"),
     ("Input device for dictation and commands", "Устройство ввода для диктовки и команд"),
-    ("OpenCode isn't running", "OpenCode не запущен"),
     ("Instructions", "Инструкции"),
     ("Keep Enbate7 in the menu bar when Settings is closed", "Оставлять Enbate7 в строке меню, когда Настройки закрыты"),
     ("Keeps the microphone open for instant start and pre-roll", "Держит микрофон открытым для мгновенного старта и предзаписи"),

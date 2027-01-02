@@ -278,30 +278,6 @@ fn labs_actions_hide_until_enabled_and_show_unbound() {
 }
 
 #[test]
-fn translate_and_replay_follow_their_availability() {
-    let mut settings = keyed_settings();
-    settings.labs.translate = true;
-    settings.translate_hotkey = Some(binding("t"));
-    let rows = catalogue(&mac(settings.clone()));
-    let translate_available = crate::dev_build::is_dev_build()
-        && cfg!(target_os = "macos")
-        && Feature::Translate.on_this_os();
-    if translate_available {
-        let translate = get(&rows, "Translate");
-        assert_eq!(translate.gesture, "Hold");
-        assert_eq!(translate.keys, binding("t").keycaps());
-    } else {
-        assert!(find(&rows, "Translate").is_none());
-    }
-    let rows = catalogue(&ui_for(
-        Capabilities::LINUX,
-        DesktopShortcuts::Registered,
-        settings,
-    ));
-    assert!(find(&rows, "Translate").is_none());
-}
-
-#[test]
 fn extras_and_caps_lock_are_mac_only_and_numbered() {
     let mut settings = keyed_settings();
     settings.labs.caps_lock_dictation = true;
@@ -346,26 +322,6 @@ fn extras_and_caps_lock_are_mac_only_and_numbered() {
         rows.iter()
             .all(|entry| !entry.id.starts_with("shortcuts-extra-dictation-"))
     );
-}
-
-#[test]
-fn stable_builds_hide_dev_only_translate() {
-    let _stable = crate::dev_build::pretend_stable();
-    let mut settings = keyed_settings();
-    settings.labs.translate = true;
-    settings.translate_hotkey = Some(binding("t"));
-    settings.labs.more_dictation_shortcuts = true;
-    settings
-        .extra_dictation_hotkeys
-        .push(crate::app_settings::ExtraDictationHotkey {
-            binding: Some(binding("e")),
-            mode: ExtraDictationMode::Hold,
-            dictation_mode: None,
-        });
-
-    let rows = catalogue(&mac(settings));
-    assert!(find(&rows, "Translate").is_none());
-    assert!(find(&rows, "Extra shortcut 1").is_some());
 }
 
 #[test]
@@ -453,7 +409,6 @@ fn ids_are_stable_unique_and_groups_are_v3() {
     settings.labs.model_switch_shortcut = true;
     settings.labs.terminal_paste_shortcut = true;
     settings.labs.typed_text = true;
-    settings.labs.translate = true;
     settings.model_switch_other = Some(KeyboardModelChoice {
         model: settings.transcription.model,
         language: "en".into(),

@@ -68,11 +68,7 @@ fn unsupported(key: &Key, env: &Environment<'_>) -> Option<ControlError> {
     {
         "belongs to a Labs feature that only dev builds have".to_owned()
     } else if let Some(feature) = feature
-        && (name.starts_with("labs.")
-            || matches!(
-                name,
-                "translate_hotkey" | "translate_target" | "translate_speak"
-            ))
+        && name.starts_with("labs.")
         && !(env.feature_on_os)(feature)
     {
         "belongs to a Labs feature this OS doesn't have".to_owned()
@@ -160,13 +156,7 @@ mod tests {
                             .find(|key| key.key == "extra_dictation_hotkeys")
                             .unwrap();
                         assert_eq!(describe(key, &json, &env).available, os == Os::Macos);
-                        for key in keys().filter(|key| {
-                            key.key.starts_with("labs.")
-                                || matches!(
-                                    key.key,
-                                    "translate_hotkey" | "translate_target" | "translate_speak"
-                                )
-                        }) {
+                        for key in keys().filter(|key| key.key.starts_with("labs.")) {
                             if let Some(feature) = Feature::for_settings_key(key.key)
                                 && (!features(feature) || !feature.audience().reaches(dev_build))
                             {

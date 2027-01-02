@@ -1213,9 +1213,6 @@ pub struct RuntimeHotkeys {
     /// Labs › Model switch shortcut, while it is on and bound to a saved
     /// other model.
     pub model_switch: Option<RuntimeHotkey>,
-    /// Labs › Translate (macOS), while it is available, the lab is on, and
-    /// the shortcut is bound and shares no key.
-    pub translate: Option<RuntimeHotkey>,
     /// Labs › More dictation shortcuts (macOS), while the Lab is on and each
     /// row is bound and shares no key.
     pub extra_dictation: [Option<RuntimeHotkey>; MAX_EXTRA_DICTATION_SHORTCUTS],
@@ -1233,7 +1230,7 @@ pub struct RuntimeHotkeys {
 
 impl RuntimeHotkeys {
     /// The shortcuts [`Self::all`] lists by name, before the extra rows.
-    const NAMED: usize = 8;
+    const NAMED: usize = 7;
 
     /// Every shortcut Enbate7 matches, for suppression and chord evidence.
     pub fn all(self) -> [Option<RuntimeHotkey>; Self::NAMED + MAX_EXTRA_DICTATION_SHORTCUTS] {
@@ -1245,7 +1242,6 @@ impl RuntimeHotkeys {
             self.typed_text,
             self.second_dictation,
             self.model_switch,
-            self.translate,
         ];
         let mut all = [None; Self::NAMED + MAX_EXTRA_DICTATION_SHORTCUTS];
         all[..named.len()].copy_from_slice(&named);
@@ -1273,7 +1269,6 @@ impl Default for RuntimeHotkeys {
             typed_text: None,
             second_dictation: None,
             model_switch: None,
-            translate: None,
             extra_dictation: [None; MAX_EXTRA_DICTATION_SHORTCUTS],
             extra_dictation_modes: [ExtraDictationMode::HoldOrDoubleTap;
                 MAX_EXTRA_DICTATION_SHORTCUTS],

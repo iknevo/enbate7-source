@@ -585,7 +585,6 @@ const TRANSLATIONS: &[(&str, &str)] = &[
     ("Every registered transformation is already included.", "Kayıtlı tüm dönüşümler zaten eklenmiş."),
     ("Finding applications…", "Uygulamalar aranıyor…"),
     ("Input device for dictation and commands", "Dikte ve komutlar için giriş aygıtı"),
-    ("OpenCode isn't running", "OpenCode çalışmıyor"),
     ("Instructions", "Talimatlar"),
     ("Keep Enbate7 in the menu bar when Settings is closed", "Ayarlar kapalıyken Enbate7'yi menü çubuğunda tut"),
     ("Keeps the microphone open for instant start and pre-roll", "Anında başlatma ve ön kayıt için mikrofonu açık tutar"),

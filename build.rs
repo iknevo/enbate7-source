@@ -87,11 +87,6 @@ fn main() {
     // classes resolve to null on older systems and capture falls back to
     // the macOS 15 path.
     println!("cargo:rustc-link-arg=-Wl,-weak_framework,ScreenCaptureKit");
-    compile_swift_bridge("translate_apple", "HEXTranslateBridge", &[]);
-    compile_swift_bridge("translate_speech", "HEXTranslateSpeechBridge", &[]);
-    println!("cargo:rustc-link-lib=framework=Translation");
-    println!("cargo:rustc-link-lib=framework=NaturalLanguage");
-    println!("cargo:rustc-link-lib=framework=AVFAudio");
     // Labs › Clean up what I say runs Enbate7's cleanup tagger through Core ML,
     // on the CPU.
     compile_swift_bridge("cleanup_tagger", "HEXCleanupTaggerBridge", &[]);

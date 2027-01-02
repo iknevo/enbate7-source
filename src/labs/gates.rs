@@ -383,15 +383,6 @@ pub fn rise_and_fall_sounds() -> bool {
     feature_on(Feature::RiseAndFallSounds)
 }
 
-/// Labs › Voice remote: short standalone spoken commands scroll the
-/// OpenCode or frontmost window and switch OpenCode sessions silently, with
-/// a brief HUD echo and no paste (macOS developer builds; read only when a
-/// shortcut capture starts or finishes, so nothing runs while the lab is off).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn voice_remote() -> bool {
-    feature_on(Feature::VoiceRemote)
-}
-
 /// Labs › Pick the microphone from the CLI: `enbate7 dictation --mic` records
 /// one dictation from the microphone named (macOS; read by each control
 /// request that names one).
@@ -566,14 +557,6 @@ pub fn signature_text() -> String {
 pub fn signature_same_line() -> bool {
     ensure_loaded();
     SIGNATURE_SAME_LINE.load(Ordering::Acquire)
-}
-
-/// Labs › Translate: whether the translate gate is on for this process
-/// (macOS, where Translate is available; read by the translation runtime and
-/// shortcut capture).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn translate() -> bool {
-    feature_on(Feature::Translate)
 }
 
 /// Labs › Clipboard phrase: a spoken phrase inside a normal dictation becomes

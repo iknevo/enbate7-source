@@ -318,10 +318,6 @@ pub struct LabsSettings {
     /// General › Sounds lists Rise and fall, and a saved choice of it plays
     /// (Labs › Rise and fall sounds); off, it plays Classic keys.
     pub rise_and_fall_sounds: bool,
-    /// Short standalone spoken commands scroll and switch OpenCode sessions
-    /// silently with a brief HUD echo instead of pasting (macOS developer
-    /// builds, Labs › Voice remote).
-    pub voice_remote: bool,
     /// Annotate's capsule and ink float on a running XWayland on Wayland desktops without layer-shell, such as GNOME (Linux).
     pub gnome_annotate: bool,
     /// On Wayland, a screen capture asks the desktop for the monitor under the
@@ -368,9 +364,6 @@ pub struct LabsSettings {
     /// Labs › New settings window: which rows lead with an icon.
     #[serde(alias = "settings_rows_icons")]
     pub new_settings_window_icons: SettingsRowsIcons,
-    /// Labs › Translate: hold `translate_hotkey` to translate a dictation
-    /// into `translate_target` (macOS, with Translate available).
-    pub translate: bool,
     /// A dictation reads text from the focused window screenshot with local
     /// OCR and adds it as dictation context (every OS; Labs › Read text from screen).
     pub local_ocr: bool,
@@ -619,7 +612,6 @@ impl Default for LabsSettings {
             liquid_glass_hud: false,
             classic_indicator: false,
             rise_and_fall_sounds: false,
-            voice_remote: false,
             yolo_mode: false,
             yolo_mode_apps: Vec::new(),
             drop_transcribe: false,
@@ -631,7 +623,6 @@ impl Default for LabsSettings {
             only_my_languages: false,
             new_settings_window: false,
             new_settings_window_icons: SettingsRowsIcons::None,
-            translate: false,
             local_ocr: false,
             keyboard_shortcuts: false,
             refined_navigation: false,
