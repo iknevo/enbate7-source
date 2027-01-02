@@ -423,7 +423,6 @@ fn contributed_options_are_labs_toggles_off_by_default() {
         "lab-prompt-rewrite",
         "lab-skip-short-rewrites",
         "lab-spoken-symbols",
-        "lab-caps-lock-dictation",
         "lab-copy-dictation-audio",
     ] {
         assert!(rt.find(row).is_some(), "Labs lacks {row}");
@@ -468,9 +467,6 @@ fn contributed_options_are_labs_toggles_off_by_default() {
     assert!(!rt.state.settings.labs.copy_dictation_audio);
     tap_lab(&mut rt, "lab-copy-dictation-audio");
     assert!(rt.state.settings.labs.copy_dictation_audio);
-    assert!(!rt.state.settings.labs.caps_lock_dictation);
-    tap_lab(&mut rt, "lab-caps-lock-dictation");
-    assert!(rt.state.settings.labs.caps_lock_dictation);
 
     // Tall enough that the last Labs rows (Share shortcut, Terminal paste)
     // sit inside the window, where a tap reaches them.
@@ -1945,21 +1941,6 @@ fn unload_after_fits_its_card_in_a_small_translated_window() {
         rt.state.settings.labs.unload_idle_minutes,
         crate::app_settings::UNLOAD_IDLE_MINUTES[last]
     );
-}
-
-#[test]
-fn caps_lock_light_shows_its_choices_on_its_card_while_on() {
-    let mut rt = runtime("mac-labs", true, (980.0, 4000.0));
-    rt.update(|ui, _| ui.lab_store.group = Some(crate::labs::Feature::CapsLockDictation.group()));
-    settle(&mut rt);
-    assert!(rt.find("caps-lock-light").is_none(), "hidden while off");
-    assert_eq!(
-        rt.state.settings.labs.caps_lock_light,
-        crate::app_settings::CapsLockLight::Steady
-    );
-    tap_lab(&mut rt, "lab-caps-lock-dictation");
-    assert!(rt.state.settings.labs.caps_lock_dictation);
-    assert!(rt.find("caps-lock-light").is_some());
 }
 
 #[test]

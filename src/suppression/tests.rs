@@ -5529,17 +5529,6 @@ fn one_sided_options_never_start_with_both_held_but_either_side_does() {
     );
 }
 
-#[test]
-fn caps_lock_press_starts_and_finishes_its_own_hands_free_capture() {
-    let now = capture_time();
-    let mut hotkey =
-        DictationHotkey::new(now, false, crate::app_settings::RuntimeHotkey::default());
-    assert_eq!(hotkey.caps_lock_toggle(), Some(HotkeyAction::Start));
-    assert!(hotkey.is_locked());
-    assert_eq!(hotkey.caps_lock_toggle(), Some(HotkeyAction::Finish));
-    assert!(!hotkey.is_recording());
-}
-
 // Labs › Pause from menu bar's resume waits on `neutral_with`, which runs on
 // the real keyboard only in macOS builds; these pin its rules.
 #[test]
@@ -5547,7 +5536,7 @@ fn a_toggled_caps_lock_still_reads_neutral() {
     // CoreGraphics reports Caps Lock as a held key, and sets alpha shift,
     // for as long as it is toggled on.
     assert!(neutral_with(
-        || crate::caps_lock_dictation::ALPHA_SHIFT_MASK,
+        || ALPHA_SHIFT_MASK,
         |code| code == CAPS_LOCK_KEY_CODE
     ));
     assert_eq!(held_key_with(|code| code == CAPS_LOCK_KEY_CODE), None);
@@ -5573,26 +5562,7 @@ fn a_stuck_function_flag_still_reads_neutral() {
 }
 
 #[test]
-fn caps_lock_leaves_a_hold_capture_alone() {
-    let now = capture_time();
-    let mut hotkey = DictationHotkey::new(
-        now,
-        false,
-        RuntimeHotkey {
-            modifiers: crate::app_settings::HotkeyModifiers::option(),
-            key_code: None,
-        },
-    );
-    assert_eq!(
-        hotkey.process(InputEvent::Flags(OPTION_KEY_MASK), now),
-        Some(HotkeyAction::Start)
-    );
-    assert_eq!(hotkey.caps_lock_toggle(), None);
-    assert!(hotkey.is_recording());
-}
-
-#[test]
-fn lock_and_caps_lock_finish_clear_modifier_side_down_times() {
+fn lock_clears_modifier_side_down_times() {
     use crate::app_settings::{HotkeyModifiers, ModifierSide};
 
     let now = capture_time();
@@ -5611,17 +5581,6 @@ fn lock_and_caps_lock_finish_clear_modifier_side_down_times() {
     assert!(
         hotkey.held.side_down_at(LEFT_OPTION_MASK).is_none(),
         "lock() must clear tracked modifier sides alongside pressed keys"
-    );
-
-    // While locked, track Left Option again, then finish via Caps Lock:
-    // side_down_at must be cleared so a later Right Option cannot pair with it.
-    let later = now + Duration::from_millis(20);
-    let _ = hotkey.track_key_state(InputEvent::Flags(OPTION_KEY_MASK | LEFT_OPTION_MASK), later);
-    assert!(hotkey.held.side_down_at(LEFT_OPTION_MASK).is_some());
-    assert_eq!(hotkey.caps_lock_toggle(), Some(HotkeyAction::Finish));
-    assert!(
-        hotkey.held.side_down_at(LEFT_OPTION_MASK).is_none(),
-        "Caps Lock finish must clear tracked modifier sides"
     );
 }
 
@@ -5763,9 +5722,8 @@ fn a_switch_press_never_strands_a_capture() {
     );
 }
 
-/// Labs › Middle mouse dictation's Escape on a hands-free capture follows
-/// Confirm long cancels like every other cancel: on a capture past the
-/// long-recording threshold, the first Escape asks and the second cancels.
+/// Confirm long cancels: on a hands-free capture past the long-recording
+/// threshold, the first Escape asks and the second cancels.
 #[test]
 fn escape_on_a_long_hands_free_capture_asks_first() {
     let now = capture_time();
@@ -5776,7 +5734,10 @@ fn escape_on_a_long_hands_free_capture_asks_first() {
     };
     let mut hotkey =
         DictationHotkey::new(now, false, crate::app_settings::RuntimeHotkey::default());
-    hotkey.set_escape_cancels_lock(true);
+    hotkey.set_toggle(true);
+    hotkey.set_cancel(Some(
+        crate::app_settings::HotkeyBinding::cancel_default().runtime(),
+    ));
     assert!(hotkey.lock());
     let Some(started) = std::time::Instant::now()
         .checked_sub(crate::dictation::cancel_confirm::LONG_RECORDING + Duration::from_secs(1))
@@ -5784,7 +5745,6 @@ fn escape_on_a_long_hands_free_capture_asks_first() {
         return;
     };
     hotkey.cancel_confirm.started(started);
-    assert!(hotkey.takes_escape(now));
     assert_eq!(hotkey.process(escape, now), None, "the first Escape asks");
     assert!(hotkey.is_locked());
     let release = InputEvent::Key {

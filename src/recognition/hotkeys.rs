@@ -1,7 +1,6 @@
 //! The dictation shortcut machines: dictation, Labs › Second dictation
 //! shortcut while it is on and bound, Dictate without processing while it is
-//! Labs › Caps Lock dictation's hands-free toggle, and Labs › More dictation
-//! shortcuts' rows while that Lab is on.
+//! bound, and Labs › More dictation shortcuts' rows while that Lab is on.
 
 use crate::app_settings::MAX_EXTRA_DICTATION_SHORTCUTS;
 use crate::audio::CaptureInstant;
@@ -17,8 +16,6 @@ pub(super) enum Shortcut {
     Second,
     /// Dictate without processing.
     Raw,
-    /// Labs › Caps Lock dictation: a press toggles a hands-free capture.
-    CapsLock,
     /// Labs › More dictation shortcuts, by row.
     Extra(usize),
 }
@@ -27,12 +24,7 @@ impl Shortcut {
     /// Every machine in matching order: the fixed shortcuts first, then the
     /// extra dictation rows.
     fn all() -> impl Iterator<Item = Self> {
-        const FIXED: [Shortcut; 4] = [
-            Shortcut::Dictation,
-            Shortcut::Second,
-            Shortcut::Raw,
-            Shortcut::CapsLock,
-        ];
+        const FIXED: [Shortcut; 3] = [Shortcut::Dictation, Shortcut::Second, Shortcut::Raw];
         FIXED
             .into_iter()
             .chain((0..MAX_EXTRA_DICTATION_SHORTCUTS).map(Shortcut::Extra))
@@ -53,7 +45,7 @@ pub(super) struct ActiveCapture {
 
 /// The dictation shortcut machines: dictation, Labs › Second dictation
 /// shortcut while it is on and bound, Dictate without processing while it is
-/// bound, Labs › More dictation shortcuts' rows, and Labs › Caps Lock dictation's machine.
+/// bound, and Labs › More dictation shortcuts' rows.
 /// One records at a time, and the one that started a capture finishes or
 /// cancels it.
 pub(super) struct Hotkeys {
@@ -63,13 +55,6 @@ pub(super) struct Hotkeys {
     /// Labs › More dictation shortcuts: each bound row's own machine, with
     /// its own activation mode.
     pub(super) extra: [Option<DictationHotkey>; MAX_EXTRA_DICTATION_SHORTCUTS],
-    /// Labs › Caps Lock dictation's hands-free toggle. Its binding is empty:
-    /// presses arrive from the caps-lock worker, not the shortcut matcher.
-    pub(super) caps_lock: DictationHotkey,
-    /// Whether Labs › Caps Lock dictation is on. Its machine takes no input
-    /// while off: an idle machine would track every key and double the
-    /// listener's stale-key recoveries without ever acting on them.
-    pub(super) caps_lock_enabled: bool,
     /// Output metadata for the recording currently in progress, if any.
     pub(super) active: Option<ActiveCapture>,
     /// Whether the listener last saw shortcuts suspended, so that a capture
@@ -78,16 +63,14 @@ pub(super) struct Hotkeys {
 }
 
 impl Hotkeys {
-    /// A listener's machines: the dictation shortcut and the Caps Lock
-    /// machine, with no optional shortcut bound until `configure`.
-    pub(super) fn new(dictation: DictationHotkey, caps_lock: DictationHotkey) -> Self {
+    /// A listener's machines: the dictation shortcut, with no optional
+    /// shortcut bound until `configure`.
+    pub(super) fn new(dictation: DictationHotkey) -> Self {
         Self {
             dictation,
             second: None,
             raw: None,
             extra: std::array::from_fn(|_| None),
-            caps_lock,
-            caps_lock_enabled: false,
             active: None,
             suspended: false,
         }
@@ -99,41 +82,13 @@ impl Hotkeys {
         std::iter::once(&mut self.dictation)
             .chain(self.second.as_mut())
             .chain(self.raw.as_mut())
-            .chain(Some(&mut self.caps_lock))
     }
 
     fn machines(&mut self) -> impl Iterator<Item = &mut DictationHotkey> {
         std::iter::once(&mut self.dictation)
             .chain(self.second.as_mut())
             .chain(self.raw.as_mut())
-            .chain(Some(&mut self.caps_lock))
             .chain(self.extra.iter_mut().flatten())
-    }
-
-    /// The machines that follow ordinary keyboard input, leaving out a Caps
-    /// Lock machine whose Lab is off. Its presses arrive from the caps-lock
-    /// worker, so tracking keys for it could only duplicate a recovery.
-    fn tracked_machines(&mut self) -> impl Iterator<Item = &mut DictationHotkey> {
-        let caps_lock = self.caps_lock_enabled.then_some(&mut self.caps_lock);
-        std::iter::once(&mut self.dictation)
-            .chain(self.second.as_mut())
-            .chain(self.raw.as_mut())
-            .chain(caps_lock)
-            .chain(self.extra.iter_mut().flatten())
-    }
-
-    /// Follows Labs › Caps Lock dictation, clearing its machine's tracked keys
-    /// as the Lab turns off so a held key from before can never leak into a
-    /// later lock or a stale-key recovery. A recording it no longer serves is
-    /// left for `stop_caps_lock` to cancel, which answers any waiting command.
-    fn set_caps_lock_enabled(&mut self, enabled: bool) {
-        if self.caps_lock_enabled == enabled {
-            return;
-        }
-        self.caps_lock_enabled = enabled;
-        if !enabled {
-            self.caps_lock.forget_tracked_input();
-        }
     }
 
     fn machine(&self, shortcut: Shortcut) -> Option<&DictationHotkey> {
@@ -141,7 +96,6 @@ impl Hotkeys {
             Shortcut::Dictation => Some(&self.dictation),
             Shortcut::Second => self.second.as_ref(),
             Shortcut::Raw => self.raw.as_ref(),
-            Shortcut::CapsLock => Some(&self.caps_lock),
             Shortcut::Extra(index) => self.extra.get(index).and_then(|machine| machine.as_ref()),
         }
     }
@@ -151,7 +105,6 @@ impl Hotkeys {
             Shortcut::Dictation => Some(&mut self.dictation),
             Shortcut::Second => self.second.as_mut(),
             Shortcut::Raw => self.raw.as_mut(),
-            Shortcut::CapsLock => Some(&mut self.caps_lock),
             Shortcut::Extra(index) => self
                 .extra
                 .get_mut(index)
@@ -165,15 +118,6 @@ impl Hotkeys {
             .filter(|other| *other != shortcut)
             .filter_map(|other| self.machine(other))
             .any(DictationHotkey::is_recording)
-    }
-
-    /// Whether a machine other than `shortcut`'s has a double-tap gesture
-    /// waiting to become a recording.
-    fn pending_gesture_besides(&self, shortcut: Shortcut) -> bool {
-        Shortcut::all()
-            .filter(|other| *other != shortcut)
-            .filter_map(|other| self.machine(other))
-            .any(DictationHotkey::has_pending_gesture)
     }
 
     pub(super) fn any_recording(&self) -> bool {
@@ -280,13 +224,13 @@ impl Hotkeys {
     }
 
     pub(super) fn track_key_state(&mut self, event: InputEvent, at: CaptureInstant) {
-        for machine in self.tracked_machines() {
+        for machine in self.machines() {
             machine.track_key_state(event, at);
         }
     }
 
     pub(super) fn recover_stale_keys(&mut self) {
-        self.tracked_machines()
+        self.machines()
             .for_each(DictationHotkey::recover_stale_keys);
     }
 
@@ -311,7 +255,6 @@ impl Hotkeys {
         hotkeys: crate::app_settings::RuntimeHotkeys,
         now: CaptureInstant,
     ) -> bool {
-        self.set_caps_lock_enabled(crate::labs::caps_lock_dictation());
         let raw_cancelled = rebind(&mut self.raw, hotkeys.raw_dictation, now);
         let second_cancelled = rebind(&mut self.second, hotkeys.second_dictation, now);
         let extra_cancelled = self.rebind_extra(hotkeys.extra_dictation, now);
@@ -332,16 +275,6 @@ impl Hotkeys {
             // double-tap lock take the cancel shortcut a toggled one does.
             machine.set_cancel_in_any_mode(hotkeys.cancel_any_mode);
         }
-        // Caps Lock is hands-free by definition: its own machine always
-        // treats a press as Toggle, and Escape cancels it in every mode.
-        self.caps_lock
-            .set_binding(crate::app_settings::RuntimeHotkey::default());
-        self.caps_lock.set_double_tap_enabled(false);
-        self.caps_lock.set_double_tap_only(false);
-        self.caps_lock.set_toggle(true);
-        self.caps_lock.set_cancel(Some(
-            crate::app_settings::HotkeyBinding::cancel_default().runtime(),
-        ));
         // Each extra row triggers its own way and keeps its own cancel key:
         // the configured one if Toggle mode arms it, else Escape.
         let extra_cancel = hotkeys
@@ -354,12 +287,6 @@ impl Hotkeys {
             machine.set_trigger(hotkeys.extra_dictation_modes[index]);
             machine.set_cancel(Some(extra_cancel));
             machine.set_cancel_in_any_mode(true);
-        }
-        // Labs › Middle mouse dictation: Escape cancels any hands-free
-        // capture, whichever input started it.
-        let escape_cancels_lock = crate::labs::middle_mouse_dictation();
-        for machine in self.machines() {
-            machine.set_escape_cancels_lock(escape_cancels_lock);
         }
         raw_cancelled || second_cancelled || extra_cancelled
     }
@@ -390,64 +317,6 @@ impl Hotkeys {
         let cancelled = existing.iter().flatten().any(DictationHotkey::is_recording);
         self.extra = rebound;
         cancelled
-    }
-
-    /// A Caps Lock press, if the lab's machine should act on it. A hold
-    /// capture, another shortcut recording, or a pending double-tap gesture
-    /// is left undisturbed.
-    pub(super) fn caps_lock_press(&mut self) -> Option<HotkeyAction> {
-        if self.recording_besides(Shortcut::CapsLock)
-            || self.pending_gesture_besides(Shortcut::CapsLock)
-        {
-            return None;
-        }
-        let action = self.caps_lock.caps_lock_toggle()?;
-        if action == HotkeyAction::Start {
-            self.begin_capture(Shortcut::CapsLock, false);
-        }
-        Some(action)
-    }
-
-    /// A middle-mouse long press (Labs › Middle mouse dictation). It
-    /// finishes whichever machine records hands-free, as that machine's own
-    /// press would, so a capture the dictation shortcut locked keeps its
-    /// output settings. From idle it locks the dictation machine, as
-    /// `enbate7 dictation start` does, so the dictation shortcut's next press can
-    /// finish it too. A held press, another recording, or a pending double
-    /// tap is left alone.
-    pub(super) fn middle_mouse_press(&mut self) -> Option<(Shortcut, HotkeyAction)> {
-        if let Some(finished) = self.finish_hands_free() {
-            return Some(finished);
-        }
-        if self.any_recording()
-            || self.dictation.has_pending_gesture()
-            || self.pending_gesture_besides(Shortcut::Dictation)
-        {
-            return None;
-        }
-        if !self.dictation.lock() {
-            return None;
-        }
-        self.begin_capture(Shortcut::Dictation, false);
-        Some((Shortcut::Dictation, HotkeyAction::Start))
-    }
-
-    /// Stands a Caps Lock capture down when its lab turns off. Returns
-    /// whether one was recording so the caller can cancel it.
-    pub(super) fn stop_caps_lock(&mut self) -> bool {
-        if self.caps_lock.is_recording() {
-            if self
-                .active
-                .as_ref()
-                .is_some_and(|active| active.shortcut == Shortcut::CapsLock)
-            {
-                self.active = None;
-            }
-            self.caps_lock.suspend();
-            true
-        } else {
-            false
-        }
     }
 
     /// Records a newly started capture's owning shortcut and `raw` mode. Any
@@ -569,10 +438,6 @@ impl Hotkeys {
     ) -> Vec<(Shortcut, HotkeyAction)> {
         let mut actions = Vec::new();
         for shortcut in Shortcut::all() {
-            // A Caps Lock machine whose Lab is off takes no input at all.
-            if shortcut == Shortcut::CapsLock && !self.caps_lock_enabled {
-                continue;
-            }
             let others_recording = self.recording_besides(shortcut);
             let Some(machine) = self.machine_mut(shortcut) else {
                 continue;
@@ -643,15 +508,11 @@ mod tests {
             modifiers: crate::app_settings::HotkeyModifiers::option(),
             key_code: None,
         };
-        Hotkeys::new(
-            DictationHotkey::new(base, true, option),
-            DictationHotkey::new(base, false, RuntimeHotkey::default()),
-        )
+        Hotkeys::new(DictationHotkey::new(base, true, option))
     }
 
     /// The tap keeps the recording's own cancel key: Toggle's while a toggled
-    /// recording runs, none in Hold mode, and Escape for a Caps Lock capture
-    /// whatever Toggle's cancel is.
+    /// recording runs, and none in Hold mode.
     #[test]
     fn the_tap_cancels_with_the_recording_machines_own_key() {
         let escape = crate::app_settings::HotkeyBinding::cancel_default().runtime();
@@ -666,13 +527,6 @@ mod tests {
         assert_eq!(machines.recording_cancel(), None, "Hold mode has no cancel");
         machines.dictation.set_toggle(true);
         assert_eq!(machines.recording_cancel(), Some(custom));
-
-        let mut machines = hotkeys();
-        machines.dictation.set_cancel(Some(custom));
-        machines.caps_lock.set_toggle(true);
-        machines.caps_lock.set_cancel(Some(escape));
-        assert!(machines.caps_lock.lock());
-        assert_eq!(machines.recording_cancel(), Some(escape));
 
         // An extra row cancels in its own mode, Hold included.
         let mut machines = hotkeys();
@@ -921,37 +775,5 @@ mod tests {
             hotkeys.resolve_action(Shortcut::Dictation, HotkeyAction::Finish),
             (false, None)
         );
-    }
-
-    /// Labs › Caps Lock dictation off means its machine takes no input: it
-    /// tracks no keys, so it can never double the listener's stale-key
-    /// recovery, and turning the Lab off forgets anything it tracked before.
-    #[test]
-    fn an_inactive_caps_lock_machine_tracks_no_keys_and_forgets_its_old_ones() {
-        let at = CaptureInstant::ZERO + Duration::from_millis(10);
-        let key_down = |code| InputEvent::Key {
-            code,
-            down: true,
-            flags: 0,
-        };
-        let mut machines = hotkeys();
-
-        machines.set_caps_lock_enabled(true);
-        machines.track_key_state(key_down(48), at);
-        assert_eq!(machines.caps_lock.tracked_key_codes(), vec![48]);
-        assert_eq!(machines.dictation.tracked_key_codes(), vec![48]);
-
-        // Turning the Lab off clears the keys it was tracking.
-        machines.set_caps_lock_enabled(false);
-        assert!(machines.caps_lock.tracked_key_codes().is_empty());
-        assert_eq!(machines.dictation.tracked_key_codes(), vec![48]);
-
-        // While off it takes no input, whether the listener tracks a key or
-        // the shortcut matcher sees one, so no swallowed release can ever
-        // make it report a recovery of its own.
-        machines.track_key_state(key_down(49), at);
-        machines.process(key_down(50), at);
-        assert!(machines.caps_lock.tracked_key_codes().is_empty());
-        assert_eq!(machines.dictation.tracked_key_codes().len(), 3);
     }
 }

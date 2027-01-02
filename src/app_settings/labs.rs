@@ -2,32 +2,6 @@
 
 use super::*;
 
-/// How the Caps Lock light shows while a capture records (Labs › Caps Lock
-/// dictation, macOS).
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum CapsLockLight {
-    /// On for the whole recording.
-    #[default]
-    Steady,
-    /// On and off every 700 ms while recording, slower than the
-    /// transcribing blink.
-    SlowBlink,
-}
-
-impl CapsLockLight {
-    /// Every choice, in the order the window shows them.
-    pub const ALL: [Self; 2] = [Self::Steady, Self::SlowBlink];
-
-    /// The English label the window shows.
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Steady => "Steady",
-            Self::SlowBlink => "Slow blink",
-        }
-    }
-}
-
 /// Which rows lead with an icon under Labs › New settings window.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -274,16 +248,6 @@ pub struct LabsSettings {
     /// A manual launch leaves the window closed even with the Dock icon
     /// shown; the menu bar icon opens it (Labs > Start in the menu bar).
     pub start_in_menu_bar: bool,
-    /// A Caps Lock press starts and stops dictation, and its light follows
-    /// Enbate7's recording and processing (macOS).
-    pub caps_lock_dictation: bool,
-    /// Whether that light stays solid or blinks slowly while recording
-    /// (macOS).
-    pub caps_lock_light: CapsLockLight,
-    /// Holding the middle mouse button for half a second starts a hands-free
-    /// dictation and the next long press finishes it; clicks still reach the
-    /// app, and Escape cancels any hands-free dictation (macOS).
-    pub middle_mouse_dictation: bool,
     /// The main window is forced light or dark instead of following the OS
     /// (Labs › Appearance).
     pub appearance: bool,
@@ -598,9 +562,6 @@ impl Default for LabsSettings {
             copy_dictation_audio: false,
             hide_menu_bar_icon: false,
             start_in_menu_bar: false,
-            caps_lock_dictation: false,
-            caps_lock_light: CapsLockLight::Steady,
-            middle_mouse_dictation: false,
             appearance: false,
             appearance_theme: AppearanceTheme::System,
             gnome_clipboard_restore: false,

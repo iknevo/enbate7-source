@@ -33,6 +33,8 @@ const ESCAPE_KEY_CODE: u16 = 53;
 /// Caps Lock's key code. CoreGraphics reports it as held for as long as it is
 /// toggled on, so it never makes a keyboard non-neutral.
 const CAPS_LOCK_KEY_CODE: u16 = 57;
+/// `kCGEventFlagMaskAlphaShift`: Caps Lock's software state in event flags.
+const ALPHA_SHIFT_MASK: u64 = 1 << 16;
 /// The key code the Globe (Fn) key reports in its own key events.
 const GLOBE_KEY_CODE: u16 = 179;
 /// The key code a flags change carries when no key made it: macOS sends one
@@ -481,23 +483,13 @@ impl Drop for InputMonitor {
     }
 }
 
-/// The current AlphaShift bit, used to seed Caps Lock dictation's tap state
-/// when its lab turns on.
-pub(crate) fn alpha_shift_now() -> bool {
-    // SAFETY: a read-only CoreGraphics state query.
-    (unsafe { CGEventSourceFlagsState(COMBINED_SESSION_STATE) }
-        & crate::caps_lock_dictation::ALPHA_SHIFT_MASK)
-        != 0
-}
-
 /// The modifier flags that keep a keyboard from reading neutral. Caps Lock's
 /// alpha shift is a toggle rather than a hold, and arrow-key metadata can
 /// leave SecondaryFn set after release, which `recover_stale_keys_with`
 /// ignores too once its own modifier history says Fn is up. The pause has no
 /// such history, so it ignores that bit whenever it is set.
-const NEUTRAL_BLOCKING_MODIFIERS: u64 = HOTKEY_MODIFIERS_MASK
-    & !crate::app_settings::FUNCTION_KEY_MASK
-    & !crate::caps_lock_dictation::ALPHA_SHIFT_MASK;
+const NEUTRAL_BLOCKING_MODIFIERS: u64 =
+    HOTKEY_MODIFIERS_MASK & !crate::app_settings::FUNCTION_KEY_MASK & !ALPHA_SHIFT_MASK;
 
 /// The first keyboard key code that reads as held, Caps Lock aside.
 fn held_key_with(mut key_down: impl FnMut(u16) -> bool) -> Option<u16> {
@@ -521,13 +513,6 @@ pub(crate) fn keyboard_is_neutral() -> bool {
         || unsafe { CGEventSourceFlagsState(HID_SYSTEM_STATE) },
         input_is_held,
     )
-}
-
-/// Whether the middle mouse button reads as held now (Labs › Middle mouse
-/// dictation checks before a long press counts).
-pub(crate) fn middle_button_down() -> bool {
-    crate::app_settings::HotkeyKey::mouse_code(crate::middle_mouse_dictation::MIDDLE_BUTTON)
-        .is_some_and(input_is_held)
 }
 
 /// The first key code that reads as held: what a pending resume is still
@@ -734,8 +719,6 @@ unsafe extern "C" fn event_callback(
     ) {
         // The key and modifier taps share this callback.
         reenable_disabled_taps(context, event_type, "session");
-        // A middle-button release may have gone missing with the tap.
-        crate::middle_mouse_dictation::reset();
         send_input(context, InputEvent::TapDisabled, CaptureInstant::ZERO);
         return event;
     }
@@ -758,42 +741,6 @@ unsafe extern "C" fn event_callback(
         } else {
             event
         };
-    }
-    // Labs › Middle mouse dictation: the gesture only watches the middle
-    // button, whose press, drag, and release still reach the app below. A
-    // middle button bound as a shortcut is that shortcut's alone.
-    // A press that drags (panning, autoscroll) is the app's, never a long
-    // press.
-    if matches!(
-        event_type,
-        EVENT_OTHER_MOUSE_DOWN | EVENT_OTHER_MOUSE_UP | EVENT_OTHER_MOUSE_DRAGGED
-    ) && crate::labs::middle_mouse_dictation()
-        // SAFETY: CoreGraphics supplied a valid mouse event.
-        && unsafe { CGEventGetIntegerValueField(event, MOUSE_EVENT_BUTTON_NUMBER) }
-            == i64::from(crate::middle_mouse_dictation::MIDDLE_BUTTON)
-        && !middle_button_bound(crate::app_settings::runtime_hotkeys())
-    {
-        // SAFETY: CoreGraphics supplied a valid mouse event.
-        let CgPoint { x, y } = unsafe { CGEventGetLocation(event) };
-        match event_type {
-            EVENT_OTHER_MOUSE_DOWN => {
-                crate::middle_mouse_dictation::press(CaptureInstant::now(), (x, y));
-            }
-            EVENT_OTHER_MOUSE_DRAGGED => crate::middle_mouse_dictation::drag((x, y)),
-            _ => crate::middle_mouse_dictation::reset(),
-        }
-    }
-    // Labs › Caps Lock dictation: every AlphaShift change, including Enbate7's
-    // own lock reset, reaches the gate; no IOKit runs on this thread.
-    if event_type == EVENT_FLAGS_CHANGED {
-        // SAFETY: CoreGraphics supplied a valid event to this callback.
-        let flags = unsafe { CGEventGetFlags(event) };
-        let shift = flags & crate::caps_lock_dictation::ALPHA_SHIFT_MASK != 0;
-        if crate::caps_lock_dictation::alpha_shift_changed(shift) {
-            // SAFETY: CoreGraphics supplied a valid event.
-            let at = CaptureInstant::from_nanos(unsafe { CGEventGetTimestamp(event) });
-            crate::caps_lock_dictation::alpha_shift(shift, at);
-        }
     }
     #[cfg(hex_capture)]
     let list_swallows = match list_tap(event_type, event) {

@@ -1201,7 +1201,7 @@ mod tests {
             ("shortcut_mode", "tap"),
             ("labs.unload_idle_minutes", "3"),
             ("capture.folder", "relative/path"),
-            ("labs.caps_lock_light", "fast"),
+            ("labs.dictation_style_choice", "loud"),
             ("labs.appearance_theme", "sepia"),
             ("dictation_processing.modes", "[{"),
         ] {
@@ -1228,15 +1228,6 @@ mod tests {
         );
         let change = apply(&settings, "labs.unload_idle_minutes", "30", &rules()).unwrap();
         assert_eq!(change.settings.labs.unload_idle_minutes, 30);
-        let change = apply(&settings, "labs.caps_lock_light", "slow_blink", &rules()).unwrap();
-        assert_eq!(
-            change.settings.labs.caps_lock_light,
-            crate::app_settings::CapsLockLight::SlowBlink
-        );
-        assert_eq!(
-            get(&change.settings, "labs.caps_lock_light").unwrap()[0].value,
-            Value::String("slow_blink".into())
-        );
         let change = apply(&settings, "labs.appearance_theme", "dark", &rules()).unwrap();
         assert_eq!(
             change.settings.labs.appearance_theme,

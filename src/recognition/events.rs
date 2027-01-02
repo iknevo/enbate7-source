@@ -1,5 +1,4 @@
-//! What the dictation worker's events do to the HUD, the Caps Lock light, and
-//! the activity log.
+//! What the dictation worker's events do to the HUD and the activity log.
 
 use color_eyre::Result;
 

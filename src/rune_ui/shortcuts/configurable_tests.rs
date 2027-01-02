@@ -278,9 +278,8 @@ fn labs_actions_hide_until_enabled_and_show_unbound() {
 }
 
 #[test]
-fn extras_and_caps_lock_are_mac_only_and_numbered() {
+fn extras_are_mac_only_and_numbered() {
     let mut settings = keyed_settings();
-    settings.labs.caps_lock_dictation = true;
     settings.labs.more_dictation_shortcuts = true;
     settings
         .extra_dictation_hotkeys
@@ -294,9 +293,6 @@ fn extras_and_caps_lock_are_mac_only_and_numbered() {
         .push(crate::app_settings::ExtraDictationHotkey::default());
 
     let rows = catalogue(&mac(settings.clone()));
-    let caps = get(&rows, "Start or stop dictation");
-    assert_eq!(caps.keys, parts(&["Caps Lock"]));
-    assert_eq!(caps.gesture, "");
     let first = &rows
         .iter()
         .find(|entry| entry.id == "shortcuts-extra-dictation-1")
@@ -317,7 +313,6 @@ fn extras_and_caps_lock_are_mac_only_and_numbered() {
         DesktopShortcuts::Registered,
         settings,
     ));
-    assert!(find(&rows, "Start or stop dictation").is_none());
     assert!(
         rows.iter()
             .all(|entry| !entry.id.starts_with("shortcuts-extra-dictation-"))
@@ -403,7 +398,6 @@ fn commands_mode_has_no_configurable_shortcuts() {
 #[test]
 fn ids_are_stable_unique_and_groups_are_v3() {
     let mut settings = keyed_settings();
-    settings.labs.caps_lock_dictation = true;
     settings.labs.second_dictation_shortcut = true;
     settings.labs.more_dictation_shortcuts = true;
     settings.labs.model_switch_shortcut = true;

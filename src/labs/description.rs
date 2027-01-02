@@ -158,9 +158,6 @@ impl Feature {
             Self::GnomeAnnotate => {
                 "On GNOME, show Annotate's recording controls and drawing over your screen, through XWayland while XWayland is running; Esc can't stop drawing there, so use the pen button or let go of a held Annotate key"
             }
-            Self::CapsLockDictation => {
-                "Press Caps Lock to start and stop dictation; its light shows when Enbate7 records and writes the text"
-            }
             Self::DropTranscribe => {
                 "Drop a WAV, MP3, AAC, M4A, MP4, MOV, AIFF, CAF, FLAC, OGG, Opus, WebM, or MKV file on the Enbate7 window to save its transcript as a text file next to it"
             }
@@ -229,9 +226,6 @@ impl Feature {
             }
             Self::ClipboardPhrase => {
                 "Each time you say the phrase in a normal dictation (\"my clipboard\" by default, at least two words), Enbate7 puts the clipboard's text there in double quotes after processing and before it pastes, and Paste Last and History keep the same text. An empty clipboard leaves the words as spoken; raw and API output are left alone"
-            }
-            Self::MiddleMouseDictation => {
-                "Hold the middle mouse button for half a second to start a hands-free dictation and long-press again to finish; the dictation shortcut can finish it too, and a long press finishes a hands-free dictation the shortcut started. Clicks still reach the app, and Escape cancels a hands-free dictation and stays out of the app (macOS)"
             }
             Self::DictationMenu => {
                 "Add Start Dictation to the menu bar, which reads Stop Dictation while a dictation records. It does what the dictation shortcut and enbate7 dictation toggle do, into the app that was in front, with the same sounds and indicator (macOS)"

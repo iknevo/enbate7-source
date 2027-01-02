@@ -68,7 +68,6 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("Lists and dialogs", "Elenchi e finestre di dialogo"),
     ("Dictate", "Detta"),
     ("Dictate hands-free", "Detta a mani libere"),
-    ("Start or stop dictation", "Avvia o interrompi la dettatura"),
     ("Cancel dictation", "Annulla la dettatura"),
     ("Switch speech models", "Cambia modello vocale"),
     ("Browse recent dictations", "Sfoglia le dettature recenti"),

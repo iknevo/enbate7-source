@@ -60,7 +60,6 @@ impl Feature {
             Self::NotchIndicator => "Notch indicator",
             Self::GnomeAnnotate => "Annotate on GNOME",
             Self::AnnotatePointerScreen => "Record the screen under the pointer",
-            Self::CapsLockDictation => "Caps Lock dictation",
             Self::ApiProcessing => "Process API transcripts",
             Self::ApiTimestamps => "Timestamps in API transcripts",
             Self::SpeakersOnly => "Only on speakers",
@@ -84,7 +83,6 @@ impl Feature {
             Self::HudHeight => "HUD height",
             Self::IndicatorFollowsMouse => "Indicator follows mouse",
             Self::ClipboardPhrase => "Clipboard phrase",
-            Self::MiddleMouseDictation => "Middle mouse dictation",
             Self::DictationMenu => "Dictate from menu bar",
             Self::LiquidGlassHud => "Liquid Glass HUD",
             Self::ClassicIndicator => "Classic indicator",
@@ -257,9 +255,6 @@ impl Feature {
             Self::AnnotatePointerScreen => {
                 "On Wayland, a capture records the monitor you point at, and each monitor remembers its own screen"
             }
-            Self::CapsLockDictation => {
-                "Press Caps Lock to start dictating and again to finish. Enbate7 keeps Caps Lock off and uses its light while it records and writes the text"
-            }
             Self::ApiProcessing => {
                 "Apps that use Enbate7's local API can ask for text with Global mode's replacements, corrections, rewriting, and transformations applied"
             }
@@ -331,9 +326,6 @@ impl Feature {
             }
             Self::ClipboardPhrase => {
                 "Say \"my clipboard\" while dictating and Enbate7 pastes what you copied there, in quotes"
-            }
-            Self::MiddleMouseDictation => {
-                "Hold the middle mouse button for half a second to start dictating hands-free, and again to finish. Escape cancels"
             }
             Self::DictationMenu => {
                 "Add Start Dictation to the menu bar, for when the shortcut doesn't reach Enbate7"

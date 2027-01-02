@@ -18,8 +18,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex, RwLock};
 
 use crate::app_settings::{
-    AppSettings, AppearanceTheme, CapsLockLight, DictationStyle, HUD_BOTTOM_GAP_DEFAULT,
-    HUD_BOTTOM_GAP_MAX, LabsSettings,
+    AppSettings, AppearanceTheme, DictationStyle, HUD_BOTTOM_GAP_DEFAULT, HUD_BOTTOM_GAP_MAX,
+    LabsSettings,
 };
 
 mod card;
@@ -169,10 +169,6 @@ static DICTATION_AUDIO_MAX_COUNT: AtomicU64 = AtomicU64::new(0);
 /// `Feature::HudHeight` in [`BANK`].
 static HUD_BOTTOM_GAP: AtomicU64 = AtomicU64::new(HUD_BOTTOM_GAP_DEFAULT as u64);
 
-/// Whether Caps Lock dictation's recording light blinks slowly instead of
-/// staying solid.
-static CAPS_LOCK_SLOW_BLINK: AtomicBool = AtomicBool::new(false);
-
 /// None while YOLO mode is off; an empty app list sends everywhere.
 static YOLO_MODE_APPS: RwLock<Option<Vec<String>>> = RwLock::new(None);
 
@@ -315,10 +311,6 @@ fn store_all(settings: &LabsSettings) {
     HUD_BOTTOM_GAP.store(hud_gap_points(settings), Ordering::Release);
     DICTATION_AUDIO_MAX_COUNT.store(
         settings.dictation_audio_max_count.map_or(0, u64::from),
-        Ordering::Release,
-    );
-    CAPS_LOCK_SLOW_BLINK.store(
-        settings.caps_lock_light == CapsLockLight::SlowBlink && reaches(Feature::CapsLockDictation),
         Ordering::Release,
     );
     *YOLO_MODE_APPS
@@ -657,19 +649,6 @@ mod tests {
     }
 
     #[test]
-    fn the_middle_mouse_dictation_lab_is_a_macos_shortcuts_lab_off_by_default() {
-        let feature = Feature::MiddleMouseDictation;
-        assert_eq!(feature.name(), "middle-mouse-dictation");
-        assert_eq!(feature.group(), Group::Shortcuts);
-        assert_eq!(feature.audience(), Audience::Everyone);
-        assert_eq!(feature.oses(), &[Os::Macos]);
-        assert_eq!(feature.added(), 20261125);
-        assert!(!feature.on(&AppSettings::default()));
-        assert_eq!(feature.on_this_os(), cfg!(target_os = "macos"));
-        assert_eq!(Feature::from_name("middle-mouse-dictation"), Some(feature));
-    }
-
-    #[test]
     fn the_dictation_menu_is_a_macos_shortcuts_lab_off_by_default() {
         let feature = Feature::DictationMenu;
         assert_eq!(feature.name(), "dictation-menu");
@@ -927,7 +906,6 @@ mod tests {
     #[test]
     fn companion_defaults_match_their_domains() {
         let labs = LabsSettings::default();
-        assert_eq!(labs.caps_lock_light, CapsLockLight::Steady);
         assert_eq!(labs.dictation_style_choice, DictationStyle::Polished);
         assert_eq!(
             labs.voice_prompt_phrase,

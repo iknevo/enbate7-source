@@ -861,6 +861,5 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("{} is on", ["{}: włączone", "{}已开启", "{}はオンです", "{} ist an", "{} activado", "{}: увімкнено"]),
     ("Processing…", ["Przetwarzanie…", "处理中…", "処理中…", "Wird verarbeitet…", "Procesando…", "Обробка…"]),
     ("session", ["sesja", "会话", "セッション", "Sitzung", "sesión", "сесія"]),
-    ("Caps Lock dictation", ["Dyktowanie Caps Lockiem", "Caps Lock 听写", "Caps Lock で音声入力", "Diktat mit der Feststelltaste", "Dictado con Bloq Mayús", "Диктування Caps Lock"]),
     ("Recent", ["Ostatnie", "最近", "最近", "Zuletzt", "Recientes", "Нещодавні"]),
 ];

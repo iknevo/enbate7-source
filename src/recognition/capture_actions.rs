@@ -2,11 +2,10 @@
 use super::*;
 use crate::dictation::context::ContextSnapshot;
 
-/// Brings the HUD and the Caps Lock light up with the press, then starts the
-/// capture. `start` waits until the microphone delivers audio through the
+/// Brings the HUD up with the press, then starts the capture. `start` waits until the microphone delivers audio through the
 /// press, which is its input latency plus up to a buffer (about 30 to 60 ms
-/// on common microphones, up to its 100 ms bound), and nothing they show
-/// depends on that. A start the microphone refuses takes them back down.
+/// on common microphones, up to its 100 ms bound), and nothing it shows
+/// depends on that. A start the microphone refuses takes it back down.
 fn start_with_hud(
     indicator: DictationSink<'_>,
     start: impl FnOnce() -> Result<bool>,
@@ -471,12 +470,8 @@ mod tests {
     /// through the press, so its first frame never waits on input latency.
     #[test]
     fn the_hud_hears_the_press_before_the_start_waits_on_audio() {
-        let caps_lock = crate::caps_lock_dictation::CapsLockDictation::for_test();
         let (hud, events) = crate::dictation::indicator::channel();
-        let indicator = DictationSink {
-            hud: Some(&hud),
-            caps_lock: &caps_lock,
-        };
+        let indicator = DictationSink { hud: Some(&hud) };
         let accepted = start_with_hud(indicator, || {
             assert!(
                 matches!(events.try_recv(), Ok(DictationIndicatorEvent::Started)),
@@ -492,15 +487,11 @@ mod tests {
         );
     }
 
-    /// A start the microphone refuses takes the HUD and the light back down.
+    /// A start the microphone refuses takes the HUD back down.
     #[test]
     fn a_refused_start_takes_the_hud_back_down() {
-        let caps_lock = crate::caps_lock_dictation::CapsLockDictation::for_test();
         let (hud, events) = crate::dictation::indicator::channel();
-        let indicator = DictationSink {
-            hud: Some(&hud),
-            caps_lock: &caps_lock,
-        };
+        let indicator = DictationSink { hud: Some(&hud) };
         assert!(!start_with_hud(indicator, || Ok(false)).unwrap());
         assert!(matches!(
             events.try_recv(),
@@ -510,9 +501,5 @@ mod tests {
             events.try_recv(),
             Ok(DictationIndicatorEvent::Discarded)
         ));
-        assert_eq!(
-            caps_lock.pattern_for_test(),
-            crate::caps_lock_dictation::LedPattern::Off
-        );
     }
 }

@@ -698,13 +698,10 @@ fn rows(ui: &Ui) -> Vec<Row> {
     }
     if caps.os == super::platform::Os::Macos {
         rows.push(row(Feature::MouseShortcuts, Some(&MOUSE)));
-        rows.push(row(Feature::CapsLockDictation, Some(&KEYBOARD)));
         // macOS's listener only, so Linux renders of macOS scenes leave it out.
         if cfg!(target_os = "macos") {
             // Up to four more, each with its own activation mode.
             rows.push(row(Feature::MoreDictationShortcuts, Some(&KEYBOARD)));
-            // The event tap times a held middle button.
-            rows.push(row(Feature::MiddleMouseDictation, Some(&MOUSE)));
             // Reads the text before the cursor through macOS Accessibility.
             rows.push(row(Feature::SmartSpacing, None));
             // macOS's recorder reads each modifier key's side.
@@ -1028,20 +1025,6 @@ fn extras(ui: &Ui, p: Paint, entry: &Row, layer: &mut Vec<El>) -> Option<El> {
                 .child(unload_after(ui, p, layer)),
         ),
         Lab::Feature(Feature::YoloMode) => Some(yolo_mode::body(ui, p, layer)),
-        Lab::Feature(Feature::CapsLockDictation) => Some(
-            row()
-                .key("caps-lock-light-row")
-                .gap(8.0)
-                .center_y()
-                .flex_wrap()
-                .child(
-                    text(tr("Recording light"))
-                        .key("label")
-                        .font(controls::DESCRIPTION)
-                        .color(p.muted()),
-                )
-                .child(caps_lock_light(ui, p)),
-        ),
         Lab::Feature(Feature::Appearance) => Some(
             row()
                 .key("appearance-theme-row")
@@ -1085,30 +1068,6 @@ fn extras(ui: &Ui, p: Paint, entry: &Row, layer: &mut Vec<El>) -> Option<El> {
         }
         _ => None,
     }
-}
-
-/// Whether the Caps Lock light stays solid or blinks slowly while recording.
-fn caps_lock_light(ui: &Ui, p: Paint) -> El {
-    use crate::app_settings::CapsLockLight;
-    let labels: Vec<&str> = CapsLockLight::ALL
-        .iter()
-        .map(|light| tr(light.name()))
-        .collect();
-    let selected = CapsLockLight::ALL
-        .iter()
-        .position(|light| *light == ui.settings.labs.caps_lock_light)
-        .unwrap_or(0);
-    controls::segmented(
-        p,
-        "caps-lock-light",
-        tr("Recording light"),
-        &labels,
-        selected,
-        |ui, index| {
-            let light = CapsLockLight::ALL[index];
-            ui.update(|settings| settings.labs.caps_lock_light = light);
-        },
-    )
 }
 
 /// Which of the four styles every dictation is written as. Four labels no

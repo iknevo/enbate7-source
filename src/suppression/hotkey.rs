@@ -3,8 +3,6 @@
 
 use super::*;
 
-use crate::caps_lock_dictation::{CapsAction, CapsState, press_action};
-
 #[derive(Debug)]
 enum State {
     Idle {
@@ -205,10 +203,6 @@ pub struct DictationHotkey {
     /// A held capture takes the cancel shortcut by its key alone, with the
     /// trigger's modifiers still down (Labs › Cancel in any mode).
     cancel_by_key_while_held: bool,
-    /// Labs › Middle mouse dictation: Escape cancels this machine's
-    /// hands-free capture in every trigger mode, and the tap keeps it from
-    /// the app in front.
-    escape_cancels_lock: bool,
     /// Labs › Tap or hold, read at each Toggle release: a press held past
     /// the hold threshold finishes on release instead of locking.
     tap_or_hold: fn() -> bool,
@@ -274,7 +268,6 @@ impl DictationHotkey {
             toggle: false,
             cancel_in_any_mode: false,
             cancel_by_key_while_held: false,
-            escape_cancels_lock: false,
             tap_or_hold: TAP_OR_HOLD,
             toggle_stop_immediately: super::hotkey_action::TOGGLE_STOP_IMMEDIATELY,
             double_tap_modifiers: DOUBLE_TAP_MODIFIERS,
@@ -327,17 +320,10 @@ impl DictationHotkey {
                 if now.duration_since(started_at) >= MINIMUM_HOLD_DURATION)
     }
 
-    /// Labs › Middle mouse dictation's cancel: Escape while this machine
-    /// records hands-free, whichever input locked it.
-    fn escape_cancels_locked(&self) -> bool {
-        self.escape_cancels_lock && self.is_locked()
-    }
-
     /// Whether the tap keeps Escape from the app in front at `now`: it
-    /// cancels this machine's held capture, or its hands-free one while
-    /// Labs › Middle mouse dictation is on.
+    /// cancels this machine's held capture.
     pub fn takes_escape(&self, now: CaptureInstant) -> bool {
-        self.escape_cancels_hold(now) || self.escape_cancels_locked()
+        self.escape_cancels_hold(now)
     }
 
     /// An Escape a recording machine saw and did nothing with, and why.
@@ -363,12 +349,6 @@ impl DictationHotkey {
         );
     }
 
-    /// Whether a double-tap gesture is in flight and still waiting for its
-    /// second tap.
-    pub fn has_pending_gesture(&self) -> bool {
-        self.state.is_pending_gesture()
-    }
-
     /// Recording hands-free: locked by a double tap, a Toggle release, or
     /// `enbate7 dictation start`.
     pub fn is_locked(&self) -> bool {
@@ -382,7 +362,7 @@ impl DictationHotkey {
 
     /// Labs › Stop phrase: ends a hands-free capture as its finishing press
     /// does. No key is down when the words finish it, so the machine goes
-    /// idle as the Caps Lock finish and a suspend leave it, rather than
+    /// idle as a suspend leaves it, rather than
     /// waiting on a stale-key recovery. A held press records on, and an idle
     /// machine does nothing.
     pub fn finish_hands_free(&mut self) -> Option<HotkeyAction> {
@@ -455,12 +435,6 @@ impl DictationHotkey {
         .flatten()
     }
 
-    /// Whether Escape cancels a hands-free capture in every trigger mode
-    /// (Labs › Middle mouse dictation).
-    pub fn set_escape_cancels_lock(&mut self, enabled: bool) {
-        self.escape_cancels_lock = enabled;
-    }
-
     /// Toggle's or an extra shortcut's cancel shortcut, or `None` for no
     /// cancel.
     pub fn set_cancel(&mut self, cancel: Option<RuntimeHotkey>) {
@@ -520,28 +494,6 @@ impl DictationHotkey {
         self.chord_break_at = None;
         self.cancel_confirm.started(std::time::Instant::now());
         true
-    }
-
-    /// A physical Caps Lock press (Labs › Caps Lock dictation). From Idle it
-    /// locks a hands-free capture; from a lock it finishes it. A hold
-    /// capture, a pending double tap, or another recording is left alone.
-    pub fn caps_lock_toggle(&mut self) -> Option<HotkeyAction> {
-        let state = match &self.state {
-            State::Idle { .. } => CapsState::Idle,
-            State::Locked => CapsState::Recording,
-            _ => CapsState::Busy,
-        };
-        match press_action(state) {
-            CapsAction::Start => self.lock().then_some(HotkeyAction::Start),
-            CapsAction::Finish => {
-                self.state = State::IDLE;
-                self.held.clear();
-                self.stale_keys_neutral_since = None;
-                self.chord_break_at = None;
-                Some(HotkeyAction::Finish)
-            }
-            CapsAction::Ignore => None,
-        }
     }
 
     pub fn disarm_pending_gesture(&mut self) {
@@ -679,24 +631,6 @@ impl DictationHotkey {
         if flags & HOTKEY_MODIFIERS_MASK != 0 || !self.held.keys_empty() {
             self.state = State::Dirty;
         }
-    }
-
-    /// Forgets the keys and modifiers this machine tracked, as when its Lab
-    /// turns off. A recording in progress is left alone: the listener cancels
-    /// that through its own `stop_caps_lock`.
-    pub fn forget_tracked_input(&mut self) {
-        self.held.clear();
-        self.stale_keys_neutral_since = None;
-        self.chord_break_at = None;
-        self.modifier_history.flags = 0;
-        self.function_modifier.1 = None;
-    }
-
-    /// The keys this machine still tracks as held, for tests that check a
-    /// machine which takes no input never accumulates them.
-    #[cfg(test)]
-    pub fn tracked_key_codes(&self) -> Vec<u16> {
-        self.held.key_codes().copied().collect()
     }
 
     // Suspended shortcut matching must still observe releases of previously held keys.
@@ -978,17 +912,6 @@ impl DictationHotkey {
                     shortcut = "dictation",
                     after_press_ms = signed_ms(now, started_at),
                     "dictation cancelled by Escape while held"
-                );
-                self.state = State::Dirty;
-                return Some(HotkeyAction::CancelShortcut);
-            }
-            if self.escape_cancels_locked() {
-                if !self.cancel_confirmed() {
-                    return None;
-                }
-                tracing::info!(
-                    shortcut = "dictation",
-                    "hands-free dictation cancelled by Escape"
                 );
                 self.state = State::Dirty;
                 return Some(HotkeyAction::CancelShortcut);

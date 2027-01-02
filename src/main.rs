@@ -16,8 +16,6 @@ mod apple_intelligence;
 mod application_catalog;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
 mod audio;
-#[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
-mod caps_lock_dictation;
 #[cfg(hex_capture)]
 mod capture_host;
 mod continuation;
@@ -45,8 +43,6 @@ mod local_api;
 mod local_time;
 #[cfg(target_os = "macos")]
 mod macos_rune;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-mod middle_mouse_dictation;
 mod net;
 #[cfg(target_os = "macos")]
 mod parakeet;

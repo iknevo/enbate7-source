@@ -16,7 +16,6 @@ pub(super) fn shortcuts(ui: &mut Ui, query: &str) {
     let settings = &mut ui.settings;
     settings.labs.new_settings_window = true;
     settings.labs.keyboard_shortcuts = true;
-    settings.labs.caps_lock_dictation = true;
     settings.labs.cancel_any_mode = true;
     settings.labs.model_switch_shortcut = true;
     settings.raw_dictation_hotkey = None;

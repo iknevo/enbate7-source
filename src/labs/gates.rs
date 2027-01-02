@@ -448,14 +448,6 @@ pub fn dictation_menu() -> bool {
     feature_on(Feature::DictationMenu)
 }
 
-/// A physical Caps Lock press starts and stops dictation, and its light
-/// follows Enbate7's recording and processing (macOS; read by the listener on
-/// every pass and by the event tap and HID tracker through their own flag).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn caps_lock_dictation() -> bool {
-    feature_on(Feature::CapsLockDictation)
-}
-
 /// Each extra dictation shortcut dictates with the mode it names, in place
 /// of the mode matching the app in front (macOS; read as each capture starts
 /// and when the row's picker shows).
@@ -480,14 +472,6 @@ pub fn auto_languages() -> Option<Vec<String>> {
         .read()
         .unwrap_or_else(|error| error.into_inner())
         .clone()
-}
-
-/// A half-second middle-button press starts or finishes a hands-free
-/// dictation, and Escape cancels any hands-free dictation (macOS; read by the
-/// event tap at each middle-button edge and by the listener on every pass).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn middle_mouse_dictation() -> bool {
-    feature_on(Feature::MiddleMouseDictation)
 }
 
 /// A spoken trigger phrase inside a dictation turns what follows it into a
@@ -586,14 +570,6 @@ pub fn dictation_style() -> Option<crate::app_settings::DictationStyle> {
             .read()
             .unwrap_or_else(|error| error.into_inner())
     })
-}
-
-/// Whether the Caps Lock light blinks slowly while recording instead of
-/// staying solid (macOS; read by the light model for each pattern).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn caps_lock_slow_blink() -> bool {
-    ensure_loaded();
-    CAPS_LOCK_SLOW_BLINK.load(Ordering::Acquire)
 }
 
 /// Labs › Read text from screen: read text from the focused window

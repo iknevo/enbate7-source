@@ -1,6 +1,5 @@
-//! Global, configurable shortcuts: the named shortcut slots, Labs › More
-//! dictation shortcuts, and Caps Lock dictation. Fixed local keys live in
-//! `contextual`.
+//! Global, configurable shortcuts: the named shortcut slots and Labs › More
+//! dictation shortcuts. Fixed local keys live in `contextual`.
 
 use super::super::shortcut_mode::Trigger;
 use super::{Entry, Ui};
@@ -96,17 +95,6 @@ pub(super) fn append(ui: &Ui, rows: &mut Vec<Entry>) {
             dictation_keys,
             "toggle",
         )),
-    }
-
-    if enabled(ui, Feature::CapsLockDictation) {
-        rows.push(Entry::new(
-            "shortcuts-caps-lock-dictation",
-            DICTATION,
-            "Start or stop dictation",
-            "",
-            vec!["Caps Lock".to_owned()],
-            "caps lock toggle",
-        ));
     }
 
     if let Some(keys) = cancel_keys(ui) {
@@ -337,7 +325,7 @@ fn enabled(ui: &Ui, feature: Feature) -> bool {
         && feature.on(&ui.settings)
         && feature.managed().is_none()
         && match feature {
-            Feature::MoreDictationShortcuts | Feature::CapsLockDictation => is_mac(ui),
+            Feature::MoreDictationShortcuts => is_mac(ui),
             Feature::TypedText => ui.platform.caps.os == Os::Linux,
             Feature::TerminalPasteShortcut => {
                 matches!(ui.platform.caps.os, Os::Linux | Os::Windows)

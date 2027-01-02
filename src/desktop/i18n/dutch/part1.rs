@@ -58,8 +58,6 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("Read text from screen", "Tekst van scherm lezen"),
     ("OCR prompt", "OCR-prompt"),
     ("Read text from the focused window screenshot with local OCR and add it as dictation context", "Lees tekst uit de schermafbeelding van het actieve venster met lokale OCR en voeg die toe als dictatiecontext"),
-    ("Middle mouse dictation", "Dicteren met middelste muisknop"),
-    ("Hold the middle mouse button for half a second to start dictating hands-free, and again to finish. Escape cancels", "Houd de middelste muisknop een halve seconde ingedrukt om handsfree te dicteren, en nogmaals om te voltooien. Escape annuleert"),
     ("Model switch shortcut", "Sneltoets voor modelwissel"),
     ("Swaps dictation to the other model, and back", "Wisselt de dictatie naar het andere model, en terug"),
     ("Other model", "Ander model"),

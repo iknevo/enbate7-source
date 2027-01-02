@@ -35,7 +35,6 @@ mod italian;
 mod labs;
 mod local_ocr;
 mod menu;
-mod middle_mouse;
 mod model_switch;
 mod navigation;
 pub(crate) mod numbers;
@@ -364,7 +363,6 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         dictation_menu::TRANSLATIONS,
         windows_proxy_sign_in::TRANSLATIONS,
         confirm_cancel::TRANSLATIONS,
-        middle_mouse::TRANSLATIONS,
         shortcut_paste::TRANSLATIONS,
         paste_inspector::TRANSLATIONS,
         style::TRANSLATIONS,
