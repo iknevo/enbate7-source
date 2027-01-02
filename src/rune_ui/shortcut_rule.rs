@@ -33,8 +33,6 @@ pub(super) fn slot_of(target: ShortcutTarget) -> HotkeySlot {
         ShortcutTarget::Dictation => HotkeySlot::Dictation,
         ShortcutTarget::PasteLast => HotkeySlot::PasteLast,
         ShortcutTarget::RawDictation => HotkeySlot::RawDictation,
-        #[cfg(target_os = "linux")]
-        ShortcutTarget::TypedText => HotkeySlot::TypedText,
         ShortcutTarget::Cancel => HotkeySlot::Cancel,
         #[cfg(hex_capture)]
         ShortcutTarget::Capture => HotkeySlot::Capture,
@@ -70,10 +68,6 @@ pub(crate) fn shortcut_rule(slot: HotkeySlot, binding: &HotkeyBinding) -> Result
         HotkeySlot::ExtraDictation(index) => ShortcutTarget::ExtraDictation(index),
         #[cfg(not(target_os = "macos"))]
         HotkeySlot::ExtraDictation(_) => ShortcutTarget::Dictation,
-        // Transform typed text is Linux-only. A saved binding meets the
-        // dictation shortcut's rules everywhere else, including macOS, where
-        // it is never registered.
-        HotkeySlot::TypedText => ShortcutTarget::Dictation,
         // Labs › Terminal paste shortcut: its own hook rules where it exists,
         // and the dictation shortcut's everywhere else, where it never runs.
         #[cfg(target_os = "macos")]

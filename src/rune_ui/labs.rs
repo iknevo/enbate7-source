@@ -507,13 +507,11 @@ struct Row {
     /// filled with this build's audio formats.
     about: Cow<'static, str>,
     /// A line computed from this computer's state, shown in addition to
-    /// `about` (the Live text card naming the models that stream, or the Live
-    /// typing card explaining this desktop has no input method it can use).
+    /// `about` (the Live text card naming the models that stream).
     note: Option<String>,
     on: bool,
-    /// Can't be switched: on while an installed Hex Microphone driver or
-    /// the dictation model needs it, off under an organization's lock, or off
-    /// because this desktop offers no input method Live typing uses.
+    /// Can't be switched: on while the dictation model needs it, or off
+    /// under an organization's lock.
     locked: bool,
     group: Group,
 }
@@ -615,25 +613,6 @@ fn rows(ui: &Ui) -> Vec<Row> {
     });
     rows.push(row(Feature::FasterLiveText, None));
     rows.push(row(Feature::StopPhrase, None));
-    if caps.os == super::platform::Os::Linux && ui.platform.wayland {
-        let live_typing = row(Feature::LiveTyping, Some(&KEYBOARD));
-        // An organization's lock and its note already say why the switch is
-        // off; the desktop's own limit only replaces an unlocked card.
-        if Feature::LiveTyping.managed().is_some() {
-            rows.push(live_typing);
-        } else {
-            let unsupported = ui.platform.live_typing_unsupported;
-            let on = live_typing.on;
-            rows.push(Row {
-                locked: unsupported && !on,
-                note: unsupported.then(|| {
-                    tr("This desktop doesn't offer the input method Live typing needs (GNOME doesn't), so dictations paste normally")
-                        .to_owned()
-                }),
-                ..live_typing
-            });
-        }
-    }
     rows.push(row(Feature::Appearance, Some(&PANEL)));
     rows.push(row(Feature::RefinedNavigation, Some(&PANEL)));
     rows.push(row(Feature::ClassicIndicator, Some(&WAVE)));
@@ -766,7 +745,6 @@ fn rows(ui: &Ui) -> Vec<Row> {
             rows.push(row(Feature::CompositorShortcuts, Some(&KEYBOARD)));
         }
         rows.push(row(Feature::GnomeClipboardRestore, None));
-        rows.push(row(Feature::TypedText, Some(&KEYBOARD)));
         rows.push(row(Feature::GnomeAnnotate, None));
         // Wayland's ScreenCast keeps one remembered screen; this one asks for
         // the monitor under the pointer at each screen capture.

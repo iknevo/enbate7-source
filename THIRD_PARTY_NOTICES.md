@@ -517,15 +517,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 Upstream: https://chromium.googlesource.com/webm/libwebp
 
-## Wayland Input Method Protocol
-
-`src/linux/protocols/input-method-unstable-v2.xml` is the upstream
-`input-method-unstable-v2` protocol description, copied unchanged from
-wayland-protocols-misc 0.3.12. It is MIT licensed; the copyright header is
-kept in the file.
-
-Upstream: https://gitlab.freedesktop.org/wayland/wayland-protocols
-
 ## Lucide And Feather
 
 The settings sidebar icons in `assets/icons/` (`settings`, `modes`,

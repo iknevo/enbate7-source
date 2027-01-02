@@ -204,11 +204,9 @@ fn labs_actions_hide_until_enabled_and_show_unbound() {
     });
     settings.model_switch_hotkey = Some(binding("m"));
     settings.terminal_paste_hotkey = Some(binding("t"));
-    settings.typed_text_hotkey = Some(binding("y"));
     settings.labs.second_dictation_shortcut = true;
     settings.labs.model_switch_shortcut = true;
     settings.labs.terminal_paste_shortcut = true;
-    settings.labs.typed_text = true;
 
     let rows = catalogue(&mac(settings.clone()));
     assert_eq!(
@@ -220,7 +218,6 @@ fn labs_actions_hide_until_enabled_and_show_unbound() {
         binding("m").keycaps()
     );
     assert!(find(&rows, "Terminal paste shortcut").is_none());
-    assert!(find(&rows, "Transform typed text").is_none());
 
     let rows = catalogue(&ui_for(
         Capabilities::LINUX,
@@ -231,27 +228,18 @@ fn labs_actions_hide_until_enabled_and_show_unbound() {
         get(&rows, "Terminal paste shortcut").keys,
         binding("t").keycaps()
     );
-    assert_eq!(
-        get(&rows, "Transform typed text").keys,
-        binding("y").keycaps()
-    );
     assert!(find(&rows, "Second dictation shortcut").is_some());
 
     // Unbound optional actions stay listed as Not assigned.
     let mut unbound = settings.clone();
     unbound.second_dictation_hotkey = None;
     unbound.model_switch_hotkey = None;
-    unbound.typed_text_hotkey = None;
     let rows = catalogue(&ui_for(
         Capabilities::LINUX,
         DesktopShortcuts::Registered,
         unbound,
     ));
-    for action in [
-        "Second dictation shortcut",
-        "Switch speech models",
-        "Transform typed text",
-    ] {
+    for action in ["Second dictation shortcut", "Switch speech models"] {
         assert!(get(&rows, action).keys.is_empty(), "{action}");
     }
 
@@ -271,7 +259,6 @@ fn labs_actions_hide_until_enabled_and_show_unbound() {
         "Second dictation shortcut",
         "Switch speech models",
         "Terminal paste shortcut",
-        "Transform typed text",
     ] {
         assert!(find(&rows, action).is_none(), "{action}");
     }
@@ -325,7 +312,6 @@ fn wayland_portal_grants_override_saved_keys_and_hide_cancel() {
     settings.paste_last_hotkey = Some(binding("v"));
     settings.raw_dictation_hotkey = Some(binding("r"));
     settings.second_dictation_hotkey = Some(binding("b"));
-    settings.typed_text_hotkey = Some(binding("t"));
     settings.shortcut_mode = ShortcutMode::Toggle;
     settings.cancel_hotkey = binding("c");
     settings.labs.second_dictation_shortcut = true;
@@ -335,7 +321,6 @@ fn wayland_portal_grants_override_saved_keys_and_hide_cancel() {
         language: "en".into(),
     });
     settings.model_switch_hotkey = Some(binding("m"));
-    settings.labs.typed_text = true;
 
     let portal = DesktopShortcuts::Portal(vec![
         DesktopGrantedShortcut {
@@ -351,11 +336,6 @@ fn wayland_portal_grants_override_saved_keys_and_hide_cancel() {
         DesktopGrantedShortcut {
             name: "Dictate without processing".into(),
             trigger: Some("F11".into()),
-            unconfirmed: false,
-        },
-        DesktopGrantedShortcut {
-            name: "Transform typed text".into(),
-            trigger: Some("F10".into()),
             unconfirmed: false,
         },
         DesktopGrantedShortcut {
@@ -376,7 +356,6 @@ fn wayland_portal_grants_override_saved_keys_and_hide_cancel() {
         get(&rows, "Dictate without processing").keys,
         parts(&["F11"])
     );
-    assert_eq!(get(&rows, "Transform typed text").keys, parts(&["F10"]));
     // A shortcut missing from a partial grant still falls back to the saved
     // key; an explicit refusal does not, and the portal never holds Escape
     // for cancel.
@@ -402,7 +381,6 @@ fn ids_are_stable_unique_and_groups_are_v3() {
     settings.labs.more_dictation_shortcuts = true;
     settings.labs.model_switch_shortcut = true;
     settings.labs.terminal_paste_shortcut = true;
-    settings.labs.typed_text = true;
     settings.model_switch_other = Some(KeyboardModelChoice {
         model: settings.transcription.model,
         language: "en".into(),

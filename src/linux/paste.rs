@@ -28,8 +28,6 @@ use crate::linux::session::LinuxSession;
 use crate::paste::clipboard_restore::{CLIPBOARD_RESTORE_DELAY, ClipboardRestore, RestoreDecision};
 use crate::paste::settle::PasteSettleGate;
 
-const XK_A: u32 = 0x61;
-const XK_C: u32 = 0x63;
 const XK_V: u32 = 0x76;
 const XK_RETURN: u32 = 0xff0d;
 const HELPER_TIMEOUT: Duration = Duration::from_secs(3);
@@ -126,11 +124,9 @@ fn close_when_idle(shared: Weak<Mutex<PortalSession>>) {
     }
 }
 
-/// A clipboard chord a paste or typed-text job sends to the focused app.
+/// A key press a paste sends to the focused app.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Chord {
-    SelectAll,
-    Copy,
     Paste,
     /// Return alone, after a paste (Labs › YOLO mode).
     Return,
@@ -484,84 +480,10 @@ impl LinuxPaster {
         }
     }
 
-    /// Selects the focused field's text (Ctrl+A).
-    pub(crate) fn select_all(&mut self) -> Result<()> {
-        self.send_chord(Chord::SelectAll)
-    }
-
-    /// Copies the focused field's selection (Ctrl+C).
-    pub(crate) fn copy_selection(&mut self) -> Result<()> {
-        self.send_chord(Chord::Copy)
-    }
-
-    /// Empties the clipboard, so a copy that the focused app ignores cannot
-    /// leave older text looking like a fresh selection.
-    pub(crate) fn clear_clipboard(&self) -> Result<()> {
-        self.settle.wait();
-        let selection = self.selection.current();
-        // GNOME offers neither data-control protocol, so only wl-copy can
-        // clear its clipboard; restoring an empty selection would fail.
-        if selection == Selection::Wayland
-            && crate::linux::clipboard::wayland_without_data_control()
-        {
-            require_wl_copy()?;
-            let mut clear = Command::new(WL_COPY);
-            clear.arg("--clear");
-            return run_helper(clear, &[], &self.stop, HELPER_TIMEOUT)
-                .wrap_err("could not clear the Wayland clipboard; install wl-clipboard");
-        }
-        selection.restore(Snapshot::Empty)
-    }
-
-    /// Starts a job that owns the clipboard until it restores: cancels any
-    /// pending paste restore, adopts the clipboard that paste replaced when
-    /// there is one, or snapshots the clipboard now. `None` when Enbate7 cannot
-    /// read it; the job still runs, and its result stays on the clipboard.
-    pub(crate) fn begin_clipboard_job(&mut self) -> Result<Option<Snapshot>> {
-        self.settle.wait();
-        let selection = self.selection.current();
-        let mut state = self.restore.lock().unwrap_or_else(PoisonError::into_inner);
-        // The lock keeps a scheduled restore from putting its original back
-        // between this cancel and the snapshot. Only a clipboard that still
-        // holds the earlier paste keeps that paste's original.
-        if let Some(original) =
-            state.take_pending(|(mime, bytes)| selection.holds(mime.wayland(), bytes))
-        {
-            return Ok(Some(original));
-        }
-        match selection.snapshot() {
-            Ok(snapshot) => Ok(Some(snapshot)),
-            Err(error) => {
-                tracing::info!(
-                    error = format!("{error:#}"),
-                    "not restoring the clipboard after this typed-text job"
-                );
-                Ok(None)
-            }
-        }
-    }
-
     /// The session's clipboard, for a reader that outlives this borrow
     /// (Labs › Clipboard phrase).
     pub(crate) fn clipboard(&self) -> Selection {
         self.selection
-    }
-
-    /// The clipboard's plain text, bounded and within the read deadline.
-    pub(crate) fn clipboard_text(&self) -> Result<Option<String>> {
-        self.selection.current().text()
-    }
-
-    /// Whether Terminal paste is on. It turns every paste's Ctrl+V
-    /// into Ctrl+Shift+V, so a typed-text replacement cannot use it.
-    pub(crate) fn pastes_with_shift(&self) -> bool {
-        self.paste_with_shift.load(Ordering::Relaxed)
-    }
-
-    /// Puts a [`Self::begin_clipboard_job`] snapshot back.
-    pub(crate) fn restore(&self, snapshot: Snapshot) -> Result<()> {
-        self.settle.wait();
-        self.selection.current().restore(snapshot)
     }
 
     /// Labs › YOLO mode: presses Return after a paste, once the
@@ -573,11 +495,10 @@ impl LinuxPaster {
         self.send_chord(Chord::Return)
     }
 
-    /// Sends Ctrl+A, Ctrl+C, Ctrl+V, or Return through this session's key
-    /// path.
+    /// Sends Ctrl+V or Return through this session's key path.
     fn send_chord(&mut self, chord: Chord) -> Result<()> {
-        // Ctrl+A or Ctrl+C right after a paste could reach the target before
-        // it read the paste.
+        // A key right after a paste could reach the target before it read
+        // the paste.
         self.settle.wait();
         match &mut self.backend {
             Backend::X11(paster) => paster.chord(chord, &self.stop, &self.keys),
@@ -596,7 +517,7 @@ impl LinuxPaster {
         // paste snapshots nothing and restores nothing, and an earlier
         // paste's pending restore stands down.
         let keep = crate::labs::keep_on_clipboard();
-        self.paste_as(Mime::Text, text.as_bytes(), None, shift, keep)
+        self.paste_as(Mime::Text, text.as_bytes(), shift, keep)
     }
 
     /// Pastes a dictation, joined onto the one before it when the person
@@ -625,35 +546,18 @@ impl LinuxPaster {
         Ok(())
     }
 
-    /// Pastes over a typed-text selection, then puts `original` back: the
-    /// clipboard from before the job copied the selection.
-    pub(crate) fn paste_over(&mut self, text: &str, original: Snapshot) -> Result<()> {
-        if text.trim().is_empty() {
-            return Err(eyre!("refusing to paste an empty transformation"));
-        }
-        self.paste_as(Mime::Text, text.as_bytes(), Some(original), false, false)
-    }
-
     /// Pastes a PNG (a capture's contact sheet) where the focus is, as the
     /// Mac's capture Paste does before its summary.
     pub(crate) fn paste_png(&mut self, png: &[u8]) -> Result<()> {
-        self.paste_as(Mime::Png, png, None, false, false)
+        self.paste_as(Mime::Png, png, false, false)
     }
 
     /// Pastes through the clipboard, then puts the previous clipboard back
-    /// unless something newer replaced the paste first. `original` is the
-    /// clipboard a typed-text job saved before it copied the selection.
+    /// unless something newer replaced the paste first.
     /// `shift` asks for Ctrl+Shift+V whatever the saved Terminal paste
     /// setting says. `keep` leaves the paste on the clipboard instead of
     /// restoring it (Labs › Keep dictation on clipboard).
-    fn paste_as(
-        &mut self,
-        mime: Mime,
-        bytes: &[u8],
-        original: Option<Snapshot>,
-        shift: bool,
-        keep: bool,
-    ) -> Result<()> {
+    fn paste_as(&mut self, mime: Mime, bytes: &[u8], shift: bool, keep: bool) -> Result<()> {
         // Whatever this inserts, a dictation after it no longer follows the
         // last one; a dictation's own paste records itself afterwards.
         self.continuation.clear();
@@ -666,7 +570,6 @@ impl LinuxPaster {
             state.keep();
         } else {
             state.prepare(
-                original,
                 |(mime, bytes)| selection.holds(mime.wayland(), bytes),
                 || match selection.snapshot() {
                     Ok(snapshot) => Some(snapshot),
@@ -687,7 +590,7 @@ impl LinuxPaster {
         self.settle.posted(Instant::now());
         if result.is_err() {
             // A paste that only reached the clipboard leaves the transcript
-            // there for Ctrl+V; a typed-text job restores its own original.
+            // there for Ctrl+V.
             state.clear_pending();
         } else if !keep {
             let generation = state.commit((mime, bytes.to_vec()));
@@ -768,8 +671,8 @@ struct X11Paster {
     control: u8,
     shift: u8,
     v: u8,
-    /// Resolved only when Ctrl+A or Ctrl+C asks for them, so a keymap
-    /// without A or C never breaks an ordinary Ctrl+V paste.
+    /// Return is resolved only when it is sent, so a keymap without it never
+    /// breaks an ordinary Ctrl+V paste.
     keymap: Keymap,
 }
 
@@ -788,13 +691,10 @@ impl X11Paster {
         })
     }
 
-    /// Sends Ctrl+A, Ctrl+C, Ctrl+V, or Return without touching the
-    /// clipboard.
+    /// Sends Ctrl+V or Return without touching the clipboard.
     fn chord(&mut self, chord: Chord, stop: &AtomicBool, keys: &ShortcutKeys) -> Result<()> {
         self.wait_for_modifier_release(stop, keys)?;
         let key = match chord {
-            Chord::SelectAll => self.keymap.keycode(XK_A)?,
-            Chord::Copy => self.keymap.keycode(XK_C)?,
             Chord::Paste => self.v,
             Chord::Return => {
                 let key = self.keymap.keycode(XK_RETURN)?;
@@ -908,17 +808,12 @@ impl X11Paster {
     }
 }
 
-/// The evdev codes of the keys the clipboard chords press (`KEY_A`, `KEY_C`,
-/// `KEY_V`).
-const EVDEV_KEY_A: usize = 30;
-const EVDEV_KEY_C: usize = 46;
+/// The evdev codes of the keys a paste presses (`KEY_V`, `KEY_ENTER`).
 const EVDEV_KEY_V: usize = 47;
 const EVDEV_KEY_ENTER: usize = 28;
 
 fn chord_keys(chord: Chord, with_shift: bool) -> Vec<String> {
     let (key, evdev, shift) = match chord {
-        Chord::SelectAll => ("a", EVDEV_KEY_A, false),
-        Chord::Copy => ("c", EVDEV_KEY_C, false),
         // Only a paste reads the terminal-paste preference.
         Chord::Paste => ("v", EVDEV_KEY_V, with_shift),
         Chord::Return => ("Return", EVDEV_KEY_ENTER, false),
@@ -1078,63 +973,25 @@ mod tests {
         assert!(file_uri(Path::new("relative/file")).is_err());
     }
 
-    /// A typed-text job may start while a dictation paste still waits to
-    /// restore: it must cancel that restore and keep its original, not
-    /// snapshot the transcript the paste left behind.
-    #[test]
-    fn a_new_clipboard_job_adopts_the_pending_restore() {
-        let original = Snapshot::Wayland(vec![(
-            "text/plain;charset=utf-8".into(),
-            b"before the dictation".to_vec(),
-        )]);
-        let mut restore = Restore::default();
-        restore.prepare(Some(original.clone()), |_| false, || None);
-        let pending = restore.commit((Mime::Text, b"the dictation".to_vec()));
-        assert_eq!(restore.take_pending(|_| true), Some(original));
-        assert_eq!(
-            restore.decide_restore(pending, |_| true),
-            RestoreDecision::Superseded,
-            "the pending restore is cancelled"
-        );
-        assert_eq!(restore.take_pending(|_| true), None);
-    }
-
     /// A dictation paste that only reached the clipboard leaves its
     /// transcript there for Ctrl+V: nothing is put back over it.
     #[test]
     fn a_failed_dictation_paste_leaves_the_transcript_on_the_clipboard() {
         let mut restore = Restore::default();
         let generation = restore.prepare(
-            Some(Snapshot::Wayland(vec![(
-                "text/plain;charset=utf-8".into(),
-                b"before the dictation".to_vec(),
-            )])),
             |_| false,
-            || None,
+            || {
+                Some(Snapshot::Wayland(vec![(
+                    "text/plain;charset=utf-8".into(),
+                    b"before the dictation".to_vec(),
+                )]))
+            },
         );
         restore.clear_pending();
         assert_eq!(
             restore.decide_restore(generation, |_| true),
             RestoreDecision::NothingToRestore,
             "nothing is restored over the transcript"
-        );
-    }
-
-    /// If something newer replaced the transcript, a new job snapshots that
-    /// clipboard instead of putting the older paste's original back over it.
-    #[test]
-    fn a_changed_clipboard_is_not_replaced_by_a_pending_restore() {
-        let stale = Snapshot::Wayland(vec![(
-            "text/plain;charset=utf-8".into(),
-            b"before the dictation".to_vec(),
-        )]);
-        let mut restore = Restore::default();
-        restore.prepare(Some(stale), |_| false, || None);
-        let pending = restore.commit((Mime::Text, b"the dictation".to_vec()));
-        assert_eq!(restore.take_pending(|_| false), None);
-        assert_eq!(
-            restore.decide_restore(pending, |_| true),
-            RestoreDecision::Superseded
         );
     }
 
@@ -1148,7 +1005,7 @@ mod tests {
             b"before the dictation".to_vec(),
         )]);
         let mut restore = Restore::default();
-        restore.prepare(Some(stale), |_| false, || None);
+        restore.prepare(|_| false, || Some(stale));
         let pending = restore.commit((Mime::Text, b"the dictation".to_vec()));
         restore.keep();
         assert_eq!(
@@ -1240,29 +1097,6 @@ mod tests {
         );
     }
 
-    /// Ctrl+A and Ctrl+C land on their own evdev keys, and the terminal-paste
-    /// preference never adds Shift to them.
-    #[test]
-    fn select_all_and_copy_send_their_keys_without_shift() {
-        for (chord, key, evdev) in [
-            (Chord::SelectAll, "a", EVDEV_KEY_A),
-            (Chord::Copy, "c", EVDEV_KEY_C),
-        ] {
-            for with_shift in [false, true] {
-                let args = chord_keys(chord, with_shift);
-                assert_eq!(
-                    args,
-                    chord_keys(chord, false),
-                    "the paste preference changed {key}"
-                );
-                assert_eq!(
-                    args[(evdev - 1) * 2..],
-                    ["-M", "ctrl", "-k", key, "-m", "ctrl", "-p", "VoidSymbol"]
-                );
-            }
-        }
-    }
-
     /// Labs › YOLO mode: Return alone, on `KEY_ENTER`, with no
     /// Ctrl and whatever the paste preference.
     #[test]
@@ -1281,8 +1115,7 @@ mod tests {
     fn wtype_sends_each_key_on_its_evdev_code() {
         for (chord, key, evdev) in [
             (Chord::Paste, "v", EVDEV_KEY_V),
-            (Chord::SelectAll, "a", EVDEV_KEY_A),
-            (Chord::Copy, "c", EVDEV_KEY_C),
+            (Chord::Return, "Return", EVDEV_KEY_ENTER),
         ] {
             for with_shift in [false, true] {
                 let args = chord_keys(chord, with_shift);

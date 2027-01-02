@@ -1026,8 +1026,6 @@ pub(super) fn hotkey_key(target: ShortcutTarget) -> &'static str {
         ShortcutTarget::Dictation => "dictation-hotkey",
         ShortcutTarget::PasteLast => "paste-last-hotkey",
         ShortcutTarget::RawDictation => "raw-dictation-hotkey",
-        #[cfg(target_os = "linux")]
-        ShortcutTarget::TypedText => "typed-text-hotkey",
         #[cfg(any(target_os = "windows", target_os = "linux"))]
         ShortcutTarget::TerminalPaste => "terminal-paste-hotkey",
         ShortcutTarget::Cancel => "cancel-hotkey",

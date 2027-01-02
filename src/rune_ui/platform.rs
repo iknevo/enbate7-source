@@ -49,9 +49,6 @@ pub(super) struct Capabilities {
     /// A mode's speech model and language follow the frontmost application
     /// (macOS and Windows; Labs › Switch model with app).
     pub(super) app_model_switching: bool,
-    /// Labs › Transform typed text: run Output steps on text already typed in
-    /// the focused field and replace it (Linux).
-    pub(super) typed_text: bool,
     /// Words on screen: read names and terms visible in the focused window
     /// through Accessibility as temporary vocabulary (macOS).
     pub(super) screen_vocabulary: bool,
@@ -76,7 +73,6 @@ impl Capabilities {
         modifier_sides: false,
         keyboard_model_switching: true,
         app_model_switching: false,
-        typed_text: true,
         screen_vocabulary: false,
         learn_from_corrections: false,
         cli_link: false,
@@ -94,7 +90,6 @@ impl Capabilities {
         modifier_sides: true,
         keyboard_model_switching: true,
         app_model_switching: true,
-        typed_text: false,
         screen_vocabulary: true,
         learn_from_corrections: true,
         cli_link: true,
@@ -112,7 +107,6 @@ impl Capabilities {
         modifier_sides: true,
         keyboard_model_switching: true,
         app_model_switching: true,
-        typed_text: false,
         screen_vocabulary: false,
         learn_from_corrections: false,
         cli_link: false,
@@ -241,10 +235,6 @@ pub(super) struct PlatformState {
     /// A Wayland desktop without data-control (GNOME): a paste can't put
     /// the clipboard back unless Labs › Restore clipboard on GNOME is on.
     pub(super) clipboard_unrestorable: bool,
-    /// This Wayland desktop offers no input-method protocol, so Labs › Live
-    /// typing can't work here (GNOME, KDE): its card says so. Fixtures keep
-    /// it false.
-    pub(super) live_typing_unsupported: bool,
     /// This Wayland compositor offers `xx-hotkey-v1`, so Labs › Compositor
     /// shortcuts can bind there (Hyprland 0.57+). Fixtures keep it false.
     pub(super) compositor_hotkeys: bool,
@@ -305,7 +295,6 @@ impl PlatformState {
             relaunch_failed: false,
             paste: None,
             clipboard_unrestorable: false,
-            live_typing_unsupported: false,
             compositor_hotkeys: false,
             preview: false,
             accessibility_renamed: false,
@@ -663,13 +652,6 @@ const DIFFERENCES: &[(&str, Difference)] = &[
         ),
     ),
     (
-        "typed_text",
-        Difference::OsPattern(
-            "the feature reads and replaces text in the focused Linux app; macOS and Windows \
-             would need their own adapters",
-        ),
-    ),
-    (
         "screen_vocabulary",
         Difference::Pending(
             "only macOS reads terms from the focused window through Accessibility so far",
@@ -692,7 +674,7 @@ const DIFFERENCES: &[(&str, Difference)] = &[
 impl Capabilities {
     /// Every capability by name. Destructuring makes a new capability a
     /// compile error here until it is named.
-    pub(super) fn fields(self) -> [(&'static str, bool); 14] {
+    pub(super) fn fields(self) -> [(&'static str, bool); 13] {
         let Self {
             os: _,
             permissions,
@@ -705,7 +687,6 @@ impl Capabilities {
             modifier_sides,
             keyboard_model_switching,
             app_model_switching,
-            typed_text,
             screen_vocabulary,
             learn_from_corrections,
             cli_link,
@@ -721,7 +702,6 @@ impl Capabilities {
             ("modifier_sides", modifier_sides),
             ("keyboard_model_switching", keyboard_model_switching),
             ("app_model_switching", app_model_switching),
-            ("typed_text", typed_text),
             ("screen_vocabulary", screen_vocabulary),
             ("learn_from_corrections", learn_from_corrections),
             ("cli_link", cli_link),

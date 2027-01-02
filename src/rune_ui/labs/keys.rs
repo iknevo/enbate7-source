@@ -13,7 +13,6 @@ pub(super) fn row_key(lab: super::Lab) -> &'static str {
     match feature {
         Feature::LiveText => "lab-live-text",
         Feature::FasterLiveText => "lab-faster-live-text",
-        Feature::LiveTyping => "lab-live-typing",
         Feature::CompositorShortcuts => "lab-compositor-shortcuts",
         Feature::TerminalPaste => "lab-terminal-paste",
         Feature::KeyboardModelSwitching => "lab-keyboard-model-switching",
@@ -65,7 +64,6 @@ pub(super) fn row_key(lab: super::Lab) -> &'static str {
         Feature::StartInMenuBar => "lab-start-in-menu-bar",
         Feature::PauseMenu => "lab-pause-menu",
         Feature::GnomeClipboardRestore => "lab-gnome-clipboard-restore",
-        Feature::TypedText => "lab-typed-text",
         Feature::NotchIndicator => "lab-notch-indicator",
         Feature::GnomeAnnotate => "lab-gnome-annotate",
         Feature::AnnotatePointerScreen => "lab-annotate-pointer-screen",

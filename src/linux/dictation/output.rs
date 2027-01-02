@@ -1,5 +1,5 @@
 //! What happens to a finished Linux dictation's transcript: processing,
-//! live typing or clipboard insertion, Paste last dictation, and History,
+//! clipboard insertion, Paste last dictation, and History,
 //! driven by the shared output policy in `crate::dictation::modes::output`.
 
 use std::sync::{Arc, RwLock};
@@ -26,7 +26,6 @@ pub(super) enum OutputKind {
     /// A dictation printed by `enbate7 dictation stop --print`.
     Printed,
     PasteLast,
-    TypedText,
 }
 
 /// One finished output job. An empty result is either a voice prompt that
@@ -88,7 +87,6 @@ pub(super) fn process_job(
         mut recording,
         print,
         flavour,
-        mut typing,
         by_shortcut,
         stop_phrase,
         salvaged,
@@ -119,16 +117,10 @@ pub(super) fn process_job(
         let ocr_prompt = transcribed.ocr_prompt;
         let text = match prepare_transcript(transcribed.text, stop_phrase.as_deref(), target) {
             PreparedTranscript::StopPhraseOnly => {
-                if let Some(session) = typing.take() {
-                    session.cancel();
-                }
                 stop_phrase_only = true;
                 return Ok(String::new());
             }
             PreparedTranscript::Empty => {
-                if let Some(session) = typing.take() {
-                    session.cancel();
-                }
                 return Err(eyre!(EMPTY_TRANSCRIPT_ERROR));
             }
             PreparedTranscript::Ready(text) => text,
@@ -171,7 +163,6 @@ pub(super) fn process_job(
             inference_ms,
             started,
             &mut recording,
-            typing,
             context,
             by_shortcut,
         )
@@ -199,7 +190,6 @@ pub(super) fn process_job(
 }
 
 struct LinuxOutputAdapter<'a, 'b> {
-    typing: Option<crate::linux::live_typing::Session>,
     insert: Option<Insert<'a>>,
     last_dictation: &'b mut Option<LastDictation>,
     /// The session's clipboard, read for Labs › Clipboard phrase; `None`
@@ -221,16 +211,9 @@ impl OutputAdapter for LinuxOutputAdapter<'_, '_> {
         }
     }
 
-    fn cancel_pending(&mut self) {
-        if let Some(session) = self.typing.take() {
-            session.cancel();
-        }
-    }
-
     fn insert(&mut self, text: &str, plan: InsertPlan) -> Result<InsertResult, String> {
         match plan {
             InsertPlan::CopyOnly => {
-                self.cancel_pending();
                 let Some(insert) = self.insert.as_mut() else {
                     return Ok(InsertResult {
                         sent: false,
@@ -240,13 +223,6 @@ impl OutputAdapter for LinuxOutputAdapter<'_, '_> {
                 insert(text, plan).map_err(|error| format!("{error:#}"))
             }
             InsertPlan::Paste { .. } => {
-                // Live typing inserts the final text through the input method;
-                // a failed or absent session falls back to the clipboard paste.
-                if let Some(session) = self.typing.take()
-                    && session.finish(text)
-                {
-                    return Ok(InsertResult::default());
-                }
                 let Some(insert) = self.insert.as_mut() else {
                     return Ok(InsertResult::default());
                 };
@@ -300,7 +276,6 @@ impl DictationOutput {
         inference_ms: u64,
         started: Instant,
         recording: &mut Option<crate::history::Recording>,
-        typing: Option<crate::linux::live_typing::Session>,
         context: crate::dictation::context::ContextSnapshot,
         by_shortcut: bool,
     ) -> Result<String> {
@@ -336,7 +311,6 @@ impl DictationOutput {
             allow_yolo: by_shortcut,
         };
         let mut adapter = LinuxOutputAdapter {
-            typing,
             insert,
             last_dictation,
             clipboard,

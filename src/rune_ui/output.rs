@@ -207,10 +207,6 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     if !ui.pared_down {
         content = content.child(every_dictation(ui, p, &processing.default_mode));
     }
-    #[cfg(target_os = "linux")]
-    if ui.settings.labs.typed_text {
-        content = content.child(typed_text(ui, p));
-    }
     if !processing.modes.is_empty() {
         content = content.child(some_apps(ui, p, &processing.modes));
     }
@@ -416,27 +412,6 @@ fn step_row(p: Paint, key: &str, index: usize, step: &Step) -> El {
         Runner::Rewrite => Some(tone_tag(p, "runner", "AI", Tone::Accent)),
     };
     super::controls::step_row(p, key, index + 1, &step.title, step.detail.as_deref(), tag)
-}
-
-/// Labs › Transform typed text: a shortcut that runs the focused app's
-/// Output steps on the text already typed in the focused field and replaces
-/// it. Unbound until the person records one (Linux).
-#[cfg(target_os = "linux")]
-fn typed_text(ui: &Ui, p: Paint) -> El {
-    section(
-        p,
-        "typed-text",
-        tr("Typed text"),
-        super::general::shortcut_rows(
-            ui,
-            p,
-            "typed-text",
-            &super::icons::KEYBOARD,
-            tr("Transform typed text"),
-            ShortcutTarget::TypedText,
-            Some(tr("Replaces what you typed where it is")),
-        ),
-    )
 }
 
 /// A preview, not a live dictation. Keep the two halves together until

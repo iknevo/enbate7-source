@@ -122,10 +122,6 @@ impl Pump {
             ControlCommand::Dictation { .. } | ControlCommand::PasteLast => {
                 unreachable!("listener_command answers it")
             }
-            ControlCommand::TypedText => Some(ControlReply::error(
-                "unsupported",
-                "Transform typed text is Linux only",
-            )),
             ControlCommand::SettingsGet { key } => Some(reply_with(load().and_then(|settings| {
                 Ok(ControlReply::Settings {
                     settings: match key {

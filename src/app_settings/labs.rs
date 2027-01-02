@@ -111,9 +111,6 @@ pub struct LabsSettings {
     /// Live text with a shorter lookahead, so its words appear sooner at a
     /// little more GPU work (Parakeet buffered streaming).
     pub faster_live_text: bool,
-    /// Provisional words in the focused text field as a Wayland input-method
-    /// preedit, with the final text committed there (Linux Wayland).
-    pub live_typing: bool,
     /// On Wayland, shortcuts bind through the compositor's `xx-hotkey-v1`
     /// protocol where it offers it, else the shortcuts portal (Linux; Labs ›
     /// Compositor shortcuts).
@@ -255,9 +252,6 @@ pub struct LabsSettings {
     pub appearance_theme: AppearanceTheme,
     /// A paste restores the clipboard through a running XWayland on Wayland desktops without data-control, such as GNOME (Linux, issue 1111).
     pub gnome_clipboard_restore: bool,
-    /// A shortcut runs the focused app's Output steps on the text already
-    /// typed there and replaces it (`typed_text_hotkey`, unbound by default).
-    pub typed_text: bool,
     /// At either visible indicator position, the HUD grows out of the notch on a screen with one (macOS).
     pub notch_indicator: bool,
     /// With the HUD position Bottom, the plate sits `hud_bottom_gap` points
@@ -510,7 +504,6 @@ impl Default for LabsSettings {
         Self {
             live_text: false,
             faster_live_text: false,
-            live_typing: false,
             compositor_shortcuts: false,
             cursor_context: false,
             mouse_shortcuts: false,
@@ -565,7 +558,6 @@ impl Default for LabsSettings {
             appearance: false,
             appearance_theme: AppearanceTheme::System,
             gnome_clipboard_restore: false,
-            typed_text: false,
             notch_indicator: false,
             hud_height: false,
             hud_bottom_gap: HUD_BOTTOM_GAP_DEFAULT,

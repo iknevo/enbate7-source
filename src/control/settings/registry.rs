@@ -219,13 +219,6 @@ pub(super) const KEYS: &[Key] = &[
          (macOS, with labs.more_dictation_shortcuts); an empty array (the default) has none",
     ),
     optional(
-        "typed_text_hotkey",
-        Kind::Shortcut(HotkeySlot::TypedText),
-        "Labs: the shortcut that runs the focused app's Output steps on the text already \
-         typed in the focused field and replaces it (Linux, with labs.typed_text); none \
-         (the default) turns it off",
-    ),
-    optional(
         "terminal_paste_hotkey",
         Kind::Shortcut(HotkeySlot::TerminalPaste),
         "Labs: another shortcut that dictates like dictation_hotkey and always pastes with \
@@ -340,11 +333,6 @@ pub(super) const KEYS: &[Key] = &[
         "labs.compositor_shortcuts",
         Kind::Bool,
         "Labs: on Wayland, shortcuts bind through the compositor's xx-hotkey-v1 protocol where it offers it (Hyprland 0.57 and newer), else the shortcuts portal (Linux)",
-    ),
-    key(
-        "labs.live_typing",
-        Kind::Bool,
-        "Labs: provisional words in the focused text field as an underlined input-method preedit, and the final text typed there instead of pasted (Linux Wayland)",
     ),
     key(
         "labs.vocabulary_files",
@@ -708,11 +696,6 @@ pub(super) const KEYS: &[Key] = &[
         "labs.gnome_clipboard_restore",
         Kind::Bool,
         "Labs: on Wayland desktops without data-control, such as GNOME, a paste restores the previous clipboard through XWayland while it is already running (Linux)",
-    ),
-    key(
-        "labs.typed_text",
-        Kind::Bool,
-        "Labs: Output shows a Typed text section whose shortcut runs the focused app's Output steps on the text already typed in the focused field and replaces it (Linux)",
     ),
     key(
         "labs.gnome_annotate",

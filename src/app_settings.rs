@@ -213,10 +213,6 @@ pub struct AppSettings {
     /// Dictate without processing: records like the dictation shortcut and
     /// pastes the transcript as heard. Unbound by default.
     pub raw_dictation_hotkey: Option<HotkeyBinding>,
-    /// Labs › Transform typed text (Linux): runs the focused app's Output
-    /// steps on the text already typed in the focused field and replaces it.
-    /// Unbound by default and ignored while its Labs toggle is off.
-    pub typed_text_hotkey: Option<HotkeyBinding>,
     /// Labs › Second dictation shortcut: another shortcut that dictates
     /// exactly as `dictation_hotkey` does. Unbound by default and ignored
     /// while its Labs toggle is off.
@@ -372,7 +368,6 @@ impl Default for AppSettings {
             paste_last_hotkey: Some(HotkeyBinding::paste_last_default()),
             cancel_hotkey: HotkeyBinding::cancel_default(),
             raw_dictation_hotkey: None,
-            typed_text_hotkey: None,
             second_dictation_hotkey: None,
             model_switch_other: None,
             model_switch_hotkey: None,
@@ -844,18 +839,6 @@ impl AppSettings {
             .filter(|binding| !self.hotkey_in_use(HotkeySlot::ModelSwitch, binding))
     }
 
-    /// Labs › Transform typed text's binding while it takes effect: Linux,
-    /// its toggle on, bound, and sharing no key with another active
-    /// shortcut. Otherwise the listener registers nothing for it.
-    pub fn active_typed_text_hotkey(&self) -> Option<&HotkeyBinding> {
-        if !cfg!(target_os = "linux") || !self.labs.typed_text {
-            return None;
-        }
-        self.typed_text_hotkey
-            .as_ref()
-            .filter(|binding| !self.hotkey_in_use(HotkeySlot::TypedText, binding))
-    }
-
     /// Labs › Terminal paste shortcut's binding while it takes effect:
     /// Windows or Linux, its toggle on, bound, and sharing no key with
     /// another active shortcut. Otherwise Enbate7 registers, matches, and
@@ -1315,44 +1298,6 @@ mod tests {
         assert!(settings.hotkey_in_use(HotkeySlot::SecondDictation, &dictation));
         settings.second_dictation_hotkey = Some(dictation);
         assert_eq!(settings.runtime_hotkeys().second_dictation, None);
-    }
-
-    /// Labs › Transform typed text: its binding takes effect only on Linux
-    /// with its toggle on, never sharing a key with another shortcut, and
-    /// the other shortcuts' checks count it while it is active.
-    #[test]
-    fn the_typed_text_shortcut_needs_its_lab_and_its_own_keys() {
-        let function = HotkeyBinding {
-            modifiers: HotkeyModifiers {
-                function: true,
-                ..HotkeyModifiers::default()
-            },
-            key: None,
-        };
-        let mut settings = AppSettings {
-            typed_text_hotkey: Some(function.clone()),
-            ..AppSettings::default()
-        };
-        assert!(!settings.labs.typed_text);
-        assert_eq!(settings.runtime_hotkeys().typed_text, None);
-        assert!(!settings.hotkey_in_use(HotkeySlot::RawDictation, &function));
-
-        settings.labs.typed_text = true;
-        let active = settings.runtime_hotkeys().typed_text;
-        if cfg!(target_os = "linux") {
-            assert_eq!(active, Some(function.runtime()));
-            assert!(settings.hotkey_in_use(HotkeySlot::RawDictation, &function));
-            assert!(settings.hotkey_in_use(HotkeySlot::Dictation, &function));
-        } else {
-            assert_eq!(active, None);
-        }
-
-        // The dictation shortcut's own keys are refused, and a saved overlap
-        // is dropped rather than matched twice.
-        let dictation = settings.dictation_hotkey.clone();
-        assert!(settings.hotkey_in_use(HotkeySlot::TypedText, &dictation));
-        settings.typed_text_hotkey = Some(dictation);
-        assert_eq!(settings.runtime_hotkeys().typed_text, None);
     }
 
     /// Labs › Terminal paste shortcut: its binding takes effect only on

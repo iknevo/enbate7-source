@@ -184,21 +184,6 @@ pub(super) fn append(ui: &Ui, rows: &mut Vec<Entry>) {
         ));
     }
 
-    if enabled(ui, Feature::TypedText) {
-        rows.push(Entry::new(
-            "shortcuts-transform-typed-text",
-            DICTATION,
-            "Transform typed text",
-            "",
-            keys_for(
-                ui,
-                Some("Transform typed text"),
-                settings.typed_text_hotkey.as_ref(),
-            ),
-            "typed text rewrite selection",
-        ));
-    }
-
     // Paste and recover text
     let paste_keys = keys_for(
         ui,
@@ -326,7 +311,6 @@ fn enabled(ui: &Ui, feature: Feature) -> bool {
         && feature.managed().is_none()
         && match feature {
             Feature::MoreDictationShortcuts => is_mac(ui),
-            Feature::TypedText => ui.platform.caps.os == Os::Linux,
             Feature::TerminalPasteShortcut => {
                 matches!(ui.platform.caps.os, Os::Linux | Os::Windows)
             }

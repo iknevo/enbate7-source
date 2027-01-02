@@ -11,8 +11,6 @@ pub enum HotkeySlot {
     Dictation,
     PasteLast,
     RawDictation,
-    /// Labs › Transform typed text's shortcut (Linux).
-    TypedText,
     #[cfg(hex_capture)]
     Capture,
     /// Labs › Second dictation shortcut.
@@ -115,15 +113,6 @@ impl HotkeySlot {
                         .as_ref()
                         .is_some_and(|b| b.key.is_some())
             },
-        },
-        SlotDescriptor {
-            slot: Self::TypedText,
-            key: "typed_text_hotkey",
-            get: |s| s.typed_text_hotkey.as_ref(),
-            set: |s, b| s.typed_text_hotkey = Some(b),
-            reset: |s| s.typed_text_hotkey = None,
-            clear: Some(|s| s.typed_text_hotkey = None),
-            reserved_against: |s, _| cfg!(target_os = "linux") && s.labs.typed_text,
         },
         SlotDescriptor {
             slot: Self::TerminalPaste,
@@ -247,7 +236,6 @@ impl AppSettings {
                 .raw_dictation_hotkey
                 .as_ref()
                 .map(HotkeyBinding::runtime),
-            typed_text: self.active_typed_text_hotkey().map(HotkeyBinding::runtime),
             second_dictation: self
                 .active_second_dictation_hotkey()
                 .map(HotkeyBinding::runtime),

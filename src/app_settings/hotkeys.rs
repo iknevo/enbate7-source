@@ -1206,8 +1206,6 @@ pub struct RuntimeHotkeys {
     pub capture: Option<RuntimeHotkey>,
     /// Dictate without processing, while it is bound.
     pub raw_dictation: Option<RuntimeHotkey>,
-    /// Labs › Transform typed text (Linux), while it is on and bound.
-    pub typed_text: Option<RuntimeHotkey>,
     /// Labs › Second dictation shortcut, while it is on and bound.
     pub second_dictation: Option<RuntimeHotkey>,
     /// Labs › Model switch shortcut, while it is on and bound to a saved
@@ -1230,7 +1228,7 @@ pub struct RuntimeHotkeys {
 
 impl RuntimeHotkeys {
     /// The shortcuts [`Self::all`] lists by name, before the extra rows.
-    const NAMED: usize = 7;
+    const NAMED: usize = 6;
 
     /// Every shortcut Enbate7 matches, for suppression and chord evidence.
     pub fn all(self) -> [Option<RuntimeHotkey>; Self::NAMED + MAX_EXTRA_DICTATION_SHORTCUTS] {
@@ -1239,7 +1237,6 @@ impl RuntimeHotkeys {
             self.paste_last,
             self.capture,
             self.raw_dictation,
-            self.typed_text,
             self.second_dictation,
             self.model_switch,
         ];
@@ -1266,7 +1263,6 @@ impl Default for RuntimeHotkeys {
             paste_last: Some(HotkeyBinding::paste_last_default().runtime()),
             capture: None,
             raw_dictation: None,
-            typed_text: None,
             second_dictation: None,
             model_switch: None,
             extra_dictation: [None; MAX_EXTRA_DICTATION_SHORTCUTS],

@@ -46,14 +46,6 @@ pub(crate) trait Host {
         raw: bool,
     ) -> Result<(), ControlError>;
     fn paste_last(&self) -> Result<(), ControlError>;
-    /// Runs the focused field's text through its Output steps and replaces
-    /// it, where this OS has Labs › Transform typed text.
-    fn typed_text(&self) -> Result<(), ControlError> {
-        Err(ControlError::new(
-            "unsupported",
-            "Transform typed text is Linux only",
-        ))
-    }
     /// Saves `settings` as the window would and lets the runtime, the
     /// listener, and an open window adopt them.
     fn save(&self, base: &AppSettings, settings: AppSettings) -> Result<(), ControlError>;
@@ -215,10 +207,6 @@ fn command(host: &dyn Host, command: ControlCommand) -> ControlReply {
         ControlCommand::PasteLast => reply(
             host.paste_last()
                 .map(|()| ControlReply::done("Pasting the last dictation")),
-        ),
-        ControlCommand::TypedText => reply(
-            host.typed_text()
-                .map(|()| ControlReply::done("Transforming the focused text")),
         ),
         ControlCommand::ModelSwitch => reply(switch_model(host)),
         ControlCommand::SettingsGet { key } => reply(load().and_then(|settings| {
@@ -998,7 +986,6 @@ mod tests {
         let host = FakeHost::default();
         for command in [
             ControlCommand::LaunchAtLogin { enabled: None },
-            ControlCommand::TypedText,
             ControlCommand::ScrawlCaptureList { limit: None },
         ] {
             assert_eq!(

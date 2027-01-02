@@ -98,14 +98,6 @@ pub enum ControlCli {
         #[command(flatten)]
         output: Output,
     },
-    /// Run the focused field's text through its Output steps and replace it
-    /// (Labs › Transform typed text, Linux).
-    ///
-    /// Sends Ctrl+A and Ctrl+C, so it is not meant for terminals.
-    TypedText {
-        #[command(flatten)]
-        output: Output,
-    },
     /// Transcribe an audio or video file with the selected model and print
     /// the text.
     ///
@@ -462,7 +454,6 @@ pub fn run(command: ControlCli, top_level: impl FnOnce() -> clap::Command) -> u8
             )
         }
         ControlCli::PasteLast { output } => send(ControlCommand::PasteLast, output),
-        ControlCli::TypedText { output } => send(ControlCommand::TypedText, output),
         ControlCli::Transcribe {
             file,
             model,

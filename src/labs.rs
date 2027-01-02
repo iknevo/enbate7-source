@@ -400,8 +400,6 @@ pub fn active_names(settings: &AppSettings) -> Vec<String> {
 pub fn log_launch() {
     tracing::info!(
         live_text = live_text(),
-        live_typing = live_typing(),
-        typed_text = typed_text(),
         clean_up_what_i_say = crate::app_settings::clean_up_what_i_say(),
         screen_vocabulary = crate::app_settings::screen_vocabulary(),
         learn_from_corrections = crate::app_settings::learn_from_corrections(),
@@ -852,7 +850,6 @@ mod tests {
     fn encode_blocks_features_from_other_oses() {
         let labs = LabsSettings {
             notch_indicator: true,
-            typed_text: true,
             live_text: true,
             ..LabsSettings::default()
         };
@@ -862,7 +859,6 @@ mod tests {
             bank.is_on(Feature::NotchIndicator),
             cfg!(target_os = "macos")
         );
-        assert_eq!(bank.is_on(Feature::TypedText), cfg!(target_os = "linux"));
     }
 
     #[test]

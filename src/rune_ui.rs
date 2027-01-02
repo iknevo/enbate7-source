@@ -582,10 +582,6 @@ impl Ui {
         let clipboard_unrestorable =
             connect.is_some() && crate::linux::clipboard::wayland_without_data_control();
         #[cfg(target_os = "linux")]
-        let live_typing_unsupported = connect.is_some()
-            && crate::linux::session::LinuxSession::detect().is_wayland()
-            && !crate::linux::paste::wayland_offers("zwp_input_method_manager_v2");
-        #[cfg(target_os = "linux")]
         let compositor_hotkeys = connect.is_some()
             && crate::linux::session::LinuxSession::detect().is_wayland()
             && crate::linux::paste::wayland_offers("xx_hotkey_manager_v1");
@@ -595,7 +591,6 @@ impl Ui {
         {
             ui.platform.paste = paste;
             ui.platform.clipboard_unrestorable = clipboard_unrestorable;
-            ui.platform.live_typing_unsupported = live_typing_unsupported;
             ui.platform.compositor_hotkeys = compositor_hotkeys;
         }
         // A mouse-button shortcut went back to its default: say so once.

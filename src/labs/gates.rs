@@ -15,14 +15,6 @@ pub fn faster_live_text() -> bool {
     feature_on(Feature::FasterLiveText)
 }
 
-/// Live typing: provisional words in the focused text field as an
-/// input-method preedit on Wayland, and the final text typed there instead of
-/// pasted (Linux; read as each hotkey capture starts).
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-pub fn live_typing() -> bool {
-    feature_on(Feature::LiveTyping)
-}
-
 /// Mouse buttons may be recorded as shortcuts (macOS).
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn mouse_shortcuts() -> bool {
@@ -397,14 +389,6 @@ pub fn dictation_mic() -> bool {
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn gnome_clipboard_restore() -> bool {
     feature_on(Feature::GnomeClipboardRestore)
-}
-
-/// A shortcut runs the focused app's Output steps on the text already typed
-/// there and replaces it (Linux; read as each shortcut press starts and by
-/// the Output pane's row).
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-pub fn typed_text() -> bool {
-    feature_on(Feature::TypedText)
 }
 
 /// On a Wayland desktop without layer-shell (GNOME), Annotate's capsule and

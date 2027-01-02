@@ -14,7 +14,7 @@ commands through each OS's thin adapter (`linux/app`, `windows/rune`); macOS's
 host is `macos_rune::control`. A command the running Enbate7 can't do on its OS
 answers `unsupported` at runtime (exit 1) instead of being missing from the
 CLI; `enbate7 status --json` lists the OS's `capabilities`. Today that is
-`typed-text` outside Linux, and the local `model` tools on macOS.
+the local `model` tools on macOS.
 
 The read-only `enbate7 history` command reads files rather than the running
 Enbate7; see `docs/transcript-cli.md`.
@@ -33,7 +33,6 @@ hex
 │   ├── start|toggle --raw         paste the transcript as heard, skipping the Output steps
 │   └── start|toggle --mic <name>  Labs (macOS): record this dictation from that microphone (below)
 ├── paste-last                     paste the last dictation (Option-Shift-V); refused while recording
-├── typed-text                     Labs › Transform typed text (Linux): replace the focused field's text
 ├── transcribe <file> [--model <id>] [--language L]  print an audio or video file's transcript
 ├── settings
 │   ├── list                       every setting: key, value, kind, choices, writable, about
@@ -98,8 +97,7 @@ with code `no-speech` and prints nothing; with nothing recording it refuses
 with `not-recording`. A failure prints nothing, exits 1, and never falls back
 to pasting. `--print` with `toggle` or `cancel` is a usage error
 (exit 2). The command is the same on Linux and Windows, where `enbate7 dictation`
-and `enbate7 paste-last` reach the listener's own queue as its shortcut would;
-Linux's `enbate7 typed-text` does too.
+and `enbate7 paste-last` reach the listener's own queue as its shortcut would.
 
 `dictation start --print` (macOS) records a dictation that belongs to the
 command instead of the person's focused app: the command blocks and answers only when the recording ends,
@@ -181,13 +179,6 @@ menu bar's Paste Last Dictation does nothing in that case.
 On a Mac, the same command immediately pastes the newest eligible dictation or
 Annotate capture. It does not open a picker or send the capture anywhere. Its
 reply acknowledges queue admission, not receipt by the focused app.
-
-`typed-text` (Linux) runs the same job as Labs › Transform typed text's
-shortcut, for desktops without the shortcuts portal. It needs a listening Enbate7
-and the lab on (`disabled` when it is off), and refuses while Terminal paste
-shortcut is on (`disabled`), because its Ctrl+V would become Ctrl+Shift+V. It
-sends Ctrl+A and Ctrl+C, so it is not meant for terminals. While a capture
-records or finishes, it answers done but the listener drops the job.
 
 `transcribe <file>` prints a recording's transcript to stdout with the
 selected dictation model, or the one `--model` names; `--language` picks a
@@ -426,7 +417,6 @@ status | quit {force} | restart {force}
 dictation {action, print?, raw?}                 action: start | stop | toggle | cancel;
                                                  print (start and stop) answers `transcript`
 paste-last
-typed-text
 settings-get {key?} | settings-set {key, value} | settings-apply {values}
 model-list | model-use {model, language?} | model-switch {model, language?} | model-install {model, language?} | model-cancel
 window-show {pane?} | window-hide

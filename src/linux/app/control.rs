@@ -112,24 +112,6 @@ impl crate::control::host::Host for LinuxControl {
         self.shortcut(ShortcutCommand::PasteLast)
     }
 
-    fn typed_text(&self) -> std::result::Result<(), ControlError> {
-        let settings = self.state()?.settings;
-        if !settings.labs.typed_text {
-            return Err(ControlError::new(
-                "disabled",
-                "Labs › Transform typed text is off; turn it on with `enbate7 labs on typed-text`",
-            ));
-        }
-        if settings.paste_with_shift {
-            return Err(ControlError::new(
-                "disabled",
-                "Terminal paste is on, so typed text would send Ctrl+Shift+V; turn it \
-                 off in Settings › General first",
-            ));
-        }
-        self.shortcut(ShortcutCommand::TypedText)
-    }
-
     fn save(
         &self,
         base: &AppSettings,

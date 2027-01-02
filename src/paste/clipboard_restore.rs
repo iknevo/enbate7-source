@@ -83,20 +83,17 @@ impl<S, M> ClipboardRestore<S, M> {
 
     /// Begins a two-phase paste where the clipboard mark is known only after
     /// writing (Linux): advances the generation, keeps the prior paste's
-    /// original when the clipboard still holds that paste, and otherwise takes
-    /// `original` or snapshots afresh.
+    /// original when the clipboard still holds that paste, and otherwise
+    /// snapshots afresh.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub(crate) fn prepare(
         &mut self,
-        original: Option<S>,
         still_holds: impl FnOnce(&M) -> bool,
         snapshot: impl FnOnce() -> Option<S>,
     ) -> u64 {
         self.generation = self.generation.wrapping_add(1);
         let previous_pending = self.inserted.take().is_some_and(|mark| still_holds(&mark));
-        if let Some(original) = original {
-            self.original = Some(original);
-        } else if !previous_pending {
+        if !previous_pending {
             self.original = snapshot();
         }
         self.generation
@@ -119,9 +116,9 @@ impl<S, M> ClipboardRestore<S, M> {
     }
 
     /// Cancels any pending paste restore and hands back its original snapshot
-    /// when the clipboard still holds that paste (used by capture pastes and
-    /// typed-text jobs that manage their own restore).
-    #[cfg_attr(target_os = "windows", allow(dead_code))]
+    /// when the clipboard still holds that paste (used by capture pastes,
+    /// which manage their own restore).
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub(crate) fn take_pending(&mut self, still_holds: impl FnOnce(&M) -> bool) -> Option<S> {
         self.generation = self.generation.wrapping_add(1);
         let held = self.inserted.take().is_some_and(|mark| still_holds(&mark));
@@ -287,7 +284,6 @@ mod tests {
         let mut snapshots = 0;
 
         restore.prepare(
-            None,
             |_| false,
             || {
                 snapshots += 1;
@@ -300,7 +296,6 @@ mod tests {
         // Second paste while the clipboard still holds "first paste" keeps "original"
         // without taking another snapshot.
         restore.prepare(
-            None,
             |&mark| mark == "first paste",
             || {
                 snapshots += 1;
@@ -323,7 +318,7 @@ mod tests {
     #[test]
     fn two_phase_clear_pending_drops_snapshot_after_failed_paste() {
         let mut restore: ClipboardRestore<&str, &str> = ClipboardRestore::default();
-        let generation = restore.prepare(Some("original"), |_| false, || None);
+        let generation = restore.prepare(|_| false, || Some("original"));
         restore.clear_pending();
 
         assert_eq!(

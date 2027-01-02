@@ -17,9 +17,6 @@ impl Feature {
             Self::CompositorShortcuts => {
                 "On Wayland, shortcuts bind through the compositor's xx-hotkey-v1 protocol where it offers it (Hyprland 0.57 and newer), else the shortcuts portal"
             }
-            Self::LiveTyping => {
-                "On Wayland, show your words in the text box as you speak, then Enbate7 types the text there"
-            }
             Self::TerminalPaste => "Paste with Ctrl+Shift+V, for apps that ignore Ctrl+V",
             Self::KeyboardModelSwitching => {
                 "Changing the keyboard language switches to the speech model you picked for it"
@@ -145,9 +142,6 @@ impl Feature {
             }
             Self::GnomeClipboardRestore => {
                 "Put the previous clipboard back after a paste on GNOME Wayland, through the XWayland clipboard while XWayland is running"
-            }
-            Self::TypedText => {
-                "Run the focused app's Output steps on the text already typed in the focused field and replace it (typed_text_hotkey)"
             }
             Self::NotchIndicator => {
                 "On a screen with a notch, the recording indicator grows out of the notch instead of sitting below the menu bar"

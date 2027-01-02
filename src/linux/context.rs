@@ -34,14 +34,6 @@ struct FocusedWindow {
     title: Option<String>,
 }
 
-/// The focused window's application, and its page when `read_page` says
-/// processing uses it (`ModeRuntime::reads_page`). AT-SPI is asked only for
-/// the page, or for the process of a window the display server names no
-/// other way; its walk runs before the paste, for up to its deadline.
-pub(crate) fn capture(read_page: bool) -> ContextSnapshot {
-    begin_capture(read_page).finish()
-}
-
 /// One opt-in focused-window image, captured without a portal, picker, file,
 /// clipboard, or full-screen fallback. GNOME and unknown Wayland desktops are
 /// deliberately Unsupported; the other backends fail closed with the same
@@ -513,6 +505,6 @@ mod tests {
     #[ignore]
     fn linux_context_reads_the_focused_window() {
         let started = std::time::Instant::now();
-        println!("{:?} in {:?}", super::capture(true), started.elapsed());
+        println!("{:?} in {:?}", super::begin_capture(true).finish(), started.elapsed());
     }
 }

@@ -10,7 +10,6 @@ impl Feature {
         match self {
             Self::LiveText => "Live text",
             Self::FasterLiveText => "Faster live text",
-            Self::LiveTyping => "Live typing",
             Self::CompositorShortcuts => "Compositor shortcuts",
             Self::TerminalPaste => "Terminal paste",
             Self::KeyboardModelSwitching => "Switch model with keyboard language",
@@ -56,7 +55,6 @@ impl Feature {
             Self::HideMenuBarIcon => "Hide menu bar icon",
             Self::StartInMenuBar => "Start in the menu bar",
             Self::GnomeClipboardRestore => "Restore clipboard on GNOME",
-            Self::TypedText => "Transform typed text",
             Self::NotchIndicator => "Notch indicator",
             Self::GnomeAnnotate => "Annotate on GNOME",
             Self::AnnotatePointerScreen => "Record the screen under the pointer",
@@ -114,9 +112,6 @@ impl Feature {
             }
             Self::CompositorShortcuts => {
                 "On Wayland desktops that offer it, such as Hyprland, the desktop binds the exact keys you record, without a config edit"
-            }
-            Self::LiveTyping => {
-                "On Wayland, show your words in the text box as you speak, then Enbate7 types the text there"
             }
             Self::TerminalPaste => "Paste with Ctrl+Shift+V so terminals accept it",
             Self::KeyboardModelSwitching => {
@@ -242,9 +237,6 @@ impl Feature {
             }
             Self::GnomeClipboardRestore => {
                 "Put back what you copied before a dictation, through XWayland. Works only while XWayland is already running"
-            }
-            Self::TypedText => {
-                "Add a shortcut that runs your Output steps on text you typed and replaces it."
             }
             Self::NotchIndicator => {
                 "On a screen with a notch, the recording indicator grows out of the notch instead of sitting below the menu bar"

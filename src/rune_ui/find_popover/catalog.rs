@@ -510,17 +510,6 @@ fn output(ui: &Ui, c: &mut Catalog) {
         .about(tr("After the rewrite"))
         .keywords("dictation style tone casual formal rewrite");
     }
-    #[cfg(target_os = "linux")]
-    if ui.settings.labs.typed_text {
-        c.add(
-            o,
-            "typed-text",
-            Some(tr("Typed text")),
-            tr_both("Transform typed text"),
-        )
-        .about(tr("Replaces what you typed where it is"))
-        .keywords("typed text transform shortcut hotkey keybind rewrite selection");
-    }
 }
 
 /// Dev's Modes pane (Labs › Modes editor): its settings rows.

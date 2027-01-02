@@ -51,52 +51,6 @@ off, the portal path above runs unchanged. Settings › Labs lists the card only
 where the compositor offers the protocol (or while it is on). The `xx-`
 namespace is experimental and will likely be renamed when it is stabilised.
 
-With **Labs › Live typing** on (`labs.live_typing`, off by default), a hotkey
-dictation's provisional words are an underlined input-method preedit in the
-focused text field and the final text is committed through
-`zwp_input_method_v2`, so it lands without the clipboard and Ctrl-V.
-`zwp_input_method_manager_v2` is a wlroots-family protocol (Sway, Hyprland,
-and other wlroots compositors); KWin and Mutter do not offer it, so KDE and
-GNOME use the paste above. Enbate7 takes the input method when the capture
-becomes intentional (the hold threshold, or at once in Toggle) and gives the
-seat back at Finish or Cancel, including post-release processing; short taps
-and chords create none. It falls back to the paste above when the compositor
-does not offer the protocol, another input method (fcitx, ibus) holds the
-seat, the focused field has no active text input, the final text is
-multi-line, or the compositor does not answer in time. A CPU engine or a
-model that cannot stream shows no provisional words while speaking, but the
-final text still goes in through the input method. Enbate7 checks the
-compositor's registry when the window loads: on a Wayland desktop without the
-protocol (GNOME) Settings › Labs keeps its card, disabled while off, with a
-note that this desktop offers no input method Live typing needs, and `enbate7 labs`
-prints the same note in its list and after `enbate7 labs on live-typing`. The
-toggle is not refused, and dictations paste normally. It has **not** been
-verified on a real compositor yet; only its unit tests and the build ran.
-
-With **Labs › Transform typed text** on (`labs.typed_text`, off by default),
-Settings › Output adds a **Typed text** section whose shortcut
-(`typed_text_hotkey`) is unbound until you record one. Pressing it while
-nothing records clears the clipboard, sends Ctrl+A and Ctrl+C to the focused
-field, runs the focused app's Output steps on the copied text, clears and
-copies again to check the field still holds that text, then sends Ctrl+V to
-replace it. Spoken formatting, spoken symbols, and filler words are
-dictation-only and do not run on typed text. It takes the clipboard for the
-job, including any paste still waiting to restore, and puts the saved
-clipboard back 500 ms after the paste unless something newer replaced it. If
-Enbate7 could not snapshot the clipboard, the result stays on it. Without
-data-control on GNOME, text is read through `wl-paste`, the clipboard is
-cleared through `wl-copy --clear`, and a result Enbate7 could not snapshot stays
-on the clipboard. Because it sends Ctrl+A and Ctrl+C, it is not meant for
-terminals. With **Terminal paste** on, it refuses before sending any
-key: its Ctrl+V would become Ctrl+Shift+V. Select-all replaces the whole
-field, so mixed formatting is not preserved, and on GNOME `wl-paste` may
-briefly take focus. With the lab off, Output and the listener are unchanged
-and the shortcut is not registered; `enbate7 typed-text` runs the same job from a
-desktop keybinding, and refuses clearly when the lab is off, Terminal paste
-shortcut is on, or Enbate7 isn't listening.
-
-
-
 ## One Enbate7 Process
 
 Enbate7 on Linux is **one process per user** (and per data directory), not a
@@ -324,8 +278,8 @@ shows the same note and the open error (in `enbate7 status` and the log) says to
 install `pipewire-alsa` (#4599).
 A dictation whose microphone stops mid-recording keeps the audio heard before
 the loss, as on macOS and Windows: it is transcribed, kept in History and for
-Paste last dictation, and copied instead of pasted (never with Live typing or a
-YOLO Return), since whatever stopped the microphone may have moved focus. A
+Paste last dictation, and copied instead of pasted (never with a YOLO
+Return), since whatever stopped the microphone may have moved focus. A
 press still under the hold threshold reopens the microphone for the same press,
 and one with nothing worth keeping fails as before (#3939).
 After **Transcribe again › Replace** or **Use this version** on the last
@@ -480,7 +434,6 @@ enbate7 dictation start     # bind to a key's press: start recording
 enbate7 dictation stop      # bind to the same key's release: stop and transcribe
 enbate7 dictation toggle    # one key: start, then stop and transcribe
 enbate7 paste-last          # paste the last dictation again
-enbate7 typed-text          # Labs › Transform typed text: replace the focused field's text
 enbate7 dictation toggle --raw  # dictate without processing: paste the words as heard
 enbate7 model switch        # Labs › Model switch shortcut: swap to the other model, and back
 ```
@@ -502,9 +455,8 @@ GNOME 46 and older (Ubuntu 24.04) have no shortcuts portal. There, Settings ›
 Desktop shortcuts › **Add GNOME keyboard shortcuts** writes Enbate7's own entries
 into GNOME Settings › Keyboard › Custom Shortcuts with your shortcuts:
 `enbate7 dictation toggle` (GNOME runs custom shortcuts on the key press only, so
-dictation toggles), `enbate7 paste-last`, `enbate7 typed-text` while Transform typed
-text is on and its shortcut is bound, and `enbate7 annotate toggle` while Annotate
-is on. Enbate7 removes them while it's disabled and puts them back when you enable
+dictation toggles), `enbate7 paste-last`, and `enbate7 annotate toggle` while
+Annotate is on. Enbate7 removes them while it's disabled and puts them back when you enable
 it; **Remove** takes them out for good. Quitting, restarting, or updating Enbate7
 leaves them in place (they do nothing while Enbate7 isn't running), and Enbate7 writes
 only entries that changed. Before uninstalling Enbate7, choose **Remove** so its
@@ -602,9 +554,8 @@ Labs › Keep dictation on clipboard (`enbate7 labs on keep-on-clipboard`, off b
 default) leaves each ordinary dictation on the clipboard instead: the paste
 snapshots nothing and schedules no restore, and a restore an earlier paste was
 still waiting to make is dropped, so a later paste with the lab off cannot
-bring an older clipboard back. A typed-text replacement, which saved the
-clipboard before it copied the selection, and a capture's PNG still restore,
-and while the lab is off nothing changes.
+bring an older clipboard back. A capture's PNG still restores, and while the
+lab is off nothing changes.
 
 On Wayland, restoring needs the compositor's `ext-data-control` protocol
 (KDE Plasma 6, recent wlroots compositors) or `wlr-data-control` (wlroots

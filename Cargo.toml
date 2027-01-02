@@ -144,7 +144,8 @@ bitflags = "2.13.2"
 ctrlc = { version = "3.5.2", features = ["termination"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["alloc"] }
 transcribe-cpp = { version = "=0.6.0", features = ["vulkan"] }
-# Referenced by `wayland_scanner::generate_interfaces!` in `src/linux/live_typing.rs`.
+# Referenced by `wayland_scanner::generate_interfaces!` in
+# `src/linux/input/compositor_hotkeys.rs`.
 wayland-backend = "0.3.17"
 wayland-client = "0.31.15"
 wayland-protocols = { version = "0.32.13", features = ["client", "staging", "unstable"] }

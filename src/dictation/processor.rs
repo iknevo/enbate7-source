@@ -41,7 +41,7 @@ pub enum Source {
     Dictation,
     /// Labs › Transform typed text: the selection already written in the
     /// focused field.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[allow(dead_code)]
     TypedText,
 }
 

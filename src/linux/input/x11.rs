@@ -165,7 +165,6 @@ impl Backend {
             options
                 .raw_dictation
                 .map(|key| (Shortcut::RawDictation, key)),
-            options.typed_text.map(|key| (Shortcut::TypedText, key)),
             options
                 .terminal_paste
                 .map(|key| (Shortcut::TerminalPaste, key)),

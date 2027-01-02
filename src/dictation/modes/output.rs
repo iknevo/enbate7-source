@@ -257,10 +257,6 @@ pub(crate) struct InsertResult {
 
 /// Platform-specific hooks executed by [`deliver`].
 pub(crate) trait OutputAdapter {
-    /// Cancels any pending live preedit when delivery finishes without
-    /// inserting (e.g. Linux live typing on empty/print/voice-prompt-nothing).
-    fn cancel_pending(&mut self) {}
-
     /// The clipboard's text before this dictation is inserted, for Labs ›
     /// Clipboard phrase; `None` when it holds none or can't be read.
     fn clipboard_text(&mut self) -> Option<String>;
@@ -357,11 +353,9 @@ pub(crate) fn deliver_with_flags(
     yolo_sends: impl FnOnce(Option<&str>, Option<&str>) -> bool,
 ) -> Result<DeliveryOutcome, String> {
     if input.nothing {
-        adapter.cancel_pending();
         return Ok(DeliveryOutcome::VoicePromptNothing);
     }
     if !matches!(input.target, OutputTarget::Service) && input.text.trim().is_empty() {
-        adapter.cancel_pending();
         return Ok(DeliveryOutcome::EmptyOutput);
     }
 
@@ -380,10 +374,7 @@ pub(crate) fn deliver_with_flags(
     let plan = InsertPlan::decide(input.target, sends, copy_only_lab, signed);
 
     let inserted = match plan {
-        None => {
-            adapter.cancel_pending();
-            InsertResult::default()
-        }
+        None => InsertResult::default(),
         Some(plan) => match adapter.insert(&input.text, plan) {
             Ok(result) => result,
             Err(error) => {
@@ -483,7 +474,6 @@ mod tests {
 
     #[derive(Default)]
     struct MockAdapter {
-        cancelled: bool,
         calls: Vec<(String, InsertPlan)>,
         remembered: Vec<(LastDictation, bool)>,
         fail_with: Option<&'static str>,
@@ -493,10 +483,6 @@ mod tests {
     }
 
     impl OutputAdapter for MockAdapter {
-        fn cancel_pending(&mut self) {
-            self.cancelled = true;
-        }
-
         fn clipboard_text(&mut self) -> Option<String> {
             self.clipboard_reads += 1;
             self.clipboard.map(str::to_owned)
@@ -696,13 +682,12 @@ mod tests {
         .unwrap();
 
         assert_eq!(outcome, DeliveryOutcome::EmptyOutput);
-        assert!(adapter.cancelled);
         assert!(adapter.calls.is_empty());
         assert!(adapter.remembered.is_empty());
     }
 
     #[test]
-    fn voice_prompt_nothing_cancels_pending_and_skips_output_and_history() {
+    fn voice_prompt_nothing_skips_output_and_history() {
         let (history, dir) = temp_history("nothing");
         let mut req = input(OutputTarget::Paste, "");
         req.nothing = true;
@@ -722,7 +707,6 @@ mod tests {
         .unwrap();
 
         assert_eq!(outcome, DeliveryOutcome::VoicePromptNothing);
-        assert!(adapter.cancelled);
         assert!(adapter.calls.is_empty());
         assert!(adapter.remembered.is_empty());
         assert!(history.recent(5).is_empty());

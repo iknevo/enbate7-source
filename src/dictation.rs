@@ -1231,8 +1231,8 @@ impl DictationCapture {
 
     /// The active recording's text so far when its live stream published a
     /// change since the last call: only while something asks the engine for
-    /// partials (Labs › Live text, Live typing, a `/dictations` client, the
-    /// first run's practice, or Stop phrase), and only for display or Stop
+    /// partials (Labs › Live text, a `/dictations` client, the first run's
+    /// practice, or Stop phrase), and only for display or Stop
     /// phrase's matching. The finished clip's transcript replaces it.
     pub fn take_partial(&mut self) -> Option<Partial> {
         self.recording.as_mut()?.stream.as_mut()?.take_partial()
@@ -1243,9 +1243,8 @@ impl DictationCapture {
     /// has got: word counts against the audio fed, never the words (the
     /// engine logs each stream's count of changes). Every OS's capture loop
     /// calls it after ingesting audio; it takes nothing without a live stream.
-    /// The change is also returned, so a host can send it to Live typing's
-    /// input method, a `/dictations` client, or Stop phrase's matching, without
-    /// showing the plate.
+    /// The change is also returned, so a host can send it to a `/dictations`
+    /// client or Stop phrase's matching, without showing the plate.
     pub fn report_live_text(&mut self) -> Option<Partial> {
         let partial = self.take_partial()?;
         let recording = self.recording.as_mut()?;
