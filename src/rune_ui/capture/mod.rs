@@ -8,7 +8,7 @@ use rune_theme_opencode::icons::{CHEVRON_DOWN, CHEVRON_RIGHT};
 
 use super::Ui;
 #[cfg(not(target_os = "macos"))]
-use super::annotate;
+use super::annotate::folder;
 use super::controls::{self, CardRow, METRICS, Paint};
 use crate::policy::{Lock, Policy};
 
@@ -32,7 +32,7 @@ pub(in crate::rune_ui) fn annotate_pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) 
 /// Polls copied annotations, and the portable folder chooser off macOS.
 pub(in crate::rune_ui) fn poll(ui: &mut Ui) -> bool {
     #[cfg(not(target_os = "macos"))]
-    let chosen = annotate::folder::poll(ui);
+    let chosen = folder::poll(ui);
     #[cfg(target_os = "macos")]
     let chosen = false;
     ui.captures.poll() | chosen
