@@ -7,7 +7,7 @@
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, RwLock};
 
-use crate::app_settings::{AppSettings, HUD_BOTTOM_GAP_DEFAULT, HUD_BOTTOM_GAP_MAX, LabsSettings};
+use crate::app_settings::{AppSettings, LabsSettings};
 
 mod feature;
 mod gates;
@@ -99,10 +99,6 @@ static UNLOAD_IDLE_MINUTES: AtomicU64 = AtomicU64::new(15);
 /// paired with `Feature::KeepRecordings` in [`BANK`]: 0 has no count limit.
 static DICTATION_AUDIO_MAX_COUNT: AtomicU64 = AtomicU64::new(0);
 
-/// Labs › HUD height's gap in points above the Dock, paired with
-/// `Feature::HudHeight` in [`BANK`].
-static HUD_BOTTOM_GAP: AtomicU64 = AtomicU64::new(HUD_BOTTOM_GAP_DEFAULT as u64);
-
 /// None while Labs › Only my languages is off; otherwise the saved list.
 static AUTO_LANGUAGES: RwLock<Option<Vec<String>>> = RwLock::new(None);
 
@@ -141,11 +137,6 @@ fn unload_idle_minutes(settings: &LabsSettings) -> u64 {
     u64::from(settings.unload_idle_minutes.clamp(1, 24 * 60))
 }
 
-/// The HUD bottom gap a saved setting names, clamped to the offered range.
-fn hud_gap_points(settings: &LabsSettings) -> u64 {
-    u64::from(settings.hud_bottom_gap.min(HUD_BOTTOM_GAP_MAX))
-}
-
 fn store_all(settings: &LabsSettings) {
     let policy = crate::policy::Policy::current();
     let reaches = |feature: Feature| feature.on_this_os() && policy.labs_lock(feature).is_none();
@@ -153,7 +144,6 @@ fn store_all(settings: &LabsSettings) {
     // Publish payloads before bank bits so any reader observing a bit enabled
     // sees the matching companion value.
     UNLOAD_IDLE_MINUTES.store(unload_idle_minutes(settings), Ordering::Release);
-    HUD_BOTTOM_GAP.store(hud_gap_points(settings), Ordering::Release);
     DICTATION_AUDIO_MAX_COUNT.store(
         settings.dictation_audio_max_count.map_or(0, u64::from),
         Ordering::Release,
@@ -175,9 +165,6 @@ pub(crate) fn apply(settings: &LabsSettings) {
         store_all(settings);
         LOADED.store(true, Ordering::Release);
     }
-    // Labs › Pause from menu bar: turning it off resumes at once, without
-    // waiting for the menu to refresh; the menu row hides itself there.
-    crate::shortcut_pause::reconcile(pause_menu());
 }
 
 /// The switches `settings` hold for the features `reaches` admits; the
@@ -195,7 +182,6 @@ fn encode_where(settings: &LabsSettings, reaches: impl Fn(Feature) -> bool) -> S
 /// Logs the switches to process.log; call once logging is up in a long-lived Enbate7.
 pub fn log_launch() {
     tracing::info!(
-        live_text = live_text(),
         clean_up_what_i_say = crate::app_settings::clean_up_what_i_say(),
         screen_vocabulary = crate::app_settings::screen_vocabulary(),
         learn_from_corrections = crate::app_settings::learn_from_corrections(),

@@ -6,18 +6,9 @@ use super::*;
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default)]
 pub struct LabsSettings {
-    /// Live text beside the HUD while dictating.
-    pub live_text: bool,
-    /// Live text with a shorter lookahead, so its words appear sooner at a
-    /// little more GPU work (Parakeet buffered streaming).
-    pub faster_live_text: bool,
     /// The engine unloads the speech model after `unload_idle_minutes` (1, 5, 15 default, 30, 60) unused (issue 442).
     pub unload_idle: bool,
     pub unload_idle_minutes: u32,
-    /// `enbate7 dictation start|toggle --mic <name>` records that dictation from
-    /// the microphone named, leaving the saved one as it is (macOS; Labs ›
-    /// Pick the microphone from the CLI).
-    pub dictation_mic: bool,
     /// The Local transcription picker offers a sort and a "Supports the saved language" toggle (issue 645).
     pub picker_sort_filter: bool,
     /// The picker shows each model's raw error rate, benchmark, source, and conditions (issue 647).
@@ -31,7 +22,6 @@ pub struct LabsSettings {
     /// History's detail card compares a dictation's cleaned text with its
     /// original transcript (Labs › History actions).
     pub history_actions: bool,
-    pub recent_dictations: bool,
     pub skip_pauses: bool,
     /// Output's Try card offers Vocabulary and Fix this beside its result (issue 989).
     pub output_fixes: bool,
@@ -55,41 +45,10 @@ pub struct LabsSettings {
     /// A kept recording may be copied from History and the menu bar or tray
     /// as a file on the clipboard; it stores no audio itself.
     pub copy_dictation_audio: bool,
-    pub hide_menu_bar_icon: bool,
-    /// A manual launch leaves the window closed even with the Dock icon
-    /// shown; the menu bar icon opens it (Labs > Start in the menu bar).
-    pub start_in_menu_bar: bool,
     /// A paste restores the clipboard through a running XWayland on Wayland desktops without data-control, such as GNOME (Linux, issue 1111).
     pub gnome_clipboard_restore: bool,
-    /// At either visible indicator position, the HUD grows out of the notch on a screen with one (macOS).
-    pub notch_indicator: bool,
-    /// With the HUD position Bottom, the plate sits `hud_bottom_gap` points
-    /// above the Dock or the screen's bottom edge (macOS, Labs › HUD height).
-    pub hud_height: bool,
-    /// The gap in points above the Dock while `hud_height` is on; a saved
-    /// value above [`HUD_BOTTOM_GAP_MAX`] is clamped at placement.
-    pub hud_bottom_gap: u16,
-    /// While a dictation records and processes, the HUD sits just below the
-    /// pointer (above it near the screen's bottom), on the pointer's screen
-    /// and inside its visible frame, instead of at the Top or Bottom position;
-    /// Hidden still hides it (macOS, Labs › Indicator follows mouse).
-    pub indicator_follows_mouse: bool,
-    /// The dictation HUD draws a subtle smoked Liquid Glass capsule, wakes
-    /// from the middle out as a dictation starts, and reveals a hover Lock
-    /// button while holding to talk that becomes Submit once hands-free;
-    /// processing stays stock (macOS, Labs › Liquid Glass HUD).
-    pub liquid_glass_hud: bool,
-    /// The dictation HUD draws Enbate7's classic slim red recording bar and
-    /// processing orb instead of Dot scope (Labs › Classic indicator).
-    pub classic_indicator: bool,
-    /// General › Sounds lists Rise and fall, and a saved choice of it plays
-    /// (Labs › Rise and fall sounds); off, it plays Classic keys.
-    pub rise_and_fall_sounds: bool,
     /// Annotate's capsule and ink float on a running XWayland on Wayland desktops without layer-shell, such as GNOME (Linux).
     pub gnome_annotate: bool,
-    /// On Wayland, a screen capture asks the desktop for the monitor under the
-    /// pointer, and each monitor keeps its own ScreenCast choice (Linux).
-    pub annotate_pointer_screen: bool,
     /// A cancelled dictation keeps what was said in History, labeled
     /// Cancelled, instead of discarding it (macOS; Labs › Keep cancelled
     /// words).
@@ -97,9 +56,6 @@ pub struct LabsSettings {
     /// The Vocabulary sheet imports terms from a CSV file and exports the
     /// list as one (Labs › Vocabulary files).
     pub vocabulary_files: bool,
-    /// The menu bar's Vocabulary submenu adds a term or opens the sheet, and
-    /// lists the last five saved terms (macOS; Labs › Vocabulary menu).
-    pub vocabulary_menu: bool,
     /// A model that takes no vocabulary (Cohere Transcribe 2, GigaAM,
     /// SenseVoice, CTC heads) writes each vocabulary term in
     /// place of its listed "sounds like" spellings after a whole-clip run, as
@@ -118,25 +74,12 @@ pub struct LabsSettings {
     /// codes, for every model; each model reads the ones it supports, and
     /// none of them leaves Auto as it was.
     pub auto_languages: Vec<String>,
-    /// Pressing the Annotate shortcut while a finished capsule shows Paste,
-    /// with no list open, pastes as clicking Paste does (macOS and Windows;
-    /// Labs › Shortcut pastes a capture).
-    pub annotate_shortcut_pastes: bool,
     /// The local API's `process=global` returns transcripts after Global
     /// mode's output processing.
     pub api_processing: bool,
     /// The local API's `timestamps=segment|word` returns the speech model's
     /// own segment and word times.
     pub api_timestamps: bool,
-    /// "While dictating" applies only while the default output is speakers;
-    /// headphones are left alone.
-    pub speakers_only: bool,
-    /// The menu bar offers Pause Enbate7, which makes every capture shortcut
-    /// inert until Resume (macOS).
-    pub pause_menu: bool,
-    /// The menu bar offers Start Dictation (Stop Dictation while one
-    /// records), as the shortcut would (macOS; Labs › Dictate from menu bar).
-    pub dictation_menu: bool,
     /// Settings › Labs' groups opened or closed by hand, by `labs::Group`
     /// id; a group not here is open while it holds a lab that's on.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
@@ -148,17 +91,9 @@ pub struct LabsSettings {
     pub yearly_stats: Option<bool>,
 }
 
-/// The gap above the Dock or the screen's bottom edge the dictation HUD
-/// keeps while Labs › HUD height is off, in points.
-pub const HUD_BOTTOM_GAP_DEFAULT: u16 = 24;
-
-/// The highest gap Labs › HUD height offers, in points. Placement clamps it
-/// further so the plate stays inside the visible frame.
 /// The idle minutes `labs.unload_idle_minutes` offers.
 #[cfg(test)]
 pub const UNLOAD_IDLE_MINUTES: [u32; 5] = [1, 5, 15, 30, 60];
-
-pub const HUD_BOTTOM_GAP_MAX: u16 = 400;
 
 /// The retired Yearly stats lab merged into Dictation stats: its daily
 /// rollup and year heatmap are part of the one lab now.
@@ -180,18 +115,14 @@ impl AppSettings {
 impl Default for LabsSettings {
     fn default() -> Self {
         Self {
-            live_text: false,
-            faster_live_text: false,
             unload_idle: false,
             unload_idle_minutes: 15,
-            dictation_mic: false,
             picker_sort_filter: false,
             benchmark_details: false,
             parakeet_ultra: false,
             history_stats: false,
             history_stats_strip: false,
             history_actions: false,
-            recent_dictations: false,
             skip_pauses: false,
             output_fixes: false,
             model_in_place: false,
@@ -201,47 +132,18 @@ impl Default for LabsSettings {
             keep_recordings: false,
             dictation_audio_max_count: None,
             copy_dictation_audio: false,
-            hide_menu_bar_icon: false,
-            start_in_menu_bar: false,
             gnome_clipboard_restore: false,
-            notch_indicator: false,
-            hud_height: false,
-            hud_bottom_gap: HUD_BOTTOM_GAP_DEFAULT,
-            indicator_follows_mouse: false,
-            liquid_glass_hud: false,
-            classic_indicator: false,
-            rise_and_fall_sounds: false,
             keep_cancelled_words: false,
             vocabulary_files: false,
-            vocabulary_menu: false,
             vocabulary_spellings: false,
             sound_alike_vocabulary: false,
             only_my_languages: false,
             auto_languages: Vec::new(),
-            annotate_shortcut_pastes: false,
             api_processing: false,
             api_timestamps: false,
-            speakers_only: false,
-            pause_menu: false,
-            dictation_menu: false,
             gnome_annotate: false,
-            annotate_pointer_screen: false,
             groups: std::collections::BTreeMap::new(),
             yearly_stats: None,
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// An older settings file has no `hud_bottom_gap`, and the struct's
-    /// default supplies the fixed 24 pt.
-    #[test]
-    fn a_saved_file_without_the_hud_gap_keeps_the_fixed_default() {
-        let labs: LabsSettings = serde_json::from_str(r#"{"notch_indicator":true}"#).unwrap();
-        assert_eq!(labs.hud_bottom_gap, HUD_BOTTOM_GAP_DEFAULT);
-        assert!(!labs.hud_height);
     }
 }

@@ -16,7 +16,6 @@ pub const NEEDS: &[(&str, &str)] = &[
     ("show_dock_icon", "dock_icon"),
     ("screen_vocabulary", "screen_vocabulary"),
     ("learn_from_corrections", "learn_from_corrections"),
-    ("labs.hide_menu_bar_icon", "dock_icon"),
     ("enable_on_launch", "listener_control"),
 ];
 

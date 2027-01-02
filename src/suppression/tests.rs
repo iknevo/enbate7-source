@@ -4471,38 +4471,6 @@ fn one_sided_options_never_start_with_both_held_but_either_side_does() {
     );
 }
 
-// Labs › Pause from menu bar's resume waits on `neutral_with`, which runs on
-// the real keyboard only in macOS builds; these pin its rules.
-#[test]
-fn a_toggled_caps_lock_still_reads_neutral() {
-    // CoreGraphics reports Caps Lock as a held key, and sets alpha shift,
-    // for as long as it is toggled on.
-    assert!(neutral_with(
-        || ALPHA_SHIFT_MASK,
-        |code| code == CAPS_LOCK_KEY_CODE
-    ));
-    assert_eq!(held_key_with(|code| code == CAPS_LOCK_KEY_CODE), None);
-}
-
-#[test]
-fn a_held_key_reads_not_neutral() {
-    const K: u16 = 40;
-    assert!(!neutral_with(|| 0, |code| code == K));
-    assert_eq!(held_key_with(|code| code == K), Some(K));
-}
-
-#[test]
-fn a_held_modifier_reads_not_neutral() {
-    const LEFT_SHIFT: u16 = 56;
-    assert!(!neutral_with(|| SHIFT_KEY_MASK, |code| code == LEFT_SHIFT));
-}
-
-#[test]
-fn a_stuck_function_flag_still_reads_neutral() {
-    // Arrow-key metadata can leave SecondaryFn set after the key is up.
-    assert!(neutral_with(|| FUNCTION_KEY_MASK, |_| false));
-}
-
 #[test]
 fn lock_clears_modifier_side_down_times() {
     use crate::app_settings::{HotkeyModifiers, ModifierSide};
@@ -4589,45 +4557,6 @@ fn escape_on_a_long_hands_free_capture_asks_first() {
     assert_eq!(
         hotkey.process(escape, now + Duration::from_millis(500)),
         Some(HotkeyAction::CancelShortcut)
-    );
-    assert!(!hotkey.is_recording());
-}
-
-#[test]
-fn lock_active_transitions_hold_to_locked_so_key_release_keeps_recording() {
-    let now = capture_time();
-    let mut hotkey = DictationHotkey::new(now, false, option_binding());
-    assert_eq!(
-        hotkey.process(InputEvent::Flags(OPTION_KEY_MASK), now),
-        Some(HotkeyAction::Start)
-    );
-    assert!(hotkey.is_holding());
-    assert!(!hotkey.is_locked());
-
-    // Clicking Lock on the HUD transitions active hold into Locked hands-free mode.
-    assert!(hotkey.lock_active());
-    assert!(hotkey.is_locked());
-    assert!(!hotkey.is_holding());
-    assert!(hotkey.is_recording());
-
-    // Lifting the finger off Option keeps recording.
-    assert_eq!(
-        hotkey.process(
-            InputEvent::Flags(NO_FLAGS),
-            now + Duration::from_millis(500)
-        ),
-        None
-    );
-    assert!(hotkey.is_locked());
-    assert!(hotkey.is_recording());
-
-    // A subsequent press of Option finishes the hands-free dictation normally.
-    assert_eq!(
-        hotkey.process(
-            InputEvent::Flags(OPTION_KEY_MASK),
-            now + Duration::from_millis(900),
-        ),
-        Some(HotkeyAction::Finish)
     );
     assert!(!hotkey.is_recording());
 }

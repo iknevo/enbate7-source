@@ -161,14 +161,6 @@ impl LocalTranscriber {
         }
     }
 
-    /// Re-probes the live stream when Labs › Faster live text or an env
-    /// override changed, so the next capture streams with it.
-    pub(crate) fn refresh_stream(&mut self) {
-        if let Self::Gguf(model) = self {
-            model.refresh_stream();
-        }
-    }
-
     /// Silence a live stream of this model hears before it finalizes, the
     /// same trailing silence its whole-clip runs get.
     pub(crate) fn stream_trailing_silence(&self) -> usize {

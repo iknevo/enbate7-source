@@ -458,7 +458,7 @@ impl TranscriptionEngine {
             running,
             stalled,
             requests,
-            live_text: || crate::labs::live_text() || crate::dictation::live_text::demanded(),
+            live_text: crate::dictation::live_text::demanded,
             prewarms: true,
             held,
             dictating,
@@ -1232,23 +1232,8 @@ impl Worker {
             if let Some(model) = self.slot.model() {
                 publish_out_of_memory(model);
             }
-            // Only when the engine is quiet: a queued Begin, deferred work,
-            // or a recording must never wait behind the probe.
-            if next.is_empty() && !recording() {
-                self.refresh_stream();
-            }
             self.publish_slot();
             self.idle_since = Instant::now();
-        }
-    }
-
-    /// Adopts a changed Labs › Faster live text or env geometry while
-    /// nothing records. A loaded model re-probes; an unloaded one takes the
-    /// change when it next loads, and one the gated probe never cleared
-    /// stays off.
-    fn refresh_stream(&mut self) {
-        if let Some(model) = self.slot.model_mut() {
-            model.refresh_stream();
         }
     }
 

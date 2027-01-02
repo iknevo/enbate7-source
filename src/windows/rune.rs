@@ -382,7 +382,6 @@ fn run_runtime(
     mode_runtime: crate::dictation::modes::SharedRuntime,
 ) {
     let mut tray_view = None;
-    let mut tray_dictation_audio = None;
     indicator.set_position(settings.indicator_position);
     let mut host = WindowsDesktopHost::new(
         event_path,
@@ -445,26 +444,10 @@ fn run_runtime(
                 wake();
             }
         }
-        // Labs › Copy dictation audio: listed while the lab is on, and
-        // enabled while a kept recording can be copied. The gate comes
-        // first, and this only reads History with a tray, so an off lab
-        // costs one atomic read; it joins the rebuild condition so a copy
-        // that appears or expires redraws the menu without a publish.
-        let dictation_audio = if tray.is_some() && crate::labs::copy_dictation_audio() {
-            Some(
-                host.history()
-                    .as_ref()
-                    .and_then(crate::history::recordings::newest_copyable)
-                    .is_some(),
-            )
-        } else {
-            None
-        };
         if let Some(tray) = tray
-            && (changed || tray_view.is_none() || tray_dictation_audio != dictation_audio)
+            && (changed || tray_view.is_none())
         {
-            tray_dictation_audio = dictation_audio;
-            let view = tray_view_for(&published, dictation_audio);
+            let view = tray_view_for(&published);
             if tray_view.as_ref() != Some(&view) {
                 tray.set_tooltip(view.tooltip());
                 tray.set_menu(view.menu());
@@ -679,20 +662,17 @@ impl crate::control::host::Host for WindowsControl {
 // The tray and the window icon
 
 /// What the tray shows for what the runtime published.
-fn tray_view_for(published: &Published, dictation_audio: Option<bool>) -> TrayView {
-    TrayView {
-        dictation_audio,
-        ..TrayView::new(
-            published.listener.running,
-            published.state,
-            &published.update_status,
-            crate::desktop::tray_menu::model_menu_entries(
-                &published.settings,
-                published.transcription.preparing.is_some(),
-                crate::transcription::models::is_installed,
-            ),
-        )
-    }
+fn tray_view_for(published: &Published) -> TrayView {
+    TrayView::new(
+        published.listener.running,
+        published.state,
+        &published.update_status,
+        crate::desktop::tray_menu::model_menu_entries(
+            &published.settings,
+            published.transcription.preparing.is_some(),
+            crate::transcription::models::is_installed,
+        ),
+    )
 }
 
 thread_local! {
@@ -832,16 +812,6 @@ fn create_tray(window: rune::AppHandle<Ui>) -> Result<rune::Tray> {
         rune::TrayEvent::Menu(id) => match TrayCommand::from_id(&id) {
             Some(TrayCommand::Show) => window.open(),
             Some(TrayCommand::Quit) => window.quit(),
-            Some(TrayCommand::CopyLastDictationAudio) => {
-                if !crate::labs::copy_dictation_audio() {
-                    return;
-                }
-                if let Err(error) = crate::history::recordings::copy_newest(
-                    runtime().and_then(|runtime| runtime.history()).as_ref(),
-                ) {
-                    tracing::warn!(%error, "could not copy the last dictation's audio");
-                }
-            }
             Some(command) => {
                 let Some(runtime) = runtime() else { return };
                 let published = runtime.published();
@@ -866,7 +836,7 @@ fn create_tray(window: rune::AppHandle<Ui>) -> Result<rune::Tray> {
                     TrayCommand::CheckForUpdates => {
                         Request::Desktop(DesktopAction::CheckForUpdates)
                     }
-                    TrayCommand::Show | TrayCommand::Quit | TrayCommand::CopyLastDictationAudio => {
+                    TrayCommand::Show | TrayCommand::Quit => {
                         return;
                     }
                 };

@@ -490,7 +490,7 @@ mod tests {
         let (last, recorded) = adapter.remembered.pop().unwrap();
         assert!(recorded, "a failed paste is still kept in History");
         assert_eq!(last.text(), "keep this");
-        let entries = history.recent(5);
+        let entries = history.search("");
         assert_eq!(entries.len(), 1);
         assert_eq!(Some(entries[0].id), last.entry());
         assert_eq!(entries[0].final_text, "keep this");
@@ -504,7 +504,7 @@ mod tests {
             &mut ok,
         )
         .unwrap();
-        assert_eq!(history.recent(5).len(), 2);
+        assert_eq!(history.search("").len(), 2);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

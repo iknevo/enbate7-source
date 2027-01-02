@@ -24,13 +24,11 @@ const STREAM_SCALARS: [&str; 3] = [
     "stt.frontend.hop_length",
     "stt.frontend.sample_rate",
 ];
-/// The Parakeet keys its stream menus come from, and the only int32 arrays
-/// kept: a buffered model's chunk menus and a cache-aware model's flat
-/// `(left, right)` context pairs.
-const STREAM_MENUS: [&str; 3] = [
+/// The Parakeet keys a buffered model's chunk menus come from, and the only
+/// int32 arrays kept.
+const STREAM_MENUS: [&str; 2] = [
     "stt.parakeet.encoder.att_chunk_chunk_choices",
     "stt.parakeet.encoder.att_chunk_right_choices",
-    "stt.parakeet.encoder.att_context_size_choices",
 ];
 const MAX_DIMS: u32 = 8;
 const DEFAULT_ALIGNMENT: u64 = 32;

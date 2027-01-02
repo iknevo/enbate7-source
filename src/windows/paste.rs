@@ -386,8 +386,7 @@ fn restore_clipboard_generation(clipboard_restore: &Arc<Mutex<ClipboardRestore>>
 /// its limit): held, they
 /// would turn the synthesized Ctrl+V into a different shortcut. A held Ctrl
 /// is harmless, so the user may keep it down after finishing with a chord.
-/// An Annotate paste waits here too: Labs › Shortcut pastes a capture
-/// starts it on the Annotate shortcut's key-down, while its keys are held.
+/// An Annotate paste waits here too.
 pub(crate) fn wait_for_conflicting_modifiers() {
     wait_for_modifiers(
         MODIFIER_WAIT_LIMIT,

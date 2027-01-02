@@ -44,10 +44,10 @@ impl Drop for SettingsFile {
 
 #[test]
 fn base_aware_updates_keep_other_writers_and_nested_unknown_fields() {
-    let file = SettingsFile::new(br#"{"future":42,"labs":{"future":{"mode":"keep"}}}"#);
+    let file = SettingsFile::new(br#"{"future":42,"capture":{"future":{"mode":"keep"}}}"#);
     let base = AppSettings::load_from(&file.path).unwrap();
     let mut cli = base.clone();
-    cli.labs.live_text = !base.labs.live_text;
+    cli.capture.enabled = !base.capture.enabled;
     let first = base.update_at(&cli, &file.path, Policy::default()).unwrap();
     let mut window = base.clone();
     window.sound_effect_volume = 0.37;
@@ -55,11 +55,11 @@ fn base_aware_updates_keep_other_writers_and_nested_unknown_fields() {
         .update_at(&window, &file.path, Policy::default())
         .unwrap();
     assert_eq!(second.sound_effect_volume, 0.37);
-    assert_eq!(second.labs.live_text, cli.labs.live_text);
+    assert_eq!(second.capture.enabled, cli.capture.enabled);
     assert!(second.source.revision > first.source.revision);
     let saved: Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
     assert_eq!(saved["future"], 42);
-    assert_eq!(saved["labs"]["future"]["mode"], "keep");
+    assert_eq!(saved["capture"]["future"]["mode"], "keep");
 }
 
 /// The retired Yearly stats switch is an understood migration input, not an
@@ -80,13 +80,13 @@ fn a_retired_yearly_stats_key_never_returns_to_the_file() {
 #[test]
 fn an_old_lab_key_beside_its_new_name_keeps_every_lab() {
     let file = SettingsFile::new(
-        br#"{"labs":{"cohere_spellings":false,"vocabulary_spellings":true,"live_text":true}}"#,
+        br#"{"labs":{"cohere_spellings":false,"vocabulary_spellings":true,"keep_recordings":true}}"#,
     );
     let (settings, issue) = AppSettings::load_checked_from(&file.path).unwrap();
     assert!(issue.is_none());
     assert!(settings.labs.vocabulary_spellings, "the current key wins");
     assert!(
-        settings.labs.live_text,
+        settings.labs.keep_recordings,
         "other labs keep their saved values"
     );
     let mut changed = settings.clone();
@@ -147,7 +147,7 @@ fn a_retired_playground_switch_loads_cleanly_without_backup() {
 fn a_removed_catalog_model_falls_back_without_blocking_launch() {
     let raw = br#"{
         "sound_effects": false,
-        "labs": {"live_text": true},
+        "capture": {"enabled": true},
         "transcription": {"model": "sense_voice_small", "language": "zh"}
     }"#;
     let file = SettingsFile::new(raw);
@@ -162,7 +162,7 @@ fn a_removed_catalog_model_falls_back_without_blocking_launch() {
         "the removed model falls back to the default selection"
     );
     assert!(!settings.sound_effects);
-    assert!(settings.labs.live_text);
+    assert!(settings.capture.enabled);
     assert_eq!(
         fs::read(&file.path).unwrap(),
         raw,
@@ -184,7 +184,7 @@ fn simultaneous_updates_serialize_the_read_merge_and_write() {
                 if volume {
                     candidate.sound_effect_volume = 0.37;
                 } else {
-                    candidate.labs.live_text = !base.labs.live_text;
+                    candidate.capture.enabled = !base.capture.enabled;
                 }
                 barrier.wait();
                 base.update_at(&candidate, path, Policy::default()).unwrap();
@@ -193,7 +193,7 @@ fn simultaneous_updates_serialize_the_read_merge_and_write() {
     });
     let saved = AppSettings::load_from(&file.path).unwrap();
     assert_eq!(saved.sound_effect_volume, 0.37);
-    assert_ne!(saved.labs.live_text, base.labs.live_text);
+    assert_ne!(saved.capture.enabled, base.capture.enabled);
 }
 
 #[test]
@@ -282,19 +282,19 @@ fn a_fresh_reader_cannot_authorize_a_failed_base() {
 #[test]
 fn update_preserves_locked_values_and_backups_invalid_fields() {
     let original =
-        br#"{"sound_effect_volume":"bad","history_retention":"invalid","labs":{"live_text":true}}"#;
+        br#"{"sound_effect_volume":"bad","history_retention":"invalid","capture":{"enabled":true}}"#;
     let file = SettingsFile::new(original);
-    let policy = Policy::default().with(crate::policy::Lock::Labs);
+    let policy = Policy::default().with(crate::policy::Lock::Annotate);
     let base = AppSettings::read_managed_from(&file.path, policy)
         .unwrap()
         .0;
-    assert!(!base.labs.live_text);
+    assert!(!base.capture.enabled);
     let mut candidate = base.clone();
     candidate.sound_effect_volume = 0.37;
     let saved = base.update_at(&candidate, &file.path, policy).unwrap();
-    assert!(!saved.labs.live_text);
+    assert!(!saved.capture.enabled);
     let raw: Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
-    assert_eq!(raw["labs"]["live_text"], true);
+    assert_eq!(raw["capture"]["enabled"], true);
     assert_ne!(raw["history_retention"], "invalid");
     assert_eq!(fs::read(&file.backups()[0]).unwrap(), original);
 }
@@ -435,7 +435,7 @@ fn assert_sorted_keys(raw: &str) -> usize {
 
 #[test]
 fn invalid_enum_resets_only_that_field_and_leaves_disk_alone() {
-    let original = br#"{"recording_audio_behavior":"future-mode","sound_effect_volume":0.37,"labs":{"live_text":true}}"#;
+    let original = br#"{"recording_audio_behavior":"future-mode","sound_effect_volume":0.37,"capture":{"enabled":true}}"#;
     let file = SettingsFile::new(original);
     let settings = AppSettings::load_from(&file.path).unwrap();
     assert_eq!(
@@ -443,7 +443,7 @@ fn invalid_enum_resets_only_that_field_and_leaves_disk_alone() {
         RecordingAudioBehavior::default()
     );
     assert_eq!(settings.sound_effect_volume, 0.37);
-    assert!(settings.labs.live_text);
+    assert!(settings.capture.enabled);
     assert_eq!(fs::read(&file.path).unwrap(), original);
     assert!(file.backups().is_empty());
 }
@@ -619,9 +619,9 @@ fn obsolete_history_selection_lab_loads_without_repair() {
 #[test]
 fn unknown_keys_are_ignored_without_repair() {
     let (settings, repaired) =
-        decode(br#"{"future":{"flag":true},"labs":{"future":42,"live_text":true}}"#);
+        decode(br#"{"future":{"flag":true},"capture":{"future":42,"enabled":true}}"#);
     assert!(!repaired);
-    assert!(settings.labs.live_text);
+    assert!(settings.capture.enabled);
 }
 
 #[test]
@@ -871,14 +871,15 @@ fn unreadable_file_does_not_block_load_or_get_overwritten() {
 #[test]
 fn a_managed_lock_reads_off_and_never_rewrites_the_saved_switch() {
     use crate::policy::{Lock, Policy};
-    let file = SettingsFile::new(br#"{"capture":{"enabled":true},"labs":{"live_text":true}}"#);
+    let file =
+        SettingsFile::new(br#"{"capture":{"enabled":true},"labs":{"keep_recordings":true}}"#);
     let policy = Policy::default()
         .with(Lock::Annotate)
         .with(Lock::OpenCodeProcessing)
         .with(Lock::Labs);
     let (mut settings, _) = AppSettings::read_managed_from(&file.path, policy).unwrap();
     assert!(!settings.capture.enabled);
-    assert!(!settings.labs.live_text);
+    assert!(!settings.labs.keep_recordings);
 
     // Saving another change, or the locked switch itself, keeps the file's.
     settings.sound_effects = false;
@@ -886,13 +887,13 @@ fn a_managed_lock_reads_off_and_never_rewrites_the_saved_switch() {
     settings.write_managed_to(&file.path, policy).unwrap();
     let saved: serde_json::Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
     assert_eq!(saved["capture"]["enabled"], json!(true));
-    assert_eq!(saved["labs"]["live_text"], json!(true));
+    assert_eq!(saved["labs"]["keep_recordings"], json!(true));
     assert_eq!(saved["sound_effects"], json!(false));
 
     // Without the policy the user's own choices come back.
     let (unmanaged, _) = AppSettings::read_managed_from(&file.path, Policy::default()).unwrap();
     assert!(unmanaged.capture.enabled);
-    assert!(unmanaged.labs.live_text);
+    assert!(unmanaged.labs.keep_recordings);
 }
 
 /// A file whose Yearly stats switch predates the merge keeps that choice

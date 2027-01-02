@@ -741,30 +741,6 @@ impl HistoryStore {
             .map(|_| recordings::path(&self.recordings, id))
     }
 
-    /// Entry `id`'s kept recording, when it kept one and the file is still
-    /// there (Labs › Copy dictation audio).
-    #[cfg(test)]
-    pub fn saved_recording(&self, id: u64) -> Option<PathBuf> {
-        if self.deferred.recording_pending(id) {
-            return None;
-        }
-        self.entries
-            .iter()
-            .find(|entry| entry.id == id)
-            .and_then(|entry| recordings::saved(&self.recordings, entry))
-    }
-
-    /// The newest entry that kept its audio and still has the file within
-    /// `now_ms`'s retention, if any (Labs › Copy dictation audio's menu and
-    /// tray item).
-    #[cfg(test)]
-    pub fn newest_recording(&self, now_ms: u64) -> Option<PathBuf> {
-        let cutoff = self.retention.cutoff(now_ms);
-        self.entries()
-            .filter(|entry| cutoff.is_none_or(|cutoff| entry.timestamp_ms >= cutoff))
-            .find_map(|entry| self.saved_recording(entry.id))
-    }
-
     /// Delete every entry, and the Labs › Dictation stats rollup with them. A
     /// failed save keeps the entries, so the clear can be retried.
     pub fn clear(&mut self) -> io::Result<()> {
@@ -868,7 +844,7 @@ impl HistoryStore {
     }
 
     /// Single source of truth for whether `entry` is reusable for Paste Last
-    /// or Copy Recent Dictations at `now_ms`.
+    /// at `now_ms`.
     pub(crate) fn paste_reuse(&self, entry: &HistoryEntry, now_ms: u64) -> PasteReuse {
         if self.retention.is_off()
             || !self
@@ -885,16 +861,6 @@ impl HistoryStore {
         } else {
             PasteReuse::Paste
         }
-    }
-
-    /// The newest `count` entries within retention that a paste could
-    /// reuse: never a printed, voice-action, cancelled, or blank one.
-    /// Nothing while retention is Off.
-    pub fn recent(&self, count: usize, now_ms: u64) -> Vec<&HistoryEntry> {
-        self.entries()
-            .filter(|entry| self.paste_reuse(entry, now_ms) == PasteReuse::Paste)
-            .take(count)
-            .collect()
     }
 
     /// The idle worker's expiry: reread whatever another process wrote first,
@@ -1132,29 +1098,6 @@ mod tests {
         assert_eq!(ids("same words"), [same]);
         assert_eq!(ids("RAW rewritten"), [rewritten]);
         assert_eq!(ids("no such phrase"), Vec::<u64>::new());
-    }
-
-    #[test]
-    fn the_newest_kept_recording_skips_entries_without_audio_or_without_the_file() {
-        let path = temp_path("newest-recording");
-        let mut store = HistoryStore::open(path, HistoryRetention::Day, 0);
-        assert!(store.newest_recording(0).is_none());
-        let older = store.record(recorded("older"), 1_000).unwrap().unwrap();
-        let plain = store.record(draft("plain"), 2_000).unwrap().unwrap();
-        assert_eq!(store.saved_recording(plain), None);
-        assert_eq!(store.newest_recording(3_000), store.recording_path(older));
-        let newest = store.record(recorded("newest"), 3_000).unwrap().unwrap();
-        assert_eq!(store.newest_recording(4_000), store.recording_path(newest));
-        // A file deleted behind the store's back is skipped, not copied.
-        fs::remove_file(store.recording_path(newest).unwrap()).unwrap();
-        assert_eq!(store.newest_recording(4_000), store.recording_path(older));
-        // Retention applies: exactly at the cutoff remains, past it nothing.
-        let day = HistoryRetention::Day.max_age_ms().unwrap();
-        assert_eq!(
-            store.newest_recording(1_000 + day),
-            store.recording_path(older)
-        );
-        assert_eq!(store.newest_recording(1_000 + day + 1), None);
     }
 
     #[test]
@@ -1725,42 +1668,7 @@ mod tests {
     }
 
     #[test]
-    fn recent_lists_the_newest_reusable_entries_within_retention() {
-        let path = temp_path("recent");
-        let day_ms = HistoryRetention::Day.max_age_ms().unwrap();
-        let mut store = HistoryStore::open(path, HistoryRetention::Day, 0);
-        store.record(draft("expired"), 1_000).unwrap();
-        for (index, text) in ["one", "two", "  ", "three"].into_iter().enumerate() {
-            store.record(draft(text), day_ms + index as u64).unwrap();
-        }
-        store
-            .record(
-                HistoryDraft {
-                    kind: HistoryKind::Printed,
-                    ..draft("printed")
-                },
-                day_ms + 10,
-            )
-            .unwrap();
-        store.record(draft("four"), day_ms + 20).unwrap();
-
-        let texts = |store: &HistoryStore, count| {
-            store
-                .recent(count, day_ms + 1_001)
-                .into_iter()
-                .map(|entry| entry.final_text.clone())
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(texts(&store, 5), ["four", "three", "two", "one"]);
-        assert_eq!(texts(&store, 2), ["four", "three"]);
-        store
-            .set_retention(HistoryRetention::Off, day_ms + 1_001)
-            .unwrap();
-        assert!(texts(&store, 5).is_empty(), "Off lists nothing");
-    }
-
-    #[test]
-    fn paste_reuse_unifies_recent_final_text_and_paste_source_rules() {
+    fn paste_reuse_decides_what_the_picker_offers() {
         let path = temp_path("paste-reuse");
         let now = now_ms();
         let mut store = HistoryStore::open(path, HistoryRetention::Day, now);
@@ -1822,9 +1730,6 @@ mod tests {
             PasteReuse::CancelledRecovery
         );
 
-        let recent_ids: Vec<_> = store.recent(10, check).into_iter().map(|e| e.id).collect();
-        assert_eq!(recent_ids, [raw_id, dict_id]);
-
         #[cfg(target_os = "macos")]
         {
             let picker_ids: Vec<_> = store
@@ -1849,14 +1754,6 @@ mod tests {
                 Some("cancelled words")
             );
         }
-
-        let history = History::new(store);
-        assert_eq!(history.final_text(dict_id).as_deref(), Some("dictated"));
-        assert_eq!(history.final_text(voice_action_id), None);
-        assert_eq!(history.final_text(printed_id), None);
-        assert_eq!(history.final_text(cancelled_id), None);
-        history.set_retention(HistoryRetention::Off).unwrap();
-        assert_eq!(history.final_text(dict_id), None);
     }
 
     #[cfg(target_os = "macos")]

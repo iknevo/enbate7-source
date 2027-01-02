@@ -32,11 +32,6 @@ impl Worker {
                 match commands.recv_timeout(IDLE_RECHECK) {
                     Ok(command) => return Some(command),
                     Err(RecvTimeoutError::Timeout) => {
-                        // An idle tick, so a toggle change while nothing
-                        // records reaches the model before a capture opens.
-                        if !recording() {
-                            self.refresh_stream();
-                        }
                         continue;
                     }
                     Err(RecvTimeoutError::Disconnected) => return None,
@@ -47,11 +42,8 @@ impl Worker {
                 Ok(command) => return Some(command),
                 Err(RecvTimeoutError::Disconnected) => return None,
                 Err(RecvTimeoutError::Timeout) => {
-                    if !recording() {
-                        self.refresh_stream();
-                        if self.idle_since.elapsed() >= after {
-                            self.park();
-                        }
+                    if !recording() && self.idle_since.elapsed() >= after {
+                        self.park();
                     }
                 }
             }

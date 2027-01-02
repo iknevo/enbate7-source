@@ -82,17 +82,6 @@ pub struct Tuning {
     /// How far From the notch's island reaches past the notch on each
     /// side, pt. The braid fills the island.
     pub island_spread: f32,
-    /// Liquid Glass capsule: the smoked body's opacity, from clear glass
-    /// (0) to an opaque dark plate (1).
-    pub glass_tint: f32,
-    /// Liquid Glass capsule: how strong the hairline of light inside the
-    /// edge and the dark one outside it are, 0–1 (0.5 is the design's own).
-    pub glass_rim: f32,
-    /// Liquid Glass capsule: how much of that light gathers on the top
-    /// edge, 0–1.
-    pub glass_glint: f32,
-    /// Liquid Glass capsule: the contact and ambient shadow, 0–1.
-    pub glass_shadow: f32,
 }
 
 /// How Dot scope says "working" while a dictation transcribes and
@@ -155,10 +144,6 @@ impl Default for Tuning {
             placement: Placement::default(),
             pretend_notch: false,
             island_spread: 28.0,
-            glass_tint: 0.97,
-            glass_rim: 0.5,
-            glass_glint: 0.5,
-            glass_shadow: 0.5,
         }
     }
 }
@@ -192,7 +177,7 @@ const fn whole(index: usize, key: &'static str, min: f32, max: f32) -> Knob {
     }
 }
 
-pub const KNOBS: [Knob; 26] = [
+pub const KNOBS: [Knob; 22] = [
     whole(0, "dot-columns", 11.0, MAX_COLUMNS as f32),
     whole(1, "dot-rows", 3.0, MAX_ROWS as f32),
     knob(2, "dot-spacing", 1.6, 4.0),
@@ -215,10 +200,6 @@ pub const KNOBS: [Knob; 26] = [
     knob(19, "dot-auto-release", 0.5, 10.0),
     knob(20, "dot-noise-floor", -80.0, -30.0),
     knob(21, "dot-island-spread", 0.0, 60.0),
-    knob(22, "glass-tint", 0.0, 1.0),
-    knob(23, "glass-rim", 0.0, 1.0),
-    knob(24, "glass-glint", 0.0, 1.0),
-    knob(25, "glass-shadow", 0.0, 1.0),
 ];
 
 impl Knob {
@@ -257,11 +238,7 @@ impl Tuning {
             18 => &mut self.bounce,
             19 => &mut self.auto_release,
             20 => &mut self.noise_floor,
-            21 => &mut self.island_spread,
-            22 => &mut self.glass_tint,
-            23 => &mut self.glass_rim,
-            24 => &mut self.glass_glint,
-            _ => &mut self.glass_shadow,
+            _ => &mut self.island_spread,
         }
     }
 
@@ -522,7 +499,8 @@ mod tests {
 
     #[test]
     fn new_settings_fill_in_for_an_old_file() {
-        let old: Tuning = serde_json::from_str(r#"{"gain": 2.0}"#).unwrap();
+        // A key that is gone, such as the glass tint, is ignored.
+        let old: Tuning = serde_json::from_str(r#"{"gain": 2.0, "glass_tint": 0.5}"#).unwrap();
         assert!(old.auto_level);
         assert_eq!(old.processing, Processing::Flow);
         assert_eq!(old.placement, Placement::Below);

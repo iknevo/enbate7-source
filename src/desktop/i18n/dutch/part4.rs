@@ -311,8 +311,6 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("{} dictations selected", "{} dictaties geselecteerd"),
     ("Copy puts the selected dictations on the clipboard, oldest first, with a blank line between each", "Kopiëren zet de geselecteerde dictaties op het klembord, oudste eerst, met een lege regel ertussen"),
     ("Delete {} dictations", "{} dictaties verwijderen"),
-    ("Pause Enbate7", "Enbate7 pauzeren"),
-    ("Resume Enbate7", "Enbate7 hervatten"),
     ("Open {}", "{} openen"),
     ("Quit {}", "{} afsluiten"),
     ("No downloaded models", "Geen gedownloade modellen"),

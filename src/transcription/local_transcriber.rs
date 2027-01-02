@@ -657,12 +657,6 @@ impl GgufTranscriber {
         self.session.supports_streaming()
     }
 
-    /// Re-probes the live stream when Labs › Faster live text or an env
-    /// override changed, so the next capture streams with it.
-    pub(crate) fn refresh_stream(&mut self) {
-        self.session.refresh_stream(&self.options);
-    }
-
     /// Silence a live stream of this model hears before it finalizes, the
     /// same trailing silence its whole-clip runs get.
     pub(crate) fn stream_trailing_silence(&self) -> usize {

@@ -41,7 +41,6 @@ pub(super) fn run_host(
     let mut quit_sent = false;
     let mut shown: Option<HostSnapshot> = None;
     let mut tray_view = None;
-    let mut tray_dictation_audio = None;
     loop {
         let seen = host.refreshed();
         // Arm before taking the lock: a stop that waits on a busy host is
@@ -96,26 +95,9 @@ pub(super) fn run_host(
         *published.shortcuts.lock().unwrap() = route;
         let status = host.status(snapshot.clone(), session.clone());
         publish_if_changed(&published.status, status);
-        // Labs › Copy dictation audio: listed while the lab is on, and
-        // enabled while a kept recording can be copied. The gate comes
-        // first, and this only reads History with a tray, so an off lab
-        // costs one atomic read; it joins the rebuild condition so a copy
-        // that appears or expires redraws the menu without a snapshot
-        // change.
-        let dictation_audio = if tray.is_some() && crate::labs::copy_dictation_audio() {
-            Some(
-                host.history()
-                    .as_ref()
-                    .and_then(crate::history::recordings::newest_copyable)
-                    .is_some(),
-            )
-        } else {
-            None
-        };
-        if shown.as_ref() != Some(&snapshot) || tray_dictation_audio != dictation_audio {
-            tray_dictation_audio = dictation_audio;
+        if shown.as_ref() != Some(&snapshot) {
             if let Some(tray) = tray {
-                let view = crate::linux::tray::view(&snapshot, dictation_audio);
+                let view = crate::linux::tray::view(&snapshot);
                 if tray_view.as_ref() != Some(&view) {
                     crate::linux::tray::show(tray, &view);
                     tray_view = Some(view);

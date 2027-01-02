@@ -311,8 +311,6 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("{} dictations selected", "{} dettature selezionate"),
     ("Copy puts the selected dictations on the clipboard, oldest first, with a blank line between each", "Copia mette le dettature selezionate negli appunti, dalla più vecchia, con una riga vuota tra l'una e l'altra"),
     ("Delete {} dictations", "Elimina {} dettature"),
-    ("Pause Enbate7", "Metti in pausa Enbate7"),
-    ("Resume Enbate7", "Riprendi Enbate7"),
     ("Open {}", "Apri {}"),
     ("Quit {}", "Esci da {}"),
     ("No downloaded models", "Nessun modello scaricato"),

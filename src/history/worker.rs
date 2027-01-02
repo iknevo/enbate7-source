@@ -336,24 +336,6 @@ impl History {
         path.is_file().then_some(path)
     }
 
-    /// The newest entry's kept recording within `now_ms`'s retention,
-    /// once its queued write has finished.
-    pub fn newest_recording(&self, now_ms: u64) -> Option<PathBuf> {
-        let paths: Vec<_> = {
-            let store = self.synced_read();
-            let cutoff = store.retention.cutoff(now_ms);
-            store
-                .entries()
-                .filter(|entry| cutoff.is_none_or(|cutoff| entry.timestamp_ms >= cutoff))
-                .filter(|entry| {
-                    entry.has_recording() && !store.deferred.recording_pending(entry.id)
-                })
-                .map(|entry| recordings::path(&store.recordings, entry.id))
-                .collect()
-        };
-        paths.into_iter().find(|path| path.is_file())
-    }
-
     pub fn set_retention(&self, retention: HistoryRetention) -> io::Result<()> {
         self.synced().set_retention(retention, now_ms())
     }
@@ -389,28 +371,6 @@ impl History {
         let revision = store.revision(now);
         let entries = store.search(query, now).into_iter().cloned().collect();
         (revision, entries)
-    }
-
-    /// The newest `count` reusable entries, newest first
-    /// ([`HistoryStore::recent`]).
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub fn recent(&self, count: usize) -> Vec<HistoryEntry> {
-        self.synced_read()
-            .recent(count, now_ms())
-            .into_iter()
-            .cloned()
-            .collect()
-    }
-
-    /// The text entry `id` inserted, if it is still reusable under retention.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub fn final_text(&self, id: u64) -> Option<String> {
-        let now = now_ms();
-        let store = self.synced_read();
-        store
-            .entries()
-            .find(|entry| entry.id == id && store.paste_reuse(entry, now) == PasteReuse::Paste)
-            .map(|entry| entry.final_text.clone())
     }
 
     #[cfg(hex_capture)]

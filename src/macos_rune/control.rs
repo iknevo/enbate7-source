@@ -380,12 +380,10 @@ fn listener_command(
             action,
             print: true,
             raw,
-            mic,
         } => background(reply, move || {
-            let action = control::check_flags(action, true, raw, mic.is_some())?;
+            let action = control::check_flags(action, true, raw)?;
             let printing_start = action == control::CaptureAction::Start;
             listener_ready(&runtime)?;
-            let microphone = connected_microphone(mic.as_deref())?;
             let (print, printed) = control::PrintReply::channel();
             // A printing start waits inside the recording's bounded length; a
             // printing stop has no deadline and waits for the transcript.
@@ -394,24 +392,19 @@ fn listener_command(
                 action,
                 print: Some(print),
                 raw: printing_start && raw,
-                microphone,
                 reply,
             })? {
                 ControlReply::Done { .. } => Ok(control::await_printed(&printed, wait)),
                 refused => Ok(refused),
             }
         }),
-        ControlCommand::Dictation {
-            action, raw, mic, ..
-        } => background(reply, move || {
-            let action = control::check_flags(action, false, raw, mic.is_some())?;
+        ControlCommand::Dictation { action, raw, .. } => background(reply, move || {
+            let action = control::check_flags(action, false, raw)?;
             listener_ready(&runtime)?;
-            let microphone = connected_microphone(mic.as_deref())?;
             ask(&runtime, |reply| RecognitionControl::Capture {
                 action,
                 print: None,
                 raw,
-                microphone,
                 reply,
             })
         }),
@@ -441,25 +434,6 @@ fn load() -> Result<AppSettings, ControlError> {
     AppSettings::load().map_err(|error| {
         ControlError::new("internal", format!("couldn't read settings: {error:#}"))
     })
-}
-
-/// `enbate7 dictation --mic`: the connected input the name picks, as Settings
-/// lists inputs.
-fn connected_microphone(requested: Option<&str>) -> Result<Option<String>, ControlError> {
-    let Some(requested) = requested else {
-        return Ok(None);
-    };
-    if !crate::labs::dictation_mic() {
-        return Err(ControlError::new(
-            "disabled",
-            "Labs › Pick the microphone from the CLI is off; turn it on with \
-             `enbate7 labs on dictation-mic`",
-        ));
-    }
-    let devices = crate::audio::input_devices().map_err(|error| {
-        ControlError::new("failed", format!("couldn't list microphones: {error:#}"))
-    })?;
-    control::resolve_microphone(requested, &devices.names).map(Some)
 }
 
 fn listener_ready(runtime: &RuntimeHandle) -> Result<(), ControlError> {

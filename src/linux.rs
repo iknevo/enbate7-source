@@ -18,7 +18,6 @@ pub(crate) use linux_input as input;
 pub(crate) mod login_item;
 pub(crate) mod output;
 pub(crate) mod paste;
-pub(crate) mod pointer_output;
 pub(crate) mod portal;
 pub(crate) mod remote_desktop;
 pub(crate) mod rune_hud;

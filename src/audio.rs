@@ -24,7 +24,6 @@ mod open;
 #[cfg(target_os = "macos")]
 pub(crate) mod other_output;
 pub(crate) mod output_ducking;
-pub(crate) mod output_route;
 mod overloads;
 #[cfg(target_os = "macos")]
 pub(crate) mod recording_environment;

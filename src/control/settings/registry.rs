@@ -111,12 +111,11 @@ pub(super) const KEYS: &[Key] = &[
             "signature",
             "click",
             "soft",
-            "rise_and_fall",
             "wood",
             "analog",
             "thock",
         ]),
-        "Which sounds play; classic (Classic keys) is the default, signature selects Kalimba, rise_and_fall plays only with labs.rise_and_fall_sounds on",
+        "Which sounds play; classic (Classic keys) is the default, signature selects Kalimba",
     ),
     optional(
         "microphone",
@@ -265,16 +264,6 @@ pub(super) const KEYS: &[Key] = &[
         "Words a minute you type, which Dictation stats compares against your dictations to show the time saved; 40 by default",
     ),
     key(
-        "labs.live_text",
-        Kind::Bool,
-        "Labs: provisional words beside the HUD while dictating",
-    ),
-    key(
-        "labs.faster_live_text",
-        Kind::Bool,
-        "Labs: live words with a shorter lookahead, so they appear sooner at a little more GPU work",
-    ),
-    key(
         "labs.vocabulary_files",
         Kind::Bool,
         "Labs: import vocabulary terms from a CSV file in the Vocabulary sheet, and export the list as one",
@@ -305,12 +294,6 @@ pub(super) const KEYS: &[Key] = &[
          of language codes (en,es); empty leaves Auto as it is",
     ),
     key(
-        "labs.vocabulary_menu",
-        Kind::Bool,
-        "Labs: the menu bar's Vocabulary submenu lists the last five saved terms and offers \
-         Add term… and Open vocabulary… (macOS)",
-    ),
-    key(
         "labs.unload_idle",
         Kind::Bool,
         "Labs: unload the speech model when idle, freeing its memory",
@@ -319,12 +302,6 @@ pub(super) const KEYS: &[Key] = &[
         "labs.unload_idle_minutes",
         Kind::NumberChoice(&["1", "5", "15", "30", "60"]),
         "Minutes unused before Labs › Free memory when idle unloads the model",
-    ),
-    key(
-        "labs.dictation_mic",
-        Kind::Bool,
-        "Labs: `enbate7 dictation start|toggle --mic <name>` records that dictation from the microphone \
-         named, without changing the saved microphone (macOS)",
     ),
     key(
         "labs.history_actions",
@@ -375,67 +352,9 @@ pub(super) const KEYS: &[Key] = &[
         "Labs: History draws the Dictation stats dialog's six headline numbers as one compact strip above its list; it needs Labs: history stats and changes nothing else, and off History is exactly as before",
     ),
     key(
-        "labs.recent_dictations",
-        Kind::Bool,
-        "Labs: a Copy Recent Dictation submenu in the menu bar that copies one of the last five dictations (macOS)",
-    ),
-    key(
-        "labs.hide_menu_bar_icon",
-        Kind::Bool,
-        "Labs: hide Enbate7's menu bar icon while nothing records; shortcuts keep working, and opening Enbate7 again from Finder or Spotlight shows Settings (macOS)",
-    ),
-    key(
-        "labs.start_in_menu_bar",
-        Kind::Bool,
-        "Labs: Enbate7 starts with its window closed and opens it only from the menu bar icon, even          with the Dock icon shown (macOS)",
-    ),
-    key(
-        "labs.notch_indicator",
-        Kind::Bool,
-        "Labs: on a screen with a notch, the recording indicator grows out of the notch at either visible position; Hidden still hides it, and flat screens keep the Top or Bottom setting (macOS)",
-    ),
-    key(
-        "labs.hud_height",
-        Kind::Bool,
-        "Labs: with the HUD position Bottom, the plate sits labs.hud_bottom_gap points above the Dock or the screen's bottom edge, clamped so it stays under the menu bar or notch (macOS)",
-    ),
-    key(
-        "labs.hud_bottom_gap",
-        Kind::Integer {
-            min: 0,
-            max: crate::app_settings::HUD_BOTTOM_GAP_MAX as u64,
-        },
-        "Points the dictation HUD sits above the Dock or the screen's bottom edge at the Bottom position while Labs: HUD height is on; 24 by default, and 0 to 400 (macOS)",
-    ),
-    key(
-        "labs.indicator_follows_mouse",
-        Kind::Bool,
-        "Labs: while a dictation records and processes, the recording indicator sits just below the mouse pointer, or above it near the screen's bottom, and stays inside the screen; Hidden still hides it, and turning it off restores the Top or Bottom position (macOS)",
-    ),
-    key(
-        "labs.liquid_glass_hud",
-        Kind::Bool,
-        "Labs: give the dictation HUD and Enbate7's other floating panels one smoked Liquid Glass shell with a hairline edge, show the HUD at once when recording starts, and add a hover control that locks a held dictation hands-free and submits it once locked; processing stays stock (macOS)",
-    ),
-    key(
-        "labs.classic_indicator",
-        Kind::Bool,
-        "Labs: draw the dictation indicator as Enbate7's classic slim red recording bar, morphing into a small blue or violet orb while transcribing and processing; off, Dot scope draws as usual",
-    ),
-    key(
-        "labs.rise_and_fall_sounds",
-        Kind::Bool,
-        "Labs: list Rise and fall in Sounds and play it when chosen (a rising start and a lower, falling stop); off, a saved rise_and_fall plays classic",
-    ),
-    key(
         "labs.skip_pauses",
         Kind::Bool,
         "Labs: a dictation transcribed as a whole clip hears only the start and end of each long pause, so slow computers paste sooner (Linux and Windows)",
-    ),
-    key(
-        "labs.annotate_shortcut_pastes",
-        Kind::Bool,
-        "Labs: pressing the Annotate shortcut while a finished capture's capsule shows Paste, with no list open, pastes it into the app in front as clicking Paste does; the next press records, and a capsule with a suggestion still opens the search (macOS and Windows)",
     ),
     key(
         "labs.gnome_clipboard_restore",
@@ -446,11 +365,6 @@ pub(super) const KEYS: &[Key] = &[
         "labs.gnome_annotate",
         Kind::Bool,
         "Labs: on Wayland desktops without layer-shell, such as GNOME, Annotate's capsule and ink float over the screen through XWayland while it is already running; Esc can't stop drawing there, so use the capsule's pen button or let go of a held Annotate key (Linux)",
-    ),
-    key(
-        "labs.annotate_pointer_screen",
-        Kind::Bool,
-        "Labs: on Wayland, a screen capture records the monitor under the pointer, and each monitor keeps its own screen-cast choice (Linux)",
     ),
     key(
         "labs.output_fixes",
@@ -494,24 +408,6 @@ pub(super) const KEYS: &[Key] = &[
         Kind::Bool,
         "Labs: apps using Enbate7's local API can ask for each segment's or word's start and end times \
          in a transcript, as the speech model heard them (timestamps=segment|word)",
-    ),
-    key(
-        "labs.speakers_only",
-        Kind::Bool,
-        "Labs: While dictating applies only while the default output is speakers; headphones are \
-         left alone, and outputs Enbate7 can't classify count as speakers",
-    ),
-    key(
-        "labs.pause_menu",
-        Kind::Bool,
-        "Labs: the menu bar offers Pause Enbate7, which makes every capture shortcut inert until \
-         Resume; a restart starts unpaused (macOS)",
-    ),
-    key(
-        "labs.dictation_menu",
-        Kind::Bool,
-        "Labs: the menu bar offers Start Dictation, or Stop Dictation while one records, which \
-         does what the dictation shortcut and `enbate7 dictation toggle` do (macOS)",
     ),
     key(
         "enable_on_launch",

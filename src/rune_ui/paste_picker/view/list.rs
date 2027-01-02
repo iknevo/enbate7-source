@@ -14,7 +14,6 @@ use rune_kit::ScrollBar;
 use crate::desktop::i18n::{event_age_at, tr};
 use crate::paste::recent::{Entry, Id};
 use crate::rune_ui::controls::{CAPSULE, METRICS, Paint};
-use crate::rune_ui::glass;
 use crate::rune_ui::list_detail::{scroll_gutter, scroll_style};
 use crate::rune_ui::lists::{Tone, tone_tag};
 
@@ -230,11 +229,7 @@ pub(super) fn list<S: 'static>(
 }
 
 fn day_label<S: 'static>(p: Paint, day: Day) -> El {
-    let surface = if glass::on() {
-        glass::GLASS.body()
-    } else {
-        p.k.c.bg_base
-    };
+    let surface = p.k.c.bg_base;
     row()
         .key("day")
         .role("heading")

@@ -256,7 +256,7 @@ mod tests {
     fn locked_switches_read_off_and_save_as_they_were() {
         let mut saved = AppSettings::default();
         saved.capture.enabled = true;
-        saved.labs.live_text = true;
+        saved.labs.keep_recordings = true;
         let policy = Policy::default()
             .with(Lock::Annotate)
             .with(Lock::OpenCodeProcessing)
@@ -264,7 +264,7 @@ mod tests {
         let mut loaded = saved.clone();
         policy.enforce(&mut loaded);
         assert!(!loaded.capture.enabled);
-        assert!(!loaded.labs.live_text);
+        assert!(!loaded.labs.keep_recordings);
         for feature in crate::labs::Feature::ALL {
             assert!(!feature.on(&loaded), "{feature:?} reads on");
         }
@@ -274,7 +274,7 @@ mod tests {
         let mut written = loaded.clone();
         policy.keep_saved(&mut written, &saved);
         assert!(written.capture.enabled);
-        assert!(written.labs.live_text);
+        assert!(written.labs.keep_recordings);
         assert_eq!(written.sound_effects, loaded.sound_effects);
     }
 
@@ -292,7 +292,7 @@ mod tests {
         let none = Policy::default();
         assert_eq!(none.setting_lock("capture.enabled"), None);
         let labs = Policy::default().with(Lock::Labs);
-        assert_eq!(labs.setting_lock("labs.live_text"), Some(Lock::Labs));
+        assert_eq!(labs.setting_lock("labs.keep_recordings"), Some(Lock::Labs));
         assert_eq!(labs.setting_lock("capture.enabled"), None);
         assert_eq!(labs.setting_lock("sound_effects"), None);
         let annotate = Policy::default().with(Lock::Annotate);
@@ -300,6 +300,6 @@ mod tests {
             annotate.setting_lock("capture.enabled"),
             Some(Lock::Annotate)
         );
-        assert_eq!(annotate.setting_lock("labs.live_text"), None);
+        assert_eq!(annotate.setting_lock("labs.keep_recordings"), None);
     }
 }

@@ -85,11 +85,6 @@ pub enum ControlCli {
         /// processing.
         #[arg(long)]
         raw: bool,
-        /// With `start` or `toggle` (macOS): record this dictation from the
-        /// connected microphone named (exactly as Settings lists it, any
-        /// case, or a unique part of its name); the saved microphone stays.
-        #[arg(long, value_name = "NAME")]
-        mic: Option<String>,
         #[command(flatten)]
         output: Output,
     },
@@ -405,22 +400,13 @@ pub fn run(command: ControlCli, top_level: impl FnOnce() -> clap::Command) -> u8
             action,
             print,
             raw,
-            mic,
             output,
         } => {
-            if let Err(error) = super::check_flags(action, print, raw, mic.is_some()) {
+            if let Err(error) = super::check_flags(action, print, raw) {
                 eprintln!("enbate7: {}", error.message);
                 return 2;
             }
-            send(
-                ControlCommand::Dictation {
-                    action,
-                    print,
-                    raw,
-                    mic,
-                },
-                output,
-            )
+            send(ControlCommand::Dictation { action, print, raw }, output)
         }
         ControlCli::PasteLast { output } => send(ControlCommand::PasteLast, output),
         ControlCli::Transcribe {

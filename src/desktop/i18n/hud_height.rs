@@ -4,54 +4,13 @@
 //!
 //! Not yet reviewed by native speakers, like their neighbouring tables.
 
-pub(super) const FRENCH: &[(&str, &str)] = &[
-    ("Height", "Hauteur"),
-    (
-        "Lock dictation hands-free",
-        "Verrouiller la dictée mains libres",
-    ),
-    (
-        "Finish and transcribe dictation",
-        "Terminer et transcrire la dictée",
-    ),
-];
+pub(super) const FRENCH: &[(&str, &str)] = &[("Height", "Hauteur")];
 
-pub(super) const PORTUGUESE: &[(&str, &str)] = &[
-    ("Height", "Altura"),
-    ("Lock dictation hands-free", "Travar ditado sem as mãos"),
-    (
-        "Finish and transcribe dictation",
-        "Concluir e transcrever ditado",
-    ),
-];
+pub(super) const PORTUGUESE: &[(&str, &str)] = &[("Height", "Altura")];
 
-pub(super) const RUSSIAN: &[(&str, &str)] = &[
-    ("Height", "Высота"),
-    (
-        "Lock dictation hands-free",
-        "Зафиксировать диктовку без рук",
-    ),
-    (
-        "Finish and transcribe dictation",
-        "Завершить и транскрибировать диктовку",
-    ),
-];
+pub(super) const RUSSIAN: &[(&str, &str)] = &[("Height", "Высота")];
 
 /// Hungarian, for the strings above.
-pub(super) const HUNGARIAN: &[(&str, &str)] = &[
-    ("Height", "Magasság"),
-    ("Lock dictation hands-free", "Kéz nélküli diktálás zárolása"),
-    (
-        "Finish and transcribe dictation",
-        "Diktálás befejezése és leiratozása",
-    ),
-];
+pub(super) const HUNGARIAN: &[(&str, &str)] = &[("Height", "Magasság")];
 
-pub(super) const TURKISH: &[(&str, &str)] = &[
-    ("Height", "Yükseklik"),
-    ("Lock dictation hands-free", "Eller serbest dikteyi kilitle"),
-    (
-        "Finish and transcribe dictation",
-        "Dikteyi bitir ve metne dök",
-    ),
-];
+pub(super) const TURKISH: &[(&str, &str)] = &[("Height", "Yükseklik")];

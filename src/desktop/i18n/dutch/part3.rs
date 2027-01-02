@@ -153,7 +153,6 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("Added {added} terms, updated {updated}", "{added} termen toegevoegd, {updated} bijgewerkt"),
     ("Added 1 term, updated {updated}, skipped {skipped}", "1 term toegevoegd, {updated} bijgewerkt, {skipped} overgeslagen"),
     ("Added {added} terms, updated {updated}, skipped {skipped}", "{added} termen toegevoegd, {updated} bijgewerkt, {skipped} overgeslagen"),
-    ("Open vocabulary", "Woordenlijst openen"),
     ("History off", "Geschiedenis uit"),
     ("Kept forever", "Voor altijd bewaard"),
     ("Kept {}", "{} bewaard"),

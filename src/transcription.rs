@@ -267,14 +267,6 @@ impl WarmTranscriber {
         }
     }
 
-    /// Re-probes the live stream when Labs › Faster live text or an env
-    /// override changed, so the next capture streams with it.
-    pub(crate) fn refresh_stream(&mut self) {
-        if let Some(Transcriber::Gguf(model)) = &mut self.active {
-            model.refresh_stream();
-        }
-    }
-
     pub(crate) fn with_stream<R>(
         &mut self,
         stream_options: &transcribe_cpp::StreamOptions,

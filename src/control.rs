@@ -89,11 +89,6 @@ pub enum ControlCommand {
         /// transcript as heard, skipping the Output pane's steps.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         raw: bool,
-        /// `start` and `toggle` only (macOS): the dictation this starts
-        /// records from this connected microphone ([`resolve_microphone`]);
-        /// the saved `microphone` setting stays as it is.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        mic: Option<String>,
     },
     PasteLast,
     SettingsGet {
@@ -477,12 +472,11 @@ pub fn await_printed(
 }
 
 /// The action a request asks for; `print` applies only to `start` and
-/// `stop`, `raw` and `mic` only to `start` and `toggle`.
+/// `stop`, `raw` only to `start` and `toggle`.
 pub fn check_flags(
     action: CaptureAction,
     print: bool,
     raw: bool,
-    mic: bool,
 ) -> Result<CaptureAction, ControlError> {
     if print && !matches!(action, CaptureAction::Start | CaptureAction::Stop) {
         return Err(ControlError::new(
@@ -496,60 +490,7 @@ pub fn check_flags(
             "--raw works only with `enbate7 dictation start` and `enbate7 dictation toggle`",
         ));
     }
-    if mic && !matches!(action, CaptureAction::Start | CaptureAction::Toggle) {
-        return Err(ControlError::new(
-            "invalid-value",
-            "--mic works only with `enbate7 dictation start` and `enbate7 dictation toggle`",
-        ));
-    }
     Ok(action)
-}
-
-/// `enbate7 dictation start --mic`: the connected microphone `requested` names,
-/// exactly as Settings lists it, else ignoring case, else the only one whose
-/// name contains it.
-pub fn resolve_microphone(requested: &str, connected: &[String]) -> Result<String, ControlError> {
-    let wanted = requested.trim();
-    let lower = wanted.to_lowercase();
-    let listed = || match connected {
-        [] => "no microphone is connected".to_owned(),
-        names => format!("connected: {}", names.join(", ")),
-    };
-    if wanted.is_empty() {
-        return Err(ControlError::new(
-            "invalid-value",
-            format!("--mic needs a microphone name; {}", listed()),
-        ));
-    }
-    let found = connected
-        .iter()
-        .find(|name| *name == wanted)
-        .or_else(|| connected.iter().find(|name| name.to_lowercase() == lower));
-    if let Some(name) = found {
-        return Ok(name.clone());
-    }
-    let partial = connected
-        .iter()
-        .filter(|name| name.to_lowercase().contains(&lower))
-        .collect::<Vec<_>>();
-    match partial.as_slice() {
-        [name] => Ok((*name).clone()),
-        [] => Err(ControlError::new(
-            "not-found",
-            format!("no connected microphone is named “{wanted}”; {}", listed()),
-        )),
-        several => Err(ControlError::new(
-            "invalid-value",
-            format!(
-                "“{wanted}” matches several microphones ({}); name one exactly",
-                several
-                    .iter()
-                    .map(|name| name.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
-        )),
-    }
 }
 
 /// One request from a transport to the app's control host.
@@ -1411,13 +1352,13 @@ mod tests {
             );
         }
         // Both start and stop print; toggle and cancel take no flag.
-        assert!(check_flags(CaptureAction::Start, true, false, false).is_ok());
-        assert!(check_flags(CaptureAction::Start, true, true, false).is_ok());
-        assert!(check_flags(CaptureAction::Stop, true, false, false).is_ok());
-        assert!(check_flags(CaptureAction::Toggle, true, false, false).is_err());
-        assert!(check_flags(CaptureAction::Cancel, true, false, false).is_err());
-        assert!(check_flags(CaptureAction::Toggle, false, true, false).is_ok());
-        assert!(check_flags(CaptureAction::Stop, false, true, false).is_err());
+        assert!(check_flags(CaptureAction::Start, true, false).is_ok());
+        assert!(check_flags(CaptureAction::Start, true, true).is_ok());
+        assert!(check_flags(CaptureAction::Stop, true, false).is_ok());
+        assert!(check_flags(CaptureAction::Toggle, true, false).is_err());
+        assert!(check_flags(CaptureAction::Cancel, true, false).is_err());
+        assert!(check_flags(CaptureAction::Toggle, false, true).is_ok());
+        assert!(check_flags(CaptureAction::Stop, false, true).is_err());
         // A printing start waits for the dictation, not for a paste. A
         // printing stop has no deadline.
         assert_eq!(
@@ -1425,7 +1366,6 @@ mod tests {
                 action: CaptureAction::Start,
                 print: true,
                 raw: false,
-                mic: None,
             }
             .deadline(),
             Some(PRINT_START_WAIT + Duration::from_secs(5))
@@ -1435,7 +1375,6 @@ mod tests {
                 action: CaptureAction::Stop,
                 print: true,
                 raw: false,
-                mic: None,
             }
             .deadline(),
             None
@@ -1450,7 +1389,6 @@ mod tests {
                 action: CaptureAction::Stop,
                 print: false,
                 raw: false,
-                mic: None,
             }
         );
     }
@@ -1466,75 +1404,9 @@ mod tests {
             panic!("a dictation command");
         };
         assert_eq!(action, CaptureAction::Cancel);
-        assert_eq!(
-            check_flags(action, false, false, false),
-            Ok(CaptureAction::Cancel)
-        );
-        assert!(check_flags(action, true, false, false).is_err());
-        assert!(check_flags(action, false, true, false).is_err());
-    }
-
-    /// `--mic` rides only with a start, and an older request without it
-    /// still parses.
-    #[test]
-    fn dictation_mic_is_an_optional_start_field() {
-        assert!(check_flags(CaptureAction::Start, false, false, true).is_ok());
-        assert!(check_flags(CaptureAction::Start, true, true, true).is_ok());
-        assert!(check_flags(CaptureAction::Toggle, false, false, true).is_ok());
-        assert!(check_flags(CaptureAction::Stop, false, false, true).is_err());
-        assert!(check_flags(CaptureAction::Cancel, false, false, true).is_err());
-        let start = ControlCommand::Dictation {
-            action: CaptureAction::Start,
-            print: false,
-            raw: false,
-            mic: Some("Shure MV7".into()),
-        };
-        assert_eq!(
-            serde_json::to_value(ControlRequest::new(start.clone())).unwrap(),
-            serde_json::json!({"version": CONTROL_VERSION, "command": "dictation",
-                "action": "start", "mic": "Shure MV7"}),
-        );
-        round_trip_request(start);
-    }
-
-    #[test]
-    fn a_mic_resolves_exactly_then_by_case_then_by_a_unique_part() {
-        let connected = [
-            "MacBook Pro Microphone".to_owned(),
-            "Shure MV7".to_owned(),
-            "USB Audio Device".to_owned(),
-            "USB Audio Device 2".to_owned(),
-        ];
-        let resolve = |requested| resolve_microphone(requested, &connected);
-        assert_eq!(resolve("Shure MV7").unwrap(), "Shure MV7");
-        assert_eq!(resolve("shure mv7").unwrap(), "Shure MV7");
-        assert_eq!(resolve(" shure ").unwrap(), "Shure MV7");
-        assert_eq!(resolve("macbook").unwrap(), "MacBook Pro Microphone");
-        // An exact name wins over the longer names that contain it.
-        assert_eq!(resolve("usb audio device").unwrap(), "USB Audio Device");
-        let several = resolve("usb").unwrap_err();
-        assert_eq!(several.code, "invalid-value");
-        assert!(
-            several.message.contains("USB Audio Device 2"),
-            "{}",
-            several.message
-        );
-        let missing = resolve("Yeti").unwrap_err();
-        assert_eq!(missing.code, "not-found");
-        assert!(
-            missing
-                .message
-                .contains("connected: MacBook Pro Microphone, Shure MV7"),
-            "{}",
-            missing.message
-        );
-        assert_eq!(resolve("").unwrap_err().code, "invalid-value");
-        assert!(
-            resolve_microphone("Yeti", &[])
-                .unwrap_err()
-                .message
-                .contains("no microphone is connected")
-        );
+        assert_eq!(check_flags(action, false, false), Ok(CaptureAction::Cancel));
+        assert!(check_flags(action, true, false).is_err());
+        assert!(check_flags(action, false, true).is_err());
     }
 
     fn round_trip_request(command: ControlCommand) {
@@ -1556,19 +1428,16 @@ mod tests {
                 action: CaptureAction::Toggle,
                 print: false,
                 raw: false,
-                mic: None,
             },
             ControlCommand::Dictation {
                 action: CaptureAction::Stop,
                 print: true,
                 raw: false,
-                mic: None,
             },
             ControlCommand::Dictation {
                 action: CaptureAction::Start,
                 print: false,
                 raw: true,
-                mic: None,
             },
             ControlCommand::PasteLast,
             ControlCommand::SettingsGet { key: None },

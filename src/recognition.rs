@@ -89,16 +89,10 @@ pub enum RecognitionControl {
         print: Option<PrintReply>,
         /// Skip processing for the dictation this starts.
         raw: bool,
-        /// The input device the dictation this starts records from, as
-        /// `input_devices` lists it, instead of the selection.
-        microphone: Option<String>,
         reply: SyncSender<ControlReply>,
     },
     /// What is recording, for `enbate7 status`.
     CaptureStatus { reply: SyncSender<CaptureSnapshot> },
-    /// Transitions an actively held hold-to-talk dictation into hands-free
-    /// locked mode (Labs › Liquid Glass HUD, macOS).
-    LockActive,
     /// `enbate7 capture` (the `capture` experiment; see `capture_host`).
     #[cfg(hex_capture)]
     ScrawlCapture {
@@ -266,11 +260,6 @@ pub fn listen(
     crate::dictation::cleanup::prepare();
     tracing::info!(device = %input.device_name(), "dictation listener started");
 
-    let mut was_holding = crate::labs::liquid_glass_hud() && hotkeys.any_holding();
-    if was_holding {
-        indicator.send(DictationIndicatorEvent::Holding(true));
-    }
-
     while !shutdown.load(Ordering::Relaxed) {
         release = warm_release.reconcile(&input, release);
         #[cfg(hex_capture)]
@@ -335,21 +324,10 @@ pub fn listen(
                             microphone_unavailable: input.is_recovering(),
                         });
                     }
-                    RecognitionControl::LockActive => {
-                        if crate::labs::liquid_glass_hud() && hotkeys.lock_active() {
-                            context.intend();
-                            capture_actions::make_control_capture_intentional(
-                                &input,
-                                release.capture,
-                            )?;
-                            tracing::info!("locked active hold-to-talk dictation from HUD");
-                        }
-                    }
                     RecognitionControl::Capture {
                         action,
                         print,
                         raw,
-                        microphone,
                         reply,
                     } => {
                         let other_recording = programmatic.is_some();
@@ -359,7 +337,6 @@ pub fn listen(
                             action,
                             print,
                             raw,
-                            microphone,
                             other_recording,
                             suspended,
                             &mut hotkeys,
@@ -686,7 +663,8 @@ pub fn listen(
         if next_revision != transcription_revision && dictation_worker.reload(selection).is_ok() {
             transcription_revision = next_revision;
         }
-        let hotkey_capture_suspended = crate::shortcut_pause::tick() || input.is_recovering();
+        let hotkey_capture_suspended =
+            crate::app_settings::hotkey_capture_active() || input.is_recovering();
         if hotkeys.suspend_when(hotkey_capture_suspended) {
             handle_hotkey_action(
                 HotkeyAction::Cancel,
@@ -845,11 +823,6 @@ pub fn listen(
         // ends the press first.
         if !hotkey_capture_suspended && input_monitor.pending_events().oldest().is_none() {
             hotkeys.break_chords(CaptureInstant::now());
-        }
-        let now_holding = crate::labs::liquid_glass_hud() && hotkeys.any_holding();
-        if now_holding != was_holding {
-            was_holding = now_holding;
-            indicator.send(DictationIndicatorEvent::Holding(now_holding));
         }
         #[cfg(hex_capture)]
         if let Err(error) = paste_lab.picker().tick(

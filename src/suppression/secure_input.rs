@@ -347,21 +347,11 @@ pub(crate) fn start(_mtm: MainThreadMarker) {
     poll();
 }
 
-/// Re-reads secure input and the shortcuts now, on the main thread, so a
-/// pause or a resume reaches the Carbon hotkeys without waiting for the next
-/// poll. Does nothing before [`start`] installed the handler: a registered
-/// hotkey nothing listens for would swallow the key.
-pub(crate) fn refresh() {
-    if STARTED.load(Ordering::Acquire) {
-        poll();
-    }
-}
-
 fn poll() {
     // SAFETY: a read-only HIToolbox query.
     let secure = enabled();
     let sink = sink();
-    let wanted = if secure && sink.is_some() && !crate::app_settings::shortcuts_suspended() {
+    let wanted = if secure && sink.is_some() && !crate::app_settings::hotkey_capture_active() {
         chords(crate::app_settings::runtime_hotkeys())
     } else {
         Vec::new()

@@ -4,25 +4,6 @@
 
 use super::*;
 
-/// Live text: provisional words beside the HUD (read as each dictation starts).
-pub fn live_text() -> bool {
-    feature_on(Feature::LiveText)
-}
-
-/// A shorter lookahead for live text, so its words appear sooner (Parakeet
-/// buffered streaming; read as each live stream opens).
-pub fn faster_live_text() -> bool {
-    feature_on(Feature::FasterLiveText)
-}
-
-/// Labs › Shortcut pastes a capture: pressing the Annotate shortcut while a
-/// finished capsule shows Paste (and no list is open) pastes, as clicking
-/// Paste does (macOS and Windows; read on every poll of the capsule).
-#[cfg_attr(not(hex_capture), allow(dead_code))]
-pub fn annotate_shortcut_pastes() -> bool {
-    feature_on(Feature::AnnotateShortcutPastes)
-}
-
 /// A kept dictation recording may be copied from History and the menu bar or
 /// tray as a file on the clipboard (read as each Copy audio runs and each
 /// menu or tray opens). It needs Labs › Keep recordings, which owns every
@@ -77,13 +58,6 @@ pub(crate) fn history_stats_strip_enabled_under(
         && Feature::HistoryStats.enabled_under(settings, policy)
 }
 
-/// The menu bar's Copy Recent Dictation submenu (macOS; read each time the
-/// menu opens).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn recent_dictations() -> bool {
-    feature_on(Feature::RecentDictations)
-}
-
 /// Labs › Misheard as for every model: a whole-clip run of a model that
 /// takes no vocabulary writes each term in place of its listed "sounds like"
 /// spellings afterwards (every OS; read as each run finishes and by the
@@ -97,14 +71,6 @@ pub fn vocabulary_spellings() -> bool {
 /// spelling (every OS; read as each run finishes).
 pub fn sound_alike_vocabulary() -> bool {
     feature_on(Feature::SoundAlikeVocabulary)
-}
-
-/// The menu bar's Vocabulary submenu: Add term…, the last saved terms, and
-/// Open vocabulary… (macOS; read each time the status item refreshes, as the
-/// menu opens, and by the menu's actions).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn vocabulary_menu() -> bool {
-    feature_on(Feature::VocabularyMenu)
 }
 
 /// A whole-clip dictation transcription hears only the head and tail of
@@ -134,85 +100,6 @@ pub fn dictation_audio_max_count() -> Option<usize> {
     }
 }
 
-/// The menu-bar icon is hidden while nothing records (macOS; read each
-/// time the status item refreshes, about twice a second).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn hide_menu_bar_icon() -> bool {
-    feature_on(Feature::HideMenuBarIcon)
-}
-
-/// A launch leaves the window closed even with the Dock icon shown; the
-/// menu bar icon opens it (macOS; read once, at launch).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn start_in_menu_bar() -> bool {
-    feature_on(Feature::StartInMenuBar)
-}
-
-/// At either visible indicator position, the HUD grows out of the notch on
-/// a screen that has one (macOS; read each time the HUD is placed).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn notch_indicator() -> bool {
-    feature_on(Feature::NotchIndicator)
-}
-
-/// Labs › HUD height: with the HUD position Bottom, its plate keeps a chosen
-/// gap above the Dock or the screen's edge (macOS; read each time the HUD is
-/// placed).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn hud_height() -> bool {
-    feature_on(Feature::HudHeight)
-}
-
-/// The plate's gap above the Dock or the screen's bottom edge at the Bottom
-/// position: Labs › HUD height's saved points, or the fixed 24 pt while the
-/// lab is off (macOS; read each time the HUD is placed).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn hud_bottom_gap() -> f64 {
-    if hud_height() {
-        HUD_BOTTOM_GAP.load(Ordering::Acquire) as f64
-    } else {
-        crate::rune_hud::hud_placement::BOTTOM_OFFSET
-    }
-}
-
-/// Labs › Indicator follows mouse: a shown HUD sits beside the pointer
-/// instead of at its Top or Bottom position (macOS; read each time the HUD is
-/// placed, which is every frame while it shows).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn indicator_follows_mouse() -> bool {
-    feature_on(Feature::IndicatorFollowsMouse)
-}
-
-/// Labs › Liquid Glass HUD: the smoked glass shell on the dictation HUD and
-/// every floating surface (`rune_ui::glass`), a crisp recording start, and
-/// hover Lock -> Submit on the dictation HUD (macOS; read at the listener,
-/// pointer sync, compositor, and each surface's view).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn liquid_glass_hud() -> bool {
-    feature_on(Feature::LiquidGlassHud)
-}
-
-/// Labs › Classic indicator: the dictation HUD draws Enbate7's classic slim red
-/// recording bar and processing orb instead of Dot scope (every OS; read at
-/// HUD placement, hover-lock gating, event handling, and frame rendering).
-pub fn classic_indicator() -> bool {
-    feature_on(Feature::ClassicIndicator)
-}
-
-/// Labs › Rise and fall sounds: dictation plays a saved Rise and fall sound
-/// set instead of Classic keys (every OS; read as each sound plays).
-pub fn rise_and_fall_sounds() -> bool {
-    feature_on(Feature::RiseAndFallSounds)
-}
-
-/// Labs › Pick the microphone from the CLI: `enbate7 dictation --mic` records
-/// one dictation from the microphone named (macOS; read by each control
-/// request that names one).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn dictation_mic() -> bool {
-    feature_on(Feature::DictationMic)
-}
-
 /// A paste on a Wayland desktop without data-control (GNOME) snapshots and
 /// restores the clipboard through an already running XWayland (Linux; read
 /// as each paste starts).
@@ -227,39 +114,6 @@ pub fn gnome_clipboard_restore() -> bool {
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn gnome_annotate() -> bool {
     feature_on(Feature::GnomeAnnotate)
-}
-
-/// On Wayland, a screen capture asks the desktop for the monitor under the
-/// pointer, and each monitor keeps its own ScreenCast choice (Linux; read as
-/// each screen capture starts).
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-pub fn annotate_pointer_screen() -> bool {
-    feature_on(Feature::AnnotatePointerScreen)
-}
-
-/// "While dictating" applies only while the default output is speakers
-/// (read as each dictation or screen capture starts: by the recording
-/// environment on macOS, and by the audio-control worker on Linux and
-/// Windows).
-pub fn speakers_only() -> bool {
-    feature_on(Feature::SpeakersOnly)
-}
-
-/// The menu bar offers Pause Enbate7, and every capture shortcut is inert while
-/// it is paused (macOS; read each time the status item refreshes, as each
-/// shortcut's suspension is read, and when settings change so turning the
-/// lab off resumes).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn pause_menu() -> bool {
-    feature_on(Feature::PauseMenu)
-}
-
-/// The menu bar offers Start Dictation, or Stop Dictation while one records
-/// (macOS; read each time the status item refreshes, as the menu opens, by
-/// the runtime as it publishes, and by the row's action).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn dictation_menu() -> bool {
-    feature_on(Feature::DictationMenu)
 }
 
 /// History's detail card compares the cleaned text with the original

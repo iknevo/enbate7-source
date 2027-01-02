@@ -36,7 +36,6 @@ mod one_language;
 mod only_my_languages;
 mod paste_inspector;
 mod portuguese;
-mod rise_and_fall;
 mod routing;
 mod russian;
 mod settings;
@@ -354,7 +353,6 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         arabic_dialect::TRANSLATIONS,
         chinese_output::TRANSLATIONS,
         cohere_v2::TRANSLATIONS,
-        rise_and_fall::TRANSLATIONS,
         window_refresh::TRANSLATIONS,
         only_my_languages::TRANSLATIONS,
         navigation::TRANSLATIONS,
@@ -775,7 +773,6 @@ mod tests {
         include_str!("../windows/app.rs"),
         include_str!("../windows/rune.rs"),
         include_str!("../rune_hud.rs"),
-        include_str!("../rune_hud/hover_lock.rs"),
     ];
 
     /// The string literals passed to `tr`, `tr_fill`, `tr_named`, and

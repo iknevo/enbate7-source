@@ -153,7 +153,6 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("Added {added} terms, updated {updated}", "{added} termini aggiunti, {updated} aggiornati"),
     ("Added 1 term, updated {updated}, skipped {skipped}", "1 termine aggiunto, {updated} aggiornati, {skipped} saltati"),
     ("Added {added} terms, updated {updated}, skipped {skipped}", "{added} termini aggiunti, {updated} aggiornati, {skipped} saltati"),
-    ("Open vocabulary", "Apri vocabolario"),
     ("History off", "Cronologia disattivata"),
     ("Kept forever", "Conservata per sempre"),
     ("Kept {}", "Conservata per {}"),

@@ -94,10 +94,3 @@ pub fn hotkey_capture_active() -> bool {
 pub fn set_hotkey_capture_active(active: bool) {
     HOTKEY_CAPTURE_ACTIVE.store(active, Ordering::Release);
 }
-
-/// Whether shortcut matching is suspended: a new shortcut binding is being
-/// recorded, or Labs › Pause from menu bar paused Enbate7. Every capture
-/// shortcut reads this instead of `hotkey_capture_active` alone.
-pub fn shortcuts_suspended() -> bool {
-    hotkey_capture_active() || crate::shortcut_pause::suspended()
-}

@@ -32,6 +32,7 @@ mod shortcut_repair;
 mod slots;
 mod typing_speed;
 
+#[cfg(target_os = "macos")]
 pub use applied_hotkeys::*;
 use applied_hotkeys::{AppliedHotkeys, HOTKEYS};
 pub use arabic_dialect::{ArabicDialect, arabic_dialect};

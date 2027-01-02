@@ -329,13 +329,6 @@ fn perform(host: &HostHandle, published: &Published, command: TrayCommand) {
             let route = published.shortcuts.lock().unwrap().clone();
             crate::linux::service::route_shortcut(route.as_ref(), ShortcutCommand::PasteLast)
         }
-        TrayCommand::CopyLastDictationAudio => {
-            if !crate::labs::copy_dictation_audio() {
-                return;
-            }
-            crate::history::recordings::copy_newest(host.history().as_ref())
-                .map_err(|error| color_eyre::eyre::eyre!("{error:#}"))
-        }
         TrayCommand::UseModel(model) => host.request(HostRequest::ChooseModel {
             model,
             language: snapshot.settings.transcription_for_model(model).language,
@@ -368,21 +361,18 @@ fn perform(host: &HostHandle, published: &Published, command: TrayCommand) {
 }
 
 /// What the tray shows for `snapshot`.
-pub(crate) fn view(snapshot: &HostSnapshot, dictation_audio: Option<bool>) -> TrayView {
+pub(crate) fn view(snapshot: &HostSnapshot) -> TrayView {
     let desktop = &snapshot.desktop;
-    TrayView {
-        dictation_audio,
-        ..TrayView::new(
-            desktop.listener.running,
-            desktop.activity.state,
-            &desktop.update_status,
-            crate::desktop::tray_menu::model_menu_entries(
-                &snapshot.settings,
-                desktop.transcription.preparing.is_some(),
-                crate::transcription::models::is_installed,
-            ),
-        )
-    }
+    TrayView::new(
+        desktop.listener.running,
+        desktop.activity.state,
+        &desktop.update_status,
+        crate::desktop::tray_menu::model_menu_entries(
+            &snapshot.settings,
+            desktop.transcription.preparing.is_some(),
+            crate::transcription::models::is_installed,
+        ),
+    )
 }
 
 /// Shows `view` in `tray`.

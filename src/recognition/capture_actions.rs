@@ -217,7 +217,6 @@ pub(super) fn control_dictation(
     action: CaptureAction,
     print: Option<PrintReply>,
     raw: bool,
-    microphone: Option<String>,
     other_recording: bool,
     suspended: bool,
     hotkeys: &mut Hotkeys,
@@ -229,7 +228,7 @@ pub(super) fn control_dictation(
     release: &mut Release,
 ) -> Result<ControlReply> {
     let recording = hotkeys.any_recording();
-    let mut device = input.device_name();
+    let device = input.device_name();
     let start = match action {
         CaptureAction::Start => true,
         CaptureAction::Stop => false,
@@ -267,25 +266,7 @@ pub(super) fn control_dictation(
             if let Some(refusal) = capture_refusal(other_recording, suspended) {
                 return Ok(refusal);
             }
-            let pinned = microphone.is_some();
-            if let Some(microphone) = microphone {
-                match input.pin_microphone(Some(microphone.clone()))? {
-                    None => {
-                        return Ok(ControlReply::error(
-                            "busy",
-                            "the microphone is in use; try again once it is free",
-                        ));
-                    }
-                    // A stream on another device closed for this capture,
-                    // so it starts as a press on a released microphone does.
-                    Some(cold) => release.press |= cold,
-                }
-                device = microphone;
-            }
             if !hotkeys.dictation.lock() {
-                if pinned {
-                    input.pin_microphone(None)?;
-                }
                 return Ok(ControlReply::error(
                     "busy",
                     "the dictation shortcut is held; release it and try again",
@@ -312,26 +293,16 @@ pub(super) fn control_dictation(
                 // real now and reads its page at once.
                 context.intend();
                 make_control_capture_intentional(input, release.press)?;
-                let from = if pinned {
-                    format!(" from {device}")
-                } else {
-                    String::new()
-                };
                 if let Some(print) = print {
                     // However this recording ends, its text comes back here.
                     hotkeys.keep_print(print);
-                    ControlReply::done(format!(
-                        "Recording{from}; the transcript comes back here when it ends"
-                    ))
+                    ControlReply::done("Recording; the transcript comes back here when it ends")
                 } else {
-                    ControlReply::done(format!(
-                        "Recording{from}; `enbate7 dictation stop` or the shortcut finishes"
-                    ))
+                    ControlReply::done(
+                        "Recording; `enbate7 dictation stop` or the shortcut finishes",
+                    )
                 }
             } else {
-                if pinned {
-                    input.pin_microphone(None)?;
-                }
                 hotkeys.suspend(Shortcut::Dictation);
                 ControlReply::error("busy", "the microphone is busy; try again")
             }

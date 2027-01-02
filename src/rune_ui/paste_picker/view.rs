@@ -15,7 +15,6 @@ use crate::desktop::i18n::{tr, tr_fill, tr_named};
 use crate::paste::browse::{Scope, View};
 use crate::paste::recent::Id;
 use crate::rune_ui::controls::{CAPSULE, METRICS, Paint};
-use crate::rune_ui::glass;
 use crate::rune_ui::list_detail::{SEARCH_ICON, empty_state};
 
 mod inspector;
@@ -160,9 +159,6 @@ pub(super) fn card<S: 'static>(
         .child(body)
         .child(hair())
         .child(footer(shown, p, act));
-    if glass::on() {
-        return glass::shell(panel, glass::Lift::Card);
-    }
     panel = panel.fill(c.bg_base).border(p.hair, c.border_base);
     for shadow in &p.k.elevation.overlay {
         panel = panel.box_shadow(*shadow);

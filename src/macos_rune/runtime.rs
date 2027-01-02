@@ -406,8 +406,6 @@ impl Runtime {
                 crate::transcription::models::is_installed,
             ),
             preparation,
-            dictating: crate::labs::dictation_menu()
-                && matches!(self.activity.state, Some(VoiceState::Dictating)),
         }
     }
 }

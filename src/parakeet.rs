@@ -870,14 +870,6 @@ impl Parakeet {
         self.session.streams_buffered_parakeet()
     }
 
-    /// Re-probes the live stream when Labs › Faster live text or an env
-    /// override changed, so a later capture streams with it. Streams decode
-    /// with [`Self::stream_run_options`], as the load-time probe does.
-    pub(crate) fn refresh_stream(&mut self) {
-        let options = self.stream_run_options();
-        self.session.refresh_stream(&options);
-    }
-
     pub(crate) fn with_stream<R>(
         &mut self,
         stream_options: &transcribe_cpp::StreamOptions,
@@ -1354,7 +1346,7 @@ mod tests {
                 last_transcript.as_ref().map(LastDictation::text),
                 Some(text)
             );
-            let entries = history.recent(1);
+            let entries = history.search("");
             assert_eq!(entries.len(), 1);
             assert_eq!(entries[0].kind, kind, "{target:?}");
             assert_eq!(entries[0].final_text, text);

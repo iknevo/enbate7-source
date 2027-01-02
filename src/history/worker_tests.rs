@@ -80,17 +80,15 @@ fn stalled_persist_does_not_block_records_or_reads_and_flushes_newer_revision() 
         let started = Instant::now();
         let id = other.record(draft("second", false)).unwrap().unwrap();
         let entries = other.search("");
-        let recent = other.recent(2);
-        sent.send((id, entries.len(), recent.len(), started.elapsed()))
-            .unwrap();
+        sent.send((id, entries.len(), started.elapsed())).unwrap();
     });
     // Release before assertions so the old locking bug fails rather than hanging Drop.
     let answer = result.recv_timeout(Duration::from_millis(50));
     drop(pause);
     task.join().unwrap();
     flush.join().unwrap();
-    let (_, entries, recent, elapsed) = answer.expect("record/read waited for disk I/O");
-    assert_eq!((entries, recent), (2, 2));
+    let (_, entries, elapsed) = answer.expect("record/read waited for disk I/O");
+    assert_eq!(entries, 2);
     assert!(elapsed < Duration::from_millis(50));
     history.flush();
     let entries = read_snapshot(&path).unwrap();
@@ -283,7 +281,7 @@ fn shared_reads_pick_up_external_edits_when_idle() {
     let history = History::new(original);
     let mut other = HistoryStore::open(path, HistoryRetention::Forever, now_ms());
     other.delete(old).unwrap();
-    assert!(history.recent(1).is_empty());
+    assert!(history.search("").is_empty());
 }
 
 #[test]
@@ -370,7 +368,7 @@ fn open_async_loads_off_thread_and_blocks_early_callers_without_losing_entries()
 
     // Concurrent Paste Last / read and record join the in-flight load cleanly.
     let reader_history = history.clone();
-    let reader = std::thread::spawn(move || reader_history.recent(5));
+    let reader = std::thread::spawn(move || reader_history.search(""));
     let writer_history = history.clone();
     let writer = std::thread::spawn(move || writer_history.record(draft("fresh", false)).unwrap());
 

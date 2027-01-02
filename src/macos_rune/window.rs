@@ -16,20 +16,6 @@ pub(super) fn show(window: &rune::AppHandle<Ui>, destination: Destination) {
     bring_forward(window);
 }
 
-/// Opens the window on General with the Vocabulary sheet, adding a focused
-/// term row when new_term says so (Labs › Vocabulary menu).
-pub(super) fn show_vocabulary(window: &rune::AppHandle<Ui>, new_term: bool) {
-    window.update(move |ui, tx| {
-        crate::rune_ui::show(ui, Destination::Settings, tx);
-        if new_term {
-            crate::rune_ui::vocabulary::open_new_term(ui, tx);
-        } else {
-            crate::rune_ui::vocabulary::open(ui);
-        }
-    });
-    bring_forward(window);
-}
-
 /// Opens the window where its footer shows the update check's outcome.
 pub(super) fn show_update_check(window: &rune::AppHandle<Ui>) {
     window.update(|ui, _| crate::rune_ui::update_check_asked(ui));

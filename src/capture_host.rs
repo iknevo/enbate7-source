@@ -455,39 +455,13 @@ fn start_request(t0: CaptureInstant, bundle: PathBuf, target: Target) -> Start {
     }
 }
 
-/// Where a screen capture's ScreenCast restore token goes, read at each
-/// start: the one file, or, with Labs › Record the screen under the pointer
-/// on Wayland, the file for the output under the pointer.
+/// Where a screen capture's ScreenCast restore token goes: one file.
 #[cfg(target_os = "linux")]
 fn portal_token() -> scrawl_capture::capture::PortalToken {
-    use scrawl_capture::capture::{OutputBounds, PortalToken};
-    let Ok(support) = crate::app_paths::support_dir() else {
-        return PortalToken::None;
-    };
-    let single = support.join("screencast-token");
-    // X11 reads the screen itself and a window goes through the portal's
-    // picker each time: only a Wayland screen has a remembered output.
-    if !crate::labs::annotate_pointer_screen() || std::env::var_os("WAYLAND_DISPLAY").is_none() {
-        return PortalToken::File(single);
-    }
-    let Some(pointer) = crate::linux::pointer_output::under_pointer() else {
-        tracing::info!(
-            "the pointer's output is unknown; the screen-cast portal keeps its one remembered screen"
-        );
-        return PortalToken::File(single);
-    };
-    let outputs = crate::linux::output::list()
-        .into_iter()
-        .map(|output| OutputBounds {
-            name: output.name,
-            position: output.position,
-            size: output.size,
-        })
-        .collect();
-    PortalToken::PerOutput {
-        dir: support,
-        pointer,
-        outputs,
+    use scrawl_capture::capture::PortalToken;
+    match crate::app_paths::support_dir() {
+        Ok(support) => PortalToken::File(support.join("screencast-token")),
+        Err(_) => PortalToken::None,
     }
 }
 
@@ -967,7 +941,7 @@ impl CaptureHost {
         at: CaptureInstant,
         audio: &impl AudioTimeline,
     ) -> ShortcutActivity {
-        if picking() || suggesting() {
+        if picking() {
             return ShortcutActivity::Capsule;
         }
         match self.recording_since(audio) {
@@ -2086,9 +2060,7 @@ impl CaptureShortcut {
     }
 }
 
-pub use capsule_keys::{
-    CapsuleKey, CapsuleKeyGrab, CapsuleKeys, capsule_key, picking, suggesting, take_keys,
-};
+pub use capsule_keys::{CapsuleKey, CapsuleKeyGrab, capsule_key, picking, take_keys};
 
 /// Waits for `thread` until `deadline`, then leaves it running.
 fn join_by(thread: JoinHandle<()>, deadline: Instant, name: &str) {
@@ -3540,7 +3512,7 @@ mod tests {
         assert!(!shortcut.takes_escape());
         assert!(host.recording_since(&audio).is_some());
         // The picker before a recording still takes it.
-        let grab = take_keys(CapsuleKeys::Picker, |_| {});
+        let grab = take_keys(|_| {});
         assert!(shortcut.takes_escape());
         drop(grab);
         assert!(!shortcut.takes_escape());
@@ -3993,21 +3965,18 @@ mod tests {
 
     /// One test, since the grab is the process's.
     #[test]
-    fn the_newest_grab_takes_only_its_keys_until_it_drops() {
+    fn the_newest_grab_takes_the_keys_until_it_drops() {
         let (sent, keys) = mpsc::channel();
         let first = {
             let sent = sent.clone();
-            take_keys(CapsuleKeys::Picker, move |key| sent.send((1, key)).unwrap())
+            take_keys(move |key| sent.send((1, key)).unwrap())
         };
-        let second = take_keys(CapsuleKeys::Picker, move |key| sent.send((2, key)).unwrap());
-        assert!(picking() && !suggesting());
+        let second = take_keys(move |key| sent.send((2, key)).unwrap());
+        assert!(picking());
         assert!(capsule_key(CapsuleKey::Shortcut));
         drop(first);
         assert!(capsule_key(CapsuleKey::Escape));
 
-        // A finished capture: the capture shortcut pastes it, and Escape is
-        // the app's in front.
-        second.set(CapsuleKeys::Shortcut);
         let dir = temp_dir("grab-activity");
         let audio = FakeTimeline::default();
         let mut host = CaptureHost::with(
@@ -4015,16 +3984,13 @@ mod tests {
             Some(dir.clone()),
         )
         .unwrap();
-        assert!(suggesting() && !picking());
         assert_eq!(
             host.shortcut_activity(CaptureInstant::now(), &audio),
             ShortcutActivity::Capsule,
-            "a finished capsule claims the capture shortcut"
+            "an open picker claims the capture shortcut"
         );
-        assert!(!capsule_key(CapsuleKey::Escape));
-        assert!(capsule_key(CapsuleKey::Shortcut), "the shortcut pastes");
         drop(second);
-        assert!(!picking() && !suggesting());
+        assert!(!picking());
         assert_eq!(
             host.shortcut_activity(CaptureInstant::now(), &audio),
             ShortcutActivity::Free,
@@ -4035,11 +4001,7 @@ mod tests {
         assert!(!capsule_key(CapsuleKey::Escape));
         assert_eq!(
             keys.try_iter().collect::<Vec<_>>(),
-            [
-                (2, CapsuleKey::Shortcut),
-                (2, CapsuleKey::Escape),
-                (2, CapsuleKey::Shortcut),
-            ]
+            [(2, CapsuleKey::Shortcut), (2, CapsuleKey::Escape),]
         );
     }
 

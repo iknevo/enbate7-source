@@ -49,7 +49,6 @@ use crate::app_settings::RecordingAudioBehavior as WhileDictating;
 use crate::audio::effect_holds::{Effect, Hold, SessionRequest, next_session_id, serve_sessions};
 use crate::audio::idle_sleep::PreventSleep;
 use crate::audio::output_ducking;
-use crate::audio::output_route;
 
 /// Undo state for one suppression round.
 enum Suppressed {
@@ -195,20 +194,9 @@ impl Drop for AudioSuppressor {
     }
 }
 
-/// What one recording changes: `mode` ("While dictating"), or nothing when
-/// Labs › Only on speakers is on and the default output is headphones. The
-/// route is read once per recording, here on the worker thread, so the
-/// dictation loop never waits on cpal; with the lab off it is not read at
-/// all. Idle sleep is not part of this.
+/// What one recording changes: `mode` ("While dictating"). Idle sleep is not
+/// part of this.
 fn suppress(mode: WhileDictating) -> Option<Suppressed> {
-    if mode == WhileDictating::DoNothing {
-        return None;
-    }
-    if crate::labs::speakers_only() && !output_route::applies(output_route::default_output_route())
-    {
-        tracing::info!("left other audio alone while dictating on headphones");
-        return None;
-    }
     match mode {
         WhileDictating::Mute => mute_other_sessions(),
         WhileDictating::Duck => duck_other_sessions(),

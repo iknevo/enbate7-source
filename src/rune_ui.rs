@@ -58,7 +58,6 @@ mod find_popover;
 mod found;
 mod found_choice;
 mod general;
-pub(crate) mod glass;
 mod history;
 #[cfg_attr(target_os = "linux", path = "rune_ui/linux_host.rs")]
 #[cfg_attr(target_os = "windows", path = "rune_ui/windows_host.rs")]

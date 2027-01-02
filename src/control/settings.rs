@@ -559,13 +559,13 @@ mod tests {
         assert_eq!(error.code, "managed");
         assert!(error.message.contains("managed by your organization"));
         assert!(unavailable_under("sound_effects", policy).is_none());
-        assert!(unavailable_under("labs.live_text", policy).is_none());
+        assert!(unavailable_under("labs.keep_recordings", policy).is_none());
         let labs = Policy::default().with(Lock::Labs);
         assert_eq!(
-            unavailable_under("labs.live_text", labs).map(|error| error.code),
+            unavailable_under("labs.keep_recordings", labs).map(|error| error.code),
             Some("managed")
         );
-        assert!(unavailable_under("labs.live_text", Policy::default()).is_none());
+        assert!(unavailable_under("labs.keep_recordings", Policy::default()).is_none());
     }
 
     fn rules() -> ShortcutRules {
@@ -669,40 +669,6 @@ mod tests {
         let change = apply(&AppSettings::default(), "ui_language", "zh", &rules()).unwrap();
         let shown = get(&change.settings, "ui_language").unwrap();
         assert_eq!(shown[0].value, Value::String("zh".into()));
-    }
-
-    #[test]
-    fn the_hud_height_gap_is_whole_points_in_range() {
-        let change = apply(
-            &AppSettings::default(),
-            "labs.hud_bottom_gap",
-            "120",
-            &rules(),
-        )
-        .unwrap();
-        assert_eq!(change.settings.labs.hud_bottom_gap, 120);
-        assert_eq!(
-            apply(
-                &AppSettings::default(),
-                "labs.hud_bottom_gap",
-                "401",
-                &rules()
-            )
-            .unwrap_err()
-            .code,
-            "invalid-value"
-        );
-        assert_eq!(
-            apply(
-                &AppSettings::default(),
-                "labs.hud_bottom_gap",
-                "-1",
-                &rules()
-            )
-            .unwrap_err()
-            .code,
-            "invalid-value"
-        );
     }
 
     #[test]

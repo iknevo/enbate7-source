@@ -7,7 +7,6 @@ use crate::app_settings::{AppSettings, LabsSettings};
 const MACOS: &[Os] = &[Os::Macos];
 const WINDOWS: &[Os] = &[Os::Windows];
 const LINUX: &[Os] = &[Os::Linux];
-const MACOS_WINDOWS: &[Os] = &[Os::Macos, Os::Windows];
 const WINDOWS_LINUX: &[Os] = &[Os::Windows, Os::Linux];
 const EVERY: &[Os] = &[Os::Macos, Os::Windows, Os::Linux];
 
@@ -115,9 +114,7 @@ macro_rules! define_features {
             /// (in addition to `Lock::Labs`, which locks every Labs feature).
             pub const fn lock(self) -> Option<crate::policy::Lock> {
                 match self {
-                    Self::GnomeAnnotate | Self::AnnotatePointerScreen => {
-                        Some(crate::policy::Lock::Annotate)
-                    }
+                    Self::GnomeAnnotate => Some(crate::policy::Lock::Annotate),
                     _ => None,
                 }
             }
@@ -126,43 +123,25 @@ macro_rules! define_features {
 }
 
 define_features! {
-    LiveText => labs(live_text), EVERY;
-    FasterLiveText => labs(faster_live_text), EVERY;
     UnloadIdle => labs(unload_idle), EVERY, extra: ["labs.unload_idle_minutes"];
     PickerSortFilter => labs(picker_sort_filter), EVERY;
     BenchmarkDetails => labs(benchmark_details), EVERY;
     ParakeetUltra => labs(parakeet_ultra), EVERY;
     HistoryStats => labs(history_stats), EVERY;
     HistoryStatsStrip => labs(history_stats_strip), EVERY;
-    RecentDictations => labs(recent_dictations), MACOS;
     SkipPauses => labs(skip_pauses), WINDOWS_LINUX;
     OutputFixes => labs(output_fixes), EVERY;
     ModelInPlace => labs(model_in_place), EVERY;
     KQuantModels => labs(k_quant_models), EVERY;
     PickerDownloaded => labs(picker_downloaded), EVERY;
     KeepRecordings => labs(keep_recordings), EVERY, extra: ["labs.dictation_audio_max_count"];
-    HideMenuBarIcon => labs(hide_menu_bar_icon), MACOS;
-    StartInMenuBar => labs(start_in_menu_bar), MACOS;
     GnomeClipboardRestore => labs(gnome_clipboard_restore), LINUX;
-    NotchIndicator => labs(notch_indicator), MACOS;
     GnomeAnnotate => labs(gnome_annotate), LINUX;
-    AnnotatePointerScreen => labs(annotate_pointer_screen), LINUX;
     ApiProcessing => labs(api_processing), EVERY;
     ApiTimestamps => labs(api_timestamps), EVERY;
-    SpeakersOnly => labs(speakers_only), EVERY;
-    PauseMenu => labs(pause_menu), MACOS;
     CopyDictationAudio => labs(copy_dictation_audio), EVERY;
     KeepCancelledWords => labs(keep_cancelled_words), MACOS;
     VocabularyFiles => labs(vocabulary_files), EVERY;
-    VocabularyMenu => labs(vocabulary_menu), MACOS;
-    AnnotateShortcutPastes => labs(annotate_shortcut_pastes), MACOS_WINDOWS;
-    HudHeight => labs(hud_height), MACOS, extra: ["labs.hud_bottom_gap"];
-    IndicatorFollowsMouse => labs(indicator_follows_mouse), MACOS;
-    DictationMenu => labs(dictation_menu), MACOS;
-    LiquidGlassHud => labs(liquid_glass_hud), MACOS;
-    ClassicIndicator => labs(classic_indicator), EVERY;
-    RiseAndFallSounds => labs(rise_and_fall_sounds), EVERY;
-    DictationMic => labs(dictation_mic), MACOS;
     VocabularySpellings => labs(vocabulary_spellings), EVERY;
     SoundAlikeVocabulary => labs(sound_alike_vocabulary), EVERY;
     HistoryActions => labs(history_actions), EVERY;
