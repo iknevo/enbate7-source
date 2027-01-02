@@ -78,9 +78,6 @@ struct Job {
     print: Option<PrintReply>,
     /// A physical dictation shortcut, not a control or API request.
     by_shortcut: bool,
-    /// Labs › Stop phrase: the words its capture ended with, read when the
-    /// phrase was heard and removed from the transcript before processing.
-    stop_phrase: Option<String>,
     /// The window in front when the capture started, where a paste returns
     /// when the desktop or a taskbar is in front instead.
     return_to: Option<crate::windows::paste::CaptureWindow>,
@@ -521,7 +518,6 @@ pub fn run(
                 print,
                 flavour,
                 by_shortcut,
-                stop_phrase,
                 return_to,
                 marker: _marker,
             }) = phase.take_finishing()
@@ -540,7 +536,6 @@ pub fn run(
                 flavour,
                 by_shortcut,
                 context,
-                stop_phrase,
                 return_to,
             )?;
             if submitted.digital_silence && reopen_silent_stream(&mut input, release_while_idle) {
@@ -640,13 +635,6 @@ pub fn run(
                 &mut print,
             )
         {
-            // Labs › Stop phrase: only the finish its words ended keeps them;
-            // any other action leaves them for that finish.
-            let finish_phrase = if matches!(action, HotkeyAction::Finish) {
-                hotkey.take_stop_phrase()
-            } else {
-                None
-            };
             match action {
                 // A client's dictation records: the shortcut and `hex
                 // dictation` neither start nor end anything.
@@ -776,9 +764,6 @@ pub fn run(
                         flavour: active.flavour,
                         by_shortcut: active.by_shortcut,
                         print: print.take(),
-                        // Labs › Stop phrase: the phrase's own finish carries
-                        // its words, which the job removes.
-                        stop_phrase: finish_phrase,
                         return_to: active.return_to,
                         marker: active.marker,
                         context: if capture.would_transcribe(occurred_at) {
@@ -842,15 +827,12 @@ pub fn run(
         while let Ok(result) = results.try_recv() {
             pending = pending.saturating_sub(1);
             let job_id = job_ids.pop_front();
-            let nothing = result.result.is_ok() && result.text.as_deref() == Some("");
             if let (Some(indicator), Some(job_id)) = (&indicator, job_id) {
                 // Repaste ids were never announced; a failed Paste last gets no notice.
                 let failure = (result.kind != OutputKind::Repaste)
                     .then(|| result.result.as_ref().err().cloned())
                     .flatten();
-                indicator.send(if nothing {
-                    crate::rune_hud::HudEvent::JobCancelled { job_id }
-                } else if let Some(message) = failure {
+                indicator.send(if let Some(message) = failure {
                     crate::rune_hud::HudEvent::JobFailed {
                         job_id,
                         message: Some(message),
@@ -860,12 +842,6 @@ pub fn run(
                 });
             }
             match result.result {
-                // A capture that heard only Labs › Stop phrase's words ends
-                // as any silent one, not as a voice prompt that asked nothing.
-                Ok(()) if nothing && result.stop_phrase_only => {
-                    events.dictation(DictationPhase::Discarded, "")?;
-                }
-                Ok(()) if nothing => events.discarded_voice_prompt()?,
                 Ok(()) => {
                     let text = result.text.unwrap_or_default();
                     if !matches!(result.kind, OutputKind::Repaste) {
@@ -1024,20 +1000,7 @@ pub fn run(
                     if active.feedback_started {
                         capture.begin_stream(&engine);
                     }
-                    if let Some(partial) = capture.report_live_text()
-                        && crate::labs::stop_phrase()
-                    {
-                        // Labs › Stop phrase: a phrase the model committed, or
-                        // words read twice in a row, end a hands-free capture
-                        // as its shortcut's press would.
-                        let phrase = crate::labs::stop_phrase_text();
-                        if active
-                            .stop_phrase
-                            .observe(&partial.stable, &partial.tentative, &phrase)
-                        {
-                            hotkey.finish_hands_free(phrase);
-                        }
-                    }
+                    capture.report_live_text();
                     if capture.take_limit_reached() {
                         hotkey.finish_at_limit();
                     }

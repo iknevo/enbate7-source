@@ -23,7 +23,6 @@ struct ClipJob {
     flavour: crate::dictation::DictationFlavour,
     by_shortcut: bool,
     context: crate::linux::context::PendingContext,
-    stop_phrase: Option<String>,
     salvaged: bool,
 }
 
@@ -47,7 +46,6 @@ pub(super) fn submit_capture(
     flavour: crate::dictation::DictationFlavour,
     by_shortcut: bool,
     context: crate::linux::context::PendingContext,
-    stop_phrase: Option<String>,
 ) -> Result<bool> {
     let no_speech = |print: Option<PrintReply>| {
         if let Some(print) = print {
@@ -73,7 +71,6 @@ pub(super) fn submit_capture(
                 flavour,
                 by_shortcut,
                 context,
-                stop_phrase,
                 salvaged: false,
             };
             match queue_clip(clip, job, engine, jobs, pending)? {
@@ -125,7 +122,6 @@ pub(super) fn salvage_capture(
         flavour,
         by_shortcut,
         context: crate::linux::context::begin_capture(!flavour.raw() && reads_page),
-        stop_phrase: None,
         salvaged: true,
     };
     match queue_clip(clip, job, engine, jobs, pending)? {
@@ -172,7 +168,6 @@ fn queue_clip(
         print: job.print,
         flavour: job.flavour,
         by_shortcut: job.by_shortcut,
-        stop_phrase: job.stop_phrase,
         salvaged: job.salvaged,
     }));
     match jobs.try_send(job) {

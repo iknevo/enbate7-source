@@ -1368,66 +1368,6 @@ fn sound_volume_slider_sets_the_level_and_zero_turns_tones_off() {
 }
 
 #[test]
-fn output_shows_the_style_row_while_its_lab_is_on() {
-    let mut rt = runtime("output", true, (980.0, 4000.0));
-    settle(&mut rt);
-    assert!(rt.find("dictation-style-row").is_none(), "hidden while off");
-    rt.update(|ui, _| ui.settings.labs.dictation_style = true);
-    refresh(&mut rt);
-    assert!(rt.find("dictation-style-row").is_some());
-    assert_eq!(
-        rt.state.settings.labs.dictation_style_choice,
-        crate::app_settings::DictationStyle::Polished
-    );
-    tap(&mut rt, "dictation-style-choice-field-trigger");
-    tap(&mut rt, "dictation-style-choice-item3");
-    assert_eq!(
-        rt.state.settings.labs.dictation_style_choice,
-        crate::app_settings::DictationStyle::Verbatim
-    );
-}
-
-/// The style menu shows every name whole. Each hint sits on its own line
-/// under it, so a long hint can truncate but never squeezes the name.
-#[test]
-fn the_style_menu_shows_every_name_whole_beside_its_hint() {
-    let mut rt = runtime("output-style", true, (980.0, 760.0));
-    settle(&mut rt);
-    tap(&mut rt, "dictation-style-choice-field-trigger");
-    let names = ["Polished", "Casual", "Notes", "Verbatim"];
-    let mut lefts = Vec::new();
-    let mut widths = Vec::new();
-    for (index, name) in names.iter().enumerate() {
-        let label = element(
-            &rt,
-            &format!("dictation-style-choice-item{index}/content/text/label"),
-        );
-        assert_eq!(label.text.as_deref(), Some(*name));
-        let hint = element(
-            &rt,
-            &format!("dictation-style-choice-item{index}/content/text/description"),
-        );
-        assert!(hint.text.is_some());
-        assert_eq!(hint.rect[0], label.rect[0], "the hint aligns with the name");
-        assert_eq!(hint.rect[2], label.rect[2], "the hint shares the column");
-        assert!(
-            hint.rect[1] >= label.rect[1] + label.rect[3],
-            "the hint stacks under the name"
-        );
-        lefts.push(label.rect[0]);
-        widths.push(label.rect[2]);
-    }
-    assert!(
-        lefts.windows(2).all(|pair| (pair[0] - pair[1]).abs() < 0.5),
-        "the names share one left edge: {lefts:?}"
-    );
-    assert!(
-        widths.iter().all(|&w| w >= 100.0),
-        "every name column fits the longest name: {widths:?}"
-    );
-}
-
-#[test]
 fn modifier_only_shortcuts_choose_their_side() {
     use crate::app_settings::ModifierSide;
     let mut rt = runtime("mac-settings-sides", true, (980.0, 2400.0));

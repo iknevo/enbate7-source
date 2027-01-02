@@ -60,9 +60,6 @@ pub(super) struct JobResult {
     pub(super) text: Option<String>,
     pub(super) latency_ms: u32,
     pub(super) result: Result<(), String>,
-    /// Labs › Stop phrase took every word the capture heard: an empty result
-    /// reads as a plain discard, not a voice prompt that asked for nothing.
-    pub(super) stop_phrase_only: bool,
     /// The text went to the clipboard instead of into a window: the shell was
     /// in front, or Labs › Copy dictation only is on.
     pub(super) copied: bool,
@@ -76,10 +73,6 @@ struct WindowsOutputAdapter<'a> {
 }
 
 impl OutputAdapter for WindowsOutputAdapter<'_> {
-    fn clipboard_text(&mut self) -> Option<String> {
-        crate::dictation::clipboard_phrase::system_text()
-    }
-
     fn insert(&mut self, text: &str, plan: InsertPlan) -> Result<InsertResult, String> {
         let paster = self.paster.as_mut().map_err(|error| format!("{error:#}"))?;
         match plan {
@@ -158,13 +151,8 @@ pub(super) fn process_dictation_job(
     context.transcription_model = transcription_model;
     context.heard_language = heard_language;
     let mut copied = false;
-    let mut stop_phrase_only = false;
     let result = transcription.and_then(|raw_text| {
-        let raw_text = match prepare_transcript(raw_text, job.stop_phrase.as_deref(), target) {
-            PreparedTranscript::StopPhraseOnly => {
-                stop_phrase_only = true;
-                return Ok(String::new());
-            }
+        let raw_text = match prepare_transcript(raw_text, target) {
             PreparedTranscript::Empty => {
                 if let Some(print) = job.print.take() {
                     print.send(PrintedTranscript::NoSpeech);
@@ -186,7 +174,6 @@ pub(super) fn process_dictation_job(
             target,
             raw_text,
             text: processed.text,
-            nothing: processed.nothing,
             application: context.application,
             bundle_name: None,
             processing: processed.observation,
@@ -203,7 +190,6 @@ pub(super) fn process_dictation_job(
             last_dictation,
         };
         match deliver(input, history, &mut adapter)? {
-            DeliveryOutcome::VoicePromptNothing => Ok(String::new()),
             DeliveryOutcome::EmptyOutput => Err(EMPTY_PROCESSED_ERROR.into()),
             DeliveryOutcome::Delivered {
                 text,
@@ -233,7 +219,6 @@ pub(super) fn process_dictation_job(
     } else {
         job_result(OutputKind::Dictation, result, latency_ms)
     };
-    done.stop_phrase_only = stop_phrase_only;
     done.copied = copied;
     done
 }
@@ -275,7 +260,6 @@ fn job_result(kind: OutputKind, result: Result<String, String>, latency_ms: u32)
             text: Some(text),
             latency_ms,
             result: Ok(()),
-            stop_phrase_only: false,
             copied: false,
         },
         Err(error) => JobResult {
@@ -283,7 +267,6 @@ fn job_result(kind: OutputKind, result: Result<String, String>, latency_ms: u32)
             text: None,
             latency_ms,
             result: Err(error),
-            stop_phrase_only: false,
             copied: false,
         },
     }

@@ -6,8 +6,6 @@ use super::super::guard::ProtectedTerms;
 use super::super::{stage::Skip, tagger};
 use super::{atoms::Atoms, pipeline, post, runtime, v3};
 #[cfg(not(test))]
-use crate::app_settings::DictationStyle;
-#[cfg(not(test))]
 use std::time::{Duration, Instant};
 
 pub(super) enum Scored {
@@ -79,7 +77,6 @@ pub(super) fn asr(model: crate::transcription::models::TranscriptionModelId) -> 
 pub(super) struct Input {
     pub text: String,
     pub asr: v3::config::Asr,
-    pub style: Option<DictationStyle>,
 }
 
 #[cfg(all(not(target_os = "macos"), not(test)))]
@@ -123,12 +120,7 @@ impl tagger::Runtime for Runtime {
             }
             Model::V3(model) => {
                 let words = Atoms::new(&input.text).model_words();
-                let logits = model.score(
-                    &words,
-                    input.asr,
-                    input.style == Some(DictationStyle::Casual),
-                    Some(deadline),
-                )?;
+                let logits = model.score(&words, input.asr, false, Some(deadline))?;
                 Ok(Scored::V3 {
                     logits,
                     config: model.config.clone(),

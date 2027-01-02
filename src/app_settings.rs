@@ -627,10 +627,7 @@ impl AppSettings {
         ));
         set_microphone_selection(self.microphone.as_deref());
         #[cfg(target_os = "macos")]
-        crate::dictation::config::update_dictation_profiles(
-            &self.dictation_processing,
-            self.labs.voice_prompt,
-        );
+        crate::dictation::config::update_dictation_profiles(&self.dictation_processing);
         chinese::apply_chinese_output(self.chinese_script, self.cjk_spacing);
         arabic_dialect::apply_arabic_dialect(self.arabic_dialect);
         dictation_defaults::apply_dictation_defaults(self);

@@ -1,5 +1,5 @@
 //! The spacing, type and panel every settings view shares.
-use rune::{El, TextStyle, col, row, text};
+use rune::{El, TextStyle, col, text};
 
 use super::{METRICS, Paint};
 
@@ -62,17 +62,6 @@ impl Paint {
             .level(2)
             .font(tune!(self, heading_font, heading_type, heading_font(self)))
             .color(tune!(self, heading_ink, heading_color, self.muted()))
-    }
-    /// Let the taller of the label and its actions set the height. The gap to the
-    /// card belongs below both, including when a translated title wraps.
-    pub(in crate::rune_ui) fn section_header(self, title: &str, accessory: El) -> El {
-        row()
-            .key("header-row")
-            .mx(self.heading_inset())
-            .gap(8.0)
-            .center_y()
-            .child(self.section_label(title).grow(1.0).shrink().wrap())
-            .child(accessory)
     }
 }
 

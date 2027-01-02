@@ -451,16 +451,6 @@ fn output(ui: &Ui, c: &mut Catalog) {
         ))
         .keywords("cjk spacing chinese english mixed");
     }
-    if ui.settings.labs.dictation_style {
-        c.add(
-            o,
-            "dictation-style-row",
-            Some(tr("Dictation style")),
-            tr_both("Style"),
-        )
-        .about(tr("After the rewrite"))
-        .keywords("dictation style tone casual formal rewrite");
-    }
 }
 
 /// Annotate's settings, or its setup screen's while Annotate is off.

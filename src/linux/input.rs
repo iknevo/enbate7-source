@@ -258,9 +258,6 @@ pub(crate) enum HotkeyEvent {
     /// `enbate7 dictation stop --print` finished the dictation: its transcript
     /// goes to the reply instead of being pasted.
     FinishPrinting(crate::control::PrintReply),
-    /// Labs › Stop phrase heard its words: the hands-free capture ends as the
-    /// shortcut's finishing press would, and its job strips them.
-    FinishPhrase(String),
     Cancel,
     PasteLast,
     /// Labs › Model switch shortcut: swap the dictation model with the saved
@@ -294,10 +291,6 @@ pub(crate) enum ShortcutCommand {
 pub(crate) enum ListenerCommand {
     Shortcut(ShortcutCommand),
     StopAndPrint(crate::control::PrintReply),
-    /// Labs › Stop phrase: the listener heard its words twice and asks the
-    /// state machine to finish the capture if it is still hands-free. Its
-    /// words come back with the finish, so its job strips the right ones.
-    FinishPhrase(String),
     FinishAtLimit,
 }
 
@@ -730,7 +723,7 @@ impl ShortcutState {
         Some(HotkeyEvent::Finish)
     }
 
-    /// Labs › Stop phrase: only a hands-free capture (a Toggle press released,
+    /// The dictation cap: only a hands-free capture (a Toggle press released,
     /// or a completed double tap) ends this way; a held press records on, and
     /// so does an idle machine.
     fn finish_hands_free(&mut self) -> Option<HotkeyEvent> {
@@ -750,12 +743,9 @@ impl ShortcutState {
         let event = self.transition(input, now);
         match &event {
             Some(HotkeyEvent::Start { .. }) => self.cancel_confirm.started(now),
-            Some(
-                HotkeyEvent::Finish
-                | HotkeyEvent::FinishPrinting(_)
-                | HotkeyEvent::FinishPhrase(_)
-                | HotkeyEvent::Cancel,
-            ) => self.cancel_confirm.ended(),
+            Some(HotkeyEvent::Finish | HotkeyEvent::FinishPrinting(_) | HotkeyEvent::Cancel) => {
+                self.cancel_confirm.ended()
+            }
             _ => {}
         }
         event
@@ -965,12 +955,6 @@ impl CommandQueue {
         self.connected
     }
 
-    /// Labs › Stop phrase: this capture heard `phrase` and ends as its
-    /// shortcut's finishing press would, if it still records hands-free.
-    pub(crate) fn finish_hands_free(&self, phrase: String) {
-        let _ = self.self_sender.send(ListenerCommand::FinishPhrase(phrase));
-    }
-
     pub(crate) fn finish_at_limit(&self) {
         let _ = self.self_sender.send(ListenerCommand::FinishAtLimit);
     }
@@ -1083,13 +1067,6 @@ impl Dispatcher {
                 Some(_) => self.pending.push(HotkeyEvent::FinishPrinting(reply)),
                 None => reply.send(crate::control::PrintedTranscript::NotRecording),
             },
-            // Labs › Stop phrase finishes only what still records hands-free,
-            // and its words come back with that finish for its job.
-            ListenerCommand::FinishPhrase(phrase) => {
-                if self.state.finish_hands_free().is_some() {
-                    self.pending.push(HotkeyEvent::FinishPhrase(phrase));
-                }
-            }
             ListenerCommand::FinishAtLimit => self.pending.extend(self.state.finish_hands_free()),
         }
     }
@@ -1535,10 +1512,10 @@ mod tests {
         }
     }
 
-    /// Labs › Stop phrase ends only a hands-free capture, as the shortcut's
+    /// The dictation cap ends only a hands-free capture, as the shortcut's
     /// finishing press would; a held press records on.
     #[test]
-    fn a_stop_phrase_finishes_only_a_hands_free_capture() {
+    fn the_cap_finishes_only_a_hands_free_capture() {
         let mut idle = Test::new(true);
         assert_eq!(idle.state.finish_hands_free(), None, "nothing records");
 
@@ -1554,7 +1531,7 @@ mod tests {
         assert_eq!(
             held.state.finish_hands_free(),
             None,
-            "a held press reads the phrase as speech"
+            "a held press records on"
         );
         assert!(matches!(
             held.state.capture,
@@ -1574,7 +1551,7 @@ mod tests {
             "a capture finishes once"
         );
 
-        // Toggle mode locks on its release, so the phrase ends that capture.
+        // Toggle mode locks on its release, so the cap ends that capture.
         let mut toggle = Test::with(HotkeyOptions {
             toggle: true,
             ..HotkeyOptions::default()
@@ -3219,10 +3196,10 @@ mod tests {
         );
     }
 
-    /// Labs › Stop phrase's request rides the listener's own queue into the
+    /// The dictation cap's request rides the listener's own queue into the
     /// state machine, and finishes only a capture still recording hands-free.
     #[test]
-    fn a_stop_phrase_request_finishes_only_a_locked_capture() {
+    fn a_cap_request_finishes_only_a_locked_capture() {
         let (sender, events) = mpsc::sync_channel(4);
         let (_, receiver) = mpsc::sync_channel(4);
         let queue = CommandQueue::from(receiver);
@@ -3236,28 +3213,24 @@ mod tests {
             ShortcutKeys::default(),
         );
         // Nothing records: the request does nothing.
-        queue.finish_hands_free("stop dictation".into());
+        queue.finish_at_limit();
         dispatcher.commands();
         assert!(dispatcher.flush().unwrap());
         assert!(events.try_recv().is_err());
 
         // A press still held records on.
         dispatcher.input(Input::Pressed(Shortcut::Dictation));
-        queue.finish_hands_free("stop dictation".into());
+        queue.finish_at_limit();
         dispatcher.commands();
         assert!(dispatcher.flush().unwrap());
         assert_eq!(events.try_recv().unwrap(), START);
 
-        // Toggle's release locks the capture: the request finishes it and
-        // carries the words its job strips.
+        // Toggle's release locks the capture: the request finishes it.
         dispatcher.input(Input::Released(Shortcut::Dictation));
-        queue.finish_hands_free("stop dictation".into());
+        queue.finish_at_limit();
         dispatcher.commands();
         assert!(dispatcher.flush().unwrap());
-        assert_eq!(
-            events.try_recv().unwrap(),
-            HotkeyEvent::FinishPhrase("stop dictation".into())
-        );
+        assert_eq!(events.try_recv().unwrap(), HotkeyEvent::Finish);
         assert_eq!(dispatcher.state.capture, Capture::Idle);
     }
 

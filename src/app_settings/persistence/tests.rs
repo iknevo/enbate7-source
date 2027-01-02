@@ -343,7 +343,7 @@ fn a_fresh_reader_cannot_authorize_a_failed_base() {
 #[test]
 fn update_preserves_locked_values_and_backups_invalid_fields() {
     let original =
-        br#"{"sound_effect_volume":"bad","labs":{"live_text":true,"dictation_style_choice":"invalid"}}"#;
+        br#"{"sound_effect_volume":"bad","history_retention":"invalid","labs":{"live_text":true}}"#;
     let file = SettingsFile::new(original);
     let policy = Policy::default().with(crate::policy::Lock::Labs);
     let base = AppSettings::read_managed_from(&file.path, policy)
@@ -356,7 +356,7 @@ fn update_preserves_locked_values_and_backups_invalid_fields() {
     assert!(!saved.labs.live_text);
     let raw: Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
     assert_eq!(raw["labs"]["live_text"], true);
-    assert_ne!(raw["labs"]["dictation_style_choice"], "invalid");
+    assert_ne!(raw["history_retention"], "invalid");
     assert_eq!(fs::read(&file.backups()[0]).unwrap(), original);
 }
 
@@ -504,78 +504,6 @@ fn invalid_enum_resets_only_that_field_and_leaves_disk_alone() {
         RecordingAudioBehavior::default()
     );
     assert_eq!(settings.sound_effect_volume, 0.37);
-    assert!(settings.labs.live_text);
-    assert_eq!(fs::read(&file.path).unwrap(), original);
-    assert!(file.backups().is_empty());
-}
-
-#[test]
-fn an_invalid_dictation_style_choice_resets_only_that_field() {
-    let original =
-        br#"{"labs":{"dictation_style":true,"dictation_style_choice":"song","live_text":true}}"#;
-    let file = SettingsFile::new(original);
-    let settings = AppSettings::load_from(&file.path).unwrap();
-    assert!(settings.labs.dictation_style);
-    assert_eq!(
-        settings.labs.dictation_style_choice,
-        crate::app_settings::DictationStyle::Polished
-    );
-    assert!(settings.labs.live_text);
-    assert_eq!(fs::read(&file.path).unwrap(), original);
-    assert!(file.backups().is_empty());
-}
-
-#[test]
-fn an_invalid_voice_prompt_phrase_loads_the_default_and_keeps_its_switch() {
-    let original =
-        br#"{"labs":{"voice_prompt":true,"voice_prompt_phrase":"nope","live_text":true}}"#;
-    let file = SettingsFile::new(original);
-    let settings = AppSettings::load_from(&file.path).unwrap();
-    assert!(
-        settings.labs.voice_prompt,
-        "the switch stays as saved; only the phrase falls back"
-    );
-    assert_eq!(
-        settings.labs.voice_prompt_phrase,
-        crate::dictation::voice_prompt::DEFAULT_PHRASE
-    );
-    assert!(settings.labs.live_text);
-    assert_eq!(fs::read(&file.path).unwrap(), original);
-    assert!(file.backups().is_empty());
-}
-
-#[test]
-fn an_invalid_stop_phrase_loads_the_default_and_keeps_its_switch() {
-    let original = br#"{"labs":{"stop_phrase":true,"stop_phrase_text":"nope","live_text":true}}"#;
-    let file = SettingsFile::new(original);
-    let settings = AppSettings::load_from(&file.path).unwrap();
-    assert!(
-        settings.labs.stop_phrase,
-        "the switch stays as saved; only the phrase falls back"
-    );
-    assert_eq!(
-        settings.labs.stop_phrase_text,
-        crate::dictation::stop_phrase::DEFAULT_PHRASE
-    );
-    assert!(settings.labs.live_text);
-    assert_eq!(fs::read(&file.path).unwrap(), original);
-    assert!(file.backups().is_empty());
-}
-
-#[test]
-fn an_invalid_clipboard_phrase_loads_the_default_and_keeps_its_switch() {
-    let original =
-        br#"{"labs":{"clipboard_phrase":true,"clipboard_phrase_text":"clip","live_text":true}}"#;
-    let file = SettingsFile::new(original);
-    let settings = AppSettings::load_from(&file.path).unwrap();
-    assert!(
-        settings.labs.clipboard_phrase,
-        "the switch stays as saved; only the phrase falls back"
-    );
-    assert_eq!(
-        settings.labs.clipboard_phrase_text,
-        crate::dictation::clipboard_phrase::DEFAULT_PHRASE
-    );
     assert!(settings.labs.live_text);
     assert_eq!(fs::read(&file.path).unwrap(), original);
     assert!(file.backups().is_empty());
@@ -1106,16 +1034,13 @@ fn unreadable_file_does_not_block_load_or_get_overwritten() {
 #[test]
 fn a_managed_lock_reads_off_and_never_rewrites_the_saved_switch() {
     use crate::policy::{Lock, Policy};
-    let file = SettingsFile::new(
-        br#"{"capture":{"enabled":true},"labs":{"live_text":true,"voice_prompt":true}}"#,
-    );
+    let file = SettingsFile::new(br#"{"capture":{"enabled":true},"labs":{"live_text":true}}"#);
     let policy = Policy::default()
         .with(Lock::Annotate)
         .with(Lock::OpenCodeProcessing)
         .with(Lock::Labs);
     let (mut settings, _) = AppSettings::read_managed_from(&file.path, policy).unwrap();
     assert!(!settings.capture.enabled);
-    assert!(!settings.labs.voice_prompt);
     assert!(!settings.labs.live_text);
 
     // Saving another change, or the locked switch itself, keeps the file's.
@@ -1124,7 +1049,6 @@ fn a_managed_lock_reads_off_and_never_rewrites_the_saved_switch() {
     settings.write_managed_to(&file.path, policy).unwrap();
     let saved: serde_json::Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
     assert_eq!(saved["capture"]["enabled"], json!(true));
-    assert_eq!(saved["labs"]["voice_prompt"], json!(true));
     assert_eq!(saved["labs"]["live_text"], json!(true));
     assert_eq!(saved["sound_effects"], json!(false));
 

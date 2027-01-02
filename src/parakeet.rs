@@ -111,9 +111,6 @@ struct InferenceJob {
     paste_audio: Option<Vec<f32>>,
     /// See [`JobTimings::send_gate`].
     send_gate: Option<crate::dictation::yolo_mode::SendGate>,
-    /// Labs › Stop phrase: the words its capture ended with, read when the
-    /// phrase was heard, removed from the transcript before processing.
-    stop_phrase: Option<String>,
 }
 struct ProcessorJob {
     ticket: OutputTicket,
@@ -144,9 +141,6 @@ struct JobTimings {
 
 struct CompletedTranscript {
     text: String,
-    /// Labs › Rewrite by voice asked for nothing: finish without output even if
-    /// some later stage left text behind.
-    nothing: bool,
     /// Corrected local transcript before mode processing.
     raw: String,
     application: Option<String>,
@@ -397,7 +391,6 @@ impl DictationWorker {
             ContextSnapshot::default(),
             None,
             None,
-            None,
         )
     }
 
@@ -408,9 +401,8 @@ impl DictationWorker {
         clip: DictationClip,
         target: TranscriptionTarget,
         context: ContextSnapshot,
-        stop_phrase: Option<String>,
     ) -> Result<DictationJobId, &'static str> {
-        self.submit(clip, target, context, None, stop_phrase, None)
+        self.submit(clip, target, context, None, None)
     }
 
     /// Like [`Self::transcribe`], for a shortcut capture released at
@@ -421,10 +413,9 @@ impl DictationWorker {
         clip: DictationClip,
         target: TranscriptionTarget,
         context: ContextSnapshot,
-        stop_phrase: Option<String>,
         released_at: Instant,
     ) -> Result<DictationJobId, &'static str> {
-        self.submit(clip, target, context, None, stop_phrase, Some(released_at))
+        self.submit(clip, target, context, None, Some(released_at))
     }
 
     /// Like a paste, but the transcript (processed unless `raw`) goes to
@@ -435,14 +426,13 @@ impl DictationWorker {
         print: crate::control::PrintReply,
         raw: bool,
         context: ContextSnapshot,
-        stop_phrase: Option<String>,
     ) -> Result<DictationJobId, &'static str> {
         let target = if raw {
             TranscriptionTarget::RawPrint
         } else {
             TranscriptionTarget::Print
         };
-        self.submit(clip, target, context, Some(print), stop_phrase, None)
+        self.submit(clip, target, context, Some(print), None)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -452,7 +442,6 @@ impl DictationWorker {
         target: TranscriptionTarget,
         context: ContextSnapshot,
         print: Option<crate::control::PrintReply>,
-        stop_phrase: Option<String>,
         released_at: Option<Instant>,
     ) -> Result<DictationJobId, &'static str> {
         let mut state = self.state.lock().unwrap_or_else(|error| error.into_inner());
@@ -572,7 +561,6 @@ impl DictationWorker {
             recording,
             paste_audio,
             send_gate,
-            stop_phrase,
         }) {
             Ok(()) => {
                 state.next_sequence += 1;
@@ -865,7 +853,6 @@ fn run_processor_worker(
                 target: job.target,
                 result: Box::new(Ok(CompletedTranscript {
                     text: processed.text,
-                    nothing: processed.nothing,
                     raw: job.text,
                     application: job.context.application,
                     bundle_name: job.context.bundle_name,
@@ -1263,7 +1250,6 @@ mod tests {
                 DictationClip::for_test(vec![0.25; 1_600]),
                 TranscriptionTarget::Paste,
                 ContextSnapshot::default(),
-                None,
             )
             .expect("hotkey submit must not deadlock");
     }
@@ -1389,7 +1375,6 @@ mod tests {
                 .map(|text| CompletedTranscript {
                     raw: "yep".into(),
                     text: text.into(),
-                    nothing: false,
                     application: Some(app.into()),
                     bundle_name: None,
                     return_to: None,
@@ -1461,7 +1446,6 @@ mod tests {
                 target: TranscriptionTarget::Paste,
                 result: Box::new(Ok(CompletedTranscript {
                     text: text.into(),
-                    nothing: false,
                     raw: text.into(),
                     application: None,
                     bundle_name: None,
@@ -1557,7 +1541,6 @@ mod tests {
                     target,
                     result: Box::new(Ok(CompletedTranscript {
                         text: text.into(),
-                        nothing: false,
                         raw: text.into(),
                         application: Some("Call".into()),
                         bundle_name: None,
@@ -1629,7 +1612,6 @@ mod tests {
         for sent in [false, true] {
             let mut completed = CompletedTranscript {
                 text: "a long message".into(),
-                nothing: false,
                 raw: "a long message".into(),
                 application: None,
                 bundle_name: None,

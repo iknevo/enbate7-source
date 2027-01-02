@@ -2603,7 +2603,7 @@ fn programmatic_lock_finishes_on_the_next_press() {
 }
 
 #[test]
-fn a_stop_phrase_finishes_a_locked_capture_and_leaves_the_next_press_free() {
+fn the_cap_finishes_a_locked_capture_and_leaves_the_next_press_free() {
     let now = capture_time();
     let ms = |millis| now + Duration::from_millis(millis);
     let press = InputEvent::Flags(OPTION_KEY_MASK);
@@ -2612,13 +2612,13 @@ fn a_stop_phrase_finishes_a_locked_capture_and_leaves_the_next_press_free() {
     // An idle machine has nothing to finish.
     let mut hotkey = toggle_hotkey(now, false);
     assert_eq!(hotkey.finish_hands_free(), None);
-    // A held press records on: the words are speech.
+    // A held press records on.
     let mut held = toggle_hotkey(now, false);
     assert_eq!(held.process(press, ms(0)), Some(HotkeyAction::Start));
     assert_eq!(held.finish_hands_free(), None);
     assert!(held.is_recording());
 
-    // Toggle's release locks the capture; the words finish it with no key
+    // Toggle's release locks the capture; the cap finishes it with no key
     // down, so the next press starts afresh instead of recovering stale keys.
     let mut hotkey = toggle_hotkey(now, false);
     assert_eq!(hotkey.process(press, ms(0)), Some(HotkeyAction::Start));

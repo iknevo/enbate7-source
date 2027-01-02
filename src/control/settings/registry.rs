@@ -361,11 +361,6 @@ pub(super) const KEYS: &[Key] = &[
          Add term… and Open vocabulary… (macOS)",
     ),
     key(
-        "labs.cursor_context",
-        Kind::Bool,
-        "Labs: the mode's OpenCode rewrite reads the text around the cursor, so names and terms match where the result lands (macOS); password fields are never read",
-    ),
-    key(
         "labs.mouse_shortcuts",
         Kind::Bool,
         "Labs: record mouse buttons as shortcuts (macOS)",
@@ -410,38 +405,6 @@ pub(super) const KEYS: &[Key] = &[
         "labs.horizon_typing",
         Kind::Bool,
         "Labs: type dictations into Omnissa Horizon one key at a time instead of pasting, for sessions that block the clipboard (macOS)",
-    ),
-    key(
-        "labs.spoken_formatting",
-        Kind::Bool,
-        "Labs: turn spoken \"new line\", \"new paragraph\", and \"open/close quote\" into line breaks and quotation marks",
-    ),
-    key(
-        "labs.spoken_symbols",
-        Kind::Bool,
-        "Labs: turn spoken \"comma\", \"colon\", \"hashtag\", \"underscore\", and similar words into symbols joined to their words",
-    ),
-    key(
-        "labs.filler_words",
-        Kind::Bool,
-        "Labs: remove filler words such as um and uh from dictations, without an AI model",
-    ),
-    key(
-        "labs.tech_words",
-        Kind::Bool,
-        "Labs: write common tech terms the standard way in English, French, and Italian \
-         dictations (spoken \"a p i\" becomes API, \"github\" becomes GitHub), without an AI model",
-    ),
-    key(
-        "labs.italian_cleanup",
-        Kind::Bool,
-        "Labs: remove hesitations such as ehm and mmm from Italian dictations and respell accent and \
-         apostrophe slips such as perchè and pò, without an AI model",
-    ),
-    key(
-        "labs.skip_short_rewrites",
-        Kind::Bool,
-        "Labs: paste dictations shorter than a mode's word cutoff without the OpenCode rewrite; the cutoff is dictation_processing.default_mode's skip_under_words",
     ),
     key(
         "labs.second_dictation_shortcut",
@@ -725,30 +688,6 @@ pub(super) const KEYS: &[Key] = &[
          does what the dictation shortcut and `enbate7 dictation toggle` do (macOS)",
     ),
     key(
-        "labs.voice_prompt",
-        Kind::Bool,
-        "Labs: a spoken phrase inside a dictation hands the mode's OpenCode model a one-off \
-         instruction for that dictation",
-    ),
-    key(
-        "labs.voice_prompt_phrase",
-        Kind::Text,
-        "Labs: the words that start a voice prompt, at least two words and six letters; \
-         \"rewrite this\" by default",
-    ),
-    key(
-        "labs.stop_phrase",
-        Kind::Bool,
-        "Labs: a spoken phrase at the end of a hands-free dictation finishes it, as if the \
-         shortcut were pressed again",
-    ),
-    key(
-        "labs.stop_phrase_text",
-        Kind::Text,
-        "Labs: the phrase that finishes a hands-free dictation, at least two words and six \
-         letters; \"stop dictation\" by default",
-    ),
-    key(
         "labs.signature",
         Kind::Bool,
         "Labs: every normal dictation is signed with labs.signature_text at the end, before it is \
@@ -765,31 +704,6 @@ pub(super) const KEYS: &[Key] = &[
         Kind::Bool,
         "Labs: the signature ends the dictation's line (\"see you soon x\") instead of taking a \
          line of its own",
-    ),
-    key(
-        "labs.clipboard_phrase",
-        Kind::Bool,
-        "Labs: labs.clipboard_phrase_text spoken in a normal dictation becomes the clipboard's \
-         text in double quotes, before it is pasted, kept in History, and remembered for Paste \
-         Last",
-    ),
-    key(
-        "labs.clipboard_phrase_text",
-        Kind::Text,
-        "Labs: the words replaced with the clipboard, at least two words and six letters; \
-         \"my clipboard\" by default",
-    ),
-    key(
-        "labs.dictation_style",
-        Kind::Bool,
-        "Labs: every normal dictation is written as Polished, Casual, Notes, or Verbatim \
-         (labs.dictation_style_choice), like the iPhone app, without an AI model",
-    ),
-    key(
-        "labs.dictation_style_choice",
-        Kind::Choice(&["polished", "casual", "notes", "verbatim"]),
-        "Labs: the style every normal dictation is written as while Labs › Dictation style \
-         is on; polished by default",
     ),
     key(
         "enable_on_launch",

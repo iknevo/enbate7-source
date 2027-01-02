@@ -23,7 +23,6 @@ use std::time::Instant;
 
 use super::guard::ProtectedTerms;
 use super::stage::Skip;
-use crate::app_settings::DictationStyle;
 use crate::dictation::processor::ProcessingObservation;
 use crate::dictation::vocabulary::VocabularyEntry;
 use budget::Budget;
@@ -111,7 +110,6 @@ pub(super) fn precompile_macos(folder: &std::path::Path) -> Result<(), Skip> {
 pub(super) fn clean(
     text: &str,
     model: Option<crate::transcription::models::TranscriptionModelId>,
-    style: Option<DictationStyle>,
     vocabulary: &[VocabularyEntry],
     screen_terms: &[String],
 ) -> (String, Option<ProcessingObservation>) {
@@ -130,7 +128,7 @@ pub(super) fn clean(
         TAGGER.score(
             lines
                 .into_iter()
-                .map(|text| live::Input { text, asr, style })
+                .map(|text| live::Input { text, asr })
                 .collect(),
             deadline,
         )
@@ -143,7 +141,6 @@ pub(super) fn clean(
 pub(super) fn clean(
     text: &str,
     _model: Option<crate::transcription::models::TranscriptionModelId>,
-    _style: Option<DictationStyle>,
     vocabulary: &[VocabularyEntry],
     screen_terms: &[String],
 ) -> (String, Option<ProcessingObservation>) {

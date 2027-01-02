@@ -27,7 +27,6 @@ pub(super) fn deliver_completed(
         target,
         raw_text: completed.raw,
         text: completed.text,
-        nothing: completed.nothing,
         application: completed.application,
         bundle_name: completed.bundle_name,
         processing: completed.processing,
@@ -53,7 +52,7 @@ pub(super) fn deliver_completed(
     let outcome = deliver(input, history, &mut adapter)?;
     let (text_paste_ms, history_ms) = (adapter.text_paste_ms, adapter.history_ms);
     let text = match outcome {
-        DeliveryOutcome::VoicePromptNothing | DeliveryOutcome::EmptyOutput => String::new(),
+        DeliveryOutcome::EmptyOutput => String::new(),
         DeliveryOutcome::Delivered { text, recorded, .. } => {
             pending.recorded(recorded);
             text
@@ -94,10 +93,6 @@ struct MacOutputAdapter<'a, F> {
 impl<F: FnMut(&str, PasteMode, Option<&[f32]>) -> Result<String>> OutputAdapter
     for MacOutputAdapter<'_, F>
 {
-    fn clipboard_text(&mut self) -> Option<String> {
-        crate::dictation::clipboard_phrase::system_text()
-    }
-
     fn insert(&mut self, text: &str, plan: InsertPlan) -> Result<InsertResult, String> {
         let (mode, send) = match plan {
             InsertPlan::CopyOnly => (PasteMode::CopyOnly, false),
@@ -179,7 +174,6 @@ pub(super) fn record_history(
         target,
         raw_text: completed.raw.clone(),
         text: completed.text.clone(),
-        nothing: completed.nothing,
         application: completed.application.clone(),
         bundle_name: completed.bundle_name.clone(),
         processing: completed.processing.clone(),

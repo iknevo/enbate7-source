@@ -26,6 +26,7 @@ use crate::suppression::{DictationHotkey, DiscardCause, HotkeyAction, InputMonit
 #[cfg(hex_capture)]
 pub(crate) mod cancelled_words;
 mod capture_actions;
+mod capture_limit;
 mod context_watch;
 mod events;
 mod guards;
@@ -34,7 +35,6 @@ mod output;
 #[cfg(hex_capture)]
 mod paste_picker;
 mod programmatic;
-mod stop_phrase;
 
 use capture_actions::{control_dictation, handle_hotkey_action, paste_last};
 use context_watch::ContextWatch;
@@ -982,22 +982,8 @@ pub fn listen(
                         emit_state(&mut events, false, &input.device_name())?;
                     }
                 }
-                // Labs › Stop phrase: the capture heard its phrase twice and
-                // ends as its shortcut's finishing press would.
-                DictationAudioEvent::StopPhrase { phrase, .. } => {
-                    stop_phrase::finish(
-                        phrase,
-                        &mut hotkeys,
-                        &input,
-                        &dictation_worker,
-                        &mut context,
-                        &mut events,
-                        indicator,
-                        release.capture,
-                    )?;
-                }
                 DictationAudioEvent::MaxDuration { .. } => {
-                    stop_phrase::finish_at_limit(
+                    capture_limit::finish_at_limit(
                         &mut hotkeys,
                         &input,
                         &dictation_worker,

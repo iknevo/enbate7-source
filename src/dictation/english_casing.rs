@@ -14,7 +14,6 @@
 //! It also joins a trailing subordinate clause the recognizer split off with
 //! a period at a pause ("keep the layout. Until we confirm it works").
 
-use crate::app_settings::DictationStyle;
 use crate::dictation::vocabulary::VocabularyEntry;
 
 const CLOSERS_AFTER_TERMINAL: &[char] =
@@ -228,21 +227,15 @@ struct TokenSpan {
 }
 
 /// Applies deterministic English casing normalization when `language` is
-/// English (`en`, `en-US`, `en_GB`), `style` is not `Verbatim`, and the text
-/// is not numbers-only.
+/// English (`en`, `en-US`, `en_GB`) and the text is not numbers-only.
 pub(crate) fn apply_if(
     text: &str,
     language: &str,
-    style: Option<DictationStyle>,
     numbers_only: bool,
     vocabulary: &[VocabularyEntry],
     screen_terms: &[String],
 ) -> String {
-    if text.is_empty()
-        || numbers_only
-        || style == Some(DictationStyle::Verbatim)
-        || !is_english(language)
-    {
+    if text.is_empty() || numbers_only || !is_english(language) {
         return text.to_owned();
     }
     apply_with(text, || active_capitalized_terms(vocabulary, screen_terms))

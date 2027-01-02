@@ -47,17 +47,12 @@ pub(super) fn run(
             job.context.transcription_model = transcribed.model;
             job.context.heard_language = transcribed.language;
             let raw = transcribed.text;
-            // Labs › Stop phrase: the words that finished this capture never
-            // reach the text, and a capture that was only the phrase reads as
-            // empty.
             let corrected = match crate::dictation::modes::output::prepare_transcript(
                 raw.clone(),
-                job.stop_phrase.as_deref(),
                 job.target,
             ) {
                 crate::dictation::modes::output::PreparedTranscript::Ready(text) => text,
-                crate::dictation::modes::output::PreparedTranscript::StopPhraseOnly
-                | crate::dictation::modes::output::PreparedTranscript::Empty => String::new(),
+                crate::dictation::modes::output::PreparedTranscript::Empty => String::new(),
             };
             tracing::debug!("prepared dictation transcript without logging its contents");
             corrected
@@ -100,7 +95,6 @@ pub(super) fn run(
                 let result = result.map(|text| CompletedTranscript {
                     raw: text.clone(),
                     text,
-                    nothing: false,
                     application,
                     bundle_name,
                     return_to: job.return_to,

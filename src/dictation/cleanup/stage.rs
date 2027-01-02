@@ -1,11 +1,10 @@
 //! The cleanup stage shared by all desktop dictations.
 //!
 //! English speech passes through the structural tagger and permanent safety
-//! kernel. Verbatim, numbers-only, typed, and cancelled requests stay as heard.
+//! kernel. Numbers-only, typed, and cancelled requests stay as heard.
 //! Missing models, deadlines, and runtime failures preserve the original text
 //! and record counts and timing, never transcript contents.
 
-use crate::app_settings::DictationStyle;
 use crate::dictation::{processor::ProcessingObservation, vocabulary::VocabularyEntry};
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -17,7 +16,7 @@ pub(crate) enum Skip {
     Late,
     /// The model is not installed yet; it downloads in the background.
     ModelMissing,
-    /// Labs › Clean up what I say model folder is not installed.
+    /// Clean up what I say's model folder is not installed.
     NotInstalled,
     /// The model could not load or run.
     Failed(String),
@@ -44,14 +43,12 @@ pub(crate) struct Dictation<'a> {
     /// The language the speech model reported hearing, when it reports one:
     /// an "auto" dictation it heard as English is read as English.
     pub(crate) heard: Option<&'a str>,
-    /// Labs › Dictation style's choice, while that lab is on.
-    pub(crate) style: Option<DictationStyle>,
     /// Whether the words are numbers alone.
     pub(crate) numbers_only: bool,
     pub(crate) cancelled: &'a AtomicBool,
     /// The mode's own vocabulary; the shared list joins it.
     pub(crate) vocabulary: &'a [VocabularyEntry],
-    /// Labs › Words on screen's terms read from the focused window for this capture.
+    /// Words on screen's terms read from the focused window for this capture.
     pub(crate) screen_terms: &'a [String],
 }
 
@@ -74,11 +71,10 @@ pub(crate) fn applies_to_heard(language: &str, heard: Option<&str>) -> bool {
             && heard.is_some_and(applies_to))
 }
 
-/// Whether one dictation is cleaned, over what its caller read: the lab's
+/// Whether one dictation is cleaned, over what its caller read: the
 /// switch, and the dictation itself. Pure, so every OS tests it.
-pub(crate) fn wanted(lab: bool, text: &str, dictation: &Dictation<'_>) -> bool {
-    lab && applies_to_heard(dictation.language, dictation.heard)
-        && dictation.style != Some(DictationStyle::Verbatim)
+pub(crate) fn wanted(on: bool, text: &str, dictation: &Dictation<'_>) -> bool {
+    on && applies_to_heard(dictation.language, dictation.heard)
         && !dictation.numbers_only
         && !dictation.cancelled.load(Ordering::Acquire)
         && !text.trim().is_empty()
@@ -97,7 +93,6 @@ pub(crate) fn stage(
     super::v2::clean(
         text,
         dictation.model,
-        dictation.style,
         dictation.vocabulary,
         dictation.screen_terms,
     )
@@ -121,7 +116,7 @@ pub(crate) fn skipped_on_detect_language(observation: &ProcessingObservation) ->
 /// which language it heard records why it was left as heard, so the skip
 /// shows in History and the live log instead of passing silently (#3767).
 /// One the model heard as another language, a language picked other than
-/// English, Verbatim, and numbers alone stay unrecorded: each is as asked.
+/// English, and numbers alone stay unrecorded: each is as asked.
 fn skipped_on_detect(
     enabled: bool,
     text: &str,
@@ -163,23 +158,12 @@ pub(crate) fn will_punctuate(processes: bool, language: &str) -> bool {
         processes,
         crate::app_settings::clean_up_what_i_say(),
         language,
-        crate::labs::dictation_style(),
         super::v2::is_loaded(),
     )
 }
 
-fn will_punctuate_when(
-    processes: bool,
-    enabled: bool,
-    language: &str,
-    style: Option<DictationStyle>,
-    model_loaded: bool,
-) -> bool {
-    processes
-        && enabled
-        && applies_to(language)
-        && style != Some(DictationStyle::Verbatim)
-        && model_loaded
+fn will_punctuate_when(processes: bool, enabled: bool, language: &str, model_loaded: bool) -> bool {
+    processes && enabled && applies_to(language) && model_loaded
 }
 
 /// Turning Clean up what I say off frees its loaded model.
@@ -198,7 +182,6 @@ mod tests {
             model: None,
             language,
             heard: None,
-            style: None,
             numbers_only: false,
             cancelled,
             vocabulary: &[],
@@ -211,7 +194,7 @@ mod tests {
         let live = AtomicBool::new(false);
         let english = dictation("en", &live);
         assert!(wanted(true, "um hello", &english));
-        assert!(!wanted(false, "um hello", &english), "the lab is off");
+        assert!(!wanted(false, "um hello", &english), "it is off");
         assert!(!wanted(true, " \n ", &english), "nothing was said");
         assert!(!wanted(
             true,
@@ -221,54 +204,19 @@ mod tests {
                 ..english
             }
         ));
-        assert!(!wanted(
-            true,
-            "um hello",
-            &Dictation {
-                style: Some(DictationStyle::Verbatim),
-                ..english
-            }
-        ));
-        for style in [
-            DictationStyle::Polished,
-            DictationStyle::Casual,
-            DictationStyle::Notes,
-        ] {
-            assert!(wanted(
-                true,
-                "um hello",
-                &Dictation {
-                    style: Some(style),
-                    ..english
-                }
-            ));
-        }
         let cancelled = AtomicBool::new(true);
         assert!(!wanted(true, "um hello", &dictation("en", &cancelled)));
     }
 
     #[test]
-    fn will_punctuate_requires_processed_english_non_verbatim_loaded_tagger() {
-        assert!(will_punctuate_when(true, true, "en", None, true));
-        assert!(will_punctuate_when(
-            true,
-            true,
-            "en-US",
-            Some(DictationStyle::Polished),
-            true
-        ));
-        assert!(!will_punctuate_when(false, true, "en", None, true));
-        assert!(!will_punctuate_when(true, false, "en", None, true));
-        assert!(!will_punctuate_when(true, true, "auto", None, true));
-        assert!(!will_punctuate_when(true, true, "es", None, true));
-        assert!(!will_punctuate_when(
-            true,
-            true,
-            "en",
-            Some(DictationStyle::Verbatim),
-            true
-        ));
-        assert!(!will_punctuate_when(true, true, "en", None, false));
+    fn will_punctuate_requires_processed_english_and_a_loaded_tagger() {
+        assert!(will_punctuate_when(true, true, "en", true));
+        assert!(will_punctuate_when(true, true, "en-US", true));
+        assert!(!will_punctuate_when(false, true, "en", true));
+        assert!(!will_punctuate_when(true, false, "en", true));
+        assert!(!will_punctuate_when(true, true, "auto", true));
+        assert!(!will_punctuate_when(true, true, "es", true));
+        assert!(!will_punctuate_when(true, true, "en", false));
     }
 
     /// Clean up what I say runs the v2 tagger on English dictations when

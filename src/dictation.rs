@@ -2,11 +2,8 @@
 pub(crate) mod audio;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) mod cancel_confirm;
-pub(crate) mod caret_prompt;
-pub(crate) mod caret_text;
 pub(crate) mod claude_code;
 pub(crate) mod cleanup;
-pub(crate) mod clipboard_phrase;
 #[cfg(target_os = "macos")]
 pub(crate) mod config;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
@@ -22,9 +19,7 @@ pub(crate) mod diagnostics;
 pub(crate) mod english_casing;
 #[cfg(target_os = "macos")]
 mod environment;
-pub(crate) mod filler_words;
 pub(crate) mod indicator;
-pub(crate) mod italian_cleanup;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) mod listener_wake;
 pub(crate) mod live_text;
@@ -39,7 +34,6 @@ pub(crate) mod paste_target;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
 pub(crate) mod processor;
 mod release_tail;
-pub(crate) mod repeats;
 #[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 pub(crate) mod screen_vocabulary;
 pub(crate) mod service;
@@ -48,15 +42,11 @@ pub(crate) mod signature;
 mod silence_gate;
 pub(crate) mod sound_alike;
 pub(crate) mod spoken_formatting;
-pub(crate) mod spoken_symbols;
-pub(crate) mod stop_phrase;
 mod streaming_resampler;
 pub(crate) mod style;
-pub(crate) mod tech_words;
 pub(crate) mod text_replacements;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) mod vocabulary;
-pub(crate) mod voice_prompt;
 pub(crate) mod yolo_mode;
 
 use std::collections::VecDeque;
@@ -1195,8 +1185,7 @@ impl DictationCapture {
     /// The active recording's text so far when its live stream published a
     /// change since the last call: only while something asks the engine for
     /// partials (Labs › Live text, a `/dictations` client, the first run's
-    /// practice, or Stop phrase), and only for display or Stop
-    /// phrase's matching. The finished clip's transcript replaces it.
+    /// practice), and only for display. The finished clip's transcript replaces it.
     pub fn take_partial(&mut self) -> Option<Partial> {
         self.recording.as_mut()?.stream.as_mut()?.take_partial()
     }
@@ -1207,7 +1196,7 @@ impl DictationCapture {
     /// engine logs each stream's count of changes). Every OS's capture loop
     /// calls it after ingesting audio; it takes nothing without a live stream.
     /// The change is also returned, so a host can send it to a `/dictations`
-    /// client or Stop phrase's matching, without showing the plate.
+    /// client, without showing the plate.
     pub fn report_live_text(&mut self) -> Option<Partial> {
         let partial = self.take_partial()?;
         let recording = self.recording.as_mut()?;

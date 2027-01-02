@@ -2268,20 +2268,20 @@ mod tests {
         assert!(events.try_recv().is_err());
     }
 
-    /// Labs › Stop phrase ends only a hands-free capture, as the shortcut's
+    /// The dictation cap ends only a hands-free capture, as the shortcut's
     /// finishing press would; a held press records on.
     #[test]
-    fn a_stop_phrase_finishes_only_a_hands_free_capture() {
+    fn the_cap_finishes_only_a_hands_free_capture() {
         let mut idle = CaptureState::default();
         assert!(!idle.finish_hands_free());
 
-        // A held press is speech, not a finish.
+        // A held press records on.
         let mut held = CaptureState::default();
         assert_eq!(held.press(true, false, 100), Some(HotkeyAction::Start));
         assert!(!held.finish_hands_free());
         assert!(held.is_down() && held.is_recording());
 
-        // A Toggle press released locks, and the phrase ends that capture.
+        // A Toggle press released locks, and the cap ends that capture.
         let mut locked = CaptureState::new(true);
         assert_eq!(locked.press(true, false, 100), Some(HotkeyAction::Start));
         assert_eq!(locked.release(true, 140), None);

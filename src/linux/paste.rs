@@ -480,12 +480,6 @@ impl LinuxPaster {
         }
     }
 
-    /// The session's clipboard, for a reader that outlives this borrow
-    /// (Labs › Clipboard phrase).
-    pub(crate) fn clipboard(&self) -> Selection {
-        self.selection
-    }
-
     /// Labs › YOLO mode: presses Return after a paste, once the
     /// paste has had [`crate::dictation::yolo_mode::SETTLE`] to land.
     pub(crate) fn press_return(&mut self) -> Result<()> {

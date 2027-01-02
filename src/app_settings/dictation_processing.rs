@@ -34,11 +34,6 @@ pub struct DictationPostProcessing {
     /// this computer.
     pub model: Option<String>,
     pub deadline_seconds: u64,
-    /// Dictations under this many words paste without the rewrite (Labs ›
-    /// Paste short dictations fast). 0, every existing mode's
-    /// value, always rewrites.
-    #[serde(default, skip_serializing_if = "is_zero")]
-    pub skip_under_words: u32,
     /// Enbate7: Claude Code rewrites when the chosen model fails, so a refused
     /// or stopped provider doesn't paste the words untranslated.
     #[serde(default = "yes", skip_serializing_if = "is_yes")]
@@ -51,10 +46,6 @@ fn yes() -> bool {
 
 fn is_yes(value: &bool) -> bool {
     *value
-}
-
-fn is_zero(words: &u32) -> bool {
-    *words == 0
 }
 
 impl Default for DictationPostProcessing {
@@ -93,7 +84,6 @@ impl DictationPostProcessing {
             prompt: "Rewrite the transcript into clear, natural text while preserving the speaker's intended meaning.".into(),
             model: None,
             deadline_seconds: 30,
-            skip_under_words: 0,
             claude_backup: true,
         }
     }
@@ -101,8 +91,6 @@ impl DictationPostProcessing {
 
 #[cfg(test)]
 mod tests {
-    use super::DictationMode;
-
     #[test]
     fn only_an_untouched_rewrite_becomes_enbate7s_english() {
         use super::DictationPostProcessing;
@@ -117,17 +105,5 @@ mod tests {
         let mut kept = edited.clone();
         kept.adopt_enbate7_english();
         assert_eq!(kept, edited);
-    }
-
-    #[test]
-    fn a_mode_keeps_its_short_dictation_cutoff() {
-        let mode: DictationMode =
-            serde_json::from_str(r#"{"post_processing":{"enabled":true,"skip_under_words":30}}"#)
-                .unwrap();
-        assert_eq!(mode.post_processing.skip_under_words, 30);
-        let saved = serde_json::to_value(&mode).unwrap();
-        assert_eq!(saved["post_processing"]["skip_under_words"], 30);
-        let off = serde_json::to_value(DictationMode::default()).unwrap();
-        assert!(off["post_processing"].get("skip_under_words").is_none());
     }
 }

@@ -116,7 +116,6 @@ macro_rules! define_features {
             /// (in addition to `Lock::Labs`, which locks every Labs feature).
             pub const fn lock(self) -> Option<crate::policy::Lock> {
                 match self {
-                    Self::VoicePrompt => Some(crate::policy::Lock::OpenCodeProcessing),
                     Self::GnomeAnnotate | Self::AnnotatePointerScreen => {
                         Some(crate::policy::Lock::Annotate)
                     }
@@ -140,14 +139,9 @@ define_features! {
     PasteDictationAudio => labs(paste_dictation_audio), MACOS;
     CopyOnly => labs(copy_only), MACOS_WINDOWS;
     ReturnToApp => labs(return_to_app), MACOS;
-    SpokenFormatting => labs(spoken_formatting), EVERY;
-    FillerWords => labs(filler_words), EVERY;
-    TechWords => labs(tech_words), EVERY;
-    ItalianCleanup => labs(italian_cleanup), EVERY;
     SecondDictationShortcut => labs(second_dictation_shortcut), EVERY;
     TerminalPasteShortcut => labs(terminal_paste_shortcut), WINDOWS_LINUX;
     SmartSpacing => labs(smart_spacing), MACOS;
-    SpokenSymbols => labs(spoken_symbols), EVERY;
     PickerSortFilter => labs(picker_sort_filter), EVERY;
     SidedChords => labs(sided_modifier_chords), MACOS;
     TapOrHold => labs(tap_or_hold), MACOS_LINUX;
@@ -177,22 +171,16 @@ define_features! {
     SpeakersOnly => labs(speakers_only), EVERY;
     MoreDictationShortcuts => labs(more_dictation_shortcuts), MACOS;
     PauseMenu => labs(pause_menu), MACOS;
-    VoicePrompt => labs(voice_prompt), EVERY, extra: ["labs.voice_prompt_phrase"];
     YoloMode => labs(yolo_mode), EVERY, extra: ["labs.yolo_mode_apps"];
-    CursorContext => labs(cursor_context), MACOS;
     CopyDictationAudio => labs(copy_dictation_audio), EVERY;
-    StopPhrase => labs(stop_phrase), EVERY, extra: ["labs.stop_phrase_text"];
     HoldThroughKeys => labs(hold_through_keys), MACOS_WINDOWS;
-    SkipShortRewrites => labs(skip_short_rewrites), EVERY;
     KeepCancelledWords => labs(keep_cancelled_words), MACOS;
     VocabularyFiles => labs(vocabulary_files), EVERY;
     VocabularyMenu => labs(vocabulary_menu), MACOS;
     AnnotateShortcutPastes => labs(annotate_shortcut_pastes), MACOS_WINDOWS;
     Signature => labs(signature), EVERY, extra: ["labs.signature_text"];
-    DictationStyle => labs(dictation_style), EVERY, extra: ["labs.dictation_style_choice"];
     HudHeight => labs(hud_height), MACOS, extra: ["labs.hud_bottom_gap"];
     IndicatorFollowsMouse => labs(indicator_follows_mouse), MACOS;
-    ClipboardPhrase => labs(clipboard_phrase), EVERY, extra: ["labs.clipboard_phrase_text"];
     DictationMenu => labs(dictation_menu), MACOS;
     LiquidGlassHud => labs(liquid_glass_hud), MACOS;
     ClassicIndicator => labs(classic_indicator), EVERY;

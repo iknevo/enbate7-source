@@ -33,8 +33,6 @@ const TRANSLATIONS: &[(&str, &str)] = &[
     ("How the dictation shortcut starts and stops recording", "Hogyan indítja és állítja le a felvételt a diktálás billentyűparancsa"),
     ("Shortcut to paste your last dictation again", "Billentyűparancs az utolsó diktálás újbóli beillesztéséhez"),
     ("Preview the tones Enbate7 plays when you dictate.", "Hallgassa meg az Enbate7 diktáláskor lejátszott hangjait."),
-    ("Use at least two words", "Használjon legalább két szót"),
-    ("Use at least six letters", "Használjon legalább hat betűt"),
     ("Your answer", "Az Ön válasza"),
     ("History retention", "Előzmények megőrzése"),
     ("Earlier versions", "Korábbi verziók"),

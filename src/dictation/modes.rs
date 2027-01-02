@@ -27,9 +27,7 @@ impl ModeRuntime {
         let processing = &settings.dictation_processing;
         Self {
             profiles: Profiles::from_settings(processing),
-            // Labs › Rewrite by voice carries the browser host in its request,
-            // so it reads the page too.
-            reads_page: uses_page(processing) || settings.labs.voice_prompt,
+            reads_page: uses_page(processing),
         }
     }
 
@@ -64,8 +62,8 @@ impl ModeRuntime {
             .process_cancellable(raw_text, language, context, cancelled)
     }
 
-    /// The local API's `process=global`: the same steps, without
-    /// Labs › Dictation style, which belongs to a dictation's own paste.
+    /// The local API's `process=global`: the same steps, without what
+    /// belongs to a dictation's own paste.
     pub fn process_api_cancellable(
         &self,
         raw_text: &str,
@@ -79,8 +77,8 @@ impl ModeRuntime {
 }
 
 /// Whether the rewrite, whose prompt names the site, runs. Every OS asks the
-/// browser for its page only for it or Labs › Rewrite by voice (macOS
-/// through `config::reads_browser`).
+/// browser for its page only for it (macOS through
+/// `config::reads_browser`).
 pub(crate) fn uses_page(settings: &DictationProcessingSettings) -> bool {
     settings.default_mode.post_processing.enabled
 }
@@ -112,14 +110,6 @@ mod tests {
                     .default_mode
                     .post_processing
                     .enabled = true;
-            })
-            .reads_page()
-        );
-        // A voice prompt's request carries the browser host, so its lab
-        // reads the page even with no rewrite.
-        assert!(
-            runtime(|settings| {
-                settings.labs.voice_prompt = true;
             })
             .reads_page()
         );

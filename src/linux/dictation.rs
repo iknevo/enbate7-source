@@ -82,9 +82,6 @@ struct Job {
     flavour: crate::dictation::DictationFlavour,
     /// A physical dictation shortcut, not a control or API request.
     by_shortcut: bool,
-    /// Labs › Stop phrase: the words its capture ended with, read when the
-    /// phrase was heard and removed from the transcript before processing.
-    stop_phrase: Option<String>,
     /// The microphone stopped mid-dictation: the audio heard before the loss
     /// is copied, never pasted, since whatever stopped it may have taken
     /// focus (#3939).
@@ -212,7 +209,6 @@ pub(crate) fn run(
                     OutputResult {
                         kind: OutputKind::PasteLast,
                         result,
-                        stop_phrase_only: false,
                         latency_ms: 0,
                     }
                 }
@@ -267,8 +263,6 @@ pub(crate) fn run(
     // without processing, or Labs › Terminal paste).
     let mut recording_flavour = crate::dictation::DictationFlavour::Normal;
     let mut recording_by_shortcut = false;
-    // Labs › Stop phrase: this capture's detector, fresh for every capture.
-    let mut stop_phrase = crate::dictation::stop_phrase::Detector::new();
     let mut pending = 0_usize;
     // A local API client's dictation, and its transcripts as they finish.
     let mut service = ServiceDictations::default();
@@ -455,7 +449,6 @@ pub(crate) fn run(
                 print,
                 flavour,
                 by_shortcut,
-                stop_phrase,
                 ..
             } = finishing.take().expect("a release is finishing");
             let silent = submit_capture(
@@ -470,7 +463,6 @@ pub(crate) fn run(
                 flavour,
                 by_shortcut,
                 context,
-                stop_phrase,
             )?;
             if silent && reopen_silent_stream(&mut input, release_while_idle) {
                 // Recovery blocks audio until a reopened stream arrives, so
@@ -566,13 +558,11 @@ pub(crate) fn run(
                 .as_ref()
                 .and_then(|hotkey| hotkey.events.try_recv().ok())
         {
-            // A printing stop finishes as a stop does, and Labs › Stop
-            // phrase's finish as a release does; each carries what its job
-            // needs.
-            let (action, mut print, finish_phrase) = match action {
-                HotkeyEvent::FinishPrinting(reply) => (HotkeyEvent::Finish, Some(reply), None),
-                HotkeyEvent::FinishPhrase(phrase) => (HotkeyEvent::Finish, None, Some(phrase)),
-                action => (action, None, None),
+            // A printing stop finishes as a stop does, and carries its reply
+            // to its job.
+            let (action, mut print) = match action {
+                HotkeyEvent::FinishPrinting(reply) => (HotkeyEvent::Finish, Some(reply)),
+                action => (action, None),
             };
             match action {
                 // A client's dictation records: the shortcut and `hex
@@ -598,9 +588,6 @@ pub(crate) fn run(
                     crate::dictation::cleanup::prepare();
                     recording_flavour = flavour;
                     recording_by_shortcut = !command;
-                    // Labs › Stop phrase: a new capture listens for the phrase
-                    // from its own words.
-                    stop_phrase = crate::dictation::stop_phrase::Detector::new();
                     // The sound answers the press, as the HUD does, even
                     // while a closed microphone is still opening.
                     feedback::play_provisional_start();
@@ -655,7 +642,6 @@ pub(crate) fn run(
                         recording_flavour,
                         recording_by_shortcut,
                         print.take(),
-                        finish_phrase,
                     ));
                 }
                 // One key: a tap starts and stops; held while recording, it
@@ -709,7 +695,6 @@ pub(crate) fn run(
             let OutputResult {
                 kind,
                 result,
-                stop_phrase_only,
                 latency_ms,
             } = done;
             let phase = if kind == OutputKind::Printed {
@@ -726,19 +711,6 @@ pub(crate) fn run(
             }
             pending = pending.saturating_sub(1);
             match result {
-                // A capture that heard only Labs › Stop phrase's words ends
-                // as any silent one: a plain discard, with no done tone.
-                Ok(text) if text.is_empty() && stop_phrase_only => {
-                    indicator.discarded();
-                    events.dictation(DictationPhase::Discarded, "")?;
-                }
-                // A voice prompt that asked nothing ends as a discard: no
-                // done tone and no empty pasted transcript. The HUD closes
-                // the submitted job as cancelled in `update` below.
-                Ok(text) if text.is_empty() => {
-                    indicator.discarded();
-                    events.discarded_voice_prompt()?;
-                }
                 Ok(text) => {
                     indicator.finished(None);
                     feedback::play(Tone::DictationDone);
@@ -914,17 +886,6 @@ pub(crate) fn run(
                 if let Some(partial) = capture.report_live_text() {
                     // A client's dictation is the only capture while it records.
                     service.partial(&partial);
-                    // Labs › Stop phrase: a phrase the model committed, or
-                    // words read twice in a row, end a hands-free capture as
-                    // its shortcut's press would; the state machine refuses
-                    // anything else.
-                    if !service.is_active() && capture.is_recording() && crate::labs::stop_phrase()
-                    {
-                        let phrase = crate::labs::stop_phrase_text();
-                        if stop_phrase.observe(&partial.stable, &partial.tentative, &phrase) {
-                            commands.finish_hands_free(phrase);
-                        }
-                    }
                 }
                 if !service.is_active() && capture.take_limit_reached() {
                     commands.finish_at_limit();
@@ -974,8 +935,7 @@ pub(crate) fn run(
                         // dictation, and copied instead of pasted. Only a
                         // capture with nothing worth keeping fails.
                         let reads_page =
-                            crate::dictation::modes::uses_page(&settings.dictation_processing)
-                                || settings.labs.voice_prompt;
+                            crate::dictation::modes::uses_page(&settings.dictation_processing);
                         let salvaged = match captured_through {
                             Some(through) => salvage_capture(
                                 &mut capture,
@@ -1237,7 +1197,6 @@ mod tests {
             crate::dictation::DictationFlavour::Normal,
             false,
             Default::default(),
-            None,
         )
         .unwrap();
         assert!(silent);
@@ -1384,7 +1343,6 @@ mod tests {
             crate::dictation::DictationFlavour::Normal,
             false,
             Default::default(),
-            None,
         )
         .unwrap();
         assert_eq!(pending, 1);
@@ -1501,7 +1459,6 @@ mod tests {
             crate::dictation::DictationFlavour::Normal,
             false,
             Default::default(),
-            None,
         )
         .unwrap();
 
@@ -1538,7 +1495,6 @@ mod tests {
             crate::dictation::DictationFlavour::Normal,
             false,
             Default::default(),
-            None,
         )
         .unwrap();
         assert!(queued.try_recv().is_ok());
@@ -1611,7 +1567,6 @@ mod tests {
             OutputTarget::Paste,
             "en",
             Some(&mut paste),
-            None,
             &mut last_dictation,
             2_000,
             0,

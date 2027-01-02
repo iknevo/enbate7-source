@@ -29,15 +29,6 @@ pub fn microphone_key() -> bool {
     feature_on(Feature::MicrophoneKeyAlone)
 }
 
-/// The mode's OpenCode rewrite is given the text around the cursor as
-/// context, read once as the capture becomes real (macOS; read by the
-/// listener at its hold threshold, its control start, or the released
-/// microphone opening).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn cursor_context() -> bool {
-    feature_on(Feature::CursorContext)
-}
-
 /// Labs › Shortcut pastes a capture: pressing the Annotate shortcut while a
 /// finished capsule shows Paste (and no list is open) pastes, as clicking
 /// Paste does (macOS and Windows; read on every poll of the capsule).
@@ -105,45 +96,6 @@ pub fn return_to_app() -> bool {
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn horizon_typing() -> bool {
     feature_on(Feature::HorizonTyping)
-}
-
-/// Spoken formatting phrases become line breaks and quotation marks (read
-/// as each dictation's processing starts).
-pub fn spoken_formatting() -> bool {
-    feature_on(Feature::SpokenFormatting)
-}
-
-/// Spoken punctuation and symbol words become characters joined to their
-/// neighbours (read as each dictation's processing starts).
-pub fn spoken_symbols() -> bool {
-    feature_on(Feature::SpokenSymbols)
-}
-
-/// Filler words such as "um" and "uh" leave dictations (read as each
-/// dictation's processing starts).
-pub fn filler_words() -> bool {
-    feature_on(Feature::FillerWords)
-}
-
-/// Labs › Tech terms: spoken letters ("a p i") and listed tech words
-/// ("github") take their standard spelling in English dictations (read as
-/// each dictation's processing starts).
-pub fn tech_words() -> bool {
-    feature_on(Feature::TechWords)
-}
-
-/// Labs › Clean up Italian: Italian dictations lose hesitations and get
-/// accent and apostrophe slips respelled (read as each dictation's
-/// processing starts).
-pub fn italian_cleanup() -> bool {
-    feature_on(Feature::ItalianCleanup)
-}
-
-/// Labs › Paste short dictations fast: a dictation under its
-/// mode's word cutoff pastes without the OpenCode rewrite (read as each
-/// dictation's processing starts).
-pub fn skip_short_rewrites() -> bool {
-    feature_on(Feature::SkipShortRewrites)
 }
 
 /// A pasted dictation gets one leading space when the character before the
@@ -426,49 +378,6 @@ pub fn auto_languages() -> Option<Vec<String>> {
         .clone()
 }
 
-/// A spoken trigger phrase inside a dictation turns what follows it into a
-/// one-off instruction for the mode's OpenCode model (read as each
-/// dictation's processing starts). An organization's
-/// DisableOpenCodeProcessing lock reads as off.
-pub fn voice_prompt() -> bool {
-    voice_prompt_under(crate::policy::Policy::current())
-}
-
-/// [`voice_prompt`] under an explicit policy, so its managed lock is read
-/// where the gate is tested.
-pub(crate) fn voice_prompt_under(policy: crate::policy::Policy) -> bool {
-    feature_on(Feature::VoicePrompt) && !policy.locks(crate::policy::Lock::OpenCodeProcessing)
-}
-
-/// The words that start a voice prompt (read as each dictation's processing
-/// starts, only while [`voice_prompt`] is on).
-pub fn voice_prompt_phrase() -> String {
-    ensure_loaded();
-    VOICE_PROMPT_PHRASE
-        .read()
-        .unwrap_or_else(|error| error.into_inner())
-        .clone()
-}
-
-/// Labs › Stop phrase: a spoken phrase at the end of a hands-free dictation
-/// finishes it as if the shortcut were pressed again (read as each hands-free
-/// capture starts). The partials it matches are produced while this or Live
-/// text is on; the HUD's live-text line still needs [`live_text`].
-pub fn stop_phrase() -> bool {
-    feature_on(Feature::StopPhrase)
-}
-
-/// The phrase that finishes a hands-free dictation (read where each OS's
-/// listener matches it, and once more when it fires so its job strips exactly
-/// the words it heard).
-pub fn stop_phrase_text() -> String {
-    ensure_loaded();
-    STOP_PHRASE_TEXT
-        .read()
-        .unwrap_or_else(|error| error.into_inner())
-        .clone()
-}
-
 /// Labs › Signature: a normal dictation's final text carries the saved
 /// signature on its own line at the end, before it is pasted, kept in
 /// History, and remembered for Paste Last (every OS; read as each output
@@ -493,35 +402,6 @@ pub fn signature_text() -> String {
 pub fn signature_same_line() -> bool {
     ensure_loaded();
     SIGNATURE_SAME_LINE.load(Ordering::Acquire)
-}
-
-/// Labs › Clipboard phrase: a spoken phrase inside a normal dictation becomes
-/// the clipboard's text in double quotes before it is pasted, kept in
-/// History, and remembered for Paste Last (every OS; read as each output
-/// commits).
-pub fn clipboard_phrase() -> bool {
-    feature_on(Feature::ClipboardPhrase)
-}
-
-/// The words replaced with the clipboard while [`clipboard_phrase`] is on
-/// (read as each output commits, only while the gate is on).
-pub fn clipboard_phrase_text() -> String {
-    ensure_loaded();
-    CLIPBOARD_PHRASE_TEXT
-        .read()
-        .unwrap_or_else(|error| error.into_inner())
-        .clone()
-}
-
-/// Labs › Dictation style: the style each normal dictation is written as,
-/// or None while the lab is off (every OS; read once as each dictation's
-/// processing starts).
-pub fn dictation_style() -> Option<crate::app_settings::DictationStyle> {
-    feature_on(Feature::DictationStyle).then(|| {
-        *DICTATION_STYLE_CHOICE
-            .read()
-            .unwrap_or_else(|error| error.into_inner())
-    })
 }
 
 /// A proxy that answers 407 with Negotiate or NTLM gets the signed-in

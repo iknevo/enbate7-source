@@ -65,14 +65,6 @@ pub enum DictationAudioEvent {
         /// recording shortcut's, transcribed and copied instead of dropped.
         keep_hotkey: bool,
     },
-    /// Labs › Stop phrase: the capture's live text ended with the phrase
-    /// (committed, or read twice in a row), so its listener finishes it as the
-    /// shortcut's press would. The words are the ones that matched, and the
-    /// generation keeps a request from outliving its capture.
-    StopPhrase {
-        capture_generation: u64,
-        phrase: String,
-    },
     MaxDuration {
         capture_generation: u64,
     },
@@ -223,9 +215,6 @@ struct Owner {
     first_audio: FirstAudio,
     /// When the timeline last had a gap or the stream last failed.
     discontinuity_at: Option<Instant>,
-    /// Labs › Stop phrase: this capture's detector, fresh for every capture
-    /// (a finished one never counts toward the next).
-    stop_phrase: crate::dictation::stop_phrase::Detector,
     /// The text so far for the `/dictations` client recording now, when it
     /// asked for it. Its capture streams so it has text to send; other
     /// programmatic captures never stream. Cleared when the capture ends.
@@ -593,9 +582,6 @@ impl DictationAudio {
                 | DictationAudioEvent::CaptureDiscontinuity {
                     capture_generation, ..
                 }
-                | DictationAudioEvent::StopPhrase {
-                    capture_generation, ..
-                }
                 | DictationAudioEvent::MaxDuration { capture_generation } => {
                     Some(*capture_generation)
                 }
@@ -713,7 +699,6 @@ impl Owner {
             stream_opened_at,
             first_audio: FirstAudio::default(),
             discontinuity_at: None,
-            stop_phrase: crate::dictation::stop_phrase::Detector::new(),
             client_partials: None,
             #[cfg(hex_capture)]
             capture_sink: None,
@@ -771,9 +756,6 @@ impl Owner {
                 partials,
                 reply,
             } => {
-                // Labs › Stop phrase: a new capture listens for the phrase
-                // from its own words.
-                self.stop_phrase = crate::dictation::stop_phrase::Detector::new();
                 // Draining can discover a failure belonging to the previous capture or idle
                 // period. Validate and advance the new capture only after that drain.
                 if self.input.is_open() && !self.input.is_recovering() {
@@ -1141,33 +1123,11 @@ impl Owner {
                         capture_generation: self.state.capture_generation.load(Ordering::Acquire),
                     });
                 }
-                let partial = self.capture.report_live_text();
-                if let Some(partial) = &partial
+                if let Some(partial) = &self.capture.report_live_text()
                     && let Some(client) = &self.client_partials
                     && !client.offer(partial)
                 {
                     self.client_partials = None;
-                }
-                if let Some(partial) = partial
-                    && crate::labs::stop_phrase()
-                {
-                    // Labs › Stop phrase: a capture whose committed words, or
-                    // words read twice in a row, end with the phrase asks its
-                    // listener to finish it; the listener decides whether it is
-                    // still hands-free. The words ride along, read once here.
-                    let phrase = crate::labs::stop_phrase_text();
-                    if self
-                        .stop_phrase
-                        .observe(&partial.stable, &partial.tentative, &phrase)
-                    {
-                        let _ = self.events.send(DictationAudioEvent::StopPhrase {
-                            capture_generation: self
-                                .state
-                                .capture_generation
-                                .load(Ordering::Acquire),
-                            phrase,
-                        });
-                    }
                 }
                 if matches!(
                     self.slot,

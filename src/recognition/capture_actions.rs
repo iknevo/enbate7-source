@@ -81,7 +81,6 @@ pub(super) fn handle_hotkey_action(
                 release.capture,
                 print,
                 raw,
-                None,
                 // Labs › Stop immediately in Toggle mode: Toggle's stopping
                 // press keeps no release tail.
                 if action == HotkeyAction::FinishNow {
@@ -155,7 +154,6 @@ pub(super) fn finish_hotkey_dictation(
     pressed_cold: bool,
     print: Option<PrintReply>,
     raw: bool,
-    stop_phrase: Option<String>,
     tail: FinishTail,
 ) -> Result<FinishResult> {
     if dictation.become_intentional(action_at)? && pressed_cold {
@@ -179,13 +177,12 @@ pub(super) fn finish_hotkey_dictation(
             device,
             events,
             indicator,
-            stop_phrase,
         )?,
         Some(print) => finish_dictation_with(
             dictation,
             action_at,
             tail,
-            |clip, _| worker.transcribe_printed(clip, print, raw, context.clone(), stop_phrase),
+            |clip, _| worker.transcribe_printed(clip, print, raw, context.clone()),
             device,
             events,
             indicator,
@@ -403,7 +400,6 @@ pub(super) fn control_dictation(
                 release.capture,
                 print,
                 raw,
-                None,
                 FinishTail::After(POST_RELEASE_TAIL),
             )?;
             match finished {

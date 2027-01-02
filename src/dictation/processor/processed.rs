@@ -2,10 +2,6 @@
 
 pub struct Processed {
     pub text: String,
-    /// A voice prompt that deliberately asked nothing: the listeners finish
-    /// quietly instead of failing on empty text. Never true for an ordinary
-    /// empty output.
-    pub nothing: bool,
     pub observation: Option<ProcessingObservation>,
 }
 
@@ -18,7 +14,6 @@ impl Processed {
     pub fn unchanged(text: &str) -> Self {
         Self {
             text: text.to_string(),
-            nothing: false,
             observation: None,
         }
     }

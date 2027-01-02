@@ -15,7 +15,6 @@ use crate::dictation::modes::output::{
     prepare_transcript, resolve_paste_last,
 };
 use crate::dictation::paste_last::LastDictation;
-use crate::linux::clipboard::Selection;
 use crate::linux::paste::LinuxPaster;
 
 use super::Job;
@@ -28,14 +27,10 @@ pub(super) enum OutputKind {
     PasteLast,
 }
 
-/// One finished output job. An empty result is either a voice prompt that
-/// asked nothing or a capture that was only the stop phrase, and the two read
-/// differently in Activity.
+/// One finished output job.
 pub(super) struct OutputResult {
     pub(super) kind: OutputKind,
     pub(super) result: Result<String, String>,
-    /// Labs › Stop phrase took every word the capture heard.
-    pub(super) stop_phrase_only: bool,
     /// Time until the transcript was ready (matches the Windows transcript
     /// event); zero for jobs without a transcript.
     pub(super) latency_ms: u32,
@@ -87,7 +82,6 @@ pub(super) fn process_job(
         print,
         flavour,
         by_shortcut,
-        stop_phrase,
         salvaged,
     } = *job;
     let kind = if print.is_some() {
@@ -101,7 +95,6 @@ pub(super) fn process_job(
         target => target,
     };
     let started = Instant::now();
-    let mut stop_phrase_only = false;
     let mut latency_ms = 0_u32;
     let result = (|| -> Result<String> {
         let transcribed = transcript.wait().map_err(|error| eyre!(error))?;
@@ -113,17 +106,12 @@ pub(super) fn process_job(
             audio_ms,
             "transcribed Linux dictation"
         );
-        let text = match prepare_transcript(transcribed.text, stop_phrase.as_deref(), target) {
-            PreparedTranscript::StopPhraseOnly => {
-                stop_phrase_only = true;
-                return Ok(String::new());
-            }
+        let text = match prepare_transcript(transcribed.text, target) {
             PreparedTranscript::Empty => {
                 return Err(eyre!(EMPTY_TRANSCRIPT_ERROR));
             }
             PreparedTranscript::Ready(text) => text,
         };
-        let clipboard = paster.as_ref().ok().map(LinuxPaster::clipboard);
         let mut insert = |text: &str, plan: InsertPlan| -> Result<InsertResult> {
             let paster = paster.as_mut().map_err(|error| eyre!("{error:#}"))?;
             match plan {
@@ -154,7 +142,6 @@ pub(super) fn process_job(
             target,
             &language,
             (!target.is_print()).then_some(&mut insert as Insert<'_>),
-            clipboard,
             last_dictation,
             audio_ms,
             inference_ms,
@@ -181,7 +168,6 @@ pub(super) fn process_job(
     OutputResult {
         kind,
         result,
-        stop_phrase_only,
         latency_ms,
     }
 }
@@ -189,25 +175,9 @@ pub(super) fn process_job(
 struct LinuxOutputAdapter<'a, 'b> {
     insert: Option<Insert<'a>>,
     last_dictation: &'b mut Option<LastDictation>,
-    /// The session's clipboard, read for Labs › Clipboard phrase; `None`
-    /// when the paster couldn't start.
-    clipboard: Option<Selection>,
 }
 
 impl OutputAdapter for LinuxOutputAdapter<'_, '_> {
-    fn clipboard_text(&mut self) -> Option<String> {
-        match self.clipboard?.current().text() {
-            Ok(text) => text,
-            Err(error) => {
-                tracing::info!(
-                    error = format!("{error:#}"),
-                    "Clipboard phrase could not read the clipboard"
-                );
-                None
-            }
-        }
-    }
-
     fn insert(&mut self, text: &str, plan: InsertPlan) -> Result<InsertResult, String> {
         match plan {
             InsertPlan::CopyOnly => {
@@ -263,7 +233,6 @@ impl DictationOutput {
         target: OutputTarget,
         language: &str,
         insert: Option<Insert<'_>>,
-        clipboard: Option<Selection>,
         last_dictation: &mut Option<LastDictation>,
         audio_ms: u64,
         inference_ms: u64,
@@ -286,7 +255,6 @@ impl DictationOutput {
             target,
             raw_text,
             text: processed.text,
-            nothing: processed.nothing,
             application: context.application,
             bundle_name: None,
             processing: processed.observation,
@@ -299,10 +267,8 @@ impl DictationOutput {
         let mut adapter = LinuxOutputAdapter {
             insert,
             last_dictation,
-            clipboard,
         };
         match deliver(input, self.history.as_ref(), &mut adapter).map_err(|error| eyre!(error))? {
-            DeliveryOutcome::VoicePromptNothing => Ok(String::new()),
             DeliveryOutcome::EmptyOutput => Err(eyre!(EMPTY_PROCESSED_ERROR)),
             DeliveryOutcome::Delivered { text, .. } => Ok(text),
         }

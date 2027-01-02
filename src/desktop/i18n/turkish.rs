@@ -33,8 +33,6 @@ const TRANSLATIONS: &[(&str, &str)] = &[
     ("How the dictation shortcut starts and stops recording", "Dikte kısayolunun kaydı nasıl başlatıp durduracağı"),
     ("Shortcut to paste your last dictation again", "Son dikteyi yeniden yapıştırma kısayolu"),
     ("Preview the tones Enbate7 plays when you dictate.", "Dikte ederken Enbate7'nin çaldığı sesleri önizleyin."),
-    ("Use at least two words", "En az iki kelime kullanın"),
-    ("Use at least six letters", "En az altı harf kullanın"),
     ("Your answer", "Yanıtınız"),
     ("History retention", "Geçmişin saklanma süresi"),
     ("Earlier versions", "Önceki sürümler"),

@@ -40,8 +40,8 @@ pub(super) fn interrupted_dictation(
     if let Some((clip, context)) = salvaged {
         let reply = print.take();
         let submit = |clip| match reply {
-            Some(reply) => worker.transcribe_printed(clip, reply, raw, context, None),
-            None => worker.transcribe(clip, target, context, None),
+            Some(reply) => worker.transcribe_printed(clip, reply, raw, context),
+            None => worker.transcribe(clip, target, context),
         };
         if salvage_dictation(clip, submit, device, events, indicator)?.is_some() {
             // The capture ended with a job, not a failure: the HUD keeps
@@ -95,7 +95,6 @@ pub(super) fn finish_dictation(
     device: &str,
     events: &mut EventLog,
     indicator: DictationSink<'_>,
-    stop_phrase: Option<String>,
 ) -> Result<FinishResult> {
     finish_dictation_with(
         capture,
@@ -107,13 +106,7 @@ pub(super) fn finish_dictation(
                 TranscriptionTarget::RawPaste if salvaged => TranscriptionTarget::RawCopyOnlyPaste,
                 target => target,
             };
-            worker.transcribe_released(
-                clip,
-                target,
-                context.clone(),
-                stop_phrase,
-                release_instant(ended_at),
-            )
+            worker.transcribe_released(clip, target, context.clone(), release_instant(ended_at))
         },
         device,
         events,

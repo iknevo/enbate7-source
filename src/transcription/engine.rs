@@ -458,11 +458,7 @@ impl TranscriptionEngine {
             running,
             stalled,
             requests,
-            live_text: || {
-                crate::labs::live_text()
-                    || crate::labs::stop_phrase()
-                    || crate::dictation::live_text::demanded()
-            },
+            live_text: || crate::labs::live_text() || crate::dictation::live_text::demanded(),
             prewarms: true,
             held,
             dictating,

@@ -145,7 +145,7 @@ impl Hotkeys {
         false
     }
 
-    /// Labs › Stop phrase: ends whichever machine's hands-free capture records
+    /// The dictation cap: ends whichever machine's hands-free capture records
     /// now, as its own finishing press would, and reports which one it was. A
     /// held press (Hold mode, or Toggle's push-to-talk) records on.
     pub(super) fn finish_hands_free(&mut self) -> Option<(Shortcut, HotkeyAction)> {

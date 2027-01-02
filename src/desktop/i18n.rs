@@ -335,8 +335,7 @@ fn tables() -> &'static [HashMap<&'static str, &'static str>; 6] {
 }
 
 /// Every translated string: the main, shared, Labs, microphone mute,
-/// Dictation style, failure, first-run, menu bar, and History
-/// rows.
+/// failure, first-run, menu bar, and History rows.
 pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str, [&'static str; 6])>
 {
     // One flat list of tables: a `.chain` per table nests an iterator type
@@ -902,20 +901,6 @@ mod tests {
         use crate::desktop::host::ListenerStatus;
         let table: std::collections::HashMap<_, _> = all_translations().copied().collect();
         for english in ListenerStatus::ALL.into_iter().map(ListenerStatus::name) {
-            assert_every_language(&table, english);
-        }
-    }
-
-    /// The Dictation style lab translates each choice's name and hint, which
-    /// are not literals at the call.
-    #[test]
-    fn every_dictation_style_string_has_every_language() {
-        use crate::app_settings::DictationStyle;
-        let table: std::collections::HashMap<_, _> = all_translations().copied().collect();
-        for english in DictationStyle::ALL
-            .into_iter()
-            .flat_map(|style| [style.name(), style.hint()])
-        {
             assert_every_language(&table, english);
         }
     }

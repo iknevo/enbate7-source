@@ -1,7 +1,7 @@
 //! Explicit capture-lifecycle phases for the Windows dictation listener.
 //!
 //! Correlated per-capture state (`flavour`, `by_shortcut`, `return_to`,
-//! `feedback_started`, `start_tone_played`, `stop_phrase`, and the post-release
+//! `feedback_started`, `start_tone_played`, and the post-release
 //! `Finishing` payload) lives inside the variant that owns it, so ending or
 //! cancelling a capture structurally drops every field instead of leaving stale
 //! state for a later capture.
@@ -30,8 +30,6 @@ pub(super) struct ActiveCapture {
     pub(super) feedback_started: bool,
     /// Whether this capture's start tone already played on its press.
     pub(super) start_tone_played: bool,
-    /// Labs › Stop phrase: this capture's detector, fresh for every capture.
-    pub(super) stop_phrase: crate::dictation::stop_phrase::Detector,
     /// Marks the capture until its clip is submitted or cancelled.
     pub(super) marker: CaptureMarker,
 }
@@ -44,8 +42,6 @@ pub(super) struct Finishing {
     pub(super) flavour: DictationFlavour,
     /// A shortcut, not a `enbate7 dictation` command, started the capture.
     pub(super) by_shortcut: bool,
-    /// Labs › Stop phrase: the words that ended this capture, when they did.
-    pub(super) stop_phrase: Option<String>,
     /// The window in front when the capture started.
     pub(super) return_to: Option<CaptureWindow>,
     /// The capture's marker, held through the tail until the clip is
@@ -104,7 +100,6 @@ impl CapturePhase {
             return_to,
             feedback_started,
             start_tone_played,
-            stop_phrase: crate::dictation::stop_phrase::Detector::new(),
             marker: CaptureMarker::new(),
         });
     }
@@ -140,7 +135,6 @@ impl CapturePhase {
             return_to: pending.return_to,
             feedback_started,
             start_tone_played: feedback_started,
-            stop_phrase: crate::dictation::stop_phrase::Detector::new(),
             marker: CaptureMarker::new(),
         });
         Some(feedback_started)
@@ -251,7 +245,6 @@ mod tests {
             print: None,
             flavour: active.flavour,
             by_shortcut: active.by_shortcut,
-            stop_phrase: None,
             return_to: active.return_to,
             marker: active.marker,
         });
@@ -300,7 +293,6 @@ mod tests {
             print: None,
             flavour: DictationFlavour::Normal,
             by_shortcut: true,
-            stop_phrase: None,
             return_to: window,
             marker: CaptureMarker::new(),
         }

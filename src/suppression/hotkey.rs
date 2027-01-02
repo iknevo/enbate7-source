@@ -360,10 +360,9 @@ impl DictationHotkey {
         matches!(self.state, State::Recording { .. })
     }
 
-    /// Labs › Stop phrase: ends a hands-free capture as its finishing press
-    /// does. No key is down when the words finish it, so the machine goes
-    /// idle as a suspend leaves it, rather than
-    /// waiting on a stale-key recovery. A held press records on, and an idle
+    /// The dictation cap: ends a hands-free capture as its finishing press
+    /// does. No key is down when the cap finishes it, so the machine goes idle
+    /// as a suspend leaves it, rather than waiting on a stale-key recovery. A held press records on, and an idle
     /// machine does nothing.
     pub fn finish_hands_free(&mut self) -> Option<HotkeyAction> {
         if !self.is_locked() {

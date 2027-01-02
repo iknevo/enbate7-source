@@ -32,8 +32,6 @@ const TRANSLATIONS: &[(&str, &str)] = &[
     ("How the dictation shortcut starts and stops recording", "Как сочетание клавиш для диктовки запускает и останавливает запись"),
     ("Shortcut to paste your last dictation again", "Сочетание клавиш для повторной вставки последней диктовки"),
     ("Preview the tones Enbate7 plays when you dictate.", "Послушайте звуки, которые Enbate7 воспроизводит во время диктовки."),
-    ("Use at least two words", "Используйте как минимум два слова"),
-    ("Use at least six letters", "Используйте как минимум шесть букв"),
     ("Your answer", "Ваш ответ"),
     ("History retention", "Хранение истории"),
     ("Earlier versions", "Предыдущие версии"),

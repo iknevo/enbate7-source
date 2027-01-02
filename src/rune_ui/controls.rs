@@ -262,19 +262,6 @@ pub(super) fn section(p: Paint, key: &str, title: &str, rows: Vec<impl Into<Card
         .child(card(p, "card", rows))
 }
 
-/// A section with a control on its label’s line (a status, Add).
-pub(super) fn section_with(
-    p: Paint,
-    key: &str,
-    title: &str,
-    accessory: El,
-    rows: Vec<impl Into<CardRow>>,
-) -> El {
-    section_stack(key, label_gap(p))
-        .child(p.section_header(title, accessory))
-        .child(card(p, "card", rows))
-}
-
 /// A group of rows with hairline separators.
 pub(super) fn card(p: Paint, key: &str, rows: Vec<impl Into<CardRow>>) -> El {
     card_surface(p, key).children(stack(p, rows.into_iter().map(Into::into).collect()))

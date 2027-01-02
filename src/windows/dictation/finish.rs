@@ -113,7 +113,6 @@ pub(super) fn submit_capture(
     flavour: crate::dictation::DictationFlavour,
     by_shortcut: bool,
     context: crate::windows::context::PendingContext,
-    stop_phrase: Option<String>,
     return_to: Option<crate::windows::paste::CaptureWindow>,
 ) -> Result<Submitted> {
     let mut submitted = Submitted::default();
@@ -138,7 +137,6 @@ pub(super) fn submit_capture(
                 flavour,
                 by_shortcut,
                 context,
-                stop_phrase,
                 return_to,
                 salvaged: false,
             };
@@ -191,7 +189,6 @@ pub(super) fn salvage_capture(
         flavour,
         by_shortcut,
         context: crate::windows::context::begin_capture(!flavour.raw() && reads_page),
-        stop_phrase: None,
         return_to,
         salvaged: true,
     };
@@ -213,7 +210,6 @@ struct ClipJob {
     flavour: crate::dictation::DictationFlavour,
     by_shortcut: bool,
     context: crate::windows::context::PendingContext,
-    stop_phrase: Option<String>,
     return_to: Option<crate::windows::paste::CaptureWindow>,
     salvaged: bool,
 }
@@ -255,7 +251,6 @@ fn queue_clip(
         print: job.print,
         flavour: job.flavour,
         by_shortcut: job.by_shortcut,
-        stop_phrase: job.stop_phrase,
         return_to: job.return_to,
         salvaged: job.salvaged,
     }));

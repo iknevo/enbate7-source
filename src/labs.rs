@@ -7,9 +7,7 @@
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex, RwLock};
 
-use crate::app_settings::{
-    AppSettings, DictationStyle, HUD_BOTTOM_GAP_DEFAULT, HUD_BOTTOM_GAP_MAX, LabsSettings,
-};
+use crate::app_settings::{AppSettings, HUD_BOTTOM_GAP_DEFAULT, HUD_BOTTOM_GAP_MAX, LabsSettings};
 
 mod feature;
 mod gates;
@@ -111,16 +109,6 @@ static YOLO_MODE_APPS: RwLock<Option<Vec<String>>> = RwLock::new(None);
 /// None while Labs › Only my languages is off; otherwise the saved list.
 static AUTO_LANGUAGES: RwLock<Option<Vec<String>>> = RwLock::new(None);
 
-/// The words that start a voice prompt. An invalid saved phrase reads as the
-/// default.
-static VOICE_PROMPT_PHRASE: LazyLock<RwLock<String>> =
-    LazyLock::new(|| RwLock::new(crate::dictation::voice_prompt::DEFAULT_PHRASE.to_owned()));
-
-/// The words that finish a hands-free dictation. An invalid saved phrase reads
-/// as the default.
-static STOP_PHRASE_TEXT: LazyLock<RwLock<String>> =
-    LazyLock::new(|| RwLock::new(crate::dictation::stop_phrase::DEFAULT_PHRASE.to_owned()));
-
 /// The signature appended to each normal dictation. Empty appends nothing; an
 /// invalid saved text reads as the default.
 static SIGNATURE_TEXT: LazyLock<RwLock<String>> =
@@ -129,16 +117,6 @@ static SIGNATURE_TEXT: LazyLock<RwLock<String>> =
 /// Whether the signature ends the dictation's line ("see you soon x") instead
 /// of taking a line of its own.
 static SIGNATURE_SAME_LINE: AtomicBool = AtomicBool::new(false);
-
-/// The words Labs › Clipboard phrase replaces with the clipboard. An invalid
-/// saved phrase reads as the default.
-static CLIPBOARD_PHRASE_TEXT: LazyLock<RwLock<String>> =
-    LazyLock::new(|| RwLock::new(crate::dictation::clipboard_phrase::DEFAULT_PHRASE.to_owned()));
-
-/// The style each normal dictation is written as, read only while
-/// `Feature::DictationStyle` is on.
-static DICTATION_STYLE_CHOICE: LazyLock<RwLock<DictationStyle>> =
-    LazyLock::new(|| RwLock::new(DictationStyle::Polished));
 
 pub(super) fn ensure_loaded() {
     if LOADED.load(Ordering::Acquire) {
@@ -180,27 +158,6 @@ fn hud_gap_points(settings: &LabsSettings) -> u64 {
     u64::from(settings.hud_bottom_gap.min(HUD_BOTTOM_GAP_MAX))
 }
 
-/// Records the trigger phrase matching reads; an invalid value never turns
-/// matching off.
-fn store_voice_prompt_phrase(phrase: &str) {
-    *VOICE_PROMPT_PHRASE
-        .write()
-        .unwrap_or_else(|error| error.into_inner()) =
-        crate::dictation::voice_prompt::accepted_phrase(phrase);
-}
-
-/// Records the phrase that finishes a hands-free dictation; an invalid value
-/// never turns matching off.
-fn store_stop_phrase_text(phrase: &str) {
-    *STOP_PHRASE_TEXT
-        .write()
-        .unwrap_or_else(|error| error.into_inner()) =
-        crate::dictation::voice_prompt::accepted_phrase_or(
-            phrase,
-            crate::dictation::stop_phrase::DEFAULT_PHRASE,
-        );
-}
-
 /// Records the signature each normal dictation gets; invalid text reads as
 /// the default, and empty stays empty so it appends nothing.
 fn store_signature_text(signature: &str) {
@@ -213,26 +170,6 @@ fn store_signature_text(signature: &str) {
     *SIGNATURE_TEXT
         .write()
         .unwrap_or_else(|error| error.into_inner()) = accepted.to_owned();
-}
-
-/// Records the words replaced with the clipboard; an invalid value never
-/// turns matching off.
-fn store_clipboard_phrase_text(phrase: &str) {
-    *CLIPBOARD_PHRASE_TEXT
-        .write()
-        .unwrap_or_else(|error| error.into_inner()) =
-        crate::dictation::voice_prompt::accepted_phrase_or(
-            phrase,
-            crate::dictation::clipboard_phrase::DEFAULT_PHRASE,
-        );
-}
-
-/// Records the style each normal dictation is written as. An unknown value
-/// never reaches here (serde rejects it on load).
-fn store_dictation_style_choice(style: DictationStyle) {
-    *DICTATION_STYLE_CHOICE
-        .write()
-        .unwrap_or_else(|error| error.into_inner()) = style;
 }
 
 fn store_all(settings: &LabsSettings) {
@@ -256,12 +193,8 @@ fn store_all(settings: &LabsSettings) {
         .unwrap_or_else(|error| error.into_inner()) = (settings.only_my_languages
         && reaches(Feature::OnlyMyLanguages))
     .then(|| settings.auto_languages.clone());
-    store_voice_prompt_phrase(&settings.voice_prompt_phrase);
-    store_stop_phrase_text(&settings.stop_phrase_text);
     store_signature_text(&settings.signature_text);
     SIGNATURE_SAME_LINE.store(settings.signature_same_line, Ordering::Release);
-    store_clipboard_phrase_text(&settings.clipboard_phrase_text);
-    store_dictation_style_choice(settings.dictation_style_choice);
     for (slot, word) in BANK.iter().zip(bank.0) {
         slot.store(word, Ordering::Release);
     }
@@ -298,7 +231,6 @@ pub fn log_launch() {
         clean_up_what_i_say = crate::app_settings::clean_up_what_i_say(),
         screen_vocabulary = crate::app_settings::screen_vocabulary(),
         learn_from_corrections = crate::app_settings::learn_from_corrections(),
-        cursor_context = cursor_context(),
         copy_dictation_audio = copy_dictation_audio(),
         hold_through_keys = hold_through_keys(),
         "labs"

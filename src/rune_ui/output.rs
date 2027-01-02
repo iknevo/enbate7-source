@@ -8,13 +8,11 @@ use rune::{El, TextEdit, Tx, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, TextInput};
 
 use super::controls::{
-    self, CardRow, Choice, DESCRIPTION, METRICS, Paint, PushSize, card, note, page, section,
-    section_with, select_sized, setting_row, toggle_row,
+    self, CardRow, DESCRIPTION, METRICS, Paint, PushSize, card, note, page, section, toggle_row,
 };
 use super::icons::MIC;
 use super::lists::{Tone, tone_tag};
-use super::settings::toggle_menu;
-use super::{Menu, ShortcutTarget, Ui};
+use super::{ShortcutTarget, Ui};
 use crate::app_settings::DictationMode;
 use crate::desktop::i18n::tr;
 use crate::dictation::text_replacements::ReplacementSet;
@@ -125,11 +123,6 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     let processing = &ui.settings.dictation_processing;
     let mut content = page(p, "output-content")
         .children(english::shown(ui).then(|| english::english(ui, p, layer)));
-    // Labs › Dictation style writes every dictation after the corrections
-    // and any rewrite.
-    if ui.settings.labs.dictation_style {
-        content = content.child(dictation_style(ui, p, layer));
-    }
     content = content.child(cleanup::clean_up_what_i_say(ui, p));
     if super::general::chinese::shown(ui) {
         content = content.child(chinese_spacing(ui, p));
@@ -189,54 +182,6 @@ fn chinese_spacing(ui: &Ui, p: Paint) -> El {
                 let spacing = !ui.settings.cjk_spacing;
                 ui.update(|settings| settings.cjk_spacing = spacing);
             },
-        )],
-    )
-}
-
-/// Labs › Dictation style: which of the iPhone app's four styles every
-/// dictation is written as. The row is here only while the lab is on.
-fn dictation_style(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
-    use crate::app_settings::DictationStyle;
-    let current = ui.settings.labs.dictation_style_choice;
-    let choices = DictationStyle::ALL
-        .into_iter()
-        .map(|style| Choice {
-            label: tr(style.name()).to_owned(),
-            detail: Some(tr(style.hint()).to_owned()),
-            selected: style == current,
-            choose: Box::new(move |ui| {
-                ui.open = None;
-                ui.update(|settings| settings.labs.dictation_style_choice = style);
-            }),
-        })
-        .collect();
-    let control = select_sized(
-        p,
-        "dictation-style-choice",
-        tr("Style"),
-        tr(current.name()),
-        None,
-        ui.open == Some(Menu::Pick("dictation-style")),
-        choices,
-        Vec::new(),
-        |ui| toggle_menu(ui, Menu::Pick("dictation-style")),
-        layer,
-        200.0,
-    );
-    section_with(
-        p,
-        "dictation-style",
-        tr("Dictation style"),
-        text(tr("After the rewrite"))
-            .key("hint")
-            .font(p.meta())
-            .color(p.muted()),
-        vec![setting_row(
-            p,
-            "dictation-style-row",
-            tr("Style"),
-            Some(tr(current.hint())),
-            control,
         )],
     )
 }

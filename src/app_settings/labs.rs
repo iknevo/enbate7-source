@@ -2,50 +2,6 @@
 
 use super::*;
 
-/// How a normal dictation's text is written (Labs › Dictation style): the
-/// iPhone app's four styles. Every choice is punctuation and case rules
-/// only, with no model.
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum DictationStyle {
-    /// Full sentences: fillers trimmed, each sentence capitalized and
-    /// ended, and informal English contractions written out.
-    #[default]
-    Polished,
-    /// Texting: sentences may start lowercase, "I" is "i", an opening
-    /// interjection loses its comma, and a short message its final period.
-    Casual,
-    /// Concise lines, with a list when several items are said.
-    Notes,
-    /// Exactly as the speech model wrote it.
-    Verbatim,
-}
-
-impl DictationStyle {
-    /// Every choice, in the order the window shows them.
-    pub const ALL: [Self; 4] = [Self::Polished, Self::Casual, Self::Notes, Self::Verbatim];
-
-    /// The English label the window shows.
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Polished => "Polished",
-            Self::Casual => "Casual",
-            Self::Notes => "Notes",
-            Self::Verbatim => "Verbatim",
-        }
-    }
-
-    /// What the choice does, in one line under the label.
-    pub const fn hint(self) -> &'static str {
-        match self {
-            Self::Polished => "Full sentences, fillers trimmed",
-            Self::Casual => "Texting: lowercase start, no final period",
-            Self::Notes => "Short lines, a list for several items",
-            Self::Verbatim => "Exact words from the model",
-        }
-    }
-}
-
 /// The `labs` switches (`crate::labs`), each off by default; older Labs features keep their own keys, and retired switches (`labs.enabled`, `labs.playground`, `labs.collapsible_meeting_sections`, `labs.meeting_platform_icons`, `labs.transcribe_files`, `labs.restore_shortcut_default`, `labs.yearly_stats`, `labs.dictate_while_annotating`, `labs.cleanup_tagger`, `labs.cleanup_tagger_v2`, `labs.screen_vocabulary`, `labs.learn_from_corrections`, `labs.live_chapters`, `labs.meeting_import`, `labs.transcript_edits`, `labs.meeting_speaker_names`, `labs.failure_notices`, `labs.confirm_long_cancels`, `labs.meeting_indicator_display`, `labs.calendar_bulk_select`, `labs.paste_last_picker`, `labs.capture`, `labs.screenshots`, `labs.screen_recording`, `labs.screenshot_auto_close`, `labs.screenshot_copy_closes`, `labs.unified_capture`, `labs.copy_capture_zip`, `labs.annotate_replay`, `labs.recording_shift_ink`, and the Labs of the removed Meetings) are ignored.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default)]
@@ -59,9 +15,6 @@ pub struct LabsSettings {
     /// protocol where it offers it, else the shortcuts portal (Linux; Labs ›
     /// Compositor shortcuts).
     pub compositor_shortcuts: bool,
-    /// The mode's OpenCode rewrite reads the text around the cursor as
-    /// context (macOS); password fields are never read.
-    pub cursor_context: bool,
     /// Mouse buttons may be recorded as shortcuts (macOS, issue 209).
     pub mouse_shortcuts: bool,
     /// `cancel_hotkey` discards a recording in every trigger mode, not only
@@ -90,20 +43,6 @@ pub struct LabsSettings {
     /// time instead of pasted (macOS, issue 3601; Labs › Type into Omnissa
     /// Horizon).
     pub horizon_typing: bool,
-    /// Spoken "new line", "new paragraph", and "open/close quote" become line breaks and quotes (issue 630).
-    pub spoken_formatting: bool,
-    /// Filler words such as "um" and "uh" are removed from dictations (issue 631).
-    pub filler_words: bool,
-    /// Spoken letters and common tech words take their standard spelling in
-    /// English dictations ("a p i" -> "API", "github" -> "GitHub"; Labs ›
-    /// Tech terms).
-    pub tech_words: bool,
-    /// Italian dictations lose hesitations such as "ehm" and get accent and
-    /// apostrophe slips such as "perchè" respelled (Labs › Clean up Italian).
-    pub italian_cleanup: bool,
-    /// A dictation shorter than its mode's word cutoff pastes without the
-    /// OpenCode rewrite (Labs › Paste short dictations fast).
-    pub skip_short_rewrites: bool,
     /// `second_dictation_hotkey` dictates like the dictation shortcut (issue 627).
     pub second_dictation_shortcut: bool,
     /// Up to four more dictation shortcuts, each with its own activation
@@ -118,8 +57,6 @@ pub struct LabsSettings {
     pub terminal_paste_shortcut: bool,
     /// A paste gets a leading space when the character before the cursor wants one (macOS, issue 632).
     pub smart_spacing: bool,
-    /// Spoken symbol words ("comma", "hashtag", "underscore") become characters joined to their words (issue 678).
-    pub spoken_symbols: bool,
     /// The Local transcription picker offers a sort and a "Supports the saved language" toggle (issue 645).
     pub picker_sort_filter: bool,
     /// The recorder keeps each modifier's side in a modifier-only chord, such as Right ⌘ + Right ⌥ (macOS, issue 710).
@@ -265,28 +202,6 @@ pub struct LabsSettings {
     /// The menu bar offers Start Dictation (Stop Dictation while one
     /// records), as the shortcut would (macOS; Labs › Dictate from menu bar).
     pub dictation_menu: bool,
-    /// A spoken trigger phrase inside a dictation hands the mode's OpenCode
-    /// model a one-off instruction for that dictation.
-    pub voice_prompt: bool,
-    /// The words that start a voice prompt: at least two words and six
-    /// letters, or the default. Another value fails to load, so the field
-    /// returns to its default.
-    #[serde(deserialize_with = "deserialize_phrase")]
-    pub voice_prompt_phrase: String,
-    /// Every normal dictation is written in `dictation_style_choice`'s
-    /// style, after corrections and any rewrite.
-    pub dictation_style: bool,
-    /// Which of the four styles it is written as while `dictation_style` is
-    /// on.
-    pub dictation_style_choice: DictationStyle,
-    /// A spoken phrase at the end of a hands-free dictation finishes it as if
-    /// the shortcut were pressed again, and never reaches the pasted text.
-    pub stop_phrase: bool,
-    /// The phrase that finishes a hands-free dictation: at least two words
-    /// and six letters, or the default. Another value fails to load, so the
-    /// field returns to its default.
-    #[serde(deserialize_with = "deserialize_phrase")]
-    pub stop_phrase_text: String,
     /// Every normal dictation is signed with `signature_text` on its own line
     /// at the end (every OS).
     pub signature: bool,
@@ -298,14 +213,6 @@ pub struct LabsSettings {
     /// Ends the dictation's line with the signature ("see you soon x") instead
     /// of putting it on a line of its own.
     pub signature_same_line: bool,
-    /// A spoken phrase inside a normal dictation becomes the clipboard's
-    /// text in double quotes before it is pasted (every OS).
-    pub clipboard_phrase: bool,
-    /// The words replaced while `clipboard_phrase` is on: at least two words
-    /// and six letters, or the default. Another value fails to load, so the
-    /// field returns to its default.
-    #[serde(deserialize_with = "deserialize_phrase")]
-    pub clipboard_phrase_text: String,
     /// A key or click joining a held modifier-only shortcut a second or more
     /// after it went down reaches the app in front and leaves the dictation
     /// recording, which the release still finishes (macOS and Windows).
@@ -350,22 +257,6 @@ impl AppSettings {
     }
 }
 
-/// A saved phrase (`voice_prompt_phrase`, `stop_phrase_text`,
-/// `clipboard_phrase_text`) must pass
-/// [`crate::dictation::voice_prompt::phrase_problem`]; another value fails to
-/// load, so the field returns to the default with the usual launch note.
-fn deserialize_phrase<'de, D>(deserializer: D) -> Result<String, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let phrase = String::deserialize(deserializer)?;
-    let phrase = phrase.trim();
-    match crate::dictation::voice_prompt::phrase_problem(phrase) {
-        Some(problem) => Err(serde::de::Error::custom(problem.message())),
-        None => Ok(phrase.to_owned()),
-    }
-}
-
 /// A saved `signature_text` must pass
 /// [`crate::dictation::signature::text_problem`]; another value fails to
 /// load, so the field returns to the default with the usual launch note.
@@ -387,7 +278,6 @@ impl Default for LabsSettings {
             live_text: false,
             faster_live_text: false,
             compositor_shortcuts: false,
-            cursor_context: false,
             mouse_shortcuts: false,
             cancel_any_mode: false,
             unload_idle: false,
@@ -398,17 +288,11 @@ impl Default for LabsSettings {
             copy_only: false,
             return_to_app: false,
             horizon_typing: false,
-            spoken_formatting: false,
-            filler_words: false,
-            tech_words: false,
-            italian_cleanup: false,
-            skip_short_rewrites: false,
             second_dictation_shortcut: false,
             more_dictation_shortcuts: false,
             shortcut_picks_mode: false,
             terminal_paste_shortcut: false,
             smart_spacing: false,
-            spoken_symbols: false,
             picker_sort_filter: false,
             sided_modifier_chords: false,
             tap_or_hold: false,
@@ -458,17 +342,9 @@ impl Default for LabsSettings {
             model_switch_shortcut: false,
             pause_menu: false,
             dictation_menu: false,
-            voice_prompt: false,
-            voice_prompt_phrase: crate::dictation::voice_prompt::DEFAULT_PHRASE.to_owned(),
-            dictation_style: false,
-            dictation_style_choice: DictationStyle::Polished,
-            stop_phrase: false,
-            stop_phrase_text: crate::dictation::stop_phrase::DEFAULT_PHRASE.to_owned(),
             signature: false,
             signature_text: crate::dictation::signature::DEFAULT_TEXT.to_owned(),
             signature_same_line: false,
-            clipboard_phrase: false,
-            clipboard_phrase_text: crate::dictation::clipboard_phrase::DEFAULT_PHRASE.to_owned(),
             hold_through_keys: false,
             gnome_annotate: false,
             annotate_pointer_screen: false,

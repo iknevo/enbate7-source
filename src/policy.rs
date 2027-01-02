@@ -115,7 +115,7 @@ impl Policy {
     }
 
     /// The lock on a Labs feature: its feature-specific lock (Annotate for
-    /// every Annotate-group lab, or OpenCode processing for a voice prompt) when active, otherwise Labs.
+    /// every Annotate-group lab) when active, otherwise Labs.
     pub fn labs_lock(self, feature: crate::labs::Feature) -> Option<Lock> {
         if let Some(lock) = feature.lock()
             && self.locks(lock)
@@ -253,53 +253,10 @@ mod tests {
     }
 
     #[test]
-    fn a_voice_prompt_is_locked_by_opencode_processing() {
-        let feature = crate::labs::Feature::VoicePrompt;
-        assert_eq!(Policy::default().labs_lock(feature), None);
-        let opencode = Policy::default().with(Lock::OpenCodeProcessing);
-        assert_eq!(
-            opencode.labs_lock(feature),
-            Some(Lock::OpenCodeProcessing),
-            "the card shows it managed"
-        );
-        assert_eq!(
-            opencode.setting_lock("labs.voice_prompt"),
-            Some(Lock::OpenCodeProcessing)
-        );
-        assert_eq!(
-            opencode.setting_lock("labs.voice_prompt_phrase"),
-            Some(Lock::OpenCodeProcessing)
-        );
-        let labs = Policy::default().with(Lock::Labs);
-        assert_eq!(labs.labs_lock(feature), Some(Lock::Labs));
-    }
-
-    #[test]
-    fn the_opencode_lock_turns_only_the_voice_prompt_off_and_keeps_it_saved() {
-        let mut saved = AppSettings::default();
-        saved.labs.voice_prompt = true;
-        saved.labs.live_text = true;
-        let policy = Policy::default().with(Lock::OpenCodeProcessing);
-        let mut loaded = saved.clone();
-        policy.enforce(&mut loaded);
-        assert!(!loaded.labs.voice_prompt, "the locked lab reads off");
-        assert!(loaded.labs.live_text, "another lab is untouched");
-
-        let mut written = loaded.clone();
-        policy.keep_saved(&mut written, &saved);
-        assert!(
-            written.labs.voice_prompt,
-            "the saved switch is written back"
-        );
-        assert!(written.labs.live_text);
-    }
-
-    #[test]
     fn locked_switches_read_off_and_save_as_they_were() {
         let mut saved = AppSettings::default();
         saved.capture.enabled = true;
         saved.labs.live_text = true;
-        saved.labs.voice_prompt = true;
         saved.keyboard_model_switching.enabled = true;
         let policy = Policy::default()
             .with(Lock::Annotate)
@@ -309,7 +266,6 @@ mod tests {
         policy.enforce(&mut loaded);
         assert!(!loaded.capture.enabled);
         assert!(!loaded.labs.live_text);
-        assert!(!loaded.labs.voice_prompt);
         assert!(!loaded.keyboard_model_switching.enabled);
         for feature in crate::labs::Feature::ALL {
             assert!(!feature.on(&loaded), "{feature:?} reads on");
@@ -321,7 +277,6 @@ mod tests {
         policy.keep_saved(&mut written, &saved);
         assert!(written.capture.enabled);
         assert!(written.labs.live_text);
-        assert!(written.labs.voice_prompt);
         assert!(written.keyboard_model_switching.enabled);
         assert_eq!(written.sound_effects, loaded.sound_effects);
     }

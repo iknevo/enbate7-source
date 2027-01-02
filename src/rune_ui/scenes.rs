@@ -315,14 +315,6 @@ pub(super) const SCENES: &[Scene] = &[
         *ui = portal_fixture();
         ui.pane = Pane::Output;
     }),
-    // Labs › Dictation style on: its row sits above Every dictation.
-    ("output-style", |ui| {
-        *ui = portal_fixture();
-        output::fixture(ui);
-        ui.settings.labs.dictation_style = true;
-        ui.settings.labs.dictation_style_choice = crate::app_settings::DictationStyle::Notes;
-        ui.pane = Pane::Output;
-    }),
     // Parakeet v3 on Auto doesn't say which language it heard:
     // Clean up what I say's switch shows off and disabled, and a note under
     // its card says why.

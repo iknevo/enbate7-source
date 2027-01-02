@@ -766,126 +766,6 @@ mod tests {
     }
 
     #[test]
-    fn a_voice_prompt_phrase_needs_two_words_and_six_letters() {
-        let change = apply(&AppSettings::default(), "labs.voice_prompt", "on", &rules()).unwrap();
-        assert!(change.settings.labs.voice_prompt);
-        assert_eq!(
-            change.settings.labs.voice_prompt_phrase,
-            crate::dictation::voice_prompt::DEFAULT_PHRASE
-        );
-        let change = apply(
-            &change.settings,
-            "labs.voice_prompt_phrase",
-            "  say it better ",
-            &rules(),
-        )
-        .unwrap();
-        assert_eq!(
-            change.settings.labs.voice_prompt_phrase, "say it better",
-            "a saved phrase is trimmed"
-        );
-        for (raw, reason) in [
-            ("rewrite", "two words"),
-            ("a b c", "six letters"),
-            ("", "two words"),
-        ] {
-            let error =
-                apply(&change.settings, "labs.voice_prompt_phrase", raw, &rules()).unwrap_err();
-            assert_eq!(error.code, "invalid-value", "{raw}");
-            assert!(error.message.contains(reason), "{raw}: {}", error.message);
-        }
-        assert_eq!(
-            change.settings.labs.voice_prompt_phrase, "say it better",
-            "a refused draft leaves the saved phrase"
-        );
-    }
-
-    #[test]
-    fn a_clipboard_phrase_needs_two_words_and_six_letters() {
-        let change = apply(
-            &AppSettings::default(),
-            "labs.clipboard_phrase",
-            "on",
-            &rules(),
-        )
-        .unwrap();
-        assert!(change.settings.labs.clipboard_phrase);
-        assert_eq!(
-            change.settings.labs.clipboard_phrase_text,
-            crate::dictation::clipboard_phrase::DEFAULT_PHRASE
-        );
-        let change = apply(
-            &change.settings,
-            "labs.clipboard_phrase_text",
-            "  what I copied ",
-            &rules(),
-        )
-        .unwrap();
-        assert_eq!(
-            change.settings.labs.clipboard_phrase_text, "what I copied",
-            "a saved phrase is trimmed"
-        );
-        for (raw, reason) in [
-            ("clipboard", "two words"),
-            ("a clip", "six letters"),
-            ("", "two words"),
-        ] {
-            let error = apply(
-                &change.settings,
-                "labs.clipboard_phrase_text",
-                raw,
-                &rules(),
-            )
-            .unwrap_err();
-            assert_eq!(error.code, "invalid-value", "{raw}");
-            assert!(error.message.contains(reason), "{raw}: {}", error.message);
-        }
-        assert_eq!(
-            change.settings.labs.clipboard_phrase_text, "what I copied",
-            "a refused draft leaves the saved phrase"
-        );
-    }
-
-    #[test]
-    fn a_stop_phrase_needs_two_words_and_six_letters() {
-        let change = apply(&AppSettings::default(), "labs.stop_phrase", "on", &rules()).unwrap();
-        assert!(change.settings.labs.stop_phrase);
-        assert_eq!(
-            change.settings.labs.stop_phrase_text,
-            crate::dictation::stop_phrase::DEFAULT_PHRASE
-        );
-        let change = apply(
-            &change.settings,
-            "labs.stop_phrase_text",
-            "  that's all ",
-            &rules(),
-        )
-        .unwrap();
-        assert_eq!(
-            change.settings.labs.stop_phrase_text, "that's all",
-            "a saved phrase is trimmed"
-        );
-        for (raw, reason) in [
-            ("stop", "two words"),
-            ("a b c", "six letters"),
-            ("", "two words"),
-        ] {
-            let error =
-                apply(&change.settings, "labs.stop_phrase_text", raw, &rules()).unwrap_err();
-            assert_eq!(error.code, "invalid-value", "{raw}");
-            assert!(error.message.contains(reason), "{raw}: {}", error.message);
-        }
-        assert_eq!(
-            change.settings.labs.stop_phrase_text, "that's all",
-            "a refused draft leaves the saved phrase"
-        );
-        assert_eq!(
-            get(&change.settings, "labs.stop_phrase_text").unwrap()[0].value,
-            Value::String("that's all".into())
-        );
-    }
-
-    #[test]
     fn a_signature_is_trimmed_and_must_be_one_line() {
         let change = apply(&AppSettings::default(), "labs.signature", "on", &rules()).unwrap();
         assert!(change.settings.labs.signature);
@@ -1045,7 +925,6 @@ mod tests {
             ("shortcut_mode", "tap"),
             ("labs.unload_idle_minutes", "3"),
             ("capture.folder", "relative/path"),
-            ("labs.dictation_style_choice", "loud"),
             ("dictation_processing.default_mode", "{["),
         ] {
             assert_eq!(
@@ -1071,39 +950,6 @@ mod tests {
         );
         let change = apply(&settings, "labs.unload_idle_minutes", "30", &rules()).unwrap();
         assert_eq!(change.settings.labs.unload_idle_minutes, 30);
-        let change = apply(&settings, "labs.dictation_style", "on", &rules()).unwrap();
-        assert!(change.settings.labs.dictation_style);
-        assert_eq!(
-            change.settings.labs.dictation_style_choice,
-            crate::app_settings::DictationStyle::Polished,
-            "polished is the default"
-        );
-        let change = apply(
-            &change.settings,
-            "labs.dictation_style_choice",
-            "notes",
-            &rules(),
-        )
-        .unwrap();
-        assert_eq!(
-            change.settings.labs.dictation_style_choice,
-            crate::app_settings::DictationStyle::Notes
-        );
-        assert_eq!(
-            get(&change.settings, "labs.dictation_style_choice").unwrap()[0].value,
-            Value::String("notes".into())
-        );
-        assert_eq!(
-            apply(
-                &change.settings,
-                "labs.dictation_style_choice",
-                "song",
-                &rules()
-            )
-            .unwrap_err()
-            .code,
-            "invalid-value"
-        );
         let change = apply(&settings, "ui_language", "none", &rules()).unwrap();
         assert_eq!(change.settings.ui_language, None);
         let mut saved = settings.clone();
