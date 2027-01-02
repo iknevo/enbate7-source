@@ -803,20 +803,6 @@ fn rows(ui: &Ui) -> Vec<Row> {
     if caps.os == super::platform::Os::Windows {
         rows.push(row(Feature::WindowsProxySignIn, None));
     }
-    // The card names the kinds the drop target offers, unless an
-    // organization's lock already says why it can't be used.
-    let drop = row(Feature::DropTranscribe, Some(&WAVE));
-    rows.push(match Feature::DropTranscribe.managed() {
-        Some(_) => drop,
-        None => Row {
-            about: tr_fill(
-                "Drop a {} file on the Enbate7 window to save its transcript as a text file next to it",
-                super::drop_transcribe::formats(),
-            )
-            .into(),
-            ..drop
-        },
-    });
     rows.push(row(Feature::ApiProcessing, None));
     rows.push(row(Feature::ApiTimestamps, None));
     rows.push(row(Feature::SpeakersOnly, None));
@@ -997,8 +983,6 @@ fn extras(ui: &Ui, p: Paint, entry: &Row, layer: &mut Vec<El>) -> Option<El> {
                 )
                 .child(dictation_style_choice(ui, p, layer)),
         ),
-        // Wayland reports no file drags, so its card offers the file dialog.
-        Lab::Feature(Feature::DropTranscribe) => Some(super::drop_transcribe::card(p)),
         _ => None,
     }
 }

@@ -78,7 +78,6 @@ pub(super) fn row_key(lab: super::Lab) -> &'static str {
         Feature::HoldThroughKeys => "lab-hold-through-keys",
         Feature::ModesEditor => "lab-modes-editor",
         Feature::SkipShortRewrites => "lab-skip-short-rewrites",
-        Feature::DropTranscribe => "lab-drop-transcribe",
         Feature::VocabularyFiles => "lab-vocabulary-files",
         Feature::VocabularyMenu => "lab-vocabulary-menu",
         Feature::DictationStyle => "lab-dictation-style",

@@ -277,10 +277,6 @@ pub struct LabsSettings {
     /// The apps Labs › YOLO mode sends in, by the names
     /// Modes match; empty means every app.
     pub yolo_mode_apps: Vec<String>,
-    /// A WAV, MP3, AAC, M4A, MP4, MOV, AIFF, CAF, FLAC, OGG, Opus, WebM, or
-    /// MKV file dropped on the window is transcribed and saved as a text file
-    /// beside it.
-    pub drop_transcribe: bool,
     /// A cancelled dictation keeps what was said in History, labeled
     /// Cancelled, instead of discarding it (macOS; Labs › Keep cancelled
     /// words).
@@ -552,7 +548,6 @@ impl Default for LabsSettings {
             rise_and_fall_sounds: false,
             yolo_mode: false,
             yolo_mode_apps: Vec::new(),
-            drop_transcribe: false,
             keep_cancelled_words: false,
             vocabulary_files: false,
             vocabulary_menu: false,

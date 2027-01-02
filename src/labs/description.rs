@@ -143,9 +143,6 @@ impl Feature {
             Self::GnomeAnnotate => {
                 "On GNOME, show Annotate's recording controls and drawing over your screen, through XWayland while XWayland is running; Esc can't stop drawing there, so use the pen button or let go of a held Annotate key"
             }
-            Self::DropTranscribe => {
-                "Drop a WAV, MP3, AAC, M4A, MP4, MOV, AIFF, CAF, FLAC, OGG, Opus, WebM, or MKV file on the Enbate7 window to save its transcript as a text file next to it"
-            }
             Self::KeepCancelledWords => {
                 "Keep what you said in History, labeled Cancelled, when you cancel a dictation instead of discarding it (macOS)"
             }

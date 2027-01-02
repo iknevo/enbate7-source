@@ -4323,10 +4323,6 @@ fn goldens() {
             "modes",
             "modes-picker",
             "picker-downloading",
-            // Labs › Transcribe dropped audio: the hint a file drag shows and
-            // the toast of the file running with its progress.
-            "drop-hover",
-            "drop-running",
         ] {
             check_golden(scene, dark, PANE_SIZE);
         }
@@ -4346,7 +4342,6 @@ fn goldens() {
 }
 
 mod application_picker;
-mod drop_transcribe;
 mod my_languages;
 mod onboarding_check;
 mod panes;

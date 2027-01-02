@@ -433,7 +433,6 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("Open websites", "Apri siti web"),
     ("Voice control", "Controllo vocale"),
     ("Reveal", "Mostra"),
-    ("Audio files", "File audio"),
     ("Record", "Registra"),
     ("Keep recording", "Continua a registrare"),
     ("Open", "Apri"),

@@ -284,27 +284,15 @@ fn redirected_profile() -> Option<PathBuf> {
     (!name(&profile).eq_ignore_ascii_case(&name(&own))).then_some(profile)
 }
 
-/// The Downloads folder (Labs › Transcribe dropped audio saves there when a
-/// dropped file's own folder can't take its transcript): `dirs::download_dir`,
-/// else `Downloads` in the home folder, and in a redirected Windows profile
-/// `Downloads` in that profile.
+/// The Downloads folder, where the vocabulary's file dialogs start:
+/// `dirs::download_dir`, else `Downloads` in the home folder, and in a
+/// redirected Windows profile `Downloads` in that profile.
 pub fn downloads_dir() -> Option<PathBuf> {
     #[cfg(windows)]
     if let Some(profile) = redirected_profile() {
         return Some(profile.join("Downloads"));
     }
     dirs::download_dir().or_else(|| home_dir().map(|home| home.join("Downloads")))
-}
-
-/// The Audio folder (the file dialog for Labs › Transcribe dropped audio
-/// starts there): `dirs::audio_dir`, or `Music` in a redirected Windows
-/// profile.
-pub fn audio_dir() -> Option<PathBuf> {
-    #[cfg(windows)]
-    if let Some(profile) = redirected_profile() {
-        return Some(profile.join("Music"));
-    }
-    dirs::audio_dir()
 }
 
 fn user_config_dir_in(home: &std::path::Path, test_build: bool) -> PathBuf {

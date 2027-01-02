@@ -592,7 +592,6 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("Record", ["Nagrywaj", "录制", "録音", "Aufnehmen", "Grabar", "Записати"]),
     ("Keep recording", ["Nagrywaj dalej", "继续录制", "録音を続ける", "Weiter aufnehmen", "Seguir grabando", "Продовжити запис"]),
     ("Open", ["Otwórz", "打开", "開く", "Öffnen", "Abrir", "Відкрити"]),
-    ("Audio files", ["Pliki dźwiękowe", "音频文件", "音声ファイル", "Audiodateien", "Archivos de audio", "Аудіофайли"]),
     ("Rename", ["Zmień nazwę", "重命名", "名前を変更", "Umbenennen", "Cambiar nombre", "Перейменувати"]),
     ("Save", ["Zapisz", "保存", "保存", "Speichern", "Guardar", "Зберегти"]),
     ("Delete…", ["Usuń…", "删除…", "削除…", "Löschen…", "Eliminar…", "Видалити…"]),

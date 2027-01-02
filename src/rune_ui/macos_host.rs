@@ -642,7 +642,6 @@ impl NativeHost for MacHost {
                 }
                 crate::macos_rune::quit();
             }
-            PlatformRequest::RevealFile(path) => crate::desktop::files::reveal(&path),
             #[cfg(hex_capture)]
             PlatformRequest::Scrawl(request) => self.scrawl.send(request),
         }

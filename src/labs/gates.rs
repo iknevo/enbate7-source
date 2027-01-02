@@ -604,14 +604,6 @@ pub fn keep_cancelled_words() -> bool {
     feature_on(Feature::KeepCancelledWords)
 }
 
-/// Labs › Transcribe dropped audio: a file with one of this build's
-/// extensions, dropped on the window, is transcribed in this process and saved
-/// as a text file beside it (read as each drop starts, and by the window's
-/// drop target).
-pub fn drop_transcribe() -> bool {
-    feature_on(Feature::DropTranscribe)
-}
-
 /// How long the speech model may sit unused before the engine unloads it,
 /// while Labs › Free memory when idle is on.
 pub fn unload_idle() -> Option<std::time::Duration> {

@@ -8,8 +8,6 @@
 //! preview data and record the requests, so macOS and Windows surfaces render
 //! and are tested on Linux; a native host fills the same data on its own OS.
 
-use std::path::PathBuf;
-
 use crate::desktop::login_item::{LoginItemResult, LoginItemStatus};
 use crate::desktop::onboarding::{
     Input, PermissionAction, PermissionKind, PermissionState, SetupStatus,
@@ -429,8 +427,6 @@ pub(super) enum PlatformRequest {
     RefreshLoginItem,
     /// Quit and reopen Enbate7 so macOS applies new permissions.
     Relaunch,
-    /// Show a file selected in the system's file manager.
-    RevealFile(PathBuf),
     #[cfg(hex_capture)]
     Scrawl(ScrawlRequest),
 }
@@ -462,10 +458,6 @@ pub(super) enum PlatformHost {
 
 impl PlatformHost {
     pub(super) fn send(&mut self, request: PlatformRequest) -> Result<(), String> {
-        if let (Self::Local(_), PlatformRequest::RevealFile(path)) = (&self, &request) {
-            crate::desktop::files::reveal(path);
-            return Ok(());
-        }
         match self {
             #[cfg(target_os = "linux")]
             Self::Local(_) => {

@@ -721,7 +721,6 @@ mod tests {
         include_str!("activity.rs"),
         include_str!("../recognition.rs"),
         include_str!("../rune_ui.rs"),
-        include_str!("../rune_ui/drop_transcribe.rs"),
         include_str!("../rune_ui/explainer.rs"),
         include_str!("../rune_ui/general.rs"),
         include_str!("../rune_ui/general/chinese.rs"),
