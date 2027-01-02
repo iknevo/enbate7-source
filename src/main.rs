@@ -713,13 +713,18 @@ mod tests {
                 is_bundled_app_executable(std::path::Path::new(&arguments[0]).file_stem());
             opens_app(Cli::parse_from(arguments).command.as_ref(), bundled)
         };
-        assert!(opens(&["hex"]));
+        assert!(opens(&["enbate7"]));
         assert!(opens(&["/Applications/Enbate7.app/Contents/MacOS/enbate7"]));
-        assert!(opens(&["hex", "app"]));
-        assert!(opens(&["hex", "app", "--device", "MacBook Pro Microphone"]));
-        assert!(!opens(&["hex", "app", "--", "--snap", "/tmp/a.png"]));
-        assert!(!opens(&["hex", "app", "--hidden"]));
-        assert!(!opens(&["hex-service"]));
+        assert!(opens(&["enbate7", "app"]));
+        assert!(opens(&[
+            "enbate7",
+            "app",
+            "--device",
+            "MacBook Pro Microphone"
+        ]));
+        assert!(!opens(&["enbate7", "app", "--", "--snap", "/tmp/a.png"]));
+        assert!(!opens(&["enbate7", "app", "--hidden"]));
+        assert!(!opens(&["enbate7-service"]));
         assert!(!opens(&["hex-meetings-mcp"]));
         for command in [
             &["status"][..],
@@ -732,7 +737,7 @@ mod tests {
             &["capture", "status"],
             &["dev", "dashboard"],
         ] {
-            let arguments = [&["hex"][..], command].concat();
+            let arguments = [&["enbate7"][..], command].concat();
             assert!(!opens(&arguments), "{command:?}");
         }
     }
