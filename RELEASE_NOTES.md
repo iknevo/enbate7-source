@@ -10,6 +10,8 @@ all of this.
 
 ## Next
 
+- Dictate without processing is now in Output on every Linux desktop, with the command to bind where it needs one
+- GNOME 46 and older: Dictate without processing now works with Enbate7's GNOME keyboard shortcuts
 - Remove Enbate7 and everything it saved with one command, under Download on the site
 
 ## 1.0.1

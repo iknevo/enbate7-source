@@ -164,6 +164,15 @@ fn general(ui: &Ui, c: &mut Catalog) {
     }
     if !ui.records_shortcuts() {
         let commands = Some(tr("Desktop shortcuts"));
+        if ui.platform.gnome {
+            c.add(
+                g,
+                "gnome-shortcuts",
+                commands,
+                tr_both("GNOME keyboard shortcuts"),
+            )
+            .keywords("shortcut hotkey keybind custom add remove");
+        }
         c.add(g, "hold", commands, tr_both("Hold to dictate"))
             .keywords("shortcut hotkey keybind command start stop");
         c.add(g, "toggle", commands, tr_both("Toggle dictation"))
@@ -256,14 +265,17 @@ fn general(ui: &Ui, c: &mut Catalog) {
         c.add(g, "paste-last", pasting, tr_both("Paste last dictation"))
             .about(tr("Shortcut to paste your last dictation again"))
             .keywords("repaste again previous hotkey keybind");
-        c.add(
-            Pane::Output,
-            "raw-dictation",
-            Some(tr("Without processing")),
-            tr_both("Dictate without processing"),
-        )
-        .about(tr("Pastes your words as Enbate7 heard them"))
-        .keywords("raw plain verbatim hotkey keybind skip");
+        // Enbate7's own entry is in `output`.
+        if !ui.pared_down {
+            c.add(
+                Pane::Output,
+                "raw-dictation",
+                Some(tr("Without processing")),
+                tr_both("Dictate without processing"),
+            )
+            .about(tr("Pastes your words as Enbate7 heard them"))
+            .keywords("raw plain verbatim hotkey keybind skip");
+        }
     }
     c.add(g, "transcription-language", None, tr_both("Language"))
         .keywords("spoken dictation transcription locale auto detect");
@@ -501,7 +513,7 @@ fn output(ui: &Ui, c: &mut Catalog) {
         "Removes ums and repeats, and writes numbers, emails, and links as text",
     ))
     .keywords("filler words ums cleanup format numbers emails");
-    if ui.pared_down && ui.records_shortcuts() {
+    if ui.pared_down {
         c.add(
             o,
             "raw-dictation",
@@ -509,8 +521,10 @@ fn output(ui: &Ui, c: &mut Catalog) {
             tr_both("Dictate without processing"),
         )
         .about("Pastes your words as you said them, not in English")
-        .keywords("raw as spoken arabic no translation shortcut hotkey");
-        if ui.settings.raw_dictation_hotkey.is_some() {
+        .keywords(
+            "raw plain verbatim as spoken arabic no translation shortcut hotkey keybind command",
+        );
+        if super::super::output::spoken::keys(ui).is_some() {
             c.add(
                 o,
                 "raw-dictation-shortcut",

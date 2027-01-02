@@ -242,12 +242,10 @@ pub(super) fn pane(ui: &Ui, p: Paint, reduced: bool, layer: &mut Vec<El>) -> El 
     if !processing.modes.is_empty() {
         content = content.child(some_apps(ui, p, &processing.modes));
     }
-    if ui.records_shortcuts() {
-        content = content.child(if ui.pared_down {
-            spoken::spoken(ui, p)
-        } else {
-            without_processing(ui, p)
-        });
+    if ui.pared_down {
+        content = content.child(spoken::spoken(ui, p));
+    } else if ui.records_shortcuts() {
+        content = content.child(without_processing(ui, p));
     }
     super::settings_body(p, "output-scroll", content)
 }
