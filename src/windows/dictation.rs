@@ -76,8 +76,6 @@ struct Job {
     flavour: crate::dictation::DictationFlavour,
     /// `enbate7 dictation stop --print`: the text goes here, never pasted.
     print: Option<PrintReply>,
-    /// A physical dictation shortcut, not a control or API request.
-    by_shortcut: bool,
     /// The window in front when the capture started, where a paste returns
     /// when the desktop or a taskbar is in front instead.
     return_to: Option<crate::windows::paste::CaptureWindow>,
@@ -131,8 +129,6 @@ pub struct WindowsDictationConfig {
     pub indicator: Option<crate::rune_hud::HudSender>,
     pub mode_runtime: Arc<RwLock<crate::dictation::modes::ModeRuntime>>,
     pub fallback_to_default_device: bool,
-    /// Terminal paste: Ctrl+Shift+V instead of Ctrl+V.
-    pub paste_with_shift: bool,
     /// Where the listener reports a model change that failed to load.
     pub swap_failures: Option<mpsc::Sender<crate::transcription::local_transcriber::SwapFailed>>,
     /// What the tray asks of the listener.
@@ -201,7 +197,6 @@ impl WindowsDictationConfig {
                 crate::dictation::modes::ModeRuntime::from_settings(settings),
             )),
             fallback_to_default_device: true,
-            paste_with_shift: settings.paste_with_shift,
             swap_failures: None,
             commands: None,
             dictations: DictationQueue::default(),
@@ -240,14 +235,11 @@ pub fn run(
         indicator,
         mode_runtime,
         fallback_to_default_device,
-        paste_with_shift,
         swap_failures,
         commands,
         dictations,
         ..
     } = config;
-    // Read by the output worker at each paste, so a change applies in place.
-    let paste_with_shift = Arc::new(AtomicBool::new(paste_with_shift));
     let _indicator_guard = IndicatorGuard(indicator.clone());
     let _woken = Woken::register();
     crate::feedback::set_enabled(feedback_volume > 0);
@@ -314,13 +306,12 @@ pub fn run(
     let capture_controls = crate::capture_host::listen_for_controls();
     let (jobs, job_receiver) = mpsc::sync_channel::<OutputJob>(2);
     let (result_sender, results) = mpsc::channel();
-    let worker_paste_with_shift = paste_with_shift.clone();
     let worker_activity = hotkey.activity.clone();
     let capture_modes = mode_runtime.clone();
     let worker = thread::Builder::new()
         .name("windows-dictation-output".into())
         .spawn(move || {
-            let mut paster = WindowsPaster::new(worker_paste_with_shift, worker_activity);
+            let mut paster = WindowsPaster::new(worker_activity);
             while let Ok(job) = job_receiver.recv() {
                 let result = match job {
                     OutputJob::Dictation(job) => process_dictation_job(
@@ -403,7 +394,6 @@ pub fn run(
             && let Some(next) = updates.try_iter().last()
         {
             let next_config = WindowsDictationConfig::from_settings(&next);
-            paste_with_shift.store(next_config.paste_with_shift, Ordering::Relaxed);
             let next_shortcuts = Shortcuts::from_config(&next_config);
             if next_shortcuts != shortcuts {
                 // The old hook goes first; one keyboard hook runs at a time.
@@ -517,7 +507,6 @@ pub fn run(
                 context,
                 print,
                 flavour,
-                by_shortcut,
                 return_to,
                 marker: _marker,
             }) = phase.take_finishing()
@@ -534,7 +523,6 @@ pub fn run(
                 &mut pending,
                 print,
                 flavour,
-                by_shortcut,
                 context,
                 return_to,
             )?;
@@ -683,13 +671,7 @@ pub fn run(
                         // The tone confirms the press at once; a short tap or a
                         // chord meant for another application retracts it.
                         crate::feedback::play_provisional_start();
-                        phase.begin_recording(
-                            flavour,
-                            !deliberate,
-                            return_to,
-                            feedback_started,
-                            true,
-                        );
+                        phase.begin_recording(flavour, return_to, feedback_started, true);
                     } else {
                         // The microphone is not delivering yet; recording
                         // begins at the first fresh chunk. A failed stream
@@ -697,7 +679,7 @@ pub fn run(
                         if input.is_recovering() || input.is_stalled() {
                             input.retry_now();
                         }
-                        phase.begin_pending(flavour, !deliberate, return_to);
+                        phase.begin_pending(flavour, return_to);
                         input.request_open();
                         crate::feedback::prepare();
                     }
@@ -762,7 +744,6 @@ pub fn run(
                     capture.limit_stream_to(occurred_at, POST_RELEASE_TAIL);
                     phase.enter_finishing(Finishing {
                         flavour: active.flavour,
-                        by_shortcut: active.by_shortcut,
                         print: print.take(),
                         return_to: active.return_to,
                         marker: active.marker,
@@ -1065,7 +1046,6 @@ pub fn run(
                             &mut events,
                             &mut pending,
                             active.flavour,
-                            active.by_shortcut,
                             reads_page,
                             active.return_to,
                         )? {

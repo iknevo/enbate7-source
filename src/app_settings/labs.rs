@@ -28,21 +28,6 @@ pub struct LabsSettings {
     /// the microphone named, leaving the saved one as it is (macOS; Labs ›
     /// Pick the microphone from the CLI).
     pub dictation_mic: bool,
-    /// A pasted dictation stays on the clipboard, not the previous one (macOS and Windows, issue 200).
-    pub keep_on_clipboard: bool,
-    /// When dictating into the OpenCode desktop app, paste the dictation's
-    /// audio alongside the words without saving anything to disk (macOS;
-    /// Labs › Paste dictation audio).
-    pub paste_dictation_audio: bool,
-    /// A dictation is put on the clipboard and never pasted (macOS and Windows, issue 629).
-    pub copy_only: bool,
-    /// A dictation pastes into the app its capture started in, bringing it
-    /// back to the front if another app came forward meanwhile (macOS).
-    pub return_to_app: bool,
-    /// Omnissa Horizon's client gets dictations typed one paced key at a
-    /// time instead of pasted (macOS, issue 3601; Labs › Type into Omnissa
-    /// Horizon).
-    pub horizon_typing: bool,
     /// `second_dictation_hotkey` dictates like the dictation shortcut (issue 627).
     pub second_dictation_shortcut: bool,
     /// Up to four more dictation shortcuts, each with its own activation
@@ -55,8 +40,6 @@ pub struct LabsSettings {
     /// `terminal_paste_hotkey` dictates like the dictation shortcut and always pastes
     /// with Ctrl+Shift+V (Windows, Linux).
     pub terminal_paste_shortcut: bool,
-    /// A paste gets a leading space when the character before the cursor wants one (macOS, issue 632).
-    pub smart_spacing: bool,
     /// The Local transcription picker offers a sort and a "Supports the saved language" toggle (issue 645).
     pub picker_sort_filter: bool,
     /// The recorder keeps each modifier's side in a modifier-only chord, such as Right ⌘ + Right ⌥ (macOS, issue 710).
@@ -147,11 +130,6 @@ pub struct LabsSettings {
     /// On Wayland, a screen capture asks the desktop for the monitor under the
     /// pointer, and each monitor keeps its own ScreenCast choice (Linux).
     pub annotate_pointer_screen: bool,
-    /// Press Return after pasting a shortcut dictation.
-    pub yolo_mode: bool,
-    /// The apps Labs › YOLO mode sends in, by name;
-    /// empty means every app.
-    pub yolo_mode_apps: Vec<String>,
     /// A cancelled dictation keeps what was said in History, labeled
     /// Cancelled, instead of discarding it (macOS; Labs › Keep cancelled
     /// words).
@@ -202,17 +180,6 @@ pub struct LabsSettings {
     /// The menu bar offers Start Dictation (Stop Dictation while one
     /// records), as the shortcut would (macOS; Labs › Dictate from menu bar).
     pub dictation_menu: bool,
-    /// Every normal dictation is signed with `signature_text` on its own line
-    /// at the end (every OS).
-    pub signature: bool,
-    /// The line appended while `signature` is on: one line of at most 200
-    /// characters, empty appending nothing. Another value fails to load, so
-    /// the field returns to its default.
-    #[serde(deserialize_with = "deserialize_signature")]
-    pub signature_text: String,
-    /// Ends the dictation's line with the signature ("see you soon x") instead
-    /// of putting it on a line of its own.
-    pub signature_same_line: bool,
     /// A key or click joining a held modifier-only shortcut a second or more
     /// after it went down reaches the app in front and leaves the dictation
     /// recording, which the release still finishes (macOS and Windows).
@@ -257,21 +224,6 @@ impl AppSettings {
     }
 }
 
-/// A saved `signature_text` must pass
-/// [`crate::dictation::signature::text_problem`]; another value fails to
-/// load, so the field returns to the default with the usual launch note.
-fn deserialize_signature<'de, D>(deserializer: D) -> Result<String, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let signature = String::deserialize(deserializer)?;
-    let signature = signature.trim();
-    match crate::dictation::signature::text_problem(signature) {
-        Some(problem) => Err(serde::de::Error::custom(problem)),
-        None => Ok(signature.to_owned()),
-    }
-}
-
 impl Default for LabsSettings {
     fn default() -> Self {
         Self {
@@ -283,16 +235,10 @@ impl Default for LabsSettings {
             unload_idle: false,
             unload_idle_minutes: 15,
             dictation_mic: false,
-            keep_on_clipboard: false,
-            paste_dictation_audio: false,
-            copy_only: false,
-            return_to_app: false,
-            horizon_typing: false,
             second_dictation_shortcut: false,
             more_dictation_shortcuts: false,
             shortcut_picks_mode: false,
             terminal_paste_shortcut: false,
-            smart_spacing: false,
             picker_sort_filter: false,
             sided_modifier_chords: false,
             tap_or_hold: false,
@@ -326,8 +272,6 @@ impl Default for LabsSettings {
             liquid_glass_hud: false,
             classic_indicator: false,
             rise_and_fall_sounds: false,
-            yolo_mode: false,
-            yolo_mode_apps: Vec::new(),
             keep_cancelled_words: false,
             vocabulary_files: false,
             vocabulary_menu: false,
@@ -342,9 +286,6 @@ impl Default for LabsSettings {
             model_switch_shortcut: false,
             pause_menu: false,
             dictation_menu: false,
-            signature: false,
-            signature_text: crate::dictation::signature::DEFAULT_TEXT.to_owned(),
-            signature_same_line: false,
             hold_through_keys: false,
             gnome_annotate: false,
             annotate_pointer_screen: false,

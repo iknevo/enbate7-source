@@ -90,8 +90,8 @@ pub enum DictationPhase {
     /// application accepted it, so this does not prove the text landed.
     Pasted,
     /// No paste chord was sent: the text stayed on the clipboard, because the
-    /// window in front could not take one (the Windows desktop or a taskbar),
-    /// or Labs › Copy dictation only is on.
+    /// window in front could not take one (the Windows desktop or a taskbar)
+    /// or the microphone stopped mid-dictation.
     Copied,
     /// `enbate7 dictation stop --print` received the text instead of a paste.
     Printed,

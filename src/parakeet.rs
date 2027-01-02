@@ -99,18 +99,10 @@ struct InferenceJob {
     prepare_ms: u128,
     target: TranscriptionTarget,
     context: ContextSnapshot,
-    /// Labs › Return to app: the app the capture started in, which the
-    /// paste returns to (macOS).
-    return_to: Option<i32>,
     /// The language the model was asked for at submission.
     language: String,
     /// The clip, kept for History while Labs › Keep recordings is on.
     recording: Option<crate::history::Recording>,
-    /// The clip's 16 kHz mono samples, kept in memory for clipboard paste into
-    /// OpenCode Desktop while Labs › Paste dictation audio is on.
-    paste_audio: Option<Vec<f32>>,
-    /// See [`JobTimings::send_gate`].
-    send_gate: Option<crate::dictation::yolo_mode::SendGate>,
 }
 struct ProcessorJob {
     ticket: OutputTicket,
@@ -119,11 +111,9 @@ struct ProcessorJob {
     target: TranscriptionTarget,
     text: String,
     context: ContextSnapshot,
-    return_to: Option<i32>,
     language: String,
     timings: JobTimings,
     recording: Option<crate::history::Recording>,
-    paste_audio: Option<Vec<f32>>,
 }
 
 /// Pipeline timings carried from inference through output for the final log.
@@ -134,9 +124,6 @@ struct JobTimings {
     audio_ms: u64,
     prepare_ms: u128,
     inference_ms: u128,
-    /// Only a shortcut's processed paste can send. An Escape after
-    /// submission lets the text paste but skips Return.
-    send_gate: Option<crate::dictation::yolo_mode::SendGate>,
 }
 
 struct CompletedTranscript {
@@ -144,15 +131,9 @@ struct CompletedTranscript {
     /// Corrected local transcript before mode processing.
     raw: String,
     application: Option<String>,
-    /// [`crate::dictation::context::ContextSnapshot::bundle_name`].
-    bundle_name: Option<String>,
-    /// Labs › Return to app: the app the capture started in, which the
-    /// paste returns to (macOS).
-    return_to: Option<i32>,
     timings: JobTimings,
     processing: Option<ProcessingObservation>,
     recording: Option<crate::history::Recording>,
-    paste_audio: Option<Vec<f32>>,
 }
 
 enum OutputJob {
@@ -254,11 +235,8 @@ struct WorkerState {
     /// output worker so [`OrderedOutputs`] never wedges even if the output
     /// channel was full when the drop occurred.
     skipped: BTreeSet<u64>,
-    /// Labs › Return to app: the app in front when the capture started,
-    /// which its output returns to (macOS).
-    return_to: Option<i32>,
     /// Whether the dictation shortcut, rather than `enbate7 dictation`, started
-    /// the capture now recording (Labs › YOLO mode).
+    /// the capture now recording.
     started_by_shortcut: bool,
 }
 
@@ -358,18 +336,8 @@ impl DictationWorker {
         }
     }
 
-    /// Labs › Return to app (macOS): remembers the app in front as this
-    /// capture starts, so its paste can bring it back. Read only while the
-    /// lab is on, and never Enbate7 itself.
-    pub fn remember_return_to_app(&self) {
-        let return_to = crate::paste::return_to_app::capture_start();
-        let mut state = self.state.lock().unwrap_or_else(|error| error.into_inner());
-        state.return_to = return_to;
-    }
-
     /// Records who started the capture now recording: a dictation shortcut,
-    /// or a `enbate7 dictation` command. Only a shortcut's paste may send
-    /// (Labs › YOLO mode).
+    /// or a `enbate7 dictation` command.
     pub fn set_started_by_shortcut(&self, by_shortcut: bool) {
         let mut state = self.state.lock().unwrap_or_else(|error| error.into_inner());
         state.started_by_shortcut = by_shortcut;
@@ -390,7 +358,6 @@ impl DictationWorker {
             TranscriptionTarget::Service,
             ContextSnapshot::default(),
             None,
-            None,
         )
     }
 
@@ -402,20 +369,7 @@ impl DictationWorker {
         target: TranscriptionTarget,
         context: ContextSnapshot,
     ) -> Result<DictationJobId, &'static str> {
-        self.submit(clip, target, context, None, None)
-    }
-
-    /// Like [`Self::transcribe`], for a shortcut capture released at
-    /// `released_at`: Labs › YOLO mode's Return counts its delay from there,
-    /// so a dictation that finished early sends early too.
-    pub fn transcribe_released(
-        &self,
-        clip: DictationClip,
-        target: TranscriptionTarget,
-        context: ContextSnapshot,
-        released_at: Instant,
-    ) -> Result<DictationJobId, &'static str> {
-        self.submit(clip, target, context, None, Some(released_at))
+        self.submit(clip, target, context, None)
     }
 
     /// Like a paste, but the transcript (processed unless `raw`) goes to
@@ -432,28 +386,18 @@ impl DictationWorker {
         } else {
             TranscriptionTarget::Print
         };
-        self.submit(clip, target, context, Some(print), None)
+        self.submit(clip, target, context, Some(print))
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn submit(
         &self,
         mut clip: DictationClip,
         target: TranscriptionTarget,
         context: ContextSnapshot,
         print: Option<crate::control::PrintReply>,
-        released_at: Option<Instant>,
     ) -> Result<DictationJobId, &'static str> {
         let mut state = self.state.lock().unwrap_or_else(|error| error.into_inner());
         let job_id = DictationJobId(state.next_output_sequence()?);
-        // Labs › Return to app: only a paste returns to an app; a printing
-        // stop and the service never paste.
-        let return_to = matches!(
-            target,
-            TranscriptionTarget::Paste | TranscriptionTarget::RawPaste
-        )
-        .then(|| state.return_to.take())
-        .flatten();
         let (Some(engine), Some(jobs), Some(output)) =
             (&self.engine, &self.inference_jobs, &self.output_jobs)
         else {
@@ -466,11 +410,6 @@ impl DictationWorker {
         let language = selection.language.clone();
         let submitted_at = Instant::now();
         let audio_ms = clip.duration_ms();
-        let send_gate = (matches!(target, TranscriptionTarget::Paste) && state.started_by_shortcut)
-            .then(|| {
-                let released_at = released_at.unwrap_or_else(Instant::now);
-                crate::dictation::yolo_mode::SendGate::open_at(released_at)
-            });
         // Words on screen: keep the live stream when the model ignores
         // vocabulary, when a biased stream (Parakeet) compiled the capture's
         // exact screen terms at begin, or when a prompt model has none.
@@ -494,20 +433,14 @@ impl DictationWorker {
             .filter(|chunks| chunks.reusable_for(&selection, &screen_terms, uses_terms));
         let _capture = clip.take_capture_marker();
         let samples = clip.into_transcription_samples();
-        // Labs › Keep recordings, Labs › Paste dictation audio, and the
-        // retained diagnostic WAV all need this audio after the engine takes
-        // it, so its copy is made here, and only when one of them is on. Their
-        // own work runs once inference is dispatched: nothing a person waits on
+        // Labs › Keep recordings and the retained diagnostic WAV both need
+        // this audio after the engine takes it, so its copy is made here, and
+        // only when one of them is on. Their own work runs once inference is dispatched: nothing a person waits on
         // sits between the release and the model.
         let keep_recording =
             !matches!(target, TranscriptionTarget::Service) && crate::labs::keep_recordings();
-        let paste_audio = matches!(
-            target,
-            TranscriptionTarget::Paste | TranscriptionTarget::RawPaste
-        ) && crate::labs::paste_dictation_audio()
-            && crate::paste::audio_fits_wav_cap(samples.len());
         let retain_audio = crate::dictation::diagnostics::enabled();
-        let copied = (keep_recording || paste_audio || retain_audio).then(|| samples.clone());
+        let copied = (keep_recording || retain_audio).then(|| samples.clone());
         let prepare_ms = submitted_at.elapsed().as_millis();
         let offline = Box::new(move |model: &mut WarmTranscriber, samples: Vec<f32>| {
             let _busy = DictationInference::begin();
@@ -529,23 +462,14 @@ impl DictationWorker {
             output.clone(),
             self.event_sender.clone(),
         );
-        let (recording, paste_audio) = match copied {
-            Some(audio) => {
-                if retain_audio {
-                    crate::dictation::diagnostics::persist_in_background(&audio);
-                }
-                match (keep_recording, paste_audio) {
-                    (true, true) => {
-                        let paste_samples = (!audio.is_empty()).then(|| audio.clone());
-                        (crate::history::Recording::keep_owned(audio), paste_samples)
-                    }
-                    (true, false) => (crate::history::Recording::keep_owned(audio), None),
-                    (false, true) => (None, (!audio.is_empty()).then_some(audio)),
-                    (false, false) => (None, None),
-                }
+        let recording = copied.and_then(|audio| {
+            if retain_audio {
+                crate::dictation::diagnostics::persist_in_background(&audio);
             }
-            None => (None, None),
-        };
+            keep_recording
+                .then(|| crate::history::Recording::keep_owned(audio))
+                .flatten()
+        });
         match jobs.try_send(InferenceJob {
             ticket,
             job_id,
@@ -556,11 +480,8 @@ impl DictationWorker {
             prepare_ms,
             target,
             context,
-            return_to,
             language,
             recording,
-            paste_audio,
-            send_gate,
         }) {
             Ok(()) => {
                 state.next_sequence += 1;
@@ -731,31 +652,7 @@ fn run_output_worker(
     let mut paster = Paster::new(activity);
     let mut last_transcript = None;
     let mut ordered = OrderedOutputs::default();
-    let mut pending = PendingSend::default();
-    'jobs: loop {
-        // A YOLO Return waits out its window here, not in a sleep: the worker
-        // keeps taking jobs, and wakes when Return is due.
-        let job = match pending.deadline() {
-            None => jobs
-                .recv()
-                .map_err(|_| mpsc::RecvTimeoutError::Disconnected),
-            Some(due) => jobs.recv_timeout(due.saturating_duration_since(Instant::now())),
-        };
-        let job = match job {
-            Ok(job) => job,
-            Err(mpsc::RecvTimeoutError::Timeout) => {
-                pending.resolve(
-                    crate::dictation::context::frontmost_pid(),
-                    &mut |text, mode| paster.paste(text, mode),
-                    history.as_ref(),
-                );
-                continue;
-            }
-            Err(mpsc::RecvTimeoutError::Disconnected) => break,
-        };
-        // Any job (a new dictation starting, a paste, a cancel) means the
-        // person moved on before Return went.
-        pending.cancel(history.as_ref());
+    'jobs: while let Ok(job) = jobs.recv() {
         if matches!(job, OutputJob::PreparePaste) {
             paster.prepare();
             continue;
@@ -785,10 +682,9 @@ fn run_output_worker(
                 }
                 job => finish_output(
                     job,
-                    &mut |text, mode, audio| paster.paste_with_audio(text, mode, audio),
+                    &mut |text, mode| paster.paste(text, mode),
                     &mut last_transcript,
                     history.as_ref(),
-                    &mut pending,
                 ),
             };
             if events.send(event).is_err() {
@@ -796,13 +692,7 @@ fn run_output_worker(
             }
         }
     }
-    // Stopping: a waiting Return still gets its window, and History saves
-    // what its worker hasn't yet.
-    pending.drain(
-        crate::dictation::context::frontmost_pid,
-        &mut |text, mode| paster.paste(text, mode),
-        history.as_ref(),
-    );
+    // History saves what its worker hasn't yet.
     if let Some(history) = &history {
         history.flush();
     }
@@ -855,12 +745,9 @@ fn run_processor_worker(
                     text: processed.text,
                     raw: job.text,
                     application: job.context.application,
-                    bundle_name: job.context.bundle_name,
-                    return_to: job.return_to,
                     timings: job.timings,
                     processing: processed.observation,
                     recording: job.recording,
-                    paste_audio: job.paste_audio,
                 })),
             })
             .is_err()
@@ -924,10 +811,6 @@ mod finish_output;
 use finish_output::finish_output;
 
 mod output_history;
-#[cfg(test)]
-use output_history::record_history;
-mod pending_return;
-use pending_return::PendingSend;
 
 pub(crate) fn default_model_path() -> Result<std::path::PathBuf> {
     model_path(&crate::transcription::models::definition(
@@ -1262,7 +1145,6 @@ mod tests {
             target,
             text: "raw instruction".into(),
             context: ContextSnapshot::default(),
-            return_to: None,
             language: "en".into(),
             timings: JobTimings {
                 total_started: Instant::now(),
@@ -1270,10 +1152,8 @@ mod tests {
                 audio_ms: 1000,
                 prepare_ms: 0,
                 inference_ms: 0,
-                send_gate: None,
             },
             recording: None,
-            paste_audio: None,
         }
     }
 
@@ -1345,99 +1225,9 @@ mod tests {
     }
 
     #[test]
-    fn yolo_sends_yep_only_after_a_successful_paste() {
-        use crate::app_settings::LabsSettings;
-        use crate::dictation::yolo_mode::{RETURN_DELAY, SendGate};
-        use std::sync::atomic::AtomicU64;
-        static ESCAPES: AtomicU64 = AtomicU64::new(0);
-        let mut labs = LabsSettings {
-            yolo_mode: true,
-            yolo_mode_apps: vec!["Messages".into()],
-            ..Default::default()
-        };
-        crate::labs::apply(&labs);
-
-        let deliver = |text: Result<&str, &str>, app: &str, paste_succeeds: bool| {
-            let mut calls = Vec::new();
-            let mut paste = |text: &str, mode| {
-                calls.push(match mode {
-                    PasteMode::Return => "Return".into(),
-                    PasteMode::CopyOnly => format!("copy {text}"),
-                    _ => format!("paste {text}"),
-                });
-                if !paste_succeeds {
-                    return Err(eyre!("failed insertion"));
-                }
-                Ok(text.to_owned())
-            };
-            let mut pending = PendingSend::default();
-            let result = text
-                .map(|text| CompletedTranscript {
-                    raw: "yep".into(),
-                    text: text.into(),
-                    application: Some(app.into()),
-                    bundle_name: None,
-                    return_to: None,
-                    timings: JobTimings {
-                        audio_ms: 1_000,
-                        send_gate: Some(SendGate::on(
-                            &ESCAPES,
-                            Instant::now() - RETURN_DELAY,
-                            Instant::now(),
-                        )),
-                        ..processing_job(TranscriptionTarget::Paste).timings
-                    },
-                    processing: None,
-                    recording: None,
-                    paste_audio: None,
-                })
-                .map_err(str::to_owned);
-            finish_output(
-                OutputJob::Completed {
-                    ticket: OutputTicket::for_test(1),
-                    job_id: DictationJobId(1),
-                    control: Arc::new(JobControl::default()),
-                    target: TranscriptionTarget::Paste,
-                    result: Box::new(result),
-                },
-                &mut |text, mode, _| paste(text, mode),
-                &mut Some(LastDictation::new("older dictation".to_owned(), false)),
-                None,
-                &mut pending,
-            );
-            // Return waits on the worker's loop, never inside the delivery.
-            // A test names the app the paste landed in, so Return's
-            // destination doesn't depend on this machine's front app (a
-            // headless runner reports none).
-            pending.landing_in(1);
-            pending.resolve(Some(1), &mut paste, None);
-            calls
-        };
-        assert_eq!(
-            deliver(Ok("yep"), "Messages", true),
-            ["paste yep", "Return"]
-        );
-        assert_eq!(deliver(Ok("yep"), "Messages", false), ["paste yep"]);
-        assert_eq!(deliver(Ok("yep"), "Notes", true), ["paste yep"]);
-        for no_text in [Ok(""), Ok(" \t\n"), Err("failed transcription")] {
-            assert!(deliver(no_text, "Messages", true).is_empty());
-        }
-        labs.copy_only = true;
-        crate::labs::apply(&labs);
-        assert_eq!(
-            deliver(Ok("yep"), "Messages", true),
-            ["paste yep", "Return"],
-            "YOLO mode's apps paste and send through Copy dictation only"
-        );
-        assert_eq!(deliver(Ok("yep"), "Notes", true), ["copy yep"]);
-        crate::labs::apply(&LabsSettings::default());
-        assert_eq!(deliver(Ok("yep"), "Messages", true), ["paste yep"]);
-    }
-
-    #[test]
     fn a_failed_paste_keeps_the_dictation_for_paste_last() {
         let text = "the dictation whose paste failed";
-        let mut last_transcript = Some(LastDictation::new("an older dictation".to_string(), false));
+        let mut last_transcript = Some(LastDictation::new("an older dictation".to_string()));
         let event = finish_output(
             OutputJob::Completed {
                 ticket: OutputTicket::for_test(1),
@@ -1448,25 +1238,20 @@ mod tests {
                     text: text.into(),
                     raw: text.into(),
                     application: None,
-                    bundle_name: None,
-                    return_to: None,
                     timings: JobTimings {
                         total_started: Instant::now(),
                         queue_ms: 0,
                         audio_ms: 2_000,
                         prepare_ms: 0,
                         inference_ms: 0,
-                        send_gate: None,
                     },
                     processing: None,
                     recording: None,
-                    paste_audio: None,
                 })),
             },
-            &mut |_, _, _| Err(eyre!("clipboard changed while Enbate7 was preserving it")),
+            &mut |_, _| Err(eyre!("clipboard changed while Enbate7 was preserving it")),
             &mut last_transcript,
             None,
-            &mut PendingSend::default(),
         );
 
         assert!(matches!(
@@ -1480,35 +1265,25 @@ mod tests {
     }
 
     #[test]
-    fn paste_last_reinserts_a_signed_dictation_standalone() {
-        for (signed, expected) in [(true, "standalone"), (false, "continue")] {
-            let mut last_transcript = Some(LastDictation::new(
-                "we ship friday\nSent from Enbate7".to_string(),
-                signed,
-            ));
-            let mut mode = None;
-            let event = finish_output(
-                OutputJob::Paste {
-                    ticket: OutputTicket::for_test(1),
-                    kind: PasteKind::LastTranscript,
-                },
-                &mut |text, paste_mode, _| {
-                    assert_eq!(text, "we ship friday\nSent from Enbate7");
-                    mode = Some(match paste_mode {
-                        PasteMode::Standalone => "standalone",
-                        PasteMode::Continue => "continue",
-                        PasteMode::CopyOnly | PasteMode::Send | PasteMode::Return => "other",
-                    });
-                    Ok(text.to_owned())
-                },
-                &mut last_transcript,
-                None,
-                &mut PendingSend::default(),
-            );
+    fn paste_last_continues_the_dictation_it_reinserts() {
+        let mut last_transcript = Some(LastDictation::new("we ship friday".to_string()));
+        let mut continued = false;
+        let event = finish_output(
+            OutputJob::Paste {
+                ticket: OutputTicket::for_test(1),
+                kind: PasteKind::LastTranscript,
+            },
+            &mut |text, mode| {
+                assert_eq!(text, "we ship friday");
+                continued = matches!(mode, PasteMode::Continue);
+                Ok(text.to_owned())
+            },
+            &mut last_transcript,
+            None,
+        );
 
-            assert!(matches!(event, WorkerEvent::Pasted { result: Ok(_), .. }));
-            assert_eq!(mode, Some(expected));
-        }
+        assert!(matches!(event, WorkerEvent::Pasted { result: Ok(_), .. }));
+        assert!(continued);
     }
 
     #[test]
@@ -1543,28 +1318,23 @@ mod tests {
                         text: text.into(),
                         raw: text.into(),
                         application: Some("Call".into()),
-                        bundle_name: None,
-                        return_to: None,
                         timings: JobTimings {
                             total_started: Instant::now(),
                             queue_ms: 0,
                             audio_ms: 4_000,
                             prepare_ms: 0,
                             inference_ms: 0,
-                            send_gate: None,
                         },
                         processing: None,
                         recording: None,
-                        paste_audio: None,
                     })),
                 },
-                &mut |pasted_text, mode, _| {
+                &mut |pasted_text, mode| {
                     pasted = Some((pasted_text.to_string(), mode));
                     Ok(pasted_text.to_owned())
                 },
                 &mut last_transcript,
                 Some(&history),
-                &mut PendingSend::default(),
             );
 
             assert!(matches!(
@@ -1591,52 +1361,6 @@ mod tests {
             assert_eq!(entries[0].application.as_deref(), Some("Call"));
             let _ = std::fs::remove_dir_all(&directory);
         }
-    }
-
-    /// Labs › YOLO mode: Escape after the release keeps the paste and skips
-    /// the Return, so History records a dictation rather than a send.
-    #[test]
-    fn escape_after_release_pastes_a_yolo_dictation_without_return() {
-        use crate::dictation::yolo_mode::SendGate;
-        // Escape, a moved app, and a cancel are `pending_return`'s tests;
-        // here History tells a send from a dictation.
-        let directory =
-            std::env::temp_dir().join(format!("hex-parakeet-yolo-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&directory);
-        std::fs::create_dir_all(&directory).unwrap();
-        let history = History::new(crate::history::HistoryStore::open(
-            directory.join("history.json"),
-            crate::history::HistoryRetention::Week,
-            crate::history::now_ms(),
-        ));
-        for sent in [false, true] {
-            let mut completed = CompletedTranscript {
-                text: "a long message".into(),
-                raw: "a long message".into(),
-                application: None,
-                bundle_name: None,
-                return_to: None,
-                timings: JobTimings {
-                    total_started: Instant::now(),
-                    queue_ms: 0,
-                    audio_ms: 3_000,
-                    prepare_ms: 0,
-                    inference_ms: 0,
-                    send_gate: Some(SendGate::open_at(Instant::now())),
-                },
-                processing: None,
-                recording: None,
-                paste_audio: None,
-            };
-            record_history(&history, TranscriptionTarget::Paste, sent, &mut completed);
-        }
-        let kinds: Vec<_> = history
-            .recent(2)
-            .into_iter()
-            .map(|entry| entry.kind)
-            .collect();
-        assert!(kinds.contains(&HistoryKind::Dictation) && kinds.contains(&HistoryKind::Send));
-        let _ = std::fs::remove_dir_all(&directory);
     }
 
     #[test]
@@ -1682,7 +1406,6 @@ mod tests {
                 jobs: BTreeSet::from([DictationJobId(0)]),
                 pending_pastes: 0,
                 skipped: BTreeSet::new(),
-                return_to: None,
                 started_by_shortcut: false,
             })),
             inference_worker: None,

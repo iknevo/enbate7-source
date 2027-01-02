@@ -393,26 +393,6 @@ fn copy_elements_up_to(element: &CfObject, name: &CStr, limit: usize) -> Vec<CfO
         .collect()
 }
 
-/// The character just before the insertion point of the application's
-/// focused text element, for Labs › Smart spacing. `None` when text is
-/// selected, the cursor is at the start, or the app doesn't say.
-pub fn char_before_caret(pid: i32) -> Option<char> {
-    let application = foreign_application(pid)?;
-    let focused = copy_element(&application, c"AXFocusedUIElement")?;
-    let selection = copy_range(&focused, c"AXSelectedTextRange")?;
-    if selection.length != 0 || selection.location <= 0 {
-        return None;
-    }
-    // One UTF-16 unit, or two when it is half of a surrogate pair.
-    (1..=2.min(selection.location)).find_map(|units| {
-        let range = CfRange {
-            location: selection.location - units,
-            length: units,
-        };
-        copy_string_for_range(&focused, range)?.chars().next_back()
-    })
-}
-
 fn copy_range(element: &CfObject, name: &CStr) -> Option<CfRange> {
     let value = copy_attribute(element, name)?;
     if unsafe { CFGetTypeID(value.0) } != unsafe { AXValueGetTypeID() } {
@@ -552,12 +532,10 @@ mod tests {
         assert!(focused_document_names(i32::MAX).is_empty());
         assert_eq!(focused_window_text(i32::MAX), None);
         assert_eq!(focused_web_url(i32::MAX), None);
-        assert_eq!(char_before_caret(i32::MAX), None);
     }
 
     /// Enbate7's own tree belongs to the main thread that updates it: the
-    /// foreground-context poller and Smart spacing must never ask for it
-    /// (#1402).
+    /// foreground-context poller must never ask for it (#1402).
     #[test]
     fn hex_never_reads_its_own_accessibility_tree() {
         let own_pid = std::process::id() as i32;
@@ -565,6 +543,5 @@ mod tests {
         assert!(focused_document_names(own_pid).is_empty());
         assert_eq!(focused_window_text(own_pid), None);
         assert_eq!(focused_web_url(own_pid), None);
-        assert_eq!(char_before_caret(own_pid), None);
     }
 }

@@ -42,14 +42,10 @@ pub(super) fn handle_hotkey_action(
             // clears once the stream is back, but this capture still owes
             // the tone its cold press deferred.
             release.begin();
-            // Labs › Return to app: this paste goes back to the app in front
-            // now, even if another one comes forward while the person talks.
-            worker.remember_return_to_app();
-            // Labs › Clean up what I say: the tagger's model downloads if
+            // Clean up what I say: the tagger's model downloads if
             // it is missing, and loads, while the person talks.
             crate::dictation::cleanup::prepare();
-            // Labs › YOLO mode: a shortcut started this capture
-            // unless a `enbate7 dictation` command says otherwise below.
+            // A shortcut started this capture unless a `enbate7 dictation` command says otherwise below.
             worker.set_started_by_shortcut(true);
             // The press started a capture, but it may still be provisional:
             // no page is read until the capture is held past its threshold.
@@ -333,7 +329,6 @@ pub(super) fn control_dictation(
                 release,
             )?;
             if accepted {
-                // Labs › YOLO mode never sends a command's capture.
                 worker.set_started_by_shortcut(false);
                 // A warm start already queued its provisional tone. A control
                 // start has no hold threshold to wait for, so its capture is

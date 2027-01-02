@@ -129,19 +129,13 @@ macro_rules! define_features {
 define_features! {
     LiveText => labs(live_text), EVERY;
     FasterLiveText => labs(faster_live_text), EVERY;
-    TerminalPaste => app(paste_with_shift), WINDOWS;
     KeyboardModelSwitching => app(keyboard_model_switching.enabled), EVERY;
     ModelSwitchShortcut => labs(model_switch_shortcut), EVERY;
     MouseShortcuts => labs(mouse_shortcuts), MACOS;
     ShareShortcut => app(share_dictation_shortcut), WINDOWS;
     UnloadIdle => labs(unload_idle), EVERY, extra: ["labs.unload_idle_minutes"];
-    KeepOnClipboard => labs(keep_on_clipboard), EVERY;
-    PasteDictationAudio => labs(paste_dictation_audio), MACOS;
-    CopyOnly => labs(copy_only), MACOS_WINDOWS;
-    ReturnToApp => labs(return_to_app), MACOS;
     SecondDictationShortcut => labs(second_dictation_shortcut), EVERY;
     TerminalPasteShortcut => labs(terminal_paste_shortcut), WINDOWS_LINUX;
-    SmartSpacing => labs(smart_spacing), MACOS;
     PickerSortFilter => labs(picker_sort_filter), EVERY;
     SidedChords => labs(sided_modifier_chords), MACOS;
     TapOrHold => labs(tap_or_hold), MACOS_LINUX;
@@ -171,14 +165,12 @@ define_features! {
     SpeakersOnly => labs(speakers_only), EVERY;
     MoreDictationShortcuts => labs(more_dictation_shortcuts), MACOS;
     PauseMenu => labs(pause_menu), MACOS;
-    YoloMode => labs(yolo_mode), EVERY, extra: ["labs.yolo_mode_apps"];
     CopyDictationAudio => labs(copy_dictation_audio), EVERY;
     HoldThroughKeys => labs(hold_through_keys), MACOS_WINDOWS;
     KeepCancelledWords => labs(keep_cancelled_words), MACOS;
     VocabularyFiles => labs(vocabulary_files), EVERY;
     VocabularyMenu => labs(vocabulary_menu), MACOS;
     AnnotateShortcutPastes => labs(annotate_shortcut_pastes), MACOS_WINDOWS;
-    Signature => labs(signature), EVERY, extra: ["labs.signature_text"];
     HudHeight => labs(hud_height), MACOS, extra: ["labs.hud_bottom_gap"];
     IndicatorFollowsMouse => labs(indicator_follows_mouse), MACOS;
     DictationMenu => labs(dictation_menu), MACOS;
@@ -186,7 +178,6 @@ define_features! {
     ClassicIndicator => labs(classic_indicator), EVERY;
     RiseAndFallSounds => labs(rise_and_fall_sounds), EVERY;
     DictationMic => labs(dictation_mic), MACOS;
-    HorizonTyping => labs(horizon_typing), MACOS;
     VocabularySpellings => labs(vocabulary_spellings), EVERY;
     SoundAlikeVocabulary => labs(sound_alike_vocabulary), EVERY;
     CancelAnyMode => labs(cancel_any_mode), EVERY;

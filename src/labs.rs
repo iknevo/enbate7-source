@@ -5,7 +5,7 @@
 //! that does it), not only where its UI shows.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{LazyLock, Mutex, RwLock};
+use std::sync::{Mutex, RwLock};
 
 use crate::app_settings::{AppSettings, HUD_BOTTOM_GAP_DEFAULT, HUD_BOTTOM_GAP_MAX, LabsSettings};
 
@@ -103,20 +103,8 @@ static DICTATION_AUDIO_MAX_COUNT: AtomicU64 = AtomicU64::new(0);
 /// `Feature::HudHeight` in [`BANK`].
 static HUD_BOTTOM_GAP: AtomicU64 = AtomicU64::new(HUD_BOTTOM_GAP_DEFAULT as u64);
 
-/// None while YOLO mode is off; an empty app list sends everywhere.
-static YOLO_MODE_APPS: RwLock<Option<Vec<String>>> = RwLock::new(None);
-
 /// None while Labs › Only my languages is off; otherwise the saved list.
 static AUTO_LANGUAGES: RwLock<Option<Vec<String>>> = RwLock::new(None);
-
-/// The signature appended to each normal dictation. Empty appends nothing; an
-/// invalid saved text reads as the default.
-static SIGNATURE_TEXT: LazyLock<RwLock<String>> =
-    LazyLock::new(|| RwLock::new(crate::dictation::signature::DEFAULT_TEXT.to_owned()));
-
-/// Whether the signature ends the dictation's line ("see you soon x") instead
-/// of taking a line of its own.
-static SIGNATURE_SAME_LINE: AtomicBool = AtomicBool::new(false);
 
 pub(super) fn ensure_loaded() {
     if LOADED.load(Ordering::Acquire) {
@@ -158,20 +146,6 @@ fn hud_gap_points(settings: &LabsSettings) -> u64 {
     u64::from(settings.hud_bottom_gap.min(HUD_BOTTOM_GAP_MAX))
 }
 
-/// Records the signature each normal dictation gets; invalid text reads as
-/// the default, and empty stays empty so it appends nothing.
-fn store_signature_text(signature: &str) {
-    let signature = signature.trim();
-    let accepted = if crate::dictation::signature::text_problem(signature).is_none() {
-        signature
-    } else {
-        crate::dictation::signature::DEFAULT_TEXT
-    };
-    *SIGNATURE_TEXT
-        .write()
-        .unwrap_or_else(|error| error.into_inner()) = accepted.to_owned();
-}
-
 fn store_all(settings: &LabsSettings) {
     let policy = crate::policy::Policy::current();
     let reaches = |feature: Feature| feature.on_this_os() && policy.labs_lock(feature).is_none();
@@ -184,17 +158,11 @@ fn store_all(settings: &LabsSettings) {
         settings.dictation_audio_max_count.map_or(0, u64::from),
         Ordering::Release,
     );
-    *YOLO_MODE_APPS
-        .write()
-        .unwrap_or_else(|error| error.into_inner()) =
-        (settings.yolo_mode && reaches(Feature::YoloMode)).then(|| settings.yolo_mode_apps.clone());
     *AUTO_LANGUAGES
         .write()
         .unwrap_or_else(|error| error.into_inner()) = (settings.only_my_languages
         && reaches(Feature::OnlyMyLanguages))
     .then(|| settings.auto_languages.clone());
-    store_signature_text(&settings.signature_text);
-    SIGNATURE_SAME_LINE.store(settings.signature_same_line, Ordering::Release);
     for (slot, word) in BANK.iter().zip(bank.0) {
         slot.store(word, Ordering::Release);
     }

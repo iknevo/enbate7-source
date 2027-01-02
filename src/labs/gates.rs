@@ -61,50 +61,6 @@ pub(crate) fn copy_dictation_audio_enabled_under(
         && Feature::KeepRecordings.enabled_under(settings, policy)
 }
 
-/// A pasted dictation stays on the clipboard rather than the previous
-/// clipboard being restored (read as each paste commits).
-pub fn keep_on_clipboard() -> bool {
-    feature_on(Feature::KeepOnClipboard)
-}
-
-/// When dictating into the OpenCode desktop app, paste the dictation's audio
-/// alongside the words without saving anything to disk (macOS; read as a
-/// capture is submitted and again as its paste commits).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn paste_dictation_audio() -> bool {
-    feature_on(Feature::PasteDictationAudio)
-}
-
-/// A dictation goes to the clipboard and is never pasted (macOS and
-/// Windows; read as each dictation's output commits).
-#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
-pub fn copy_only() -> bool {
-    feature_on(Feature::CopyOnly)
-}
-
-/// A dictation pastes into the app its capture started in, bringing it back
-/// to the front first if another app came forward while the person talked
-/// (macOS; read as each capture starts and again before its paste).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn return_to_app() -> bool {
-    feature_on(Feature::ReturnToApp)
-}
-
-/// Omnissa Horizon's Mac client gets each dictation typed one paced key at a
-/// time instead of pasted, for deployments that block the clipboard (macOS;
-/// read as each paste starts and at each typed character).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn horizon_typing() -> bool {
-    feature_on(Feature::HorizonTyping)
-}
-
-/// A pasted dictation gets one leading space when the character before the
-/// cursor asks for one (macOS; read as each paste commits).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn smart_spacing() -> bool {
-    feature_on(Feature::SmartSpacing)
-}
-
 /// The shortcut recorder keeps each modifier's side in a modifier-only
 /// chord of two or more keys (macOS; read as each recording starts).
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -378,32 +334,6 @@ pub fn auto_languages() -> Option<Vec<String>> {
         .clone()
 }
 
-/// Labs › Signature: a normal dictation's final text carries the saved
-/// signature on its own line at the end, before it is pasted, kept in
-/// History, and remembered for Paste Last (every OS; read as each output
-/// commits).
-pub fn signature() -> bool {
-    feature_on(Feature::Signature)
-}
-
-/// The signature line appended while [`signature`] is on (read as each
-/// output commits, only while the gate is on). Empty appends nothing.
-pub fn signature_text() -> String {
-    ensure_loaded();
-    SIGNATURE_TEXT
-        .read()
-        .unwrap_or_else(|error| error.into_inner())
-        .clone()
-}
-
-/// Whether the signature ends the dictation's line ("see you soon x") instead
-/// of taking a line of its own while [`signature`] is on (read as each output
-/// commits).
-pub fn signature_same_line() -> bool {
-    ensure_loaded();
-    SIGNATURE_SAME_LINE.load(Ordering::Acquire)
-}
-
 /// A proxy that answers 407 with Negotiate or NTLM gets the signed-in
 /// Windows user's sign-in (Windows; read as each proxy connection opens).
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
@@ -456,15 +386,6 @@ fn k_quants_run_here() -> bool {
 /// (#3590).
 pub fn k_quants_run_on(device: crate::app_settings::TranscriptionDevice) -> bool {
     cfg!(target_os = "macos") || device == crate::app_settings::TranscriptionDevice::Cpu
-}
-
-/// The apps YOLO mode sends in (empty: everywhere), or None while off.
-pub fn yolo_mode_apps() -> Option<Vec<String>> {
-    ensure_loaded();
-    YOLO_MODE_APPS
-        .read()
-        .unwrap_or_else(|error| error.into_inner())
-        .clone()
 }
 
 /// Labs › Keep cancelled words: a cancelled dictation's words still go to

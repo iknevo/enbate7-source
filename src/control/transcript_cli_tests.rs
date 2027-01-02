@@ -349,7 +349,7 @@ fn history_json_contract_snapshot() {
         serde_json::json!({
             "version":1,"retention":"week","truncated":true,"entries":[{
                 "id":4,"timestamp_ms":1792700000000_u64,"application":null,"mode":null,
-                "kind":"send","final_text":"Recent result"
+                "kind":"raw","final_text":"Recent result"
             }]
         })
     );

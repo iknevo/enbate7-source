@@ -706,7 +706,6 @@ mod tests {
             browser_url: url.map(|url| Url::parse(url).unwrap()),
             input_revision: None,
             screen_terms: Vec::new(),
-            bundle_name: None,
         }
     }
 

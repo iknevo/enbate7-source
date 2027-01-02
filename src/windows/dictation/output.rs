@@ -1,6 +1,5 @@
 //! The Windows listener's output stage: a transcribed job becomes a paste, a
-//! clipboard copy when the shell is in front or Copy dictation only is on,
-//! History, and Paste Last's text, driven by `crate::dictation::modes::output`.
+//! clipboard copy when the shell is in front, History, and Paste Last's text, driven by `crate::dictation::modes::output`.
 
 use std::sync::Mutex;
 use std::time::Instant;
@@ -61,7 +60,7 @@ pub(super) struct JobResult {
     pub(super) latency_ms: u32,
     pub(super) result: Result<(), String>,
     /// The text went to the clipboard instead of into a window: the shell was
-    /// in front, or Labs › Copy dictation only is on.
+    /// in front, or the microphone stopped mid-dictation.
     pub(super) copied: bool,
 }
 
@@ -80,29 +79,15 @@ impl OutputAdapter for WindowsOutputAdapter<'_> {
                 paster
                     .copy_only(text)
                     .map_err(|error| format!("{error:#}"))?;
-                Ok(InsertResult {
-                    sent: false,
-                    copied: true,
-                })
+                Ok(InsertResult { copied: true })
             }
-            InsertPlan::Paste { send, standalone } => {
+            InsertPlan::Paste => {
                 let pasted = paster
-                    .paste(text, self.terminal_paste, self.return_to, standalone)
+                    .paste(text, self.terminal_paste, self.return_to)
                     .map_err(|error| format!("{error:#}"))?;
-                if pasted == Paste::Sent && send {
-                    let sent = paster
-                        .press_return()
-                        .map_err(|error| format!("{error:#}"))?;
-                    Ok(InsertResult {
-                        sent,
-                        copied: false,
-                    })
-                } else {
-                    Ok(InsertResult {
-                        sent: false,
-                        copied: pasted == Paste::Copied,
-                    })
-                }
+                Ok(InsertResult {
+                    copied: pasted == Paste::Copied,
+                })
             }
         }
     }
@@ -175,13 +160,11 @@ pub(super) fn process_dictation_job(
             raw_text,
             text: processed.text,
             application: context.application,
-            bundle_name: None,
             processing: processed.observation,
             audio_ms: job.audio_ms,
             inference_ms,
             total_started: started,
             recording: job.recording.take(),
-            allow_yolo: job.by_shortcut,
         };
         let mut adapter = WindowsOutputAdapter {
             paster,
@@ -241,7 +224,7 @@ pub(super) fn process_paste_last(
             let paste = paster
                 .as_mut()
                 .map_err(|error| format!("{error:#}"))?
-                .paste(last.text(), false, None, last.standalone())
+                .paste(last.text(), false, None)
                 .map_err(|error| format!("{error:#}"))?;
             copied = paste == Paste::Copied;
             Ok(last.text().to_owned())

@@ -350,10 +350,7 @@ impl Entry<'_> {
             Self::Words(e) => Row::words(
                 e,
                 !ui.settings.history_retention.is_off()
-                    && matches!(
-                        e.kind,
-                        HistoryKind::Dictation | HistoryKind::Send | HistoryKind::Raw
-                    )
+                    && matches!(e.kind, HistoryKind::Dictation | HistoryKind::Raw)
                     && !e.final_text.trim().is_empty(),
             ),
             Self::File(a) => Row::file(

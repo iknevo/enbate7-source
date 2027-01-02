@@ -22,7 +22,6 @@ pub(super) fn entries(
 ) -> impl Iterator<Item = (&'static str, &'static str)> {
     let sections: &'static [&'static [(&'static str, &'static str)]] = match language {
         Language::French => &[
-            super::signature::FRENCH,
             super::style::FRENCH,
             super::hud_height::FRENCH,
             super::cleanup::FRENCH,
@@ -48,7 +47,6 @@ pub(super) fn entries(
             super::translate_lab::FRENCH,
         ],
         Language::Portuguese => &[
-            super::signature::PORTUGUESE,
             super::style::PORTUGUESE,
             super::hud_height::PORTUGUESE,
             super::cleanup::PORTUGUESE,
@@ -74,7 +72,6 @@ pub(super) fn entries(
             super::translate_lab::PORTUGUESE,
         ],
         Language::Russian => &[
-            super::signature::RUSSIAN,
             super::style::RUSSIAN,
             super::hud_height::RUSSIAN,
             super::cleanup::RUSSIAN,
@@ -100,7 +97,6 @@ pub(super) fn entries(
             super::translate_lab::RUSSIAN,
         ],
         Language::Hungarian => &[
-            super::signature::HUNGARIAN,
             super::style::HUNGARIAN,
             super::hud_height::HUNGARIAN,
             super::cleanup::HUNGARIAN,
@@ -126,7 +122,6 @@ pub(super) fn entries(
             super::translate_lab::HUNGARIAN,
         ],
         Language::Turkish => &[
-            super::signature::TURKISH,
             super::style::TURKISH,
             super::hud_height::TURKISH,
             super::cleanup::TURKISH,

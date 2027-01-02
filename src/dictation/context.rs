@@ -39,10 +39,6 @@ pub struct ContextSnapshot {
     /// as this capture became real. Set only on the snapshot a capture
     /// finishes with, so they never reach another dictation.
     pub screen_terms: Vec<String>,
-    /// macOS: the name Finder shows for the frontmost app's bundle, which is
-    /// what the app picker saves, when it differs from the name the running
-    /// app reports (`Rex Beta.app` runs as `Rex`). Matching accepts either.
-    pub bundle_name: Option<String>,
 }
 
 /// The page refresh one capture owes. A shortcut's press starts it
@@ -115,8 +111,6 @@ pub struct ContextMonitor {
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Frontmost {
     application: Option<String>,
-    /// [`ContextSnapshot::bundle_name`].
-    bundle_name: Option<String>,
     bundle_id: Option<String>,
     pid: i32,
     /// The page an in-process Accessibility read found.
@@ -277,7 +271,6 @@ fn snapshot_of(front: &Frontmost, page: Option<Url>) -> ContextSnapshot {
         browser_url: page.or_else(|| front.page.clone()),
         input_revision: None,
         screen_terms: Vec::new(),
-        bundle_name: front.bundle_name.clone(),
     }
 }
 
@@ -319,13 +312,6 @@ impl ContextSnapshot {
     pub fn browser_host(&self) -> Option<&str> {
         self.browser_url.as_ref().and_then(Url::host_str)
     }
-
-    pub fn application_is(&self, application: &str) -> bool {
-        [&self.application, &self.bundle_name]
-            .into_iter()
-            .flatten()
-            .any(|current| application_names_equal(current, application))
-    }
 }
 
 #[cfg(target_os = "macos")]
@@ -342,19 +328,15 @@ fn frontmost() -> Result<Frontmost> {
 /// `reads_page` asks a browser for its page too, which can show an Automation
 /// prompt.
 fn capture_frontmost(reads_page: bool) -> Result<Frontmost> {
-    let (application, bundle_name, bundle_id, pid) = autoreleasepool(|_| {
+    let (application, bundle_id, pid) = autoreleasepool(|_| {
         let application = NSWorkspace::sharedWorkspace()
             .frontmostApplication()
             .ok_or_else(|| eyre!("macOS did not report a foreground application"))?;
-        let (name, bundle_name) = application_names(&application)
+        let name = application
+            .localizedName()
             .ok_or_else(|| eyre!("the foreground application has no display name"))?;
         let bundle_id = application.bundleIdentifier().map(|id| id.to_string());
-        Ok::<_, color_eyre::Report>((
-            name,
-            bundle_name,
-            bundle_id,
-            application.processIdentifier(),
-        ))
+        Ok::<_, color_eyre::Report>((name.to_string(), bundle_id, application.processIdentifier()))
     })?;
     // A scriptable browser's page is read out of process and cached, so its
     // Accessibility fallback runs with that read instead of every poll.
@@ -368,32 +350,11 @@ fn capture_frontmost(reads_page: bool) -> Result<Frontmost> {
         .flatten();
     Ok(Frontmost {
         application: Some(application),
-        bundle_name,
         bundle_id,
         pid,
         page,
         scripted,
     })
-}
-
-/// A running application's own name and, when it differs, the name Finder
-/// shows for its bundle ([`ContextSnapshot::bundle_name`]).
-#[cfg(target_os = "macos")]
-fn application_names(
-    application: &objc2_app_kit::NSRunningApplication,
-) -> Option<(String, Option<String>)> {
-    let name = application.localizedName()?.to_string();
-    let bundle_name = application
-        .bundleURL()
-        .and_then(|url| url.path())
-        .map(|path| {
-            objc2_foundation::NSFileManager::defaultManager()
-                .displayNameAtPath(&path)
-                .to_string()
-        })
-        .map(|finder| strip_bundle_extension(&finder).to_owned())
-        .filter(|finder| !finder.is_empty() && !application_names_equal(finder, &name));
-    Some((name, bundle_name))
 }
 
 /// A scriptable browser's page: its front tab over AppleScript, else the
@@ -613,46 +574,12 @@ fn run_osascript(script: &str) -> Result<String> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-fn application_names_equal(left: &str, right: &str) -> bool {
-    strip_bundle_extension(left).eq_ignore_ascii_case(strip_bundle_extension(right))
-}
-
-/// Removes a trailing `.app` from an application name.
-///
-/// `NSFileManager.displayNameAtPath` honors Finder's "Show all filename
-/// extensions" preference and then returns `Ghostty.app`, while the frontmost
-/// application's `localizedName` is always `Ghostty`. Names are normalized
-/// before they are stored and again when compared so settings written by
-/// either form keep matching.
-pub fn strip_bundle_extension(name: &str) -> &str {
-    let bytes = name.as_bytes();
-    match bytes.len().checked_sub(4) {
-        Some(split) if split > 0 && bytes[split..].eq_ignore_ascii_case(b".app") => &name[..split],
-        _ => name,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::cell::Cell;
     use std::sync::atomic::{AtomicI32, AtomicUsize};
     use std::time::Instant;
-
-    /// An app picked as `Visual Studio Code` matches the one macOS reports
-    /// as `Code`, through the name Finder shows for its bundle.
-    #[test]
-    fn an_application_matches_by_its_bundles_finder_name_too() {
-        let context = ContextSnapshot {
-            application: Some("Code".into()),
-            bundle_name: Some("Visual Studio Code".into()),
-            ..Default::default()
-        };
-        for picked in ["Code", "Visual Studio Code", "visual studio code.app"] {
-            assert!(context.application_is(picked), "{picked}");
-        }
-        assert!(!context.application_is("Visual Studio"));
-    }
 
     fn next(monitor: &ContextMonitor) -> ContextSnapshot {
         monitor
@@ -716,39 +643,6 @@ mod tests {
         assert_eq!(capture.intend(request), Some(2));
         assert_eq!(capture.finish(request), Some(2));
         assert_eq!(reads.get(), 2);
-    }
-
-    #[test]
-    fn application_matching_ignores_process_name_capitalization() {
-        let context = ContextSnapshot {
-            application: Some("zed".into()),
-            ..ContextSnapshot::default()
-        };
-
-        assert!(context.application_is("Zed"));
-    }
-
-    #[test]
-    fn application_matching_ignores_finder_bundle_extensions() {
-        let context = ContextSnapshot {
-            application: Some("Ghostty".into()),
-            ..ContextSnapshot::default()
-        };
-
-        assert!(context.application_is("Ghostty.app"));
-        assert!(context.application_is("ghostty.APP"));
-    }
-
-    #[test]
-    fn bundle_extension_stripping_only_removes_a_trailing_suffix() {
-        assert_eq!(strip_bundle_extension("Ghostty.app"), "Ghostty");
-        assert_eq!(
-            strip_bundle_extension("T3 Code (Nightly).app"),
-            "T3 Code (Nightly)"
-        );
-        assert_eq!(strip_bundle_extension("Ghostty"), "Ghostty");
-        assert_eq!(strip_bundle_extension("app.application"), "app.application");
-        assert_eq!(strip_bundle_extension(".app"), ".app");
     }
 
     #[test]

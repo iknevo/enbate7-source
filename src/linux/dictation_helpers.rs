@@ -190,8 +190,6 @@ pub(super) struct Finishing {
     pub(super) context: crate::linux::context::PendingContext,
     pub(super) print: Option<PrintReply>,
     pub(super) flavour: crate::dictation::DictationFlavour,
-    /// A shortcut, not a `enbate7 dictation` command, started the capture.
-    pub(super) by_shortcut: bool,
     pub(super) released: Instant,
 }
 
@@ -217,7 +215,6 @@ pub(super) fn begin_finishing(
         context: Default::default(),
         print,
         flavour: crate::dictation::DictationFlavour::Normal,
-        by_shortcut: false,
         released: Instant::now(),
     }
 }
@@ -229,13 +226,11 @@ pub(super) fn enter_finishing(
     suppressor: &crate::linux::audio_control::AudioSuppressor,
     released_at: CaptureInstant,
     flavour: crate::dictation::DictationFlavour,
-    by_shortcut: bool,
     print: Option<PrintReply>,
 ) -> Finishing {
     capture.limit_stream_to(released_at, POST_RELEASE_TAIL);
     Finishing {
         flavour,
-        by_shortcut,
         context: if capture.would_transcribe(released_at) {
             crate::linux::context::begin_capture(
                 !flavour.raw()

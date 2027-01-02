@@ -80,8 +80,6 @@ struct Job {
     /// The shortcut that started this capture: dictation, Dictate without
     /// processing, or Labs › Terminal paste.
     flavour: crate::dictation::DictationFlavour,
-    /// A physical dictation shortcut, not a control or API request.
-    by_shortcut: bool,
     /// The microphone stopped mid-dictation: the audio heard before the loss
     /// is copied, never pasted, since whatever stopped it may have taken
     /// focus (#3939).
@@ -262,7 +260,6 @@ pub(crate) fn run(
     // The flavour of the shortcut that started the recording (Dictate
     // without processing, or Labs › Terminal paste).
     let mut recording_flavour = crate::dictation::DictationFlavour::Normal;
-    let mut recording_by_shortcut = false;
     let mut pending = 0_usize;
     // A local API client's dictation, and its transcripts as they finish.
     let mut service = ServiceDictations::default();
@@ -448,7 +445,6 @@ pub(crate) fn run(
                 context,
                 print,
                 flavour,
-                by_shortcut,
                 ..
             } = finishing.take().expect("a release is finishing");
             let silent = submit_capture(
@@ -461,7 +457,6 @@ pub(crate) fn run(
                 &mut pending,
                 print,
                 flavour,
-                by_shortcut,
                 context,
             )?;
             if silent && reopen_silent_stream(&mut input, release_while_idle) {
@@ -576,9 +571,7 @@ pub(crate) fn run(
                 }
                 // An Annotate capture never takes the shortcut: it dictates
                 // as usual while the capture records.
-                HotkeyEvent::Start { flavour, command }
-                    if !capture.is_recording() && !start_pending =>
-                {
+                HotkeyEvent::Start { flavour } if !capture.is_recording() && !start_pending => {
                     // A failed stream keeps its backoff; the press asks now.
                     if input.is_recovering() || input.is_stalled() {
                         input.retry_now();
@@ -587,7 +580,6 @@ pub(crate) fn run(
                     // the person talking when the lab is on.
                     crate::dictation::cleanup::prepare();
                     recording_flavour = flavour;
-                    recording_by_shortcut = !command;
                     // The sound answers the press, as the HUD does, even
                     // while a closed microphone is still opening.
                     feedback::play_provisional_start();
@@ -640,7 +632,6 @@ pub(crate) fn run(
                         &suppressor,
                         released_at,
                         recording_flavour,
-                        recording_by_shortcut,
                         print.take(),
                     ));
                 }
@@ -945,7 +936,6 @@ pub(crate) fn run(
                                 &mut events,
                                 &mut pending,
                                 recording_flavour,
-                                recording_by_shortcut,
                                 reads_page,
                             )?,
                             None => Salvaged::Nothing,
@@ -1195,7 +1185,6 @@ mod tests {
             &mut pending,
             None,
             crate::dictation::DictationFlavour::Normal,
-            false,
             Default::default(),
         )
         .unwrap();
@@ -1341,7 +1330,6 @@ mod tests {
             &mut pending,
             None,
             crate::dictation::DictationFlavour::Normal,
-            false,
             Default::default(),
         )
         .unwrap();
@@ -1391,7 +1379,6 @@ mod tests {
                 &mut events,
                 &mut pending,
                 crate::dictation::DictationFlavour::Normal,
-                true,
                 false,
             )
             .unwrap()
@@ -1406,7 +1393,7 @@ mod tests {
             panic!("a salvaged dictation job");
         };
         assert_eq!(job.audio_ms, 2_000);
-        assert!(job.salvaged && job.by_shortcut && job.print.is_none());
+        assert!(job.salvaged && job.print.is_none());
 
         // A silent capture has nothing worth keeping.
         let mut silent = DictationCapture::new(16_000);
@@ -1457,7 +1444,6 @@ mod tests {
             &mut pending,
             finishing.print,
             crate::dictation::DictationFlavour::Normal,
-            false,
             Default::default(),
         )
         .unwrap();
@@ -1493,7 +1479,6 @@ mod tests {
             &mut pending,
             None,
             crate::dictation::DictationFlavour::Normal,
-            false,
             Default::default(),
         )
         .unwrap();
@@ -1557,7 +1542,7 @@ mod tests {
         use crate::dictation::modes::output::{InsertPlan, InsertResult, OutputTarget};
         let text = "the dictation whose paste failed";
         let output = DictationOutput::from_settings(&AppSettings::default(), None);
-        let mut last_dictation = Some(LastDictation::new("an older dictation".to_string(), false));
+        let mut last_dictation = Some(LastDictation::new("an older dictation".to_string()));
         let mut paste = |_: &str, _: InsertPlan| -> Result<InsertResult> {
             Err(eyre!("clipboard changed while Enbate7 was preserving it"))
         };
@@ -1573,7 +1558,6 @@ mod tests {
             Instant::now(),
             &mut None,
             Default::default(),
-            true,
         );
 
         assert!(result.is_err(), "the failed paste is still reported");

@@ -45,12 +45,11 @@ pub(crate) struct DictationOutput {
     pub(crate) modes: Arc<RwLock<crate::dictation::modes::ModeRuntime>>,
 }
 
-/// How a finished dictation is inserted (copy-only or paste + optional Return).
+/// How a finished dictation is inserted.
 pub(super) type Insert<'a> = &'a mut dyn FnMut(&str, InsertPlan) -> Result<InsertResult>;
 
-/// Paste last dictation: reinsert the remembered text (or what a Replace in
-/// History made it), standing alone when it carries the signature line so the
-/// next dictation never joins it.
+/// Paste last dictation: reinsert the remembered text, or what a Replace in
+/// History made it.
 pub(super) fn paste_last(
     paster: &mut Result<LinuxPaster>,
     history: Option<&crate::history::History>,
@@ -61,7 +60,7 @@ pub(super) fn paste_last(
     paster
         .as_mut()
         .map_err(|error| eyre!("{error:#}"))?
-        .paste_dictation(last.text(), false, last.standalone())
+        .paste_dictation(last.text(), false)
 }
 
 /// Waits for one submitted dictation, prepares and delivers its transcript,
@@ -81,7 +80,6 @@ pub(super) fn process_job(
         mut recording,
         print,
         flavour,
-        by_shortcut,
         salvaged,
     } = *job;
     let kind = if print.is_some() {
@@ -117,20 +115,11 @@ pub(super) fn process_job(
             match plan {
                 InsertPlan::CopyOnly => {
                     paster.copy(text)?;
-                    Ok(InsertResult {
-                        sent: false,
-                        copied: true,
-                    })
+                    Ok(InsertResult { copied: true })
                 }
-                InsertPlan::Paste { send, standalone } => {
-                    paster.paste_dictation(text, flavour.terminal_paste(), standalone)?;
-                    if send {
-                        paster.press_return()?;
-                    }
-                    Ok(InsertResult {
-                        sent: send,
-                        copied: false,
-                    })
+                InsertPlan::Paste => {
+                    paster.paste_dictation(text, flavour.terminal_paste())?;
+                    Ok(InsertResult { copied: false })
                 }
             }
         };
@@ -148,7 +137,6 @@ pub(super) fn process_job(
             started,
             &mut recording,
             context,
-            by_shortcut,
         )
     })()
     .map_err(|error| format!("{error:#}"));
@@ -179,23 +167,12 @@ struct LinuxOutputAdapter<'a, 'b> {
 
 impl OutputAdapter for LinuxOutputAdapter<'_, '_> {
     fn insert(&mut self, text: &str, plan: InsertPlan) -> Result<InsertResult, String> {
-        match plan {
-            InsertPlan::CopyOnly => {
-                let Some(insert) = self.insert.as_mut() else {
-                    return Ok(InsertResult {
-                        sent: false,
-                        copied: true,
-                    });
-                };
-                insert(text, plan).map_err(|error| format!("{error:#}"))
-            }
-            InsertPlan::Paste { .. } => {
-                let Some(insert) = self.insert.as_mut() else {
-                    return Ok(InsertResult::default());
-                };
-                insert(text, plan).map_err(|error| format!("{error:#}"))
-            }
-        }
+        let Some(insert) = self.insert.as_mut() else {
+            return Ok(InsertResult {
+                copied: plan == InsertPlan::CopyOnly,
+            });
+        };
+        insert(text, plan).map_err(|error| format!("{error:#}"))
     }
 
     fn remember_last(&mut self, last: LastDictation, _recorded_in_history: bool) {
@@ -239,7 +216,6 @@ impl DictationOutput {
         started: Instant,
         recording: &mut Option<crate::history::Recording>,
         context: crate::dictation::context::ContextSnapshot,
-        by_shortcut: bool,
     ) -> Result<String> {
         let processed = if target.processes() {
             let modes = self
@@ -256,13 +232,11 @@ impl DictationOutput {
             raw_text,
             text: processed.text,
             application: context.application,
-            bundle_name: None,
             processing: processed.observation,
             audio_ms,
             inference_ms,
             total_started: started,
             recording: recording.take(),
-            allow_yolo: by_shortcut,
         };
         let mut adapter = LinuxOutputAdapter {
             insert,

@@ -111,7 +111,6 @@ pub(super) fn submit_capture(
     pending: &mut usize,
     print: Option<PrintReply>,
     flavour: crate::dictation::DictationFlavour,
-    by_shortcut: bool,
     context: crate::windows::context::PendingContext,
     return_to: Option<crate::windows::paste::CaptureWindow>,
 ) -> Result<Submitted> {
@@ -135,7 +134,6 @@ pub(super) fn submit_capture(
             let job = ClipJob {
                 print,
                 flavour,
-                by_shortcut,
                 context,
                 return_to,
                 salvaged: false,
@@ -176,7 +174,6 @@ pub(super) fn salvage_capture(
     events: &mut EventLog,
     pending: &mut usize,
     flavour: crate::dictation::DictationFlavour,
-    by_shortcut: bool,
     reads_page: bool,
     return_to: Option<crate::windows::paste::CaptureWindow>,
 ) -> Result<Salvaged> {
@@ -187,7 +184,6 @@ pub(super) fn salvage_capture(
     let job = ClipJob {
         print: None,
         flavour,
-        by_shortcut,
         context: crate::windows::context::begin_capture(!flavour.raw() && reads_page),
         return_to,
         salvaged: true,
@@ -208,7 +204,6 @@ pub(super) fn salvage_capture(
 struct ClipJob {
     print: Option<PrintReply>,
     flavour: crate::dictation::DictationFlavour,
-    by_shortcut: bool,
     context: crate::windows::context::PendingContext,
     return_to: Option<crate::windows::paste::CaptureWindow>,
     salvaged: bool,
@@ -250,7 +245,6 @@ fn queue_clip(
         recording,
         print: job.print,
         flavour: job.flavour,
-        by_shortcut: job.by_shortcut,
         return_to: job.return_to,
         salvaged: job.salvaged,
     }));

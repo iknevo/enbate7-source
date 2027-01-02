@@ -394,12 +394,6 @@ pub fn post_command_paced(character: char, gap: std::time::Duration) -> Result<(
     post_key_code(key_code, &[(COMMAND_FLAG, COMMAND_KEY_CODE)], 1, gap)
 }
 
-/// One press of Return with no modifier held, as a person sends a message,
-/// with `gap` between its down and up.
-pub fn post_return_paced(gap: std::time::Duration) -> Result<()> {
-    post_key_code(RETURN_KEY_CODE, &[], 1, gap)
-}
-
 /// Types `text` as synthesized key events, never touching the clipboard. Line
 /// breaks are Shift-Return so chat boxes insert a newline instead of sending.
 pub fn type_text(text: &str) -> Result<()> {

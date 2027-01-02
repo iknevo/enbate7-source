@@ -230,14 +230,6 @@ impl History {
         self.synced().record(draft, now_ms())
     }
 
-    /// Labs › YOLO mode: entry `id` was a send whose Return never went.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub fn mark_unsent(&self, id: u64) {
-        if let Err(error) = self.synced().mark_unsent(id) {
-            tracing::warn!(%error, "could not record an unsent YOLO dictation");
-        }
-    }
-
     /// Drains queued audio, usage, and history snapshots before the process
     /// ends, subject to the desktop host's existing exit deadline.
     #[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]

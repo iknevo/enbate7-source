@@ -1,6 +1,5 @@
 use std::mem::size_of;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -13,7 +12,7 @@ use windows_sys::Win32::System::Threading::GetCurrentProcessId;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetKeyboardLayout, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT,
     KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, MapVirtualKeyExW, SendInput, VK_CONTROL, VK_LWIN, VK_MENU,
-    VK_RETURN, VK_RWIN, VK_SHIFT, VK_V,
+    VK_RWIN, VK_SHIFT, VK_V,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     GUITHREADINFO, GetClassNameW, GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId,
@@ -55,19 +54,13 @@ fn paste_with_shift_into(stem: Option<&str>, terminal_paste: bool) -> bool {
     terminal_paste && !stem.is_some_and(|stem| PLAIN_PASTE_STEMS.contains(&stem))
 }
 
-/// A paste with Ctrl+Shift+V when this capture asks for it (Labs › Terminal
-/// paste shortcut) or the saved Terminal paste setting is on.
-fn shift_paste(for_this_capture: bool, terminal_paste: bool) -> bool {
-    for_this_capture || terminal_paste
-}
-
 /// What a paste did with the text.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Paste {
     /// The chord was sent to the window in front.
     Sent,
     /// Nothing was sent: the text stayed on the clipboard, because the window
-    /// in front was the shell or Labs › Copy dictation only is on.
+    /// in front was the shell.
     Copied,
 }
 
@@ -191,13 +184,6 @@ impl CaptureWindow {
     }
 }
 
-/// Whether the window that got a paste is still the one in front, so a
-/// keystroke meant for it cannot reach another. Unknown on either side
-/// counts as moved.
-fn still_in_front(pasted_into: Option<CaptureWindow>, now: Option<CaptureWindow>) -> bool {
-    pasted_into.is_some() && pasted_into == now
-}
-
 /// The window's class name, empty when Windows has none to give.
 fn window_class(window: HWND) -> String {
     let mut buffer = [0_u16; 256];
@@ -223,9 +209,6 @@ fn focused_window_class() -> Option<String> {
 pub struct WindowsPaster {
     clipboard: arboard::Clipboard,
     clipboard_restore: Arc<Mutex<ClipboardRestore>>,
-    /// Terminal paste: send Ctrl+Shift+V instead of Ctrl+V. Shared so a
-    /// settings change applies to the next paste without a new paster.
-    paste_with_shift: Arc<AtomicBool>,
     /// The user's own input since the listener started: a paste joins the
     /// one before it only while this revision is unchanged.
     activity: InputActivity,
@@ -235,31 +218,26 @@ pub struct WindowsPaster {
 type ClipboardRestore = SharedClipboardRestore<ClipboardSnapshot, u32>;
 
 impl WindowsPaster {
-    pub fn new(paste_with_shift: Arc<AtomicBool>, activity: InputActivity) -> Result<Self> {
+    pub fn new(activity: InputActivity) -> Result<Self> {
         Ok(Self {
             clipboard: arboard::Clipboard::new()
                 .wrap_err("could not open the Windows clipboard")?,
             clipboard_restore: Arc::new(Mutex::new(ClipboardRestore::default())),
-            paste_with_shift,
             activity,
             continuation: Continuation::default(),
         })
     }
 
-    /// Pastes `text`, with Ctrl+Shift+V when `shift` asks for it or the
-    /// saved Terminal paste setting is on. Java games still take Ctrl+V.
+    /// Pastes `text`, with Ctrl+Shift+V when `shift` asks for it. Java games still take Ctrl+V.
     /// `return_to` is the window the capture started in: the desktop, a
     /// taskbar, or the taskbar's overflow flyout takes no paste, so Enbate7
     /// returns there first and, when it can't, leaves the transcript on the
     /// clipboard instead of sending it nowhere.
-    /// `standalone` pastes the text without joining the previous dictation
-    /// and records no continuation for the next one (Labs › Signature).
     pub fn paste(
         &mut self,
         text: &str,
         shift: bool,
         return_to: Option<CaptureWindow>,
-        standalone: bool,
     ) -> Result<Paste> {
         if text.trim().is_empty() {
             return Err(eyre!("refusing to paste an empty transcript"));
@@ -271,21 +249,14 @@ impl WindowsPaster {
             .lock()
             .unwrap_or_else(|error| error.into_inner());
         let original_sequence = clipboard_sequence();
-        // Read as the paste commits, so the toggle applies at once.
-        let keep = crate::labs::keep_on_clipboard();
         // A clipboard Enbate7 can't snapshot (an app's private format) never
         // blocks the paste: the transcript still goes in, and that
-        // clipboard just isn't restored afterwards. Keeping the paste needs
-        // no snapshot at all.
-        let snapshot = if keep {
-            None
-        } else {
-            match ClipboardSnapshot::read(&mut self.clipboard) {
-                Ok(snapshot) => Some(snapshot),
-                Err(error) => {
-                    tracing::warn!(%error, "pasting without restoring the previous Windows clipboard");
-                    None
-                }
+        // clipboard just isn't restored afterwards.
+        let snapshot = match ClipboardSnapshot::read(&mut self.clipboard) {
+            Ok(snapshot) => Some(snapshot),
+            Err(error) => {
+                tracing::warn!(%error, "pasting without restoring the previous Windows clipboard");
+                None
             }
         };
         wait_for_conflicting_modifiers();
@@ -311,32 +282,20 @@ impl WindowsPaster {
             ));
         }
         let copied = target.is_shell();
-        let text = if copied || standalone {
+        let text = if copied {
             plain.to_string()
         } else {
             text_to_paste(&self.continuation, revision, plain)
         };
-        if keep {
-            // Labs › Keep dictation on clipboard: an ordinary entry, so
-            // Windows keeps it in clipboard history (Win+V) and cloud sync,
-            // as macOS keeps its kept entry ordinary too.
-            self.clipboard
-                .set()
-                .text(text.clone())
-                .wrap_err("could not place the transcript on the Windows clipboard")?;
-            restore.keep();
-        } else {
-            // Marked so Windows keeps the transcript out of clipboard history
-            // (Win+V) and cloud sync, as macOS marks it transient (#851).
-            // A copy for the shell keeps the same marking: the fallback is
-            // still a dictation, not a kept one.
-            self.clipboard
-                .set()
-                .exclude_from_history()
-                .exclude_from_cloud()
-                .text(text.clone())
-                .wrap_err("could not place the transcript on the Windows clipboard")?;
-        }
+        // Marked so Windows keeps the transcript out of clipboard history
+        // (Win+V) and cloud sync, as macOS marks it transient (#851). A copy
+        // for the shell keeps the same marking.
+        self.clipboard
+            .set()
+            .exclude_from_history()
+            .exclude_from_cloud()
+            .text(text.clone())
+            .wrap_err("could not place the transcript on the Windows clipboard")?;
         if copied {
             // Nothing in front takes a paste: the words stay on the
             // clipboard for Paste Last or a manual Ctrl+V instead of being
@@ -352,22 +311,15 @@ impl WindowsPaster {
             self.continuation.clear();
             return Ok(Paste::Copied);
         }
-        let generation = if keep {
-            None
-        } else {
-            let transcript_sequence = clipboard_sequence();
-            Some(restore.register(snapshot, original_sequence, transcript_sequence))
-        };
+        let transcript_sequence = clipboard_sequence();
+        let generation = restore.register(snapshot, original_sequence, transcript_sequence);
         drop(restore);
 
         let remote_desktop = is_remote_desktop(target.application.as_deref());
         if remote_desktop {
             thread::sleep(REMOTE_DESKTOP_PASTE_DELAY);
         }
-        let shift = paste_with_shift_into(
-            target.application.as_deref(),
-            shift_paste(shift, self.paste_with_shift.load(Ordering::Relaxed)),
-        );
+        let shift = paste_with_shift_into(target.application.as_deref(), shift);
         if let Err(error) = send_paste_shortcut(shift) {
             // Windows refused the chord, so nothing was pasted: the
             // transcript stays on the clipboard for a manual Ctrl+V or Paste
@@ -378,12 +330,8 @@ impl WindowsPaster {
                 .keep();
             return Err(error);
         }
-        // Only a paste that reached the app is continued by the next one, and
-        // a standalone paste ends the continuation instead.
-        self.continuation.record(revision, !standalone, text);
-        let Some(generation) = generation else {
-            return Ok(Paste::Sent);
-        };
+        // Only a paste that reached the app is continued by the next one.
+        self.continuation.record(revision, text);
         let clipboard_restore = self.clipboard_restore.clone();
         let restore_delay = if remote_desktop {
             REMOTE_DESKTOP_RESTORE_DELAY
@@ -397,44 +345,8 @@ impl WindowsPaster {
         Ok(Paste::Sent)
     }
 
-    /// Labs › YOLO mode: one press of Return after a paste, once
-    /// the paste has had [`crate::dictation::yolo_mode::SETTLE`] to land.
-    /// Returns whether Return went: when another window came to the front
-    /// during the wait, the text stays unsent rather than Return reaching
-    /// that window.
-    pub fn press_return(&mut self) -> Result<bool> {
-        let pasted_into = CaptureWindow::read();
-        // Return sends the message, so the next dictation starts a new one,
-        // as macOS's Send mode ends its continuation.
-        self.continuation.clear();
-        thread::sleep(crate::dictation::yolo_mode::SETTLE);
-        wait_for_conflicting_modifiers();
-        if !still_in_front(pasted_into, CaptureWindow::read()) {
-            tracing::info!(
-                "YOLO mode skipped Return: the window that got the paste left the front"
-            );
-            return Ok(false);
-        }
-        let scan = foreground_scan_code(VK_RETURN);
-        let inputs = [
-            keyboard_input(VK_RETURN, scan, 0),
-            keyboard_input(VK_RETURN, scan, KEYEVENTF_KEYUP),
-        ];
-        let sent = send_inputs(&inputs);
-        if sent != inputs.len() as u32 {
-            send_inputs(&inputs[1..]);
-            tracing::warn!(
-                sent,
-                total = inputs.len(),
-                "Windows rejected synthetic Return input; an elevated window or security software may block it"
-            );
-            return Err(eyre!("Windows blocked Enbate7's Return key"));
-        }
-        Ok(true)
-    }
-
-    /// Labs › Copy dictation only: leaves `text` on the clipboard for the
-    /// user to paste, with no keystroke and no restore. A pending restore
+    /// An interrupted recording: leaves `text` on the clipboard for the user to
+    /// paste, with no keystroke and no restore. A pending restore
     /// stands down and no earlier snapshot comes back.
     pub fn copy_only(&mut self, text: &str) -> Result<()> {
         if text.trim().is_empty() {
@@ -460,7 +372,7 @@ impl WindowsPaster {
 /// both continue their dictation.
 fn text_to_paste(continuation: &Continuation, revision: u64, text: &str) -> String {
     continuation
-        .join(revision, true, text)
+        .join(revision, text)
         .unwrap_or_else(|| text.to_string())
 }
 
@@ -687,19 +599,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn return_goes_only_to_the_window_that_got_the_paste() {
-        let a = Some(CaptureWindow::for_test(1, 10));
-        assert!(still_in_front(a, a));
-        // Another window, even in the same process.
-        assert!(!still_in_front(a, Some(CaptureWindow::for_test(2, 10))));
-        // A reused handle now owned by another process.
-        assert!(!still_in_front(a, Some(CaptureWindow::for_test(1, 11))));
-        // Nothing in front, before or after.
-        assert!(!still_in_front(a, None));
-        assert!(!still_in_front(None, None));
-    }
-
-    #[test]
     fn a_modifier_that_never_reads_up_stops_holding_the_paste() {
         let limit = Duration::from_millis(30);
         let poll = Duration::from_millis(1);
@@ -722,7 +621,7 @@ mod tests {
         let mut continuation = Continuation::default();
         let revision = activity.revision();
 
-        continuation.record(revision, true, "day?".into());
+        continuation.record(revision, "day?".into());
         assert_eq!(
             text_to_paste(&continuation, activity.revision(), "Oh yeah"),
             " Oh yeah"
@@ -796,14 +695,6 @@ mod tests {
         assert!(!paste_with_shift_into(Some("javaw"), true));
         assert!(!paste_with_shift_into(Some("java"), true));
         assert!(!paste_with_shift_into(Some("notepad"), false));
-    }
-
-    #[test]
-    fn a_terminal_paste_capture_overrides_the_saved_setting() {
-        assert!(shift_paste(true, false));
-        assert!(shift_paste(false, true));
-        assert!(shift_paste(true, true));
-        assert!(!shift_paste(false, false));
     }
 
     /// US-layout scan codes for the chord's keys.

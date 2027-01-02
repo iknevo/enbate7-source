@@ -83,7 +83,6 @@ impl PendingContext {
             browser_url,
             input_revision: None,
             screen_terms: Vec::new(),
-            bundle_name: None,
         }
     }
 }

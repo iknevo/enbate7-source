@@ -7,28 +7,6 @@ use crate::transcription::models::{TranscriptionModelId, TranscriptionSelection}
 use serde_json::json;
 use std::sync::atomic::Ordering;
 
-#[test]
-fn old_yolo_durations_leave_the_switch_and_apps_alone() {
-    for seconds in [1, 2, 3, 5, 10] {
-        for enabled in [false, true] {
-            for apps in [vec![], vec!["Messages", "Slack"]] {
-                let (settings, repaired) = decode_value(&mut json!({"labs": {
-                    "yolo_mode": enabled, "yolo_mode_apps": apps, "yolo_mode_seconds": seconds
-                }}));
-                assert!(!repaired);
-                assert_eq!(settings.labs.yolo_mode, enabled);
-                assert_eq!(settings.labs.yolo_mode_apps, apps);
-                assert!(
-                    serde_json::to_value(&settings.labs)
-                        .unwrap()
-                        .get("yolo_mode_seconds")
-                        .is_none()
-                );
-            }
-        }
-    }
-}
-
 struct SettingsFile {
     path: PathBuf,
 }
@@ -507,73 +485,6 @@ fn invalid_enum_resets_only_that_field_and_leaves_disk_alone() {
     assert!(settings.labs.live_text);
     assert_eq!(fs::read(&file.path).unwrap(), original);
     assert!(file.backups().is_empty());
-}
-
-#[test]
-fn an_invalid_signature_loads_the_default_and_keeps_its_switch() {
-    let original = br#"{"labs":{"signature":true,"signature_text":"two\nlines","live_text":true}}"#;
-    let file = SettingsFile::new(original);
-    let settings = AppSettings::load_from(&file.path).unwrap();
-    assert!(
-        settings.labs.signature,
-        "the switch stays as saved; only the text falls back"
-    );
-    assert_eq!(
-        settings.labs.signature_text,
-        crate::dictation::signature::DEFAULT_TEXT
-    );
-    assert!(settings.labs.live_text);
-    assert_eq!(fs::read(&file.path).unwrap(), original);
-    assert!(file.backups().is_empty());
-}
-
-#[test]
-fn an_empty_signature_stays_empty_and_appends_nothing() {
-    let original = br#"{"labs":{"signature":true,"signature_text":"","live_text":true}}"#;
-    let file = SettingsFile::new(original);
-    let settings = AppSettings::load_from(&file.path).unwrap();
-    assert!(settings.labs.signature);
-    assert!(settings.labs.signature_text.is_empty());
-    assert_eq!(
-        crate::dictation::signature::append("we ship friday", &settings.labs.signature_text, true),
-        None
-    );
-}
-
-#[test]
-fn a_settings_file_without_the_same_line_option_keeps_the_signature_on_its_own_line() {
-    let (settings, repaired) =
-        decode_value(&mut json!({"labs": {"signature": true, "signature_text": "x"}}));
-    assert!(!repaired);
-    assert!(settings.labs.signature);
-    assert!(!settings.labs.signature_same_line);
-    assert_eq!(
-        crate::dictation::signature::append_with(
-            "see you soon",
-            &settings.labs.signature_text,
-            true,
-            settings.labs.signature_same_line,
-        ),
-        Some("see you soon\nx".to_owned())
-    );
-}
-
-#[test]
-fn a_saved_same_line_option_loads() {
-    let (settings, repaired) = decode_value(
-        &mut json!({"labs": {"signature": true, "signature_text": "x", "signature_same_line": true}}),
-    );
-    assert!(!repaired);
-    assert!(settings.labs.signature_same_line);
-    assert_eq!(
-        crate::dictation::signature::append_with(
-            "see you soon",
-            &settings.labs.signature_text,
-            true,
-            settings.labs.signature_same_line,
-        ),
-        Some("see you soon x".to_owned())
-    );
 }
 
 #[test]

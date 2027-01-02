@@ -302,8 +302,7 @@ pub enum TapPolicy {
     /// Extra keys claimed by an active capture or dictation.
     Claim {
         /// Keep Escape from the app in front (held Hold dictation past the
-        /// hold threshold, Annotate's pre-start shortcut / picker, or
-        /// a YOLO mode Return that Escape would cancel).
+        /// hold threshold, or Annotate's pre-start shortcut / picker).
         takes_escape: bool,
         /// Keep the recording machine's cancel shortcut from the app in front.
         cancel: Option<RuntimeHotkey>,
@@ -317,22 +316,19 @@ pub enum TapPolicy {
 impl TapPolicy {
     /// The policy for one listener pass. While a programmatic dictation
     /// records, the listener ignores every key so Escape and cancel keys stay
-    /// with the owner app. `yolo_return_pending` keeps an Escape meant to
-    /// cancel Labs › YOLO mode's Return out of the app in front.
-    /// `held_cancel` is the cancel key a held capture takes with the
+    /// with the owner app. `held_cancel` is the cancel key a held capture takes with the
     /// trigger's modifiers still down.
     pub fn for_listener(
         programmatic: bool,
         capture_escape: bool,
         held_dictation_escape: bool,
-        yolo_return_pending: bool,
         recording_cancel: Option<RuntimeHotkey>,
         held_cancel: Option<RuntimeHotkey>,
     ) -> Self {
         if programmatic {
             return Self::None;
         }
-        let takes_escape = capture_escape || held_dictation_escape || yolo_return_pending;
+        let takes_escape = capture_escape || held_dictation_escape;
         if !takes_escape && recording_cancel.is_none() {
             Self::None
         } else {

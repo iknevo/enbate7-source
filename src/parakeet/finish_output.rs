@@ -7,15 +7,13 @@ use crate::dictation::paste_last::LastDictation;
 use crate::history::History;
 use crate::paste::PasteMode;
 
-use super::pending_return::PendingSend;
 use super::{OutputJob, PasteKind, WorkerEvent};
 
 pub(super) fn finish_output(
     job: OutputJob,
-    paste: &mut impl FnMut(&str, PasteMode, Option<&[f32]>) -> Result<String>,
+    paste: &mut impl FnMut(&str, PasteMode) -> Result<String>,
     last_transcript: &mut Option<LastDictation>,
     history: Option<&History>,
-    pending: &mut PendingSend,
 ) -> WorkerEvent {
     match job {
         OutputJob::PreparePaste => unreachable!("paste preparation bypasses ordered output"),
@@ -41,7 +39,6 @@ pub(super) fn finish_output(
                     paste,
                     last_transcript,
                     history,
-                    pending,
                 )
             });
             if target.is_print() {
@@ -66,7 +63,7 @@ pub(super) fn finish_output(
                 PasteKind::LastTranscript => super::output_history::paste_last(
                     last_transcript.as_ref(),
                     history.and_then(History::recovered_output),
-                    &mut |text, mode| paste(text, mode, None),
+                    paste,
                 ),
             };
             ticket.settle();

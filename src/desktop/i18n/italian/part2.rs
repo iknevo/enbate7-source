@@ -27,8 +27,6 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("Space", "Spazio"),
     ("Home", "Home"),
     ("End", "End"),
-    ("Use one line", "Usa una sola riga"),
-    ("Use 200 characters or fewer", "Usa al massimo 200 caratteri"),
     ("Copy text", "Copia testo"),
     ("Notes", "Note"),
     ("Spoken language", "Lingua parlata"),

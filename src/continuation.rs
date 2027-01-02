@@ -37,17 +37,15 @@ struct Inserted {
 
 impl Continuation {
     /// `next` joined onto the previous paste when `revision` is still the
-    /// session that made it and the paste is `joinable`; `None` stands
-    /// alone.
-    pub fn join(&self, revision: u64, joinable: bool, next: &str) -> Option<String> {
+    /// session that made it; `None` stands alone.
+    pub fn join(&self, revision: u64, next: &str) -> Option<String> {
         let previous = self.previous.as_ref()?;
-        (joinable && previous.revision == revision).then(|| join(&previous.text, next))
+        (previous.revision == revision).then(|| join(&previous.text, next))
     }
 
-    /// Records a successful paste as the one the next may continue; a
-    /// standalone paste ends the continuation instead.
-    pub fn record(&mut self, revision: u64, joinable: bool, inserted: String) {
-        self.previous = joinable.then_some(Inserted {
+    /// Records a successful paste as the one the next may continue.
+    pub fn record(&mut self, revision: u64, inserted: String) {
+        self.previous = Some(Inserted {
             revision,
             text: inserted,
         });
@@ -194,36 +192,26 @@ mod tests {
         let mut continuation = Continuation::default();
         let revision = activity.revision();
 
-        continuation.record(revision, true, "Because if I don't do that,".into());
+        continuation.record(revision, "Because if I don't do that,".into());
         assert_eq!(
-            continuation.join(activity.revision(), true, "And if you see it."),
+            continuation.join(activity.revision(), "And if you see it."),
             Some(" and if you see it.".into())
         );
 
         // Real input between pastes breaks the join.
         activity.invalidate();
         assert_eq!(
-            continuation.join(activity.revision(), true, "And if you see it."),
+            continuation.join(activity.revision(), "And if you see it."),
             None
         );
     }
 
     #[test]
-    fn a_standalone_paste_neither_joins_nor_is_continued() {
-        let activity = InputActivity::default();
+    fn a_cleared_continuation_joins_nothing() {
         let mut continuation = Continuation::default();
-        let revision = activity.revision();
-        continuation.record(revision, true, "earlier dictation".into());
-
-        assert_eq!(continuation.join(revision, false, "standalone text"), None);
-
-        continuation.record(revision, false, "standalone text".into());
-        assert_eq!(continuation.join(revision, true, "next"), None);
-        assert_eq!(continuation.join(activity.revision(), true, "next"), None);
-
-        continuation.record(revision, true, "earlier dictation".into());
+        continuation.record(0, "earlier dictation".into());
         continuation.clear();
-        assert_eq!(continuation.join(revision, true, "next"), None);
+        assert_eq!(continuation.join(0, "next"), None);
     }
 
     #[test]

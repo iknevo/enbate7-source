@@ -94,7 +94,7 @@ fn job(ui: &Ui, id: u64, cancelled: Arc<AtomicBool>) -> Option<Box<dyn FnOnce() 
     #[cfg(test)]
     let writer = ui.history.rewriting.writer;
     if let Some(entry) = ui.history.entry(id) {
-        if !matches!(entry.kind, HistoryKind::Dictation | HistoryKind::Send) {
+        if entry.kind != HistoryKind::Dictation {
             return None;
         }
         let store = ui.history.store.clone();

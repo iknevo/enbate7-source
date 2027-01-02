@@ -30,7 +30,6 @@ use std::time::{Duration, Instant};
 use color_eyre::eyre::{Result, WrapErr, eyre};
 use zbus::{OwnedObjectPath, Variant};
 
-use crate::linux::paste::Chord;
 use crate::linux::portal::{Event, PortalBus};
 
 pub(crate) const INTERFACE: &str = "org.freedesktop.portal.RemoteDesktop";
@@ -41,12 +40,10 @@ const PERSIST_UNTIL_REVOKED: u32 = 2;
 const XK_CONTROL_L: i32 = 0xffe3;
 const XK_SHIFT_L: i32 = 0xffe1;
 const XK_V: i32 = 0x76;
-const XK_RETURN: i32 = 0xff0d;
 /// Evdev codes of the keys a chord holds; the keymap says whether they still
 /// carry what they are named for.
 const EVDEV_KEY_LEFTCTRL: i32 = 29;
 const EVDEV_KEY_LEFTSHIFT: i32 = 42;
-const EVDEV_KEY_ENTER: i32 = 28;
 const EVDEV_KEY_V: i32 = 47;
 const PRESSED: u32 = 1;
 const RELEASED: u32 = 0;
@@ -173,24 +170,17 @@ impl RemoteDesktop {
         self.ended
     }
 
-    /// Presses and releases a clipboard chord: Ctrl+A, Ctrl+C, or Ctrl+V
-    /// (Ctrl+Shift+V for terminals).
-    pub(crate) fn send(&self, chord: Chord, with_shift: bool) -> Result<()> {
+    /// Presses and releases Ctrl+V (Ctrl+Shift+V for terminals).
+    pub(crate) fn send(&self, with_shift: bool) -> Result<()> {
         // Read per chord, not per session: a session can outlive the keymap it
         // started under (a grant that can't restore keeps it for the paster's
         // lifetime), and changing a layout or variant replaces the keymap.
         let keymap = keymap::read();
-        let (encoding, keys) = chord_keys(chord, with_shift, keymap.as_ref());
+        let (encoding, keys) = chord_keys(with_shift, keymap.as_ref());
         if keymap.is_none() {
-            tracing::debug!(
-                chord = ?chord,
-                "could not read the desktop's keymap; sending keysyms"
-            );
+            tracing::debug!("could not read the desktop's keymap; sending keysyms");
         } else if encoding == Encoding::Keysym {
-            tracing::debug!(
-                chord = ?chord,
-                "the keymap names no single key for this chord; sending keysyms"
-            );
+            tracing::debug!("the keymap names no single key for this chord; sending keysyms");
         }
         send_keys(&keys, encoding, |key, state| {
             self.bus.call_portal(
@@ -290,42 +280,22 @@ impl Drop for RemoteDesktop {
 /// Presses and releases a chord's keys in order: as evdev keycodes when the
 /// keymap confirms the modifiers and names one key for the letter, and as
 /// keysyms otherwise. A letter no group has still goes out on its pc105 key.
-fn chord_keys(
-    chord: Chord,
-    with_shift: bool,
-    keymap: Option<&keymap::Groups>,
-) -> (Encoding, Vec<(i32, u32)>) {
-    if chord == Chord::Return {
-        return match keymap.filter(|groups| types(groups, EVDEV_KEY_ENTER, XK_RETURN)) {
-            Some(_) => (
-                Encoding::Keycode,
-                vec![(EVDEV_KEY_ENTER, PRESSED), (EVDEV_KEY_ENTER, RELEASED)],
-            ),
-            None => (
-                Encoding::Keysym,
-                vec![(XK_RETURN, PRESSED), (XK_RETURN, RELEASED)],
-            ),
-        };
-    }
-    let (letter, physical, shift) = match chord {
-        Chord::Paste => (XK_V, EVDEV_KEY_V, with_shift),
-        Chord::Return => unreachable!("returned above"),
-    };
+fn chord_keys(with_shift: bool, keymap: Option<&keymap::Groups>) -> (Encoding, Vec<(i32, u32)>) {
     let keycode = keymap.and_then(|groups| {
         // Options such as `ctrl:swapcaps` put Control_L on another key, so the
         // fixed code is only used when the keymap still types it there.
         if !types(groups, EVDEV_KEY_LEFTCTRL, XK_CONTROL_L) {
             return None;
         }
-        if shift && !types(groups, EVDEV_KEY_LEFTSHIFT, XK_SHIFT_L) {
+        if with_shift && !types(groups, EVDEV_KEY_LEFTSHIFT, XK_SHIFT_L) {
             return None;
         }
-        let letter = u32::try_from(letter).ok()?;
+        let letter = u32::try_from(XK_V).ok()?;
         keymap::resolve(groups, letter).or_else(|| {
             // The compositor's keysym path searches only the active group, so a
             // letter no group has can never be typed by keysym. The physical
             // pc105 key is what a real Ctrl+V press sends.
-            let physical = u16::try_from(physical).ok()?;
+            let physical = u16::try_from(EVDEV_KEY_V).ok()?;
             (!keymap::anywhere(groups, letter)).then_some(physical)
         })
     });
@@ -336,12 +306,12 @@ fn chord_keys(
                 EVDEV_KEY_LEFTCTRL,
                 EVDEV_KEY_LEFTSHIFT,
                 i32::from(code),
-                shift,
+                with_shift,
             ),
         ),
         None => (
             Encoding::Keysym,
-            presses(XK_CONTROL_L, XK_SHIFT_L, letter, shift),
+            presses(XK_CONTROL_L, XK_SHIFT_L, XK_V, with_shift),
         ),
     }
 }
@@ -403,12 +373,11 @@ mod tests {
     use super::*;
 
     /// A `us` keymap: `a`, `c`, and `v` on their QWERTY keys, and the
-    /// modifiers and Return where a plain layout leaves them.
+    /// modifiers where a plain layout leaves them.
     fn qwerty() -> keymap::Groups {
         vec![vec![
             (29, u32::try_from(XK_CONTROL_L).unwrap()),
             (42, u32::try_from(XK_SHIFT_L).unwrap()),
-            (28, u32::try_from(XK_RETURN).unwrap()),
             (30, 0x61), // a
             (46, 0x63), // c
             (47, u32::try_from(XK_V).unwrap()),
@@ -422,7 +391,6 @@ mod tests {
             (29, 0xffe5),
             (58, u32::try_from(XK_CONTROL_L).unwrap()),
             (42, u32::try_from(XK_SHIFT_L).unwrap()),
-            (28, u32::try_from(XK_RETURN).unwrap()),
             (47, u32::try_from(XK_V).unwrap()),
         ]]
     }
@@ -433,7 +401,6 @@ mod tests {
         vec![vec![
             (29, u32::try_from(XK_CONTROL_L).unwrap()),
             (42, u32::try_from(XK_SHIFT_L).unwrap()),
-            (28, u32::try_from(XK_RETURN).unwrap()),
             (30, 0x6c6), // Cyrillic_ef
             (46, 0x6d3), // Cyrillic_es
             (47, 0x6cd), // Cyrillic_em
@@ -450,7 +417,7 @@ mod tests {
     fn paste_keys_balance_their_modifiers() {
         // Without a keymap the chord is keysyms, as it always was.
         assert_eq!(
-            chord_keys(Chord::Paste, false, None),
+            chord_keys(false, None),
             (
                 Encoding::Keysym,
                 vec![
@@ -462,7 +429,7 @@ mod tests {
             )
         );
         assert_eq!(
-            chord_keys(Chord::Paste, true, None),
+            chord_keys(true, None),
             (
                 Encoding::Keysym,
                 vec![
@@ -478,7 +445,7 @@ mod tests {
         // A keymap names the key each layout puts `v` on.
         let keymap = qwerty();
         assert_eq!(
-            chord_keys(Chord::Paste, false, Some(&keymap)),
+            chord_keys(false, Some(&keymap)),
             (
                 Encoding::Keycode,
                 vec![
@@ -490,7 +457,7 @@ mod tests {
             )
         );
         assert_eq!(
-            chord_keys(Chord::Paste, true, Some(&keymap)),
+            chord_keys(true, Some(&keymap)),
             (
                 Encoding::Keycode,
                 vec![
@@ -512,7 +479,7 @@ mod tests {
     fn a_letter_no_group_has_goes_out_on_its_physical_key() {
         let keymap = russian();
         assert_eq!(
-            chord_keys(Chord::Paste, false, Some(&keymap)),
+            chord_keys(false, Some(&keymap)),
             (
                 Encoding::Keycode,
                 vec![
@@ -524,7 +491,7 @@ mod tests {
             )
         );
         assert_eq!(
-            chord_keys(Chord::Paste, true, Some(&keymap)),
+            chord_keys(true, Some(&keymap)),
             (
                 Encoding::Keycode,
                 vec![
@@ -548,7 +515,7 @@ mod tests {
             vec![(29, 0xffe3), (52, 0x76)],
         ];
         assert_eq!(
-            chord_keys(Chord::Paste, false, Some(&keymap)),
+            chord_keys(false, Some(&keymap)),
             (
                 Encoding::Keysym,
                 vec![
@@ -557,36 +524,6 @@ mod tests {
                     (XK_V, RELEASED),
                     (XK_CONTROL_L, RELEASED)
                 ]
-            )
-        );
-    }
-
-    /// Return goes out as a keycode only where the keymap still types Return
-    /// on it; without a keymap it stays a keysym, as it always was.
-    #[test]
-    fn return_follows_the_keymap() {
-        assert_eq!(
-            chord_keys(Chord::Return, false, None),
-            (
-                Encoding::Keysym,
-                vec![(XK_RETURN, PRESSED), (XK_RETURN, RELEASED)]
-            )
-        );
-        let keymap = qwerty();
-        assert_eq!(
-            chord_keys(Chord::Return, false, Some(&keymap)),
-            (
-                Encoding::Keycode,
-                vec![(EVDEV_KEY_ENTER, PRESSED), (EVDEV_KEY_ENTER, RELEASED)]
-            )
-        );
-        // A layout that moved Return off 28 keeps the keysym.
-        let moved = vec![vec![(29, 0xffe3), (47, 0x76), (24, 0xff0d)]];
-        assert_eq!(
-            chord_keys(Chord::Return, false, Some(&moved)),
-            (
-                Encoding::Keysym,
-                vec![(XK_RETURN, PRESSED), (XK_RETURN, RELEASED)]
             )
         );
     }
@@ -597,7 +534,7 @@ mod tests {
     fn moved_modifiers_fall_back_to_keysyms() {
         let keymap = swapcaps();
         assert_eq!(
-            chord_keys(Chord::Paste, false, Some(&keymap)),
+            chord_keys(false, Some(&keymap)),
             (
                 Encoding::Keysym,
                 vec![
@@ -609,7 +546,7 @@ mod tests {
             )
         );
         assert_eq!(
-            chord_keys(Chord::Paste, true, Some(&keymap)),
+            chord_keys(true, Some(&keymap)),
             (
                 Encoding::Keysym,
                 vec![
@@ -626,7 +563,7 @@ mod tests {
         // A moved Shift only matters to the chords that hold it.
         let moved_shift = vec![vec![(29, 0xffe3), (42, 0xffe5), (47, 0x76)]];
         assert_eq!(
-            chord_keys(Chord::Paste, false, Some(&moved_shift)),
+            chord_keys(false, Some(&moved_shift)),
             (
                 Encoding::Keycode,
                 vec![
@@ -638,7 +575,7 @@ mod tests {
             )
         );
         assert_eq!(
-            chord_keys(Chord::Paste, true, Some(&moved_shift)),
+            chord_keys(true, Some(&moved_shift)),
             (
                 Encoding::Keysym,
                 vec![
@@ -656,17 +593,15 @@ mod tests {
     #[test]
     fn a_successful_paste_sends_each_key_once() {
         for keymap in ways() {
-            for chord in [Chord::Paste, Chord::Return] {
-                for with_shift in [false, true] {
-                    let (encoding, keys) = chord_keys(chord, with_shift, keymap.as_ref());
-                    let mut sent = Vec::new();
-                    send_keys(&keys, encoding, |key, state| {
-                        sent.push((key, state));
-                        Ok(())
-                    })
-                    .unwrap();
-                    assert_eq!(sent, keys);
-                }
+            for with_shift in [false, true] {
+                let (encoding, keys) = chord_keys(with_shift, keymap.as_ref());
+                let mut sent = Vec::new();
+                send_keys(&keys, encoding, |key, state| {
+                    sent.push((key, state));
+                    Ok(())
+                })
+                .unwrap();
+                assert_eq!(sent, keys);
             }
         }
     }
@@ -674,40 +609,38 @@ mod tests {
     #[test]
     fn a_failed_paste_releases_the_keys_it_still_holds() {
         for keymap in ways() {
-            for chord in [Chord::Paste, Chord::Return] {
-                for with_shift in [false, true] {
-                    let (encoding, keys) = chord_keys(chord, with_shift, keymap.as_ref());
-                    for fail_at in 0..keys.len() {
-                        let mut sent = Vec::new();
-                        let result = send_keys(&keys, encoding, |key, state| {
-                            sent.push((key, state));
-                            if sent.len() == fail_at + 1 {
-                                return Err(eyre!("injected failure"));
-                            }
-                            Ok(())
-                        });
-                        assert!(result.is_err());
-                        // Cleanup releases every key still held: each press up to
-                        // and including the failed call, minus keys whose release
-                        // already succeeded before it. A failed release stays in,
-                        // since it may not have reached the desktop.
-                        let mut held: Vec<_> = keys[..=fail_at]
-                            .iter()
-                            .filter(|(_, state)| *state == PRESSED)
-                            .map(|(key, _)| *key)
-                            .collect();
-                        for (key, state) in &keys[..fail_at] {
-                            if *state == RELEASED
-                                && let Some(index) = held.iter().rposition(|held| held == key)
-                            {
-                                held.remove(index);
-                            }
+            for with_shift in [false, true] {
+                let (encoding, keys) = chord_keys(with_shift, keymap.as_ref());
+                for fail_at in 0..keys.len() {
+                    let mut sent = Vec::new();
+                    let result = send_keys(&keys, encoding, |key, state| {
+                        sent.push((key, state));
+                        if sent.len() == fail_at + 1 {
+                            return Err(eyre!("injected failure"));
                         }
-                        let mut expected: Vec<_> =
-                            held.into_iter().map(|key| (key, RELEASED)).collect();
-                        expected.reverse();
-                        assert_eq!(&sent[fail_at + 1..], expected, "failed at {fail_at}");
+                        Ok(())
+                    });
+                    assert!(result.is_err());
+                    // Cleanup releases every key still held: each press up to
+                    // and including the failed call, minus keys whose release
+                    // already succeeded before it. A failed release stays in,
+                    // since it may not have reached the desktop.
+                    let mut held: Vec<_> = keys[..=fail_at]
+                        .iter()
+                        .filter(|(_, state)| *state == PRESSED)
+                        .map(|(key, _)| *key)
+                        .collect();
+                    for (key, state) in &keys[..fail_at] {
+                        if *state == RELEASED
+                            && let Some(index) = held.iter().rposition(|held| held == key)
+                        {
+                            held.remove(index);
+                        }
                     }
+                    let mut expected: Vec<_> =
+                        held.into_iter().map(|key| (key, RELEASED)).collect();
+                    expected.reverse();
+                    assert_eq!(&sent[fail_at + 1..], expected, "failed at {fail_at}");
                 }
             }
         }
@@ -733,7 +666,7 @@ mod tests {
                 ],
             ),
         ] {
-            let (encoding, keys) = chord_keys(Chord::Paste, true, keymap.as_ref());
+            let (encoding, keys) = chord_keys(true, keymap.as_ref());
             let mut sent = Vec::new();
             let error = send_keys(&keys, encoding, |key, state| {
                 sent.push((key, state));

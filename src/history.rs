@@ -110,7 +110,6 @@ pub(crate) enum PasteReuse {
 #[serde(rename_all = "snake_case")]
 pub enum HistoryKind {
     Dictation,
-    Send,
     VoiceAction,
     /// `enbate7 dictation stop --print`: never pasted, so Paste Last skips it.
     Printed,
@@ -122,7 +121,6 @@ impl HistoryKind {
     pub const fn label(self) -> &'static str {
         match self {
             Self::Dictation => "Dictation",
-            Self::Send => "Send",
             Self::VoiceAction => "Voice Action",
             Self::Printed => "Printed",
             Self::Raw => "Raw",
@@ -877,10 +875,7 @@ impl HistoryStore {
                 .retention
                 .cutoff(now_ms)
                 .is_none_or(|cutoff| entry.timestamp_ms >= cutoff)
-            || !matches!(
-                entry.kind,
-                HistoryKind::Dictation | HistoryKind::Raw | HistoryKind::Send
-            )
+            || !matches!(entry.kind, HistoryKind::Dictation | HistoryKind::Raw)
             || entry.final_text.trim().is_empty()
         {
             return PasteReuse::None;
@@ -992,22 +987,6 @@ impl HistoryStore {
             self.touch();
         }
         changed
-    }
-
-    /// Labs › YOLO mode: a send whose Return never went (Escape, another app
-    /// in front, or a newer dictation) is recorded as a dictation.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub fn mark_unsent(&mut self, id: u64) -> io::Result<bool> {
-        let Some(index) = self
-            .entries
-            .iter()
-            .position(|entry| entry.id == id && entry.kind == HistoryKind::Send)
-        else {
-            return Ok(false);
-        };
-        self.entries_mut()[index].kind = HistoryKind::Dictation;
-        self.save_record()?;
-        Ok(true)
     }
 
     /// A record's save: left for the history worker while one runs, so the
@@ -1796,16 +1775,6 @@ mod tests {
             )
             .unwrap()
             .unwrap();
-        let send_id = store
-            .record(
-                HistoryDraft {
-                    kind: HistoryKind::Send,
-                    ..draft("sent")
-                },
-                now + 2,
-            )
-            .unwrap()
-            .unwrap();
         let voice_action_id = store
             .record(
                 HistoryDraft {
@@ -1841,10 +1810,6 @@ mod tests {
             PasteReuse::Paste
         );
         assert_eq!(
-            store.paste_reuse(store.entry(send_id).unwrap(), check),
-            PasteReuse::Paste
-        );
-        assert_eq!(
             store.paste_reuse(store.entry(voice_action_id).unwrap(), check),
             PasteReuse::None
         );
@@ -1858,7 +1823,7 @@ mod tests {
         );
 
         let recent_ids: Vec<_> = store.recent(10, check).into_iter().map(|e| e.id).collect();
-        assert_eq!(recent_ids, [send_id, raw_id, dict_id]);
+        assert_eq!(recent_ids, [raw_id, dict_id]);
 
         #[cfg(target_os = "macos")]
         {
@@ -1871,7 +1836,6 @@ mod tests {
                 picker_ids,
                 [
                     (paste_source::Id::Retained(cancelled_id), true),
-                    (paste_source::Id::Retained(send_id), false),
                     (paste_source::Id::Retained(raw_id), false),
                     (paste_source::Id::Retained(dict_id), false),
                 ]
@@ -1903,7 +1867,7 @@ mod tests {
         let older = store.record(draft("older"), 100).unwrap().unwrap();
         let before = fs::read(&path).unwrap();
         store.recover_paste(
-            crate::dictation::paste_last::LastDictation::new("could not insert".into(), false),
+            crate::dictation::paste_last::LastDictation::new("could not insert".into()),
             101,
         );
         let rows = store.paste_rows(8, 102);

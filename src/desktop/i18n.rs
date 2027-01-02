@@ -44,7 +44,6 @@ mod settings;
 mod settings_search;
 mod shared;
 mod shortcuts;
-mod signature;
 mod sound_server;
 mod strings;
 mod style;
@@ -348,7 +347,6 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         confirm_cancel::TRANSLATIONS,
         paste_inspector::TRANSLATIONS,
         style::TRANSLATIONS,
-        signature::TRANSLATIONS,
         failures::TRANSLATIONS,
         onboarding::TRANSLATIONS,
         menu::TRANSLATIONS,

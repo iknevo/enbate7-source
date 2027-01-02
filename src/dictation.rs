@@ -38,7 +38,6 @@ mod release_tail;
 pub(crate) mod screen_vocabulary;
 pub(crate) mod service;
 pub(crate) mod short_terms;
-pub(crate) mod signature;
 mod silence_gate;
 pub(crate) mod sound_alike;
 pub(crate) mod spoken_formatting;
@@ -47,7 +46,6 @@ pub(crate) mod style;
 pub(crate) mod text_replacements;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) mod vocabulary;
-pub(crate) mod yolo_mode;
 
 use std::collections::VecDeque;
 #[cfg(target_os = "macos")]

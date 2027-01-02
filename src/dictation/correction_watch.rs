@@ -73,10 +73,10 @@ fn reading(current: bool, text: Option<String>) -> Result<String, Stop> {
 }
 
 /// Whether a finished output leaves a field to watch: it pasted into one
-/// (`pasted`), never copied instead, and never sent it away.
+/// (`pasted`) and never copied instead.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-fn watches(pasted: bool, copied: bool, sent: bool) -> bool {
-    pasted && !copied && !sent
+fn watches(pasted: bool, copied: bool) -> bool {
+    pasted && !copied
 }
 
 /// `entries` with `terms` added as plain terms and `promoted` confusion pairs
@@ -158,18 +158,15 @@ fn learn_from_edit(
 }
 
 /// Starts a watch when a finished output really pasted `inserted` into a
-/// field: not a copy, not a YOLO send, and only while Labs › Learn from
-/// corrections is on. Runs on the ordered output worker, so the field is the
+/// field: not a copy, and only while Learn from corrections is on. Runs on the ordered output worker, so the field is the
 /// one the paste just reached; the watch thread only reads it. `generation`
-/// is [`crate::paste::paste_generation`] read right after the paste: a YOLO
-/// paste whose Return never went starts its watch later, and a newer paste in
-/// between must look newer to it.
+/// is [`crate::paste::paste_generation`] read right after the paste, so a
+/// newer paste in between looks newer to the watch.
 #[cfg(target_os = "macos")]
 pub(crate) fn watch_paste(
     inserted: &str,
     target: crate::parakeet::TranscriptionTarget,
     mode: crate::paste::PasteMode,
-    sent: bool,
     generation: u64,
 ) {
     let pasted = matches!(
@@ -177,11 +174,8 @@ pub(crate) fn watch_paste(
         crate::parakeet::TranscriptionTarget::Paste
             | crate::parakeet::TranscriptionTarget::RawPaste
     );
-    if !watches(
-        pasted,
-        matches!(mode, crate::paste::PasteMode::CopyOnly),
-        sent,
-    ) || !crate::app_settings::learn_from_corrections()
+    if !watches(pasted, matches!(mode, crate::paste::PasteMode::CopyOnly))
+        || !crate::app_settings::learn_from_corrections()
     {
         return;
     }
@@ -412,13 +406,9 @@ mod tests {
 
     #[test]
     fn only_a_paste_the_person_can_still_fix_is_watched() {
-        assert!(watches(true, false, false));
-        assert!(
-            !watches(false, false, false),
-            "Service and Print never paste"
-        );
-        assert!(!watches(true, true, false), "a copy leaves no field");
-        assert!(!watches(true, false, true), "a send took the field away");
+        assert!(watches(true, false));
+        assert!(!watches(false, false), "Service and Print never paste");
+        assert!(!watches(true, true), "a copy leaves no field");
     }
 
     #[test]

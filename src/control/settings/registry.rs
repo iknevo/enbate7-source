@@ -382,31 +382,6 @@ pub(super) const KEYS: &[Key] = &[
          named, without changing the saved microphone (macOS)",
     ),
     key(
-        "labs.keep_on_clipboard",
-        Kind::Bool,
-        "Labs: leave the dictation on the clipboard after pasting instead of restoring what was there",
-    ),
-    key(
-        "labs.paste_dictation_audio",
-        Kind::Bool,
-        "Labs: paste the dictation's audio alongside the words when dictating into the OpenCode desktop app, without saving anything to disk (macOS)",
-    ),
-    key(
-        "labs.copy_only",
-        Kind::Bool,
-        "Labs: put the dictation on the clipboard instead of pasting it (macOS and Windows)",
-    ),
-    key(
-        "labs.return_to_app",
-        Kind::Bool,
-        "Labs: switch back to the app a dictation started in before pasting (macOS)",
-    ),
-    key(
-        "labs.horizon_typing",
-        Kind::Bool,
-        "Labs: type dictations into Omnissa Horizon one key at a time instead of pasting, for sessions that block the clipboard (macOS)",
-    ),
-    key(
         "labs.second_dictation_shortcut",
         Kind::Bool,
         "Labs: second_dictation_hotkey dictates like the dictation shortcut",
@@ -438,11 +413,6 @@ pub(super) const KEYS: &[Key] = &[
         Kind::Bool,
         "Labs: terminal_paste_hotkey dictates like the dictation shortcut and always pastes \
          with Ctrl+Shift+V (Windows, Linux)",
-    ),
-    key(
-        "labs.smart_spacing",
-        Kind::Bool,
-        "Labs: add a space before a dictation pasted right after a word (macOS)",
     ),
     key(
         "labs.picker_sort_filter",
@@ -641,17 +611,6 @@ pub(super) const KEYS: &[Key] = &[
         "Labs: when a proxy asks for a sign-in (Negotiate or NTLM), Enbate7 signs in to it with your Windows account, so model downloads get through; only the proxy sees the sign-in (Windows)",
     ),
     key(
-        "labs.yolo_mode",
-        Kind::Bool,
-        "Labs: press Return after pasting a shortcut dictation, so the message sends itself",
-    ),
-    key(
-        "labs.yolo_mode_apps",
-        Kind::Json,
-        "Labs: the apps YOLO mode presses Return in, as a JSON list of \
-         application names; an empty list means every app",
-    ),
-    key(
         "labs.keep_cancelled_words",
         Kind::Bool,
         "Labs: a cancelled dictation keeps what was said in History, labeled Cancelled, instead of \
@@ -688,24 +647,6 @@ pub(super) const KEYS: &[Key] = &[
          does what the dictation shortcut and `enbate7 dictation toggle` do (macOS)",
     ),
     key(
-        "labs.signature",
-        Kind::Bool,
-        "Labs: every normal dictation is signed with labs.signature_text at the end, before it is \
-         pasted, kept in History, and remembered for Paste Last",
-    ),
-    key(
-        "labs.signature_text",
-        Kind::Text,
-        "Labs: the line added to each normal dictation, one line of at most 200 characters; \
-         \"Sent from Enbate7\" by default, and empty adds nothing",
-    ),
-    key(
-        "labs.signature_same_line",
-        Kind::Bool,
-        "Labs: the signature ends the dictation's line (\"see you soon x\") instead of taking a \
-         line of its own",
-    ),
-    key(
         "enable_on_launch",
         Kind::Bool,
         "Start listening when Enbate7 opens (Windows and Linux)",
@@ -713,7 +654,7 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "paste_with_shift",
         Kind::Bool,
-        "Paste with Ctrl-Shift-V for terminals (Linux and Windows)",
+        "Paste with Ctrl-Shift-V for terminals (Linux)",
     ),
     key(
         "gnome_keyboard_shortcuts",
