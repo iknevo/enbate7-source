@@ -154,7 +154,7 @@ fn warm_text() {
     if OVERLAYS.get().is_some() && crate::labs::capture() {
         if crate::audio::system_idle::session_locked() {
             tracing::debug!(
-                target: "hex::screenshots",
+                target: "enbate7::screenshots",
                 "deferring Vision OCR prewarm while session is locked"
             );
             return;

@@ -113,7 +113,7 @@ fn this_machine_has_cores_to_run_on() {
 
 /// Transcribes `ENBATE7_CLIP`, any audio file, with the downloaded model, so
 /// only when asked for:
-/// `ENBATE7_CLIP=clip.wav cargo test --bin hex -- --ignored --nocapture live_tiny_asr`.
+/// `ENBATE7_CLIP=clip.wav cargo test --bin enbate7 -- --ignored --nocapture live_tiny_asr`.
 #[test]
 #[ignore = "runs the downloaded model"]
 fn live_tiny_asr_transcribes_a_clip() {

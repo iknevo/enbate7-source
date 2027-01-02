@@ -183,7 +183,7 @@ pub fn init_process_logging(shutdown: &'static AtomicBool) -> Result<PathBuf> {
     create_private_dir(&log_dir)?;
     let process_log = open_private_append(&log_dir.join("process.log"))?;
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("hex=info"));
+        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("enbate7=info"));
     tracing_subscriber::fmt()
         .with_env_filter(filter)
         .with_writer(std::io::stderr.and(Mutex::new(process_log)))

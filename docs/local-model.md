@@ -42,7 +42,7 @@ With the model downloaded, run them again with your own cases, a JSON list of
 `[kind, said, [[any of these], …], [none of these]]`:
 
 ```sh
-ENBATE7_CASES=cases.json cargo test --bin hex -- --ignored --nocapture live_gemma
+ENBATE7_CASES=cases.json cargo test --bin enbate7 -- --ignored --nocapture live_gemma
 ```
 
 The **Try Gemma 4 on Linux** action downloads and runs it there

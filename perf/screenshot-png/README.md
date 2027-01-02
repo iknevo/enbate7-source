@@ -28,7 +28,7 @@ These are encoder timings, not end-to-end screenshot timings.
 
 ## End-to-end timing fields
 
-`hex::screenshots` emits `open_ms`, `fast_path`, and `placed` once the picker is
+`enbate7::screenshots` emits `open_ms`, `fast_path`, and `placed` once the picker is
 staged on the main thread. It includes permission work and the main-thread
 queue, ending after unified display placement/show is requested, not GPU
 presentation. Classic retains its hidden-pose/fade poll; `placed` distinguishes
@@ -52,7 +52,7 @@ From a terminal with Screen Recording access, put a test document on the
 display under the pointer. Run from the repo root:
 
 ```sh
-HEX_NO_AUDIO=1 cargo nextest run --locked --bin hex --run-ignored ignored-only --no-capture screenshot_hardware_round_trip
+HEX_NO_AUDIO=1 cargo nextest run --locked --bin enbate7 --run-ignored ignored-only --no-capture screenshot_hardware_round_trip
 ```
 
 This opt-in test captures that display five times in memory, crops its center,

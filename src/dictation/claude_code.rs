@@ -471,7 +471,7 @@ mod tests {
     }
 
     /// Uses the person's Claude subscription, so it runs only when asked for:
-    /// `cargo test --bin hex -- --ignored --nocapture live_claude`.
+    /// `cargo test --bin enbate7 -- --ignored --nocapture live_claude`.
     #[test]
     #[ignore = "calls the real Claude Code"]
     fn live_claude_code_writes_english() {

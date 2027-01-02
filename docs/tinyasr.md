@@ -66,7 +66,7 @@ new files. Then, with the model downloaded, run it on a clip of your own, which
 also checks that it still knows every dialect:
 
 ```sh
-ENBATE7_CLIP=clip.wav cargo test --bin hex -- --ignored --nocapture live_tiny_asr
+ENBATE7_CLIP=clip.wav cargo test --bin enbate7 -- --ignored --nocapture live_tiny_asr
 ```
 
 ## Linux and Windows

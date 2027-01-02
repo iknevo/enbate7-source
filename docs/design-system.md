@@ -428,7 +428,7 @@ discarded. They never write settings. Release builds
 and builds stamped with `HEX_BUILD_CHANNEL` omit the inspector.
 The `live-knobs` feature is opt-in and default CI omits it; run its
 feature-specific tests with
-`HEX_NO_AUDIO=1 cargo nextest run --locked --features live-knobs --bin hex knobs_preview`.
+`HEX_NO_AUDIO=1 cargo nextest run --locked --features live-knobs --bin enbate7 knobs_preview`.
 
 ## Verification
 

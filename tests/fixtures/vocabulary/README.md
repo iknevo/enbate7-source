@@ -49,7 +49,7 @@ run and score both files:
 ```sh
 hex benchmark-transcription tests/fixtures/vocabulary/manifest.json --runs 7 > raw.jsonl
 HEX_SOUND_ALIKE_EVAL=tests/fixtures/vocabulary/manifest.json:raw.jsonl:respelled.jsonl \
-  cargo test --bin hex respell_a_benchmark_run -- --ignored
+  cargo test --bin enbate7 respell_a_benchmark_run -- --ignored
 python3 scripts/vocabulary-eval.py score tests/fixtures/vocabulary/manifest.json respelled.jsonl
 ```
 

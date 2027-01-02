@@ -461,11 +461,10 @@ fn mcp_alias_arguments(mut arguments: Vec<std::ffi::OsString>) -> Vec<std::ffi::
     arguments
 }
 
-/// Whether the program is the app: `enbate7` in the bundle, `hex` as cargo
-/// builds it.
+/// Whether the program is the app, in the bundle or as cargo builds it.
 #[cfg(target_os = "macos")]
 fn is_bundled_app_executable(name: Option<&std::ffi::OsStr>) -> bool {
-    name.is_some_and(|name| name == "enbate7" || name == "hex")
+    name.is_some_and(|name| name == "enbate7")
 }
 
 /// Whether this launch runs the app: `enbate7 app` without `--hidden` or Rune's
@@ -703,8 +702,7 @@ mod tests {
     #[test]
     fn the_packaged_executable_launches_the_app() {
         assert!(is_bundled_app_executable(Some("enbate7".as_ref())));
-        assert!(is_bundled_app_executable(Some("hex".as_ref())));
-        assert!(!is_bundled_app_executable(Some("hex-service".as_ref())));
+        assert!(!is_bundled_app_executable(Some("enbate7-service".as_ref())));
     }
 
     #[test]
@@ -715,13 +713,18 @@ mod tests {
                 is_bundled_app_executable(std::path::Path::new(&arguments[0]).file_stem());
             opens_app(Cli::parse_from(arguments).command.as_ref(), bundled)
         };
-        assert!(opens(&["hex"]));
+        assert!(opens(&["enbate7"]));
         assert!(opens(&["/Applications/Enbate7.app/Contents/MacOS/enbate7"]));
-        assert!(opens(&["hex", "app"]));
-        assert!(opens(&["hex", "app", "--device", "MacBook Pro Microphone"]));
-        assert!(!opens(&["hex", "app", "--", "--snap", "/tmp/a.png"]));
-        assert!(!opens(&["hex", "app", "--hidden"]));
-        assert!(!opens(&["hex-service"]));
+        assert!(opens(&["enbate7", "app"]));
+        assert!(opens(&[
+            "enbate7",
+            "app",
+            "--device",
+            "MacBook Pro Microphone"
+        ]));
+        assert!(!opens(&["enbate7", "app", "--", "--snap", "/tmp/a.png"]));
+        assert!(!opens(&["enbate7", "app", "--hidden"]));
+        assert!(!opens(&["enbate7-service"]));
         assert!(!opens(&["hex-meetings-mcp"]));
         for command in [
             &["status"][..],
@@ -734,7 +737,7 @@ mod tests {
             &["capture", "status"],
             &["dev", "dashboard"],
         ] {
-            let arguments = [&["hex"][..], command].concat();
+            let arguments = [&["enbate7"][..], command].concat();
             assert!(!opens(&arguments), "{command:?}");
         }
     }

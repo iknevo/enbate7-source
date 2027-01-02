@@ -170,7 +170,7 @@ hundreds of megabytes of models would slow down. An older Enbate7's `logs` and
 holds them, the Roaming copy stays in use. Observations are in
 `logs\live.ndjson`, and native/runtime diagnostics are in `logs\process.log`,
 including every panic with its thread and backtrace. A worker that stops
-unexpectedly leaves its cause there. `hex.exe` is a GUI program, so a launch
+unexpectedly leaves its cause there. `enbate7.exe` is a GUI program, so a launch
 from Explorer, the Start menu, or login opens no console window. Run from a
 terminal, it prints startup errors there, then the app leaves the terminal and
 has no stdout or stderr.

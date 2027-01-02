@@ -43,10 +43,10 @@ unlocked.
 
 ## What runs
 
-- `strobe.json` builds `hex` with `cargo build --release` into
+- `strobe.json` builds `enbate7` with `cargo build --release` into
   `{cache}/cargo-target`, a target folder strobe shares between variants.
-  The build output is `hex.exe` on Windows and `hex` on macOS and Linux.
-- The build's env keeps release's code and adds line tables in `hex.pdb`, so
+  The build output is `enbate7.exe` on Windows and `enbate7` on macOS and Linux.
+- The build's env keeps release's code and adds line tables in `enbate7.pdb`, so
   CPU profiles name Enbate7's functions: `CARGO_PROFILE_RELEASE_DEBUG=line-tables-only`,
   `CARGO_PROFILE_RELEASE_STRIP=false`, and `CARGO_PROFILE_RELEASE_INCREMENTAL=false`.
   It needs no profile or feature in `Cargo.toml`, so every commit builds the
@@ -97,7 +97,7 @@ own Enbate7:
   migrations skip importing Scrawl's settings from your home.
 - `guard` stops a run if your own `settings.json` or `local-api.json`
   changes, or your Enbate7 exits. Each guard names its OS.
-- macOS: a variant runs as a bare `hex` executable, not `Enbate7.app`, so it has
+- macOS: a variant runs as a bare `enbate7` executable, not `Enbate7.app`, so it has
   no bundle id and shares no Preferences, saved state, or permissions with
   your installed Enbate7. `moved` tells strobe that the copy keeps its data in
   the private home (`HEX_APPLICATION_SUPPORT_DIR`), not in your

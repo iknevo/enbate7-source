@@ -40,7 +40,7 @@ SCRAWL_HELPER_PLIST="$root/packaging/macos/scrawl-helper-Info.plist" \
   cargo build --locked --release --manifest-path "$root/Cargo.toml" >&2
 rm -rf "$bundle"
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
-cp "$root/target/release/hex" "$bundle/Contents/MacOS/enbate7"
+cp "$root/target/release/enbate7" "$bundle/Contents/MacOS/enbate7"
 cp "$root/target/release/scrawl-helper" "$bundle/Contents/MacOS/scrawl-helper"
 cp "$root/app/Info.plist" "$bundle/Contents/Info.plist"
 cp "$root/LICENSE" "$root/THIRD_PARTY_NOTICES.md" "$root/app/enbate7/AppIcon.icns" "$bundle/Contents/Resources/"

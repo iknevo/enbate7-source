@@ -247,13 +247,13 @@ pub(crate) fn prewarm() {
                     let elapsed_ms = started.elapsed().as_millis() as u64;
                     if ok == 1 {
                         tracing::info!(
-                            target: "hex::screenshots",
+                            target: "enbate7::screenshots",
                             elapsed_ms,
                             "Vision OCR prewarm finished"
                         );
                     } else {
                         tracing::warn!(
-                            target: "hex::screenshots",
+                            target: "enbate7::screenshots",
                             elapsed_ms,
                             error = error.as_deref().unwrap_or("unknown"),
                             "Vision OCR prewarm failed"
@@ -299,7 +299,7 @@ pub(crate) fn recognize_until(png: &[u8], deadline: Instant) -> Result<String, E
     }
     let Some(text) = text else {
         tracing::warn!(
-            target: "hex::screenshots",
+            target: "enbate7::screenshots",
             error = error.as_deref().unwrap_or("unknown"),
             "Vision OCR failed"
         );
@@ -312,7 +312,7 @@ pub(crate) fn recognize_until(png: &[u8], deadline: Instant) -> Result<String, E
             _ => "unknown",
         };
         tracing::warn!(
-            target: "hex::screenshots",
+            target: "enbate7::screenshots",
             fallback = device,
             error = error.as_deref().unwrap_or("unknown"),
             "Vision OCR recovered on fallback compute device"

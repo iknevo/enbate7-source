@@ -196,7 +196,7 @@
             # checks the canonical executable path, which stays inside
             # /nix/store either way.
             mkdir -p $out/libexec/enbate7
-            mv $out/bin/hex $out/libexec/enbate7/enbate7
+            mv $out/bin/enbate7 $out/libexec/enbate7/enbate7
             makeWrapper $out/libexec/enbate7/enbate7 $out/bin/enbate7 \
               --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runtimeLibraries} \
               --set ENBATE7_LLAMA_SERVER ${mkEngine pkgs}/libexec/enbate7-engine/llama-server \

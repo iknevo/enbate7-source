@@ -21,5 +21,5 @@ explain parts of the code:
 - [`perf.md`](perf.md): the benchmarks.
 
 They cover parts of the code that Enbate7 hides, such as Meetings and Labs. The
-program is `enbate7` in the Mac app and in the downloads, and `target/*/hex` when
+program is `enbate7` in the Mac app and in the downloads, and `target/*/enbate7` when
 cargo builds it.

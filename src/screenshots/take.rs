@@ -149,16 +149,16 @@ fn deliver(
     }
     if !report.failures.is_empty() {
         for failure in &report.failures {
-            tracing::warn!(target: "hex::screenshots", action = failure.action.id(), "screenshot action failed");
+            tracing::warn!(target: "enbate7::screenshots", action = failure.action.id(), "screenshot action failed");
         }
         crate::feedback::play(crate::feedback::Tone::Error);
     }
     if settings.copy_only {
-        tracing::info!(target: "hex::screenshots", source_ms, capture_ms, scale_ms,
+        tracing::info!(target: "enbate7::screenshots", source_ms, capture_ms, scale_ms,
             total_ms = ms(started), width = image.width, height = image.height,
             format = settings.format.id(), "screenshot copied");
     } else {
-        tracing::info!(target: "hex::screenshots", source_ms, capture_ms, scale_ms,
+        tracing::info!(target: "enbate7::screenshots", source_ms, capture_ms, scale_ms,
             total_ms = ms(started), width = image.width, height = image.height,
             artifact = %report.artifact_id, kind = report.kind.id(),
             saved = report.export.is_some(), backed = report.backing.is_some(),

@@ -76,5 +76,5 @@ of the shortcut. Check a folder of scenes, with every mistake
 reported by line:
 
 ```sh
-HEX_VALIDATE_SCENES=/path/to/scenes cargo test --bin hex validate_scene_folder -- --nocapture
+HEX_VALIDATE_SCENES=/path/to/scenes cargo test --bin enbate7 validate_scene_folder -- --nocapture
 ```

@@ -292,7 +292,7 @@ The ignored `cleanup_onnx_four_thread_latency_and_parity` test lives in
 
 ```sh
 HEX_CLEANUP_V2_DIR=/path/to/export \
-  cargo test --release --locked --bin hex \
+  cargo test --release --locked --bin enbate7 \
   cleanup_onnx_four_thread_latency_and_parity -- --ignored --nocapture
 ```
 

@@ -1,11 +1,11 @@
 {
   "$schema": "https://raw.githubusercontent.com/anomalyco/strobe/main/schema/strobe.v1.json",
   "build": {
-    "command": "cargo build --locked --release --bin hex",
+    "command": "cargo build --locked --release --bin enbate7",
     "output": {
-      "windows": "{cache}/cargo-target/release/hex.exe",
-      "macos": "{cache}/cargo-target/release/hex",
-      "linux": "{cache}/cargo-target/release/hex"
+      "windows": "{cache}/cargo-target/release/enbate7.exe",
+      "macos": "{cache}/cargo-target/release/enbate7",
+      "linux": "{cache}/cargo-target/release/enbate7"
     },
     "env": {
       "CARGO_TARGET_DIR": "{cache}/cargo-target",
@@ -22,7 +22,7 @@
     "hex": {
       "kind": "native",
       "exe": {
-        "windows": "target/release/hex.exe",
+        "windows": "target/release/enbate7.exe",
         "macos": "/Applications/Enbate7.app/Contents/MacOS/enbate7",
         "linux": "~/.local/share/oolha/current/hex"
       },

@@ -436,13 +436,13 @@ fn log_terminal(outcome: Outcome, cold: bool, started: Instant, job: Option<&Job
     let (stage, result) = (outcome.stage(), outcome.result());
     if outcome.is_failure() {
         tracing::warn!(
-            target: "hex::screenshots",
+            target: "enbate7::screenshots",
             stage, result, cold, elapsed_ms, capture_ms, recognize_ms,
             "screenshot OCR request finished"
         );
     } else {
         tracing::info!(
-            target: "hex::screenshots",
+            target: "enbate7::screenshots",
             stage, result, cold, elapsed_ms, capture_ms, recognize_ms,
             "screenshot OCR request finished"
         );
@@ -623,13 +623,13 @@ impl Runtime {
         let elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
         if result == RecoveryResult::Copied {
             tracing::info!(
-                target: "hex::screenshots",
+                target: "enbate7::screenshots",
                 stage = "recovery", result = "copied", elapsed_ms,
                 "screenshot OCR recovery finished"
             );
         } else {
             tracing::warn!(
-                target: "hex::screenshots",
+                target: "enbate7::screenshots",
                 stage = "recovery", result = "write-failed", elapsed_ms,
                 "screenshot OCR recovery finished"
             );
