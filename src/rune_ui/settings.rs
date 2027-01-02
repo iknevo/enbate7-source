@@ -352,7 +352,7 @@ pub(super) fn validate(
 ) -> Result<(), &'static str> {
     use crate::app_settings::{ShortcutRefusal, ShortcutValidationError, validate_shortcut};
     let slot = super::shortcut_rule::slot_of(target);
-    validate_shortcut(settings, settings, slot, binding, |_, binding| {
+    validate_shortcut(settings, slot, binding, |_, binding| {
         host::validate_hotkey(target, binding)
     })
     .map_err(|error| match error {
@@ -360,13 +360,10 @@ pub(super) fn validate(
         ShortcutValidationError::Policy(refusal) => match refusal {
             ShortcutRefusal::BarePrimaryClick
             | ShortcutRefusal::BareErase
-            | ShortcutRefusal::NeedsSectionKeyLab
-            | ShortcutRefusal::NeedsNavigationKeyLab { .. }
-            | ShortcutRefusal::NeedsSpecialKeysLab { alone: true, .. }
+            | ShortcutRefusal::SpecialKey { alone: true, .. }
             | ShortcutRefusal::NeedsModifierForKey { .. } => tr("Add a modifier"),
-            ShortcutRefusal::NeedsMouseShortcutsLab
-            | ShortcutRefusal::NeedsMicrophoneKeyLab
-            | ShortcutRefusal::NeedsSpecialKeysLab { alone: false, .. } => tr("Unsupported key"),
+            ShortcutRefusal::UnsupportedKey { .. }
+            | ShortcutRefusal::SpecialKey { alone: false, .. } => tr("Unsupported key"),
             ShortcutRefusal::InUse => tr("Already in use"),
         },
     })
@@ -788,16 +785,6 @@ pub(super) fn desktop_commands(ui: &Ui, p: Paint) -> El {
             &["enbate7 dictation toggle --raw"],
         ),
     ];
-    // Labs › Model switch shortcut: the desktop binds its key too (#4606).
-    if crate::labs::Feature::ModelSwitchShortcut.on(&ui.settings) {
-        rows.push(command_row(
-            p,
-            "model-switch-command",
-            tr("Model switch shortcut"),
-            tr("Swaps dictation to the other model, and back"),
-            &["enbate7 model switch"],
-        ));
-    }
     // Annotate's shortcut goes through the same portal, so it needs a command
     // here too while the feature is on.
     #[cfg(hex_capture)]
@@ -872,88 +859,6 @@ pub(super) fn command_row(
     setting_row(p, key, title, Some(description), lines)
 }
 
-/// Lists keyboard input sources every few seconds while General shows the
-/// switching rows. The window lists them itself on Windows and Linux.
-#[cfg(not(target_os = "macos"))]
-pub(super) fn poll_input_sources(ui: &mut Ui, clock: f64) -> bool {
-    let switching =
-        ui.platform.caps.keyboard_model_switching && ui.settings.keyboard_model_switching.enabled;
-    if !switching {
-        let changed = !ui.platform.input_sources.is_empty();
-        ui.platform.input_sources.clear();
-        return changed;
-    }
-    if ui.pane != super::Pane::General
-        || !ui.live()
-        || !ui.is_on_screen()
-        || clock < ui.input_sources_listed_at + 2.0
-    {
-        return false;
-    }
-    ui.input_sources_listed_at = clock;
-    let listed = crate::keyboard_input_sources::enabled();
-    let changed = ui.platform.input_sources != listed;
-    ui.platform.input_sources = listed;
-    changed
-}
-
-/// One row per enabled input source: "Don't switch" or an installed model,
-/// then a language that model supports, as the Language row offers it.
-pub(super) fn input_source_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<El> {
-    ui.platform
-        .input_sources
-        .iter()
-        .enumerate()
-        .map(|(index, source)| {
-            let mapped = ui
-                .settings
-                .keyboard_model_switching
-                .mappings
-                .get(&source.id)
-                .cloned();
-            let source_id = source.id.clone();
-            let key = format!("input-source{index}");
-            let model_key = format!("input-source-model{index}");
-            let language_key = format!("input-source-language{index}");
-            // No icon of its own: the name starts on the title rail, as the
-            // rows around it do.
-            super::controls::nested(super::speech_model::setting(
-                ui,
-                p,
-                super::speech_model::SpeechRow {
-                    key: &key,
-                    model_key: &model_key,
-                    language_key: &language_key,
-                    title: &source.name,
-                    description: None,
-                    choice: mapped,
-                    empty_label: tr("Don't switch"),
-                    model_menu: Menu::InputSourceModel(index),
-                    language_menu: Menu::InputSourceLanguage(index),
-                },
-                |model, fallback| source.language_for(model, fallback),
-                move |ui, choice| {
-                    ui.update(|settings| match choice {
-                        Some(choice) => {
-                            settings
-                                .keyboard_model_switching
-                                .mappings
-                                .insert(source_id.clone(), choice);
-                        }
-                        None => {
-                            settings
-                                .keyboard_model_switching
-                                .mappings
-                                .remove(&source_id);
-                        }
-                    });
-                },
-                layer,
-            ))
-        })
-        .collect()
-}
-
 /// The speech model row's description: preparation progress or its error.
 pub(super) fn transcription_status(ui: &Ui, p: Paint) -> Option<(String, rune::Color)> {
     let transcription = &ui.view.as_ref()?.transcription;
@@ -1005,35 +910,15 @@ const RECORDER_CAP_INSET: f32 = 3.0;
 const HELD_FADE: f32 = 8.0;
 const HELD_SHADOW_ROOM: f32 = (RECORDER_HEIGHT - KeySize::Small.height()) / 2.0;
 
-/// The recorders' keys for Labs › More dictation shortcuts' rows (macOS):
-/// one static key per row, in the rows' order.
-#[cfg(target_os = "macos")]
-const EXTRA_HOTKEY_KEYS: [&str; crate::app_settings::MAX_EXTRA_DICTATION_SHORTCUTS] = [
-    "extra-dictation-hotkey-1",
-    "extra-dictation-hotkey-2",
-    "extra-dictation-hotkey-3",
-    "extra-dictation-hotkey-4",
-];
-
 /// The recorder's key for `target`.
 pub(super) fn hotkey_key(target: ShortcutTarget) -> &'static str {
     match target {
         ShortcutTarget::Dictation => "dictation-hotkey",
         ShortcutTarget::PasteLast => "paste-last-hotkey",
         ShortcutTarget::RawDictation => "raw-dictation-hotkey",
-        #[cfg(any(target_os = "windows", target_os = "linux"))]
-        ShortcutTarget::TerminalPaste => "terminal-paste-hotkey",
         ShortcutTarget::Cancel => "cancel-hotkey",
         #[cfg(hex_capture)]
         ShortcutTarget::Capture => "capture-hotkey",
-        ShortcutTarget::SecondDictation => "second-dictation-hotkey",
-        ShortcutTarget::ModelSwitch => "model-switch-hotkey",
-        // Settings keeps at most four rows, so every one has its own key.
-        #[cfg(target_os = "macos")]
-        ShortcutTarget::ExtraDictation(index) => EXTRA_HOTKEY_KEYS
-            .get(index)
-            .copied()
-            .unwrap_or("extra-dictation-hotkey"),
     }
 }
 
@@ -1182,35 +1067,26 @@ pub(super) fn shortcut_caps(binding: &HotkeyBinding, side_picker: bool) -> Vec<S
         .collect()
 }
 
-/// Issue 767: the window takes Menu alone only with Labs › Special keys
-/// alone on.
+/// Issue 767: a Linux shortcut can't be Menu, Pause, or Scroll Lock.
 #[cfg(all(test, target_os = "linux"))]
 mod special_keys_tests {
     use super::*;
 
     #[test]
-    fn menu_alone_needs_its_labs_toggle() {
+    fn menu_is_refused() {
         let menu = HotkeyBinding {
             modifiers: HotkeyModifiers::default(),
             key: Some(HotkeyKey::named("menu")),
         };
-        let mut settings = AppSettings::default();
         assert_eq!(
-            validate(&settings, ShortcutTarget::Dictation, &menu),
+            validate(&AppSettings::default(), ShortcutTarget::Dictation, &menu),
             Err(tr("Add a modifier"))
-        );
-        settings.labs.standalone_special_keys = true;
-        assert_eq!(
-            validate(&settings, ShortcutTarget::Dictation, &menu),
-            Ok(())
         );
     }
 
     /// Issue 1187: the recorder takes Scroll Lock, Pause, and Menu alone.
     #[test]
     fn recorder_takes_special_keys_alone() {
-        let mut settings = AppSettings::default();
-        settings.labs.standalone_special_keys = true;
         for (key, name) in [
             (Key::ScrollLock, "scroll lock"),
             (Key::Pause, "pause"),
@@ -1222,17 +1098,12 @@ mod special_keys_tests {
             })
             .unwrap();
             assert_eq!(binding.key.as_ref().unwrap().name(), name);
-            assert_eq!(
-                validate(&settings, ShortcutTarget::Dictation, &binding),
-                Ok(())
-            );
         }
     }
 }
 
-/// Issue 1050: the ISO section key alone needs Labs › § key alone on
-/// Linux and macOS; with a modifier it records as before. Linux's recorder
-/// checks the lab itself; macOS's recorder records the chord and `validate`
+/// Issue 1050: the ISO section key alone is refused on Linux and macOS; with
+/// a modifier it records. The recorder records the chord and `validate`
 /// refuses it here, before saving.
 #[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
 mod section_key_tests {
@@ -1240,7 +1111,7 @@ mod section_key_tests {
     use crate::app_settings::ISO_SECTION_KEY_CODE;
 
     #[test]
-    fn section_alone_needs_its_labs_toggle() {
+    fn section_alone_is_refused() {
         let section = HotkeyBinding {
             modifiers: HotkeyModifiers::default(),
             key: Some(HotkeyKey::named("§")),
@@ -1249,18 +1120,13 @@ mod section_key_tests {
             modifiers: HotkeyModifiers::control_option(),
             key: Some(HotkeyKey::named("§")),
         };
-        let mut settings = AppSettings::default();
+        let settings = AppSettings::default();
         assert_eq!(
             validate(&settings, ShortcutTarget::Dictation, &section),
             Err(tr("Add a modifier"))
         );
         assert_eq!(
             validate(&settings, ShortcutTarget::Dictation, &with_control),
-            Ok(())
-        );
-        settings.labs.section_key_alone = true;
-        assert_eq!(
-            validate(&settings, ShortcutTarget::Dictation, &section),
             Ok(())
         );
         assert_eq!(section.keycaps(), ["§"]);
@@ -1270,7 +1136,7 @@ mod section_key_tests {
     /// `{code: 10, label: "^"}`; validation still knows it is the section
     /// key.
     #[test]
-    fn a_dead_key_section_binding_needs_its_labs_toggle_on_macos() {
+    fn a_dead_key_section_binding_is_refused_on_macos() {
         if !cfg!(target_os = "macos") {
             return;
         }
@@ -1282,24 +1148,18 @@ mod section_key_tests {
             }),
         };
         assert!(dead_key.is_lone_section_key());
-        let mut settings = AppSettings::default();
+        let settings = AppSettings::default();
         assert_eq!(
             validate(&settings, ShortcutTarget::Dictation, &dead_key),
             Err(tr("Add a modifier"))
         );
-        settings.labs.section_key_alone = true;
-        assert_eq!(
-            validate(&settings, ShortcutTarget::Dictation, &dead_key),
-            Ok(())
-        );
     }
 }
 
-/// Issue 181: any shortcut on the microphone (dictation) key needs Labs ›
-/// Microphone key alone on macOS, with or without a modifier. macOS's
-/// recorder records the chord and `validate` refuses it here, before saving,
-/// with the same "Unsupported key" the key gave before. Dictation, Cancel
-/// and Paste Last all go through this check.
+/// Issue 181: a macOS shortcut can't use the microphone (dictation) key, with
+/// or without a modifier. macOS's recorder records the chord and `validate`
+/// refuses it here, before saving. Dictation, Cancel and Paste Last all go
+/// through this check.
 #[cfg(all(test, target_os = "macos"))]
 #[path = "settings_microphone_key_tests.rs"]
 mod microphone_key_tests;
@@ -1400,9 +1260,8 @@ mod windows_special_keys_tests {
     use super::*;
 
     #[test]
-    fn recorder_accepts_caps_lock_without_the_special_keys_lab() {
-        let mut settings = AppSettings::default();
-        assert!(!settings.labs.standalone_special_keys);
+    fn recorder_accepts_caps_lock_but_no_navigation_key_alone() {
+        let settings = AppSettings::default();
         for name in ["capslock", "insert", "home", "end", "pageup", "pagedown"] {
             let binding = HotkeyBinding {
                 modifiers: Default::default(),
@@ -1418,13 +1277,6 @@ mod windows_special_keys_tests {
                 expected,
                 "{name}"
             );
-            settings.labs.standalone_special_keys = true;
-            assert_eq!(
-                validate(&settings, ShortcutTarget::Dictation, &binding),
-                Ok(()),
-                "{name}"
-            );
-            settings.labs.standalone_special_keys = false;
         }
     }
 }

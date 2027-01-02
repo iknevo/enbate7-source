@@ -275,13 +275,10 @@ impl AppSettings {
         settings.repair_bare_primary_clicks();
         #[cfg(target_os = "macos")]
         settings.repair_mouse_shortcuts();
-        #[cfg(any(target_os = "linux", target_os = "windows"))]
         settings.repair_special_keys();
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
         settings.repair_section_key();
         settings.repair_microphone_key();
         settings.normalize_double_tap_settings();
-        settings.repair_extra_dictation_shortcuts();
         settings.migrate_legacy_replacements();
         settings.migrate_disabled_transcription_model();
         for hints in &hints {
@@ -289,10 +286,6 @@ impl AppSettings {
         }
         settings.apply_one_time_migrations();
         settings.normalize_transcription_recents();
-        settings
-            .keyboard_model_switching
-            .mappings
-            .retain(|_, choice| choice.validate().is_ok());
         // A saved import that can't run stays saved (`validate_saved`).
         if let Err(error) = crate::transcription::models::validate_saved(&settings.transcription) {
             warn("transcription", &error.to_string());

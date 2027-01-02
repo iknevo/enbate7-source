@@ -93,9 +93,9 @@ pub fn hotkey_pre_roll(behavior: crate::app_settings::RecordingAudioBehavior) ->
     }
 }
 /// What started a dictation, and so how its transcript is handled: the
-/// dictation shortcut and a local API client dictate normally, Dictate
-/// without processing skips Output, and Labs › Terminal paste always pastes
-/// with Ctrl+Shift+V. Only the Windows and Linux listeners use it.
+/// dictation shortcut and a local API client dictate normally, and Dictate
+/// without processing skips Output. Only the Windows and Linux listeners use
+/// it.
 #[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code))]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum DictationFlavour {
@@ -103,13 +103,6 @@ pub enum DictationFlavour {
     Normal,
     /// Dictate without processing: the transcript is pasted as heard.
     Raw,
-    /// Labs › Terminal paste shortcut: processed like a normal dictation,
-    /// but pasted with Ctrl+Shift+V whatever Terminal paste says.
-    TerminalPaste,
-    /// Labs › Second dictation shortcut: another key that dictates exactly
-    /// like the dictation shortcut. It is its own owner, so neither
-    /// shortcut finishes or double-taps the other's capture.
-    Second,
 }
 
 #[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code))]
@@ -117,11 +110,6 @@ impl DictationFlavour {
     /// Whether Output's steps are skipped and History says Raw.
     pub fn raw(self) -> bool {
         self == Self::Raw
-    }
-
-    /// Whether this paste always sends Ctrl+Shift+V.
-    pub fn terminal_paste(self) -> bool {
-        self == Self::TerminalPaste
     }
 
     /// Whether the plain dictation shortcut owns the capture.
@@ -134,19 +122,7 @@ pub const MINIMUM_HOLD_DURATION: Duration = Duration::from_millis(300);
 /// A second press of the shortcut this soon after the first's release is a
 /// double tap. Equal to the hold threshold today, but its own setting.
 pub const DOUBLE_TAP_WINDOW: Duration = Duration::from_millis(300);
-/// How long a modifier-only shortcut is held before a key or button joining it
-/// is meant for the app in front rather than a chord (Labs › Hold through
-/// other keys). Shared by macOS and Windows.
-#[cfg_attr(target_os = "linux", allow(dead_code))]
-pub const HOLD_THROUGH_KEYS_AFTER: Duration = Duration::from_secs(1);
 
-/// Whether a key or button joining a held modifier-only capture passes through
-/// to the app in front instead of discarding it (Labs › Hold through other
-/// keys).
-#[cfg_attr(target_os = "linux", allow(dead_code))]
-pub fn holds_through_joining_keys(enabled: bool, toggle: bool, held_for: Duration) -> bool {
-    enabled && !toggle && held_for >= HOLD_THROUGH_KEYS_AFTER
-}
 /// Base audio kept after a shortcut release that finishes a capture, because a
 /// release often lands while the last word is still sounding.
 pub const POST_RELEASE_TAIL: Duration = Duration::from_millis(200);

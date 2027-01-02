@@ -103,7 +103,7 @@ fn run_hand_off(how: HandOff, bundle: &Path) -> anyhow::Result<()> {
                     }
                     Some(Err(error)) => tracing::warn!(%error, "contact sheet unreadable"),
                 }
-                paster.paste(&summary, false)
+                paster.paste(&summary)
             })
         }
         HandOff::Inspect => inspect(bundle),

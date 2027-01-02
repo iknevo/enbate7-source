@@ -33,17 +33,12 @@ pub(super) struct Capabilities {
     pub(super) listener_control: bool,
     /// The Terminal paste row in General (Linux; on Windows it is in Labs).
     pub(super) terminal_paste: bool,
-    /// The dictation shortcut can pass through to other apps (Windows).
-    pub(super) share_shortcut: bool,
     /// The window sees dictation events, so the tour can end with a
     /// practice dictation into its own field.
     pub(super) practice_dictation: bool,
     /// Modifier-only shortcuts can require the left or right key (macOS,
     /// Windows; X11 grabs and the Wayland portal see no sides).
     pub(super) modifier_sides: bool,
-    /// Input-source changes can operate the installed-model picker (macOS,
-    /// Windows, and Linux on X11; Wayland has no general layout protocol).
-    pub(super) keyboard_model_switching: bool,
     /// Words on screen: read names and terms visible in the focused window
     /// through Accessibility as temporary vocabulary (macOS).
     pub(super) screen_vocabulary: bool,
@@ -63,10 +58,8 @@ impl Capabilities {
         dock_icon: false,
         listener_control: true,
         terminal_paste: true,
-        share_shortcut: false,
         practice_dictation: true,
         modifier_sides: false,
-        keyboard_model_switching: true,
         screen_vocabulary: false,
         learn_from_corrections: false,
         cli_link: false,
@@ -79,10 +72,8 @@ impl Capabilities {
         dock_icon: true,
         listener_control: false,
         terminal_paste: false,
-        share_shortcut: false,
         practice_dictation: true,
         modifier_sides: true,
-        keyboard_model_switching: true,
         screen_vocabulary: true,
         learn_from_corrections: true,
         cli_link: true,
@@ -95,10 +86,8 @@ impl Capabilities {
         dock_icon: false,
         listener_control: true,
         terminal_paste: false,
-        share_shortcut: true,
         practice_dictation: true,
         modifier_sides: true,
-        keyboard_model_switching: true,
         screen_vocabulary: false,
         learn_from_corrections: false,
         cli_link: false,
@@ -115,8 +104,6 @@ impl Capabilities {
         };
         Self {
             terminal_paste: super::host::TERMINAL_PASTE,
-            keyboard_model_switching: os.keyboard_model_switching
-                && crate::keyboard_input_sources::available(),
             ..os
         }
     }
@@ -175,7 +162,6 @@ pub(super) struct PlatformState {
     pub(super) caps: Capabilities,
     /// Whether this Linux window is on Wayland (previews are).
     pub(super) wayland: bool,
-    pub(super) input_sources: Vec<crate::transcription::keyboard_model_switching::InputSource>,
     /// Microphone, Accessibility, and whether the selected
     /// speech model is installed. Every permission is ready where the OS has
     /// none.
@@ -249,7 +235,6 @@ impl PlatformState {
         Self {
             caps,
             wayland: wayland_session(),
-            input_sources: Vec::new(),
             permissions: crate::desktop::onboarding::status_with_transcription_model(false),
             permissions_asked: Vec::new(),
             permissions_stale: Vec::new(),
@@ -593,11 +578,7 @@ const DIFFERENCES: &[(&str, Difference)] = &[
     ),
     (
         "terminal_paste",
-        Difference::OsPattern("macOS terminals take ⌘V; Windows keeps the row in Labs"),
-    ),
-    (
-        "share_shortcut",
-        Difference::Pending("a macOS event tap could pass the shortcut through too"),
+        Difference::OsPattern("macOS terminals take ⌘V"),
     ),
     (
         "modifier_sides",
@@ -626,7 +607,7 @@ const DIFFERENCES: &[(&str, Difference)] = &[
 impl Capabilities {
     /// Every capability by name. Destructuring makes a new capability a
     /// compile error here until it is named.
-    pub(super) fn fields(self) -> [(&'static str, bool); 12] {
+    pub(super) fn fields(self) -> [(&'static str, bool); 10] {
         let Self {
             os: _,
             permissions,
@@ -634,10 +615,8 @@ impl Capabilities {
             dock_icon,
             listener_control,
             terminal_paste,
-            share_shortcut,
             practice_dictation,
             modifier_sides,
-            keyboard_model_switching,
             screen_vocabulary,
             learn_from_corrections,
             cli_link,
@@ -648,10 +627,8 @@ impl Capabilities {
             ("dock_icon", dock_icon),
             ("listener_control", listener_control),
             ("terminal_paste", terminal_paste),
-            ("share_shortcut", share_shortcut),
             ("practice_dictation", practice_dictation),
             ("modifier_sides", modifier_sides),
-            ("keyboard_model_switching", keyboard_model_switching),
             ("screen_vocabulary", screen_vocabulary),
             ("learn_from_corrections", learn_from_corrections),
             ("cli_link", cli_link),

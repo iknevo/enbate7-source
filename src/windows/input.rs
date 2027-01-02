@@ -36,7 +36,6 @@ mod rearm;
 mod watchdog;
 
 pub(crate) use self::activity::foreground_window;
-use self::disposition::Handled;
 pub(crate) use self::keys::{keycap_label, virtual_key};
 use self::modifiers::{LeftControl, ModifierState, SideDownTimes, key_down};
 
@@ -155,8 +154,7 @@ impl WindowsHotkey {
             .is_some_and(|number| (1..=24).contains(&number));
         // Keys that type nothing may stand alone: function keys, mouse
         // buttons, Menu, Pause, Scroll Lock, and Caps Lock. Navigation keys
-        // may also stand alone, but Settings gates those behind Labs ›
-        // Special keys alone.
+        // pass here too, but Settings refuses them alone.
         let types_nothing = function_key
             || HotkeyKey::mouse_number(key).is_some()
             || HotkeyKey::special_name(key)
@@ -214,9 +212,6 @@ pub enum HotkeyAction {
     Finish,
     Cancel,
     PasteLast,
-    /// Labs › Model switch shortcut: swap the dictation model with the saved
-    /// other one. It starts no capture.
-    ModelSwitch,
     /// The Annotate key went down, and came up (`CaptureUp`).
     Capture,
     CaptureUp,
@@ -225,8 +220,8 @@ pub enum HotkeyAction {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct HotkeyEvent {
     pub action: HotkeyAction,
-    /// The shortcut that started the capture: dictation, Dictate without
-    /// processing, Labs › Terminal paste, or Labs › Second dictation.
+    /// The shortcut that started the capture: dictation or Dictate without
+    /// processing.
     pub flavour: DictationFlavour,
     timestamp_ms: u32,
 }
@@ -268,19 +263,6 @@ struct CallbackState {
     raw: Option<WindowsHotkey>,
     raw_trigger_vk: Option<u32>,
     raw_trigger_down: bool,
-    /// Labs › Terminal paste shortcut, while the lab is on and it is bound.
-    terminal_paste: Option<WindowsHotkey>,
-    terminal_paste_trigger_vk: Option<u32>,
-    terminal_paste_trigger_down: bool,
-    /// Labs › Second dictation shortcut, while the lab is on and it is bound.
-    second: Option<WindowsHotkey>,
-    second_trigger_vk: Option<u32>,
-    second_trigger_down: bool,
-    /// Labs › Model switch shortcut, while the lab is on and it is bound.
-    model_switch: Option<WindowsHotkey>,
-    model_switch_vk: Option<u32>,
-    /// The model switch key went down while Enbate7 held it; its release is ours.
-    model_switch_down: bool,
     annotate: Option<WindowsHotkey>,
     annotate_trigger_vk: Option<u32>,
     annotate_trigger_down: bool,
@@ -302,8 +284,6 @@ struct CallbackState {
     paste_trigger_down: bool,
     double_tap_enabled: bool,
     double_tap_only: bool,
-    /// Pass the dictation key on to other apps instead of consuming it.
-    share_trigger: bool,
     capture: CaptureState,
     dirty: bool,
     /// A modifier-only shortcut with Alt or Windows was pressed, or a chord
@@ -334,49 +314,34 @@ impl CallbackState {
             .holds_any_required(binding, &self.raw_modifiers)
     }
 
-    /// Dictate without processing, Labs › Terminal paste, and Labs › Second
-    /// dictation: each key held, locked, and finished like the dictation
-    /// key, owning the capture it starts. `None` when the key is not its
-    /// trigger.
-    fn second_dictation(
-        &mut self,
-        vk: u32,
-        is_down: bool,
-        is_up: bool,
-        time: u32,
-        flavour: DictationFlavour,
-    ) -> Option<Disposition> {
-        let (trigger_vk, binding) = match flavour {
-            DictationFlavour::Raw => (self.raw_trigger_vk, self.raw.as_ref()),
-            DictationFlavour::TerminalPaste => {
-                (self.terminal_paste_trigger_vk, self.terminal_paste.as_ref())
-            }
-            DictationFlavour::Second => (self.second_trigger_vk, self.second.as_ref()),
-            DictationFlavour::Normal => return None,
-        };
-        let trigger_down = self.second_trigger_down(flavour);
+    /// Dictate without processing: its key held, locked, and finished like the
+    /// dictation key, owning the capture it starts. Returns whether the key is
+    /// its trigger.
+    fn raw_dictation(&mut self, vk: u32, is_down: bool, is_up: bool, time: u32) -> bool {
+        let binding = self.raw.as_ref();
+        let trigger_down = self.raw_trigger_down;
         let matches = binding.is_some_and(|binding| self.holds(binding));
-        let triggered = trigger_vk == Some(vk)
+        let triggered = self.raw_trigger_vk == Some(vk)
             && (trigger_down
-                || (is_down && !self.dirty && !self.capture.owned_by_other(flavour) && matches));
+                || (is_down
+                    && !self.dirty
+                    && !self.capture.owned_by_other(DictationFlavour::Raw)
+                    && matches));
         if !triggered {
-            return None;
+            return false;
         }
         let menu = binding.is_some_and(WindowsHotkey::holds_menu_modifier);
         let required_down = binding.is_some_and(|binding| self.holds_any_required(binding));
-        // Labs › Share shortcut passes every dictation shortcut's key on to
-        // the app, as it does the main trigger's (#4527).
-        let shared = self.share_trigger;
         // Every swallowed key-down of the trigger masks its menu modifier's
         // release, auto-repeats included: `process_button` clears the flag on
         // each non-modifier key-down before this runs, and a held capture
         // over the repeat delay must not leak a bare Alt/Win release.
         // Dictation and Paste Last do the same before their first-press
-        // checks. A shared key reached the app, so its chord is the app's.
-        self.mask_release |= is_down && menu && !shared;
+        // checks.
+        self.mask_release |= is_down && menu;
         if is_down && !trigger_down {
-            self.set_second_trigger_down(flavour, true);
-            self.capture.claim(flavour);
+            self.raw_trigger_down = true;
+            self.capture.claim(DictationFlavour::Raw);
             let was_locked = self.capture.is_locked();
             if let Some(action) =
                 self.capture
@@ -388,7 +353,7 @@ impl CallbackState {
                 send_event(self, action, time);
             }
         } else if is_up && trigger_down {
-            self.set_second_trigger_down(flavour, false);
+            self.raw_trigger_down = false;
             if let Some(action) = self.capture.release(self.double_tap_enabled, time) {
                 send_event(self, action, time);
             }
@@ -396,29 +361,7 @@ impl CallbackState {
                 self.dirty = false;
             }
         }
-        Some(if shared {
-            Disposition::Pass
-        } else {
-            Disposition::Suppress
-        })
-    }
-
-    fn second_trigger_down(&self, flavour: DictationFlavour) -> bool {
-        match flavour {
-            DictationFlavour::Raw => self.raw_trigger_down,
-            DictationFlavour::TerminalPaste => self.terminal_paste_trigger_down,
-            DictationFlavour::Second => self.second_trigger_down,
-            DictationFlavour::Normal => false,
-        }
-    }
-
-    fn set_second_trigger_down(&mut self, flavour: DictationFlavour, down: bool) {
-        match flavour {
-            DictationFlavour::Raw => self.raw_trigger_down = down,
-            DictationFlavour::TerminalPaste => self.terminal_paste_trigger_down = down,
-            DictationFlavour::Second => self.second_trigger_down = down,
-            DictationFlavour::Normal => {}
-        }
+        true
     }
 }
 
@@ -448,12 +391,9 @@ pub(crate) fn set_capture_inhibited(inhibited: bool) {
         state.trigger_down = false;
         state.paste_trigger_down = false;
         state.raw_trigger_down = false;
-        state.terminal_paste_trigger_down = false;
-        state.second_trigger_down = false;
         // The hook passes every key while inhibited, so a release during the
         // capture never reaches these flags: left set, the next press would
         // read as that release and be swallowed (#3253).
-        state.model_switch_down = false;
         state.cancel_down = false;
         state.drawing_escape_down = false;
         state.mask_release = false;
@@ -512,16 +452,11 @@ impl WindowsHotkeyMonitor {
         binding: WindowsHotkey,
         paste_last: Option<WindowsHotkey>,
         raw: Option<WindowsHotkey>,
-        terminal_paste: Option<WindowsHotkey>,
-        second: Option<WindowsHotkey>,
-        model_switch: Option<WindowsHotkey>,
         annotate: Option<WindowsHotkey>,
         cancel: Option<WindowsHotkey>,
-        cancel_any_mode: bool,
         double_tap_enabled: bool,
         double_tap_only: bool,
         shortcut_mode: ShortcutMode,
-        share_trigger: bool,
     ) -> Result<Self> {
         binding.validate()?;
         let cancel_vk = cancel
@@ -532,10 +467,6 @@ impl WindowsHotkeyMonitor {
         let trigger_vk = binding.key.as_deref().map(virtual_key).transpose()?;
         let paste_trigger_vk = chord_virtual_key(paste_last.as_ref(), "Paste Last")?;
         let raw_trigger_vk = chord_virtual_key(raw.as_ref(), "Dictate without processing")?;
-        let terminal_paste_trigger_vk =
-            chord_virtual_key(terminal_paste.as_ref(), "Terminal paste shortcut")?;
-        let second_trigger_vk = chord_virtual_key(second.as_ref(), "Second dictation shortcut")?;
-        let model_switch_vk = chord_virtual_key(model_switch.as_ref(), "Model switch shortcut")?;
         let annotate_trigger_vk = chord_virtual_key(annotate.as_ref(), "Annotate")?;
         let label = binding.label();
         let (event_sender, events) = mpsc::sync_channel(EVENT_CAPACITY);
@@ -552,15 +483,6 @@ impl WindowsHotkeyMonitor {
             raw,
             raw_trigger_vk,
             raw_trigger_down: false,
-            terminal_paste,
-            terminal_paste_trigger_vk,
-            terminal_paste_trigger_down: false,
-            second,
-            second_trigger_vk,
-            second_trigger_down: false,
-            model_switch,
-            model_switch_vk,
-            model_switch_down: false,
             annotate,
             annotate_trigger_vk,
             annotate_trigger_down: false,
@@ -576,12 +498,7 @@ impl WindowsHotkeyMonitor {
             paste_trigger_down: false,
             double_tap_enabled,
             double_tap_only,
-            share_trigger,
-            capture: {
-                let mut capture = CaptureState::new(shortcut_mode == ShortcutMode::Toggle);
-                capture.set_cancel_any_mode(cancel_any_mode);
-                capture
-            },
+            capture: CaptureState::new(shortcut_mode == ShortcutMode::Toggle),
             dirty: false,
             mask_release: false,
         };
@@ -735,7 +652,7 @@ unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARA
     if handled.ends_continuation(is_down, ModifierState::is_modifier(vk), event.dwExtraInfo) {
         activity::invalidate();
     }
-    match handled.disposition {
+    match handled {
         Disposition::Pass => unsafe { CallNextHookEx(ptr::null_mut(), code, wparam, lparam) },
         Disposition::Suppress => 1,
         Disposition::Mask if replay_masked_release(event) => 1,
@@ -825,7 +742,7 @@ unsafe extern "system" fn mouse_hook(code: i32, wparam: WPARAM, lparam: LPARAM) 
             if handled.ends_continuation(down, false, event.dwExtraInfo) {
                 activity::invalidate();
             }
-            if handled.disposition != Disposition::Pass {
+            if handled != Disposition::Pass {
                 return 1;
             }
         }
@@ -919,10 +836,9 @@ fn process_button(
     is_down: bool,
     time: u32,
     key_held: impl Fn(u16) -> bool,
-) -> Handled {
+) -> Disposition {
     let is_up = !is_down;
     let mut suppressed = false;
-    let mut trigger = false;
     let mut mask = false;
     {
         let mut guard = CALLBACK_STATE
@@ -933,7 +849,7 @@ fn process_button(
             // chord state and matching, and still reaches the app in front,
             // where it makes AltGr type.
             if left_control == LeftControl::AltGr {
-                return Handled::PASS;
+                return Disposition::Pass;
             }
             // The hook never sees a release that lands on another desktop,
             // such as the Windows key of Win+L or the modifiers of
@@ -953,7 +869,7 @@ fn process_button(
             // capture can observe every key through GetAsyncKeyState.
             if CAPTURE_INHIBIT.load(Ordering::Relaxed) {
                 state.mask_release = false;
-                return Handled::PASS;
+                return Disposition::Pass;
             }
             // A click joining a held modifier-only dictation past its chord
             // window is no chord: recording goes on, and Alt's release stays
@@ -974,15 +890,11 @@ fn process_button(
             if modifier_event
                 && is_down
                 && !state.capture.is_down()
-                && [
-                    Some(&state.binding),
-                    state.raw.as_ref(),
-                    state.terminal_paste.as_ref(),
-                    state.second.as_ref(),
-                ]
-                .into_iter()
-                .flatten()
-                .any(|binding| state.holds(binding))
+                && (state.holds(&state.binding)
+                    || state
+                        .raw
+                        .as_ref()
+                        .is_some_and(|binding| state.holds(binding)))
             {
                 rune::warm_gpu(crate::rune_hud::Painter::FEATURES);
             }
@@ -1007,22 +919,19 @@ fn process_button(
                     state.annotate_trigger_down = false;
                     send_event(state, HotkeyAction::CaptureUp, time);
                 }
-                return Handled::own(Disposition::Suppress);
+                return Disposition::Suppress;
             }
-            // Toggle's cancel key discards the recording, and Labs › Cancel
-            // in any mode takes it in every trigger mode. Enbate7 takes it only
+            // Toggle's cancel key discards the recording. Enbate7 takes it only
             // while a capture records, and keeps its repeats and release, so
-            // the app in front never acts on it. A held capture matches it by
-            // its key alone, as the trigger's modifiers are still down.
+            // the app in front never acts on it.
             let cancel_event = state.cancel_vk == Some(vk)
                 && (state.cancel_down
                     || (is_down
                         && state.capture.wants_cancel()
-                        && (state.capture.cancel_by_key()
-                            || state
-                                .cancel
-                                .as_ref()
-                                .is_some_and(|binding| state.holds(binding)))));
+                        && state
+                            .cancel
+                            .as_ref()
+                            .is_some_and(|binding| state.holds(binding))));
             if cancel_event {
                 if is_down && !state.cancel_down {
                     state.cancel_down = true;
@@ -1037,7 +946,7 @@ fn process_button(
                 } else if is_up {
                     state.cancel_down = false;
                 }
-                return Handled::own(Disposition::Suppress);
+                return Disposition::Suppress;
             }
             // Escape stops Annotate's drawing, never its recording, when no
             // dictation takes it.
@@ -1046,20 +955,12 @@ fn process_button(
                 && (state.drawing_escape_down || (is_down && crate::capture_host::exit_drawing()))
             {
                 state.drawing_escape_down = is_down;
-                return Handled::own(Disposition::Suppress);
+                return Disposition::Suppress;
             }
-            // Dictate without processing, Labs › Terminal paste, and Labs ›
-            // Second dictation: key chords held, locked, and finished like the
-            // dictation key, each owning the capture it starts.
-            for flavour in [
-                DictationFlavour::Raw,
-                DictationFlavour::TerminalPaste,
-                DictationFlavour::Second,
-            ] {
-                if let Some(disposition) = state.second_dictation(vk, is_down, is_up, time, flavour)
-                {
-                    return Handled::own(disposition);
-                }
+            // Dictate without processing: a key chord held, locked, and finished
+            // like the dictation key, owning the capture it starts.
+            if state.raw_dictation(vk, is_down, is_up, time) {
+                return Disposition::Suppress;
             }
             let paste_event = state.paste_trigger_vk == Some(vk)
                 && (state.paste_trigger_down
@@ -1079,38 +980,16 @@ fn process_button(
                 } else if is_up {
                     state.paste_trigger_down = false;
                 }
-            } else if state.model_switch_vk == Some(vk)
-                && (state.model_switch_down
-                    || (is_down
-                        && state
-                            .model_switch
-                            .as_ref()
-                            .is_some_and(|binding| state.holds(binding))))
-            {
-                // Labs › Model switch shortcut: its key is Enbate7's whatever
-                // records, so a modifier it shares with a modifier-only
-                // dictation never reaches the app as a chord. The swap itself
-                // waits until no capture records.
-                suppressed = true;
-                state.mask_release |= is_down && holds_menu(state.model_switch.as_ref());
-                if is_down && !state.model_switch_down {
-                    state.model_switch_down = true;
-                    if state.capture.is_idle() && !state.dirty {
-                        send_event(state, HotkeyAction::ModelSwitch, time);
-                    }
-                } else if is_up {
-                    state.model_switch_down = false;
-                }
             } else if state.trigger_vk == Some(vk) {
                 if is_down {
                     if state.trigger_down {
-                        suppressed = !state.share_trigger;
+                        suppressed = true;
                     } else if !state.dirty
                         && !state.capture.owned_by_other(DictationFlavour::Normal)
                         && state.holds(&state.binding)
                     {
                         state.trigger_down = true;
-                        suppressed = !state.share_trigger;
+                        suppressed = true;
                         state.capture.claim(DictationFlavour::Normal);
                         let was_locked = state.capture.is_locked();
                         if let Some(action) = state.capture.press(
@@ -1124,17 +1003,12 @@ fn process_button(
                             send_event(state, action, time);
                         }
                     }
-                    // The key is Enbate7's own only once the shortcut fired: Labs
-                    // › Share shortcut lets it reach the app, and a bare press
-                    // of it without the shortcut's modifiers is the user
-                    // typing, which ends a paste continuation.
-                    trigger = state.trigger_down;
                     if suppressed && state.binding.holds_menu_modifier() {
                         state.mask_release = true;
                     }
                 } else if state.trigger_down {
                     state.trigger_down = false;
-                    suppressed = !state.share_trigger;
+                    suppressed = true;
                     if let Some(action) = state.capture.release(state.double_tap_enabled, time) {
                         send_event(state, action, time);
                     }
@@ -1146,18 +1020,14 @@ fn process_button(
                 watchdog::escape_reached_app(state, is_down);
             } else if !modifier_event {
                 // A key or button joining a held modifier-only shortcut makes
-                // a chord meant for another application, such as Alt+Tab,
-                // unless Labs › Hold through other keys keeps the long hold
-                // and leaves the key to the app in front. A click past the
-                // chord window always keeps it, as on macOS (#3481).
+                // a chord meant for another application, such as Alt+Tab. A
+                // click past the chord window keeps the hold, as on macOS
+                // (#3481).
                 if is_down
                     && !held_click
                     && state.trigger_vk.is_none()
                     && state.capture.is_down()
                     && state.capture.flavour().normal()
-                    && !state
-                        .capture
-                        .holds_through_joining_keys(crate::labs::hold_through_keys(), time)
                 {
                     state.dirty = true;
                     if let Some(action) = state.capture.interrupt() {
@@ -1170,8 +1040,7 @@ fn process_button(
                     && matches!(vk as u16, VK_LMENU | VK_RMENU | VK_MENU | VK_LWIN | VK_RWIN)
                 {
                     // Only a swallowed key or a modifier-only shortcut Enbate7
-                    // kept arms the mask; Labs › Share shortcut leaves the
-                    // latter unarmed, so Alt alone still reaches the app.
+                    // kept arms the mask.
                     state.mask_release = false;
                     mask = true;
                 }
@@ -1179,14 +1048,13 @@ fn process_button(
             }
         }
     }
-    let disposition = if mask {
+    if mask {
         Disposition::Mask
     } else if suppressed {
         Disposition::Suppress
     } else {
         Disposition::Pass
-    };
-    Handled::new(disposition, trigger)
+    }
 }
 
 /// A swallowed key leaves this chord's Alt or Windows alone (#1254).
@@ -1198,10 +1066,7 @@ fn send_event(state: &mut CallbackState, action: HotkeyAction, timestamp_ms: u32
     match action {
         HotkeyAction::Start => state.cancel_confirm.started(std::time::Instant::now()),
         HotkeyAction::Finish | HotkeyAction::Cancel => state.cancel_confirm.ended(),
-        HotkeyAction::PasteLast
-        | HotkeyAction::ModelSwitch
-        | HotkeyAction::Capture
-        | HotkeyAction::CaptureUp => {}
+        HotkeyAction::PasteLast | HotkeyAction::Capture | HotkeyAction::CaptureUp => {}
     }
     match state.events.try_send(HotkeyEvent {
         action,
@@ -1361,18 +1226,15 @@ mod tests {
     mod chords;
 
     #[test]
-    fn a_shared_shortcut_trigger_does_not_end_a_paste_continuation() {
-        // Labs › Share shortcut lets the dictation trigger's key reach the
-        // app, and its press is Enbate7's own key, not typing between dictations.
-        assert!(Handled::PASS.ends_continuation(true, false, 0));
-        assert!(!Handled::own(Disposition::Pass).ends_continuation(true, false, 0));
-        // A swallowed trigger never reaches the app, so it ends nothing either.
-        assert!(!Handled::own(Disposition::Suppress).ends_continuation(true, false, 0));
+    fn only_the_persons_own_typing_ends_a_paste_continuation() {
+        assert!(Disposition::Pass.ends_continuation(true, false, 0));
+        // A swallowed trigger never reaches the app, so it ends nothing.
+        assert!(!Disposition::Suppress.ends_continuation(true, false, 0));
         // A modifier-only trigger's press is part of the shortcut's chord.
-        let control = u32::from(VK_LCONTROL);
-        assert!(!Handled::PASS.ends_continuation(true, ModifierState::is_modifier(control), 0));
+        let control = ModifierState::is_modifier(u32::from(VK_LCONTROL));
+        assert!(!Disposition::Pass.ends_continuation(true, control, 0));
         // Enbate7's own synthetic paste or chord carries its marker.
-        assert!(!Handled::PASS.ends_continuation(true, false, HEX_INJECTED));
+        assert!(!Disposition::Pass.ends_continuation(true, false, HEX_INJECTED));
     }
 
     /// A key chord, Ctrl+Space, for the tests that drive a trigger key; the
@@ -1402,8 +1264,8 @@ mod tests {
     /// keyed binding; the caller drives events through
     /// [`process_button`], whose `key_held` lookup stands in for the physical
     /// modifiers a test cannot press.
-    fn callback_state(binding: WindowsHotkey, share_trigger: bool) -> Receiver<HotkeyEvent> {
-        let (state, receiver) = callback_state_value(binding, share_trigger);
+    fn callback_state(binding: WindowsHotkey) -> Receiver<HotkeyEvent> {
+        let (state, receiver) = callback_state_value(binding);
         *CALLBACK_STATE
             .lock()
             .unwrap_or_else(|error| error.into_inner()) = Some(state);
@@ -1412,10 +1274,7 @@ mod tests {
 
     /// [`callback_state`] without the listener's global: a test that drives
     /// the watchdog's heal directly must not compete with its peers.
-    fn callback_state_value(
-        binding: WindowsHotkey,
-        share_trigger: bool,
-    ) -> (CallbackState, Receiver<HotkeyEvent>) {
+    fn callback_state_value(binding: WindowsHotkey) -> (CallbackState, Receiver<HotkeyEvent>) {
         let (events, receiver) = mpsc::sync_channel(EVENT_CAPACITY);
         let (errors, _unread) = mpsc::channel();
         let state = CallbackState {
@@ -1429,15 +1288,6 @@ mod tests {
             raw: None,
             raw_trigger_vk: None,
             raw_trigger_down: false,
-            terminal_paste: None,
-            terminal_paste_trigger_vk: None,
-            terminal_paste_trigger_down: false,
-            second: None,
-            second_trigger_vk: None,
-            second_trigger_down: false,
-            model_switch: None,
-            model_switch_vk: None,
-            model_switch_down: false,
             annotate: None,
             annotate_trigger_vk: None,
             annotate_trigger_down: false,
@@ -1453,7 +1303,6 @@ mod tests {
             paste_trigger_down: false,
             double_tap_enabled: false,
             double_tap_only: false,
-            share_trigger,
             capture: CaptureState::default(),
             dirty: false,
             mask_release: false,
@@ -1467,30 +1316,18 @@ mod tests {
         let space = u32::from(VK_SPACE);
         let ctrl_held = |key: u16| key == VK_LCONTROL;
 
-        // Labs › Share shortcut: Ctrl+Space reaches the app in front, and
-        // since Enbate7's shortcut fired, its press is Enbate7's key, not typing.
-        let events = callback_state(ctrl_space(), true);
-        let handled = process_button(space, LeftControl::Other, true, 1_000, ctrl_held);
-        assert_eq!(handled.disposition, Disposition::Pass);
-        assert!(!handled.ends_continuation(true, false, 0));
-        assert_eq!(
-            events.try_recv().map(|event| event.action),
-            Ok(HotkeyAction::Start)
-        );
-
         // A bare Space without the shortcut's Ctrl is the user typing: it
         // reaches the app, starts nothing, and ends the continuation.
-        let events = callback_state(ctrl_space(), true);
+        let events = callback_state(ctrl_space());
         let handled = process_button(space, LeftControl::Other, true, 2_000, |_| false);
-        assert_eq!(handled.disposition, Disposition::Pass);
+        assert_eq!(handled, Disposition::Pass);
         assert!(handled.ends_continuation(true, false, 0));
         assert!(events.try_recv().is_err());
 
-        // Sharing off, the shortcut's press is swallowed before it can end
-        // anything.
-        let events = callback_state(ctrl_space(), false);
+        // The shortcut's press is swallowed before it can end anything.
+        let events = callback_state(ctrl_space());
         let handled = process_button(space, LeftControl::Other, true, 3_000, ctrl_held);
-        assert_eq!(handled.disposition, Disposition::Suppress);
+        assert_eq!(handled, Disposition::Suppress);
         assert!(!handled.ends_continuation(true, false, 0));
         assert_eq!(
             events.try_recv().map(|event| event.action),
@@ -1560,7 +1397,7 @@ mod tests {
         assert!(alone("scroll lock").validate().is_ok());
         assert!(alone("menu").validate().is_ok());
         assert!(alone("caps lock").validate().is_ok());
-        // Settings gate navigation keys behind Labs › Special keys alone.
+        // Settings refuses navigation keys alone, not this check.
         assert!(alone("home").validate().is_ok());
         assert!(alone("num 5").validate().is_err());
         let control = WindowsHotkey {
@@ -1959,7 +1796,6 @@ mod tests {
         assert_eq!(state.press(true, false, 100), Some(HotkeyAction::Start));
         assert_eq!(state.interrupt(), Some(HotkeyAction::Cancel));
         assert!(state.is_idle());
-        assert!(!state.holds_through_joining_keys(true, 2_000));
         assert_eq!(state.release(true, 150), None, "its release is spent");
         // The armed first tap of double-tap-only records nothing, so it
         // reports nothing: a bare cancel would cancel the newest job.
@@ -2195,7 +2031,7 @@ mod tests {
         };
 
         // Hold: both modifiers still report down, so the chord is held.
-        let (mut state, events) = callback_state_value(binding.clone(), false);
+        let (mut state, events) = callback_state_value(binding.clone());
         assert_eq!(
             state.capture.press(false, false, 1_000),
             Some(HotkeyAction::Start)
@@ -2216,7 +2052,7 @@ mod tests {
         assert!(!state.capture.is_down() && state.dirty);
 
         // Toggle: the lost release locks, and the next press finishes.
-        let (mut state, events) = callback_state_value(binding, false);
+        let (mut state, events) = callback_state_value(binding);
         state.capture = CaptureState::new(true);
         assert_eq!(
             state.capture.press(false, false, 1_000),
@@ -2236,7 +2072,7 @@ mod tests {
     /// key, another shortcut's capture, and an idle capture.
     #[test]
     fn the_release_heal_leaves_other_captures_alone() {
-        let (mut keyed, events) = callback_state_value(ctrl_space(), false);
+        let (mut keyed, events) = callback_state_value(ctrl_space());
         assert_eq!(
             keyed.capture.press(false, false, 1_000),
             Some(HotkeyAction::Start)
@@ -2252,7 +2088,7 @@ mod tests {
             shift: None,
             key: None,
         };
-        let (mut other, events) = callback_state_value(keyless, false);
+        let (mut other, events) = callback_state_value(keyless);
         other.capture.claim(DictationFlavour::Raw);
         assert_eq!(
             other.capture.press(false, false, 1_000),
@@ -2262,7 +2098,7 @@ mod tests {
         assert!(other.capture.is_down());
         assert!(events.try_recv().is_err());
 
-        let (mut idle, events) = callback_state_value(WindowsHotkey::default(), false);
+        let (mut idle, events) = callback_state_value(WindowsHotkey::default());
         assert!(!watchdog::heal(&mut idle, 2_000, |_| false));
         assert!(!idle.capture.is_down());
         assert!(events.try_recv().is_err());
@@ -2329,50 +2165,18 @@ mod tests {
     #[test]
     fn a_second_dictation_shortcut_owns_the_capture_it_starts() {
         let mut state = CaptureState::default();
-        state.claim(DictationFlavour::TerminalPaste);
+        state.claim(DictationFlavour::Raw);
         assert_eq!(state.press(true, false, 100), Some(HotkeyAction::Start));
         assert!(state.owned_by_other(DictationFlavour::Normal));
-        assert!(state.owned_by_other(DictationFlavour::Raw));
         // The dictation shortcut can't claim or finish another's capture.
         state.claim(DictationFlavour::Normal);
-        assert_eq!(state.flavour(), DictationFlavour::TerminalPaste);
+        assert_eq!(state.flavour(), DictationFlavour::Raw);
         assert_eq!(state.press(true, false, 150), None);
         assert_eq!(state.release(true, 200), Some(HotkeyAction::Finish));
         // A tap of another shortcut right after is not its second tap.
         state.claim(DictationFlavour::Normal);
         assert_eq!(state.flavour(), DictationFlavour::Normal);
         assert_eq!(state.press(true, false, 250), Some(HotkeyAction::Start));
-        assert!(!state.is_locked());
-    }
-
-    /// Labs › Second dictation shortcut is its own owner too: the dictation,
-    /// raw, and terminal-paste shortcuts neither claim its capture nor count
-    /// a tap around it toward its double tap.
-    #[test]
-    fn the_second_dictation_flavour_owns_its_capture() {
-        let mut state = CaptureState::default();
-        state.claim(DictationFlavour::Second);
-        assert_eq!(state.press(true, false, 100), Some(HotkeyAction::Start));
-        assert!(state.owned_by_other(DictationFlavour::Normal));
-        assert!(state.owned_by_other(DictationFlavour::Raw));
-        assert!(state.owned_by_other(DictationFlavour::TerminalPaste));
-        for other in [
-            DictationFlavour::Normal,
-            DictationFlavour::Raw,
-            DictationFlavour::TerminalPaste,
-        ] {
-            state.claim(other);
-            assert_eq!(state.flavour(), DictationFlavour::Second);
-        }
-        assert_eq!(state.release(true, 150), Some(HotkeyAction::Finish));
-        // Another shortcut's tap right after is not Second's second tap.
-        state.claim(DictationFlavour::Normal);
-        assert_eq!(state.press(true, false, 200), Some(HotkeyAction::Start));
-        assert!(!state.is_locked());
-        assert_eq!(state.release(true, 250), Some(HotkeyAction::Finish));
-        // Second starts a fresh capture of its own.
-        state.claim(DictationFlavour::Second);
-        assert_eq!(state.press(true, false, 300), Some(HotkeyAction::Start));
         assert!(!state.is_locked());
     }
 
@@ -2385,61 +2189,5 @@ mod tests {
         assert_eq!(state.press(true, true, 1_000), None);
         assert_eq!(state.release(true, 1_040), None);
         assert!(!state.is_locked());
-    }
-    /// Labs › Model switch shortcut shares a modifier with a modifier-only
-    /// dictation (Right Alt holds the capture, Alt+M switches). Pressed while
-    /// that capture records, the switch key is Enbate7's own and must neither
-    /// reach the app nor end the capture; the modifier's release still
-    /// finishes it.
-    #[test]
-    fn the_model_switch_key_never_ends_a_modifier_only_capture() {
-        let _state = state_lock();
-        let right_alt = WindowsHotkey {
-            alt: Some(ModifierSide::Right),
-            ..WindowsHotkey::default()
-        };
-        let (mut state, events) = callback_state_value(right_alt, false);
-        let m = virtual_key("m").expect("m is a key");
-        state.model_switch = Some(WindowsHotkey {
-            alt: Some(ModifierSide::Either),
-            key: Some("m".into()),
-            ..WindowsHotkey::default()
-        });
-        state.model_switch_vk = Some(m);
-        // A modifier-only binding starts the capture on its modifier alone.
-        state.trigger_vk = None;
-        *CALLBACK_STATE
-            .lock()
-            .unwrap_or_else(|error| error.into_inner()) = Some(state);
-
-        let alt = u32::from(VK_RMENU);
-        let alt_held = |key: u16| key == VK_RMENU;
-
-        // Right Alt alone starts the modifier-only capture.
-        let _ = process_button(alt, LeftControl::Other, true, 1_000, alt_held);
-        assert_eq!(
-            events.try_recv().map(|event| event.action),
-            Ok(HotkeyAction::Start)
-        );
-
-        // Alt+M while it records: swallowed, and nothing is sent.
-        let switch = process_button(m, LeftControl::Other, true, 1_100, alt_held);
-        assert_eq!(switch.disposition, Disposition::Suppress);
-        assert!(events.try_recv().is_err());
-        let release = process_button(m, LeftControl::Other, false, 1_150, alt_held);
-        assert_eq!(release.disposition, Disposition::Suppress);
-        assert!(events.try_recv().is_err());
-
-        // Its modifier still finishes the capture.
-        let _ = process_button(alt, LeftControl::Other, false, 1_200, |_| false);
-        assert_eq!(
-            events.try_recv().map(|event| event.action),
-            Ok(HotkeyAction::Finish)
-        );
-
-        CALLBACK_STATE
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .take();
     }
 }

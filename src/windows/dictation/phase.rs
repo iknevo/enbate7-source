@@ -251,7 +251,7 @@ mod tests {
     fn rearming_tentative_recording_preserves_window_and_clears_tone() {
         let mut phase = CapturePhase::default();
         let window = Some(CaptureWindow::for_test(99, 12));
-        phase.begin_recording(DictationFlavour::TerminalPaste, window, true, true);
+        phase.begin_recording(DictationFlavour::Raw, window, true, true);
         phase.rearm_recording();
         assert!(phase.is_pending());
         assert!(!phase.is_recording());
@@ -259,7 +259,7 @@ mod tests {
         // Promoting on the first fresh chunk starts cleanly without the old tone.
         assert_eq!(phase.promote_pending(false), Some(false));
         let active = phase.take_recording().expect("recording");
-        assert_eq!(active.flavour, DictationFlavour::TerminalPaste);
+        assert_eq!(active.flavour, DictationFlavour::Raw);
         assert_eq!(active.return_to, window);
         assert!(!active.feedback_started);
         assert!(!active.start_tone_played);

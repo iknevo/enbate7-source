@@ -176,13 +176,6 @@ fn entries(settings: &AppSettings) -> Vec<Entry> {
         "paste-last",
         settings.paste_last_hotkey.as_ref(),
     );
-    // Labs › Model switch shortcut: one key swaps the dictation model.
-    add(
-        "hex-model-switch",
-        "Enbate7: switch speech model",
-        "model switch",
-        settings.active_model_switch_hotkey(),
-    );
     #[cfg(hex_capture)]
     if settings.capture.enabled {
         add(

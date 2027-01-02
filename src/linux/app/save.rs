@@ -21,15 +21,13 @@ pub(super) fn capture_shortcut(
 }
 
 /// What the GNOME custom shortcuts were last synced for: a new key means an
-/// entry was added, removed, or rebound. The model switch is included while its
-/// lab is on and its shortcut is bound, so toggling it resyncs.
+/// entry was added, removed, or rebound.
 pub(super) fn gnome_shortcuts_key(settings: &AppSettings, wanted: bool) -> String {
     format!(
-        "{wanted} {:?} {:?} {:?} {:?}",
+        "{wanted} {:?} {:?} {:?}",
         settings.dictation_hotkey,
         settings.paste_last_hotkey,
         capture_shortcut(settings),
-        settings.active_model_switch_hotkey()
     )
 }
 
@@ -57,9 +55,6 @@ pub(super) fn save_shortcut(
         ShortcutTarget::PasteLast => settings.paste_last_hotkey = Some(binding),
         ShortcutTarget::Capture => settings.capture.hotkey = binding,
         ShortcutTarget::RawDictation => settings.raw_dictation_hotkey = Some(binding),
-        ShortcutTarget::TerminalPaste => settings.terminal_paste_hotkey = Some(binding),
-        ShortcutTarget::SecondDictation => settings.second_dictation_hotkey = Some(binding),
-        ShortcutTarget::ModelSwitch => settings.model_switch_hotkey = Some(binding),
         ShortcutTarget::Cancel => settings.cancel_hotkey = binding,
     })
 }

@@ -74,9 +74,6 @@ pub(crate) enum Request {
         language: String,
     },
     CancelModel,
-    /// Labs › Model switch shortcut, or `enbate7 model switch`: swap the
-    /// dictation model with the saved other one, installed only.
-    SwapModel,
     /// The window saved `settings.json`; adopt it.
     ReloadSettings,
     /// The tray's Enable / Disable Enbate7.
@@ -100,15 +97,6 @@ pub(crate) enum ShortcutTarget {
     Capture,
     /// Dictate without processing.
     RawDictation,
-    /// Labs › Terminal paste shortcut: dictates like dictation and always
-    /// pastes with Ctrl+Shift+V.
-    TerminalPaste,
-    /// Labs › Second dictation shortcut: another key that dictates exactly
-    /// like the dictation shortcut.
-    SecondDictation,
-    /// Labs › Model switch shortcut: swaps the dictation model with the
-    /// saved other one.
-    ModelSwitch,
     /// Toggle mode's cancel shortcut.
     Cancel,
 }
@@ -629,10 +617,6 @@ impl crate::control::host::Host for WindowsControl {
             model: selection.model,
             language: selection.language,
         })
-    }
-
-    fn model_switch(&self) -> std::result::Result<(), ControlError> {
-        self.send(Request::SwapModel)
     }
 
     fn cancel_model(&self) {

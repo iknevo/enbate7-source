@@ -107,15 +107,6 @@ impl LinuxIndicator {
         }
     }
 
-    /// Shows `message` as the HUD's failure notice (Labs › Failure
-    /// notices) for something that failed outside a dictation job, such as a
-    /// model switch with no installed model. No sound plays.
-    pub(crate) fn failed(&mut self, message: String) {
-        self.send(HudEvent::Failed {
-            message: Some(message),
-        });
-    }
-
     /// Captured audio while recording, for the level the HUD shows.
     pub(crate) fn meter(&self, samples: &[f32]) {
         if let Some(sender) = self.sender() {

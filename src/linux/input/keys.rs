@@ -29,7 +29,7 @@ const NAMED: &[(&[&str], &str, u32)] = &[
     (&["right"], "Right", 0xff53),
     (&["down"], "Down", 0xff54),
     (&["print"], "Print", 0xff61),
-    // Labs › Special keys alone; settings hold these only while it's on.
+    // Settings refuses a shortcut on these three.
     (&["menu"], "Menu", 0xff67),
     (&["pause"], "Pause", 0xff13),
     (
@@ -37,7 +37,7 @@ const NAMED: &[(&[&str], &str, u32)] = &[
         "Scroll_Lock",
         0xff14,
     ),
-    // The ISO key left of 1; alone only with Labs › § key alone.
+    // The ISO key left of 1; settings refuses it alone.
     (&["§", "section"], "section", 0xa7),
 ];
 

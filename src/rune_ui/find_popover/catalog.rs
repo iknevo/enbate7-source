@@ -4,7 +4,6 @@
 //! has no entry here, or when its entry's title or section drifts.
 use super::*;
 use crate::app_settings::RecordingAudioBehavior;
-use crate::labs::Feature;
 
 /// A feature that is off: its rows still show up, say so, and lead to its
 /// setup screen, onto the row there when the setup screen has one.
@@ -111,18 +110,6 @@ fn general(ui: &Ui, c: &mut Catalog) {
             tr_both("Dictate without processing"),
         )
         .keywords("shortcut hotkey keybind command raw plain");
-        if Feature::ModelSwitchShortcut.on(&ui.settings) {
-            c.add(
-                g,
-                "model-switch-command",
-                commands,
-                tr_both("Model switch shortcut"),
-            )
-            .keywords("shortcut hotkey keybind command speech model swap");
-            c.add(g, "model-switch-other", None, tr_both("Other model"))
-                .about(tr("The model and language the shortcut switches to"))
-                .keywords("other model language switch swap");
-        }
         #[cfg(hex_capture)]
         if ui.platform.scrawl.is_some() && ui.settings.capture.enabled {
             c.add(g, "annotate", commands, tr_both("Annotate"))
@@ -140,45 +127,10 @@ fn general(ui: &Ui, c: &mut Catalog) {
         c.add(g, "shortcut-mode", None, tr_both("Shortcut mode"))
             .about(tr("How the dictation shortcut starts and stops recording"))
             .keywords("hold toggle double tap push to talk hotkey");
-        if ui.settings.shortcut_mode == crate::dictation::ShortcutMode::Toggle
-            || ui.settings.cancel_in_any_mode()
-        {
+        if ui.settings.shortcut_mode == crate::dictation::ShortcutMode::Toggle {
             c.add(g, "cancel-shortcut", None, tr_both("Cancel"))
                 .about(tr("Discards the recording"))
                 .keywords("escape abort discard stop shortcut hotkey");
-        }
-        if Feature::SecondDictationShortcut.on(&ui.settings) {
-            c.add(
-                g,
-                "second-dictation-shortcut",
-                None,
-                tr_both("Second dictation shortcut"),
-            )
-            .about(tr("Dictates like the shortcut above"))
-            .keywords("hotkey keybind another extra");
-        }
-        if Feature::ModelSwitchShortcut.on(&ui.settings) {
-            c.add(
-                g,
-                "model-switch-shortcut",
-                None,
-                tr_both("Model switch shortcut"),
-            )
-            .about(tr("Swaps dictation to the other model, and back"))
-            .keywords("hotkey keybind speech model swap");
-            c.add(g, "model-switch-other", None, tr_both("Other model"))
-                .about(tr("The model and language the shortcut switches to"))
-                .keywords("other model language switch swap");
-        }
-        #[cfg(any(target_os = "windows", target_os = "linux"))]
-        if Feature::TerminalPasteShortcut.on(&ui.settings) {
-            c.add(
-                g,
-                "terminal-paste-shortcut",
-                None,
-                tr_both("Terminal paste shortcut"),
-            )
-            .keywords("hotkey keybind ctrl shift v console");
         }
         // Linux lists Annotate's shortcut beside dictation's.
         #[cfg(all(target_os = "linux", hex_capture))]
@@ -264,15 +216,6 @@ fn general(ui: &Ui, c: &mut Catalog) {
     } else {
         c.add(g, "vocabulary", dictation, tr_both("Vocabulary"))
             .keywords("words names spelling dictionary custom terms replacements");
-    }
-    if caps.keyboard_model_switching && ui.settings.keyboard_model_switching.enabled {
-        c.add(
-            g,
-            "input-sources",
-            dictation,
-            tr_both("Switch model with keyboard language"),
-        )
-        .keywords("input source keyboard layout language model");
     }
     if caps.screen_vocabulary {
         c.add(

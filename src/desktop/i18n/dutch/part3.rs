@@ -2,7 +2,6 @@
 
 #[rustfmt::skip]
 pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
-    ("Dictates like the shortcut above", "Dicteert zoals de sneltoets hierboven"),
     ("Discards the recording", "Verwijdert de opname"),
     ("Bind enbate7 dictation cancel to a key in your desktop's keyboard shortcuts", "Koppel enbate7 dictation cancel aan een toets in de sneltoetsen van je bureaublad"),
     ("Restore default shortcut", "Standaardsneltoets herstellen"),
@@ -264,7 +263,6 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("Unavailable", "Niet beschikbaar"),
     ("Recording", "Opnemen"),
     ("Transcribing", "Transcriberen"),
-    ("Add", "Voeg toe"),
     ("Add a key", "Voeg een toets toe"),
     ("Add a key Linux can register", "Voeg een toets toe die Linux kan registreren"),
     ("Let Enbate7 hear you", "Laat Enbate7 je horen"),
@@ -369,7 +367,6 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("Context", "Context"),
     ("Current context", "Huidige context"),
     ("None", "Geen"),
-    ("Don't switch", "Niet wisselen"),
     ("Keyboard", "Toetsenbord"),
     ("Browser navigation", "Browsernavigatie"),
     ("Application navigation", "App-navigatie"),

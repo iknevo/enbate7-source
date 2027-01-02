@@ -102,8 +102,6 @@ fn sink() -> Option<Arc<InputSink>> {
 enum Target {
     Capture,
     PasteLast,
-    /// Labs › Model switch shortcut.
-    ModelSwitch,
 }
 
 impl Target {
@@ -111,7 +109,6 @@ impl Target {
         match self {
             Self::Capture => "annotate",
             Self::PasteLast => "paste-last",
-            Self::ModelSwitch => "model-switch",
         }
     }
 }
@@ -155,7 +152,6 @@ fn chords(hotkeys: RuntimeHotkeys) -> Vec<Chord> {
     let candidates = [
         (Target::Capture, hotkeys.capture),
         (Target::PasteLast, hotkeys.paste_last),
-        (Target::ModelSwitch, hotkeys.model_switch),
     ];
     let mut chords = Vec::<Chord>::new();
     for (target, binding) in candidates {

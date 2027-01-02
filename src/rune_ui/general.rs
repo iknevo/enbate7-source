@@ -8,8 +8,6 @@ use std::time::Duration;
 use rune::{Color, El, Tx, col, el, row, text};
 use rune_kit::Placement;
 
-#[cfg(target_os = "macos")]
-use super::controls::icon_button;
 use super::controls::{
     self, ButtonKind, CardRow, DEVICE_SELECT_WIDTH, KeySize, Paint, card, folding,
     icon_described_row, icon_row, icon_toggle_row, key_tray, keycap, note, pressable_row,
@@ -28,15 +26,10 @@ use crate::transcription::models as transcription_models;
 
 pub(in crate::rune_ui) mod chinese;
 pub(in crate::rune_ui) mod dialect;
-mod model_switch;
 pub(in crate::rune_ui) mod my_languages;
 mod page;
 mod select;
 mod shortcuts;
-
-/// Labs › More dictation shortcuts (macOS): General's extra shortcut rows.
-#[cfg(target_os = "macos")]
-mod extra_shortcuts;
 
 pub(super) use self::page::{pane, shows_keep_audio};
 pub(super) use self::select::quiet_select;
@@ -81,53 +74,10 @@ fn basics_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
                 layer,
             ));
         }
-        // Toggle has a cancel shortcut; the other modes have one only while
-        // Labs › Cancel in any mode is on.
-        if ui.settings.shortcut_mode == crate::dictation::ShortcutMode::Toggle
-            || ui.settings.cancel_in_any_mode()
-        {
+        // Toggle has a cancel shortcut; the other modes have none.
+        if ui.settings.shortcut_mode == crate::dictation::ShortcutMode::Toggle {
             let (_, cancel) = page::cancel_rows(ui, p);
             rows.extend(cancel);
-        }
-        // Labs › Second dictation shortcut: another key that dictates like
-        // the one above, such as on an external keyboard.
-        if crate::labs::Feature::SecondDictationShortcut.on(&ui.settings) {
-            rows.extend(shortcut_rows(
-                ui,
-                p,
-                "second-dictation-shortcut",
-                &KEYBOARD,
-                tr("Second dictation shortcut"),
-                ShortcutTarget::SecondDictation,
-                None,
-            ));
-        }
-        // Labs › Model switch shortcut: one key that swaps dictation to the
-        // other speech model and language, and back.
-        if crate::labs::Feature::ModelSwitchShortcut.on(&ui.settings) {
-            rows.extend(model_switch::rows(ui, p, layer));
-        }
-        // Labs › More dictation shortcuts (macOS): up to four more keys that
-        // each dictate like the one above, each with its own shortcut mode.
-        #[cfg(target_os = "macos")]
-        if crate::labs::Feature::MoreDictationShortcuts.on(&ui.settings) {
-            rows.extend(extra_shortcuts::rows(ui, p, layer));
-        }
-        // Labs › Terminal paste shortcut (Windows, Linux): another key that
-        // dictates like the one above and always pastes with Ctrl+Shift+V.
-        #[cfg(any(target_os = "windows", target_os = "linux"))]
-        if crate::labs::Feature::TerminalPasteShortcut.on(&ui.settings) {
-            rows.extend(shortcut_rows(
-                ui,
-                p,
-                "terminal-paste-shortcut",
-                &KEYBOARD,
-                tr("Terminal paste shortcut"),
-                ShortcutTarget::TerminalPaste,
-                Some(tr(
-                    "Another dictation shortcut that always pastes with Ctrl+Shift+V",
-                )),
-            ));
         }
         // Annotate's shortcut beside dictation's on Linux, where the desktop
         // lists both and a lone F9 is otherwise easy to miss (#723).
@@ -146,10 +96,6 @@ fn basics_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
         if let Some(row) = configure_shortcuts_row(ui, p) {
             rows.push(row.into());
         }
-    } else if crate::labs::Feature::ModelSwitchShortcut.on(&ui.settings) {
-        // The desktop binds the key (Desktop shortcuts lists its command),
-        // but the other model is still Enbate7's to choose (#4606).
-        rows.extend(model_switch::rows(ui, p, layer));
     }
     rows.push(language_row(ui, p, layer).into());
     rows.extend(chinese::rows(ui, p, layer));
@@ -727,27 +673,6 @@ fn dictation(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
             )
             .into(),
         );
-    }
-    // Labs › Switch model with keyboard language: its mappings, while on,
-    // under a row naming the lab.
-    if ui.platform.caps.keyboard_model_switching {
-        rows.push(folding(
-            "input-source-mappings",
-            if settings.keyboard_model_switching.enabled {
-                let mut mappings = vec![icon_row(
-                    p,
-                    "input-sources",
-                    &KEYBOARD,
-                    tr("Switch model with keyboard language"),
-                    None,
-                    el(),
-                )];
-                mappings.extend(s::input_source_rows(ui, p, layer));
-                mappings
-            } else {
-                Vec::new()
-            },
-        ));
     }
     if ui.platform.caps.screen_vocabulary {
         rows.push(

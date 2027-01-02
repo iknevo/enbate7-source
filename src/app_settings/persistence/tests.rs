@@ -1,7 +1,5 @@
 use super::*;
-use crate::app_settings::{
-    HotkeyBinding, HotkeyKey, HotkeyModifiers, LabsSettings, RecordingAudioBehavior,
-};
+use crate::app_settings::{HotkeyBinding, HotkeyKey, HotkeyModifiers, RecordingAudioBehavior};
 use crate::dictation::vocabulary::VocabularyEntry;
 use crate::transcription::models::{TranscriptionModelId, TranscriptionSelection};
 use serde_json::json;
@@ -209,43 +207,6 @@ fn a_delayed_read_cannot_republish_runtime_values_from_before_a_save() {
         .unwrap();
     base.apply_runtime();
     assert!(crate::app_settings::microphone_policy().release_while_idle);
-}
-
-/// An unrelated edit keeps the second and the four extra bindings.
-#[test]
-fn five_shortcuts_survive_an_unrelated_edit() {
-    let binding = |key| HotkeyBinding {
-        modifiers: HotkeyModifiers::control_option(),
-        key: Some(HotkeyKey::named(key)),
-    };
-    let rows: Vec<_> = [
-        ("f1", "tap"),
-        ("f2", "hold"),
-        ("f3", "double_tap"),
-        ("f4", "hold_or_double_tap"),
-    ]
-    .into_iter()
-    .map(|(key, mode)| json!({"binding": binding(key), "mode": mode}))
-    .collect();
-    let file = SettingsFile::new(
-        &serde_json::to_vec(&json!({
-            "labs": {"second_dictation_shortcut":true, "more_dictation_shortcuts":true},
-            "second_dictation_hotkey":binding("f5"), "extra_dictation_hotkeys":rows,
-        }))
-        .unwrap(),
-    );
-    let before = AppSettings::load_from(&file.path).unwrap();
-    let mut edit = before.clone();
-    edit.sound_effects = !before.sound_effects;
-    before
-        .update_at(&edit, &file.path, Policy::default())
-        .unwrap();
-    let after = AppSettings::load_from(&file.path).unwrap();
-    assert_eq!(after.second_dictation_hotkey, Some(binding("f5")));
-    assert_eq!(
-        serde_json::to_value(after.extra_dictation_hotkeys).unwrap(),
-        json!(rows)
-    );
 }
 
 /// The embedded service `enbate7 transcribe` and the TypeScript SDK start reads
@@ -492,8 +453,6 @@ fn unbound_optional_shortcuts_stay_unbound_after_saving() {
     let settings = AppSettings {
         paste_last_hotkey: None,
         raw_dictation_hotkey: None,
-        second_dictation_hotkey: None,
-        terminal_paste_hotkey: None,
         ..Default::default()
     };
     let value = serde_json::to_value(&settings).unwrap();
@@ -502,8 +461,6 @@ fn unbound_optional_shortcuts_stay_unbound_after_saving() {
     let loaded: AppSettings = serde_json::from_value(value).unwrap();
     assert!(loaded.paste_last_hotkey.is_none());
     assert!(loaded.raw_dictation_hotkey.is_none());
-    assert!(loaded.second_dictation_hotkey.is_none());
-    assert!(loaded.terminal_paste_hotkey.is_none());
 }
 
 /// A saved shortcut on the dictation chord is cleared when settings load.
@@ -561,37 +518,6 @@ fn a_saved_paste_last_shortcut_on_the_dictation_chord_is_cleared_on_load() {
     let loaded = AppSettings::load_from(&file.path).unwrap();
     assert_eq!(loaded.dictation_hotkey, shared);
     assert_eq!(loaded.paste_last_hotkey, None);
-}
-
-/// The Lab shortcuts are filtered at runtime (`active_*` skip a binding on the
-/// dictation chord), so their saved value stays through a load and a save.
-#[test]
-fn a_second_dictation_shortcut_on_the_dictation_chord_stays_saved() {
-    let shared = HotkeyBinding::default();
-    let file = SettingsFile::new(
-        &serde_json::to_vec(&AppSettings {
-            second_dictation_hotkey: Some(shared.clone()),
-            labs: LabsSettings {
-                second_dictation_shortcut: true,
-                ..Default::default()
-            },
-            ..AppSettings::default()
-        })
-        .unwrap(),
-    );
-    let base = AppSettings::load_from(&file.path).unwrap();
-    assert!(base.labs.second_dictation_shortcut);
-    assert_eq!(base.second_dictation_hotkey, Some(shared.clone()));
-    assert_eq!(base.active_second_dictation_hotkey(), None);
-
-    let mut candidate = base.clone();
-    candidate.sound_effects = !base.sound_effects;
-    let saved = base
-        .update_at(&candidate, &file.path, Policy::default())
-        .unwrap();
-    assert_eq!(saved.second_dictation_hotkey, Some(shared.clone()));
-    let reloaded = AppSettings::load_from(&file.path).unwrap();
-    assert_eq!(reloaded.second_dictation_hotkey, Some(shared));
 }
 
 /// The base-aware merge can move the dictation shortcut onto a shortcut the
@@ -989,42 +915,4 @@ fn a_managed_lock_saves_a_retired_yearly_stats_choice_as_dictation_stats() {
         "the file's own Yearly stats choice survives the lock"
     );
     assert!(saved["labs"].get("yearly_stats").is_none());
-}
-
-/// Labs › Model switch shortcut saves both selections in one write: the saved
-/// other model becomes the one that runs, and the one that ran becomes the
-/// way back. A reload sees the same pair.
-#[test]
-fn a_model_switch_swap_saves_both_selections() {
-    use crate::app_settings::KeyboardModelChoice;
-    use crate::transcription::other_model;
-    let file = SettingsFile::new(b"{}");
-    let base = AppSettings::load_from(&file.path).unwrap();
-    let mut settings = base.clone();
-    settings.labs.model_switch_shortcut = true;
-    settings.model_switch_other = Some(KeyboardModelChoice {
-        model: TranscriptionModelId::ParakeetV3,
-        language: "es".into(),
-    });
-    let before = settings.transcription.clone();
-    let plan = other_model::planned(&settings).unwrap().unwrap();
-    let mut candidate = settings.clone();
-    candidate.model_switch_other = Some(plan.other.clone());
-    candidate.remember_transcription(plan.to.clone());
-    let saved = base
-        .update_at(&candidate, &file.path, Policy::default())
-        .unwrap();
-    assert_eq!(saved.transcription.model, TranscriptionModelId::ParakeetV3);
-    assert_eq!(saved.transcription.language, "es");
-    assert_eq!(
-        saved.model_switch_other,
-        Some(KeyboardModelChoice {
-            model: before.model,
-            language: before.language,
-        })
-    );
-
-    let reloaded = AppSettings::load_from(&file.path).unwrap();
-    assert_eq!(reloaded.transcription, saved.transcription);
-    assert_eq!(reloaded.model_switch_other, saved.model_switch_other);
 }

@@ -18,7 +18,6 @@ pub(crate) mod gguf_session;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub(crate) mod gpu_health;
 pub(crate) mod hf_endpoint;
-pub(crate) mod keyboard_model_switching;
 pub(crate) mod languages;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub(crate) mod local_transcriber;
@@ -26,7 +25,6 @@ pub(crate) mod model_benchmarks;
 pub(crate) mod model_details;
 pub(crate) mod models;
 pub(crate) mod noisy_speech;
-pub(crate) mod other_model;
 pub(crate) mod pause_segmenter;
 pub(crate) mod pieces;
 #[cfg(any(target_os = "macos", target_os = "windows", test))]

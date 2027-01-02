@@ -90,16 +90,6 @@ const MODEL_CHANGE: &str = "change the transcription model with `enbate7 model u
 
 pub(super) const KEYS: &[Key] = &[
     key(
-        "keyboard_model_switching.enabled",
-        Kind::Bool,
-        "Labs: switch the model when the keyboard input source changes (macOS, Windows, X11)",
-    ),
-    key(
-        "keyboard_model_switching.mappings",
-        Kind::Json,
-        "Input-source IDs mapped to a model and language; absent sources don't switch (macOS, Windows, X11)",
-    ),
-    key(
         "release_microphone_while_idle",
         Kind::Bool,
         "Release the microphone between dictations",
@@ -177,48 +167,13 @@ pub(super) const KEYS: &[Key] = &[
         "cancel_hotkey",
         Kind::Shortcut(HotkeySlot::Cancel),
         "Toggle mode's cancel shortcut, Escape by default: discards the recording, \
-         nothing pasted or saved. Enbate7 takes the key only while a toggled recording runs, \
-         and in every trigger mode with labs.cancel_any_mode on",
+         nothing pasted or saved. Enbate7 takes the key only while a toggled recording runs",
     ),
     optional(
         "raw_dictation_hotkey",
         Kind::Shortcut(HotkeySlot::RawDictation),
         "Dictate without processing: dictates and pastes the words as heard, skipping \
          the Output steps; none (the default) turns it off",
-    ),
-    optional(
-        "second_dictation_hotkey",
-        Kind::Shortcut(HotkeySlot::SecondDictation),
-        "Labs: another shortcut that dictates like dictation_hotkey, such as a key on an \
-         external keyboard (with labs.second_dictation_shortcut; Linux and Windows need a key); \
-         none (the default) turns it off",
-    ),
-    optional(
-        "model_switch_hotkey",
-        Kind::Shortcut(HotkeySlot::ModelSwitch),
-        "Labs: the shortcut that swaps dictation to the other speech model and language, \
-         and back (with labs.model_switch_shortcut and model_switch_other); none (the \
-         default) turns it off",
-    ),
-    optional(
-        "model_switch_other",
-        Kind::Json,
-        "Labs: the model and language the model switch shortcut swaps to, as \
-         {\"model\": ..., \"language\": ...}; none (the default) has no other model",
-    ),
-    key(
-        "extra_dictation_hotkeys",
-        Kind::Json,
-        "Labs: up to four more dictation shortcuts as a JSON array of \
-         {\"binding\": ..., \"mode\": ...} rows, each with its own activation mode \
-         (macOS, with labs.more_dictation_shortcuts); an empty array (the default) has none",
-    ),
-    optional(
-        "terminal_paste_hotkey",
-        Kind::Shortcut(HotkeySlot::TerminalPaste),
-        "Labs: another shortcut that dictates like dictation_hotkey and always pastes with \
-         Ctrl+Shift+V (Windows, Linux, with labs.terminal_paste_shortcut); none (the default) \
-         turns it off",
     ),
     key(
         "show_dock_icon",
@@ -320,11 +275,6 @@ pub(super) const KEYS: &[Key] = &[
         "Labs: live words with a shorter lookahead, so they appear sooner at a little more GPU work",
     ),
     key(
-        "labs.compositor_shortcuts",
-        Kind::Bool,
-        "Labs: on Wayland, shortcuts bind through the compositor's xx-hotkey-v1 protocol where it offers it (Hyprland 0.57 and newer), else the shortcuts portal (Linux)",
-    ),
-    key(
         "labs.vocabulary_files",
         Kind::Bool,
         "Labs: import vocabulary terms from a CSV file in the Vocabulary sheet, and export the list as one",
@@ -361,11 +311,6 @@ pub(super) const KEYS: &[Key] = &[
          Add term… and Open vocabulary… (macOS)",
     ),
     key(
-        "labs.mouse_shortcuts",
-        Kind::Bool,
-        "Labs: record mouse buttons as shortcuts (macOS)",
-    ),
-    key(
         "labs.unload_idle",
         Kind::Bool,
         "Labs: unload the speech model when idle, freeing its memory",
@@ -382,70 +327,14 @@ pub(super) const KEYS: &[Key] = &[
          named, without changing the saved microphone (macOS)",
     ),
     key(
-        "labs.second_dictation_shortcut",
-        Kind::Bool,
-        "Labs: second_dictation_hotkey dictates like the dictation shortcut",
-    ),
-    key(
-        "labs.model_switch_shortcut",
-        Kind::Bool,
-        "Labs: model_switch_hotkey swaps the dictation model with model_switch_other, and back",
-    ),
-    key(
-        "labs.more_dictation_shortcuts",
-        Kind::Bool,
-        "Labs: up to four more dictation shortcuts, each with its own binding and activation \
-         mode (extra_dictation_hotkeys, macOS)",
-    ),
-    key(
-        "labs.shortcut_picks_mode",
-        Kind::Bool,
-        "Labs: each extra dictation shortcut dictates with the mode it names, instead of the \
-         one matching the app in front (extra_dictation_hotkeys, macOS)",
-    ),
-    key(
         "labs.history_actions",
         Kind::Bool,
         "Labs: History's detail compares a dictation with its original transcript",
     ),
     key(
-        "labs.terminal_paste_shortcut",
-        Kind::Bool,
-        "Labs: terminal_paste_hotkey dictates like the dictation shortcut and always pastes \
-         with Ctrl+Shift+V (Windows, Linux)",
-    ),
-    key(
         "labs.picker_sort_filter",
         Kind::Bool,
         "Labs: sort the Local transcription picker by recommendation, size, or name, and show only models for the saved language",
-    ),
-    key(
-        "labs.sided_modifier_chords",
-        Kind::Bool,
-        "Labs: the shortcut recorder keeps which side each modifier of a modifier-only chord is on, such as Right Command + Right Option (macOS)",
-    ),
-    key(
-        "labs.tap_or_hold",
-        Kind::Bool,
-        "Labs: in Toggle mode, a press held past the hold threshold dictates until it lifts; a short tap still starts and stops (macOS)",
-    ),
-    key(
-        "labs.toggle_stop_immediately",
-        Kind::Bool,
-        "Labs: in Toggle mode, the press that stops dictation keeps audio only up to that press, so text appears sooner but a press made too early can cut off the last word (macOS)",
-    ),
-    key(
-        "labs.double_tap_modifiers",
-        Kind::Bool,
-        "Labs: Double-tap shortcut mode accepts a shortcut without a key, one or more \
-         modifiers such as Option, Globe, or ⌃⌥ (macOS)",
-    ),
-    key(
-        "labs.hold_through_keys",
-        Kind::Bool,
-        "Labs: a key or click joining a held shortcut with no key a second or more after it \
-         went down reaches the app in front and leaves the dictation recording, which the \
-         release still finishes (macOS and Windows)",
     ),
     key(
         "labs.benchmark_details",
@@ -456,23 +345,6 @@ pub(super) const KEYS: &[Key] = &[
         "labs.parakeet_ultra",
         Kind::Bool,
         "Labs: Parakeet Ultra, Moondream's post-trained Parakeet v3, in the Local transcription picker; stays on while it is the dictation model",
-    ),
-    key(
-        "labs.standalone_special_keys",
-        Kind::Bool,
-        "Labs: shortcuts may use Menu, Pause, or Scroll Lock, alone or with modifiers (Linux); off puts such a shortcut back to its default",
-    ),
-    key(
-        "labs.section_key_alone",
-        Kind::Bool,
-        "Labs: a shortcut may be the key left of 1 on ISO keyboards, § or a dead key such as ^, \
-         with no modifier (Linux, macOS); off puts such a shortcut back to its default",
-    ),
-    key(
-        "labs.microphone_key",
-        Kind::Bool,
-        "Labs: a shortcut may be the microphone (dictation) key in a laptop keyboard's top row \
-         with no modifier (macOS); off puts such a shortcut back to its default",
     ),
     key(
         "labs.keep_recordings",
@@ -516,11 +388,6 @@ pub(super) const KEYS: &[Key] = &[
         "labs.start_in_menu_bar",
         Kind::Bool,
         "Labs: Enbate7 starts with its window closed and opens it only from the menu bar icon, even          with the Dock icon shown (macOS)",
-    ),
-    key(
-        "labs.cancel_any_mode",
-        Kind::Bool,
-        "Labs: the cancel shortcut (cancel_hotkey) discards a recording in every trigger mode, including a held Hold capture and a double-tap lock, not only in Toggle",
     ),
     key(
         "labs.notch_indicator",
@@ -660,11 +527,6 @@ pub(super) const KEYS: &[Key] = &[
         "gnome_keyboard_shortcuts",
         Kind::Bool,
         "Enbate7's own GNOME custom keyboard shortcuts, for GNOME without a shortcuts portal (Linux)",
-    ),
-    key(
-        "share_dictation_shortcut",
-        Kind::Bool,
-        "Labs: let other apps see the dictation shortcut too (Windows)",
     ),
     optional(
         "ui_language",

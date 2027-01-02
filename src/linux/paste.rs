@@ -465,25 +465,25 @@ impl LinuxPaster {
         }
     }
 
-    pub(crate) fn paste(&mut self, text: &str, shift: bool) -> Result<()> {
+    pub(crate) fn paste(&mut self, text: &str) -> Result<()> {
         if text.trim().is_empty() {
             return Err(eyre!("refusing to paste an empty transcript"));
         }
-        self.paste_as(Mime::Text, text.as_bytes(), shift)
+        self.paste_as(Mime::Text, text.as_bytes())
     }
 
     /// Pastes a dictation, joined onto the one before it when the person
     /// did nothing in between, as macOS and Windows join them. Only where
     /// [`activity`] reports their input; elsewhere it pastes as is.
-    pub(crate) fn paste_dictation(&mut self, text: &str, shift: bool) -> Result<()> {
+    pub(crate) fn paste_dictation(&mut self, text: &str) -> Result<()> {
         let Some(revision) = activity::revision() else {
-            return self.paste(text, shift);
+            return self.paste(text);
         };
         let text = self
             .continuation
             .join(revision, text)
             .unwrap_or_else(|| text.to_string());
-        self.paste(&text, shift)?;
+        self.paste(&text)?;
         // Only a paste that reached the app is continued by the next one.
         self.continuation.record(revision, text);
         Ok(())
@@ -492,14 +492,12 @@ impl LinuxPaster {
     /// Pastes a PNG (a capture's contact sheet) where the focus is, as the
     /// Mac's capture Paste does before its summary.
     pub(crate) fn paste_png(&mut self, png: &[u8]) -> Result<()> {
-        self.paste_as(Mime::Png, png, false)
+        self.paste_as(Mime::Png, png)
     }
 
     /// Pastes through the clipboard, then puts the previous clipboard back
     /// unless something newer replaced the paste first.
-    /// `shift` asks for Ctrl+Shift+V whatever the saved Terminal paste
-    /// setting says.
-    fn paste_as(&mut self, mime: Mime, bytes: &[u8], shift: bool) -> Result<()> {
+    fn paste_as(&mut self, mime: Mime, bytes: &[u8]) -> Result<()> {
         // Whatever this inserts, a dictation after it no longer follows the
         // last one; a dictation's own paste records itself afterwards.
         self.continuation.clear();
@@ -521,7 +519,7 @@ impl LinuxPaster {
                 }
             },
         );
-        let result = self.send_paste(mime, bytes, shift);
+        let result = self.send_paste(mime, bytes);
         // The target requests the selection after the shortcut, so the next
         // transcript waits before replacing it. A bounded settling policy,
         // not an ACK; a lone paste returns at once.
@@ -538,8 +536,8 @@ impl LinuxPaster {
         result
     }
 
-    fn send_paste(&mut self, mime: Mime, bytes: &[u8], shift: bool) -> Result<()> {
-        let paste_with_shift = shift || self.paste_with_shift.load(Ordering::Relaxed);
+    fn send_paste(&mut self, mime: Mime, bytes: &[u8]) -> Result<()> {
+        let paste_with_shift = self.paste_with_shift.load(Ordering::Relaxed);
         match &mut self.backend {
             Backend::X11(paster) => {
                 paster.paste(mime, bytes, &self.stop, &self.keys, paste_with_shift)?
@@ -1167,7 +1165,7 @@ mod tests {
             Default::default(),
         )
         .unwrap();
-        paster.paste(expected, false).unwrap();
+        paster.paste(expected).unwrap();
         wait_for("GTK to receive the transcript", &mut || {
             std::fs::read_to_string(&path).unwrap_or_default() == expected
         });
@@ -1190,7 +1188,7 @@ mod tests {
         wait_for("the clipboard to clear", &mut || {
             !wl_paste(&["--list-types"]).status.success()
         });
-        paster.paste(expected, false).unwrap();
+        paster.paste(expected).unwrap();
         let twice = expected.repeat(2);
         wait_for("GTK to receive the second transcript", &mut || {
             std::fs::read_to_string(&path).unwrap_or_default() == twice

@@ -1,8 +1,6 @@
-//! The dictation shortcut machines: dictation, Labs › Second dictation
-//! shortcut while it is on and bound, Dictate without processing while it is
-//! bound, and Labs › More dictation shortcuts' rows while that Lab is on.
+//! The dictation shortcut machines: dictation, and Dictate without processing
+//! while it is bound.
 
-use crate::app_settings::MAX_EXTRA_DICTATION_SHORTCUTS;
 use crate::audio::CaptureInstant;
 use crate::control::{PrintReply, PrintedTranscript};
 use crate::suppression::{DictationHotkey, HotkeyAction, InputEvent};
@@ -11,23 +9,14 @@ use crate::suppression::{DictationHotkey, HotkeyAction, InputEvent};
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Shortcut {
     Dictation,
-    /// Labs › Second dictation shortcut: dictates as the dictation shortcut
-    /// does.
-    Second,
     /// Dictate without processing.
     Raw,
-    /// Labs › More dictation shortcuts, by row.
-    Extra(usize),
 }
 
 impl Shortcut {
-    /// Every machine in matching order: the fixed shortcuts first, then the
-    /// extra dictation rows.
+    /// Every machine in matching order.
     fn all() -> impl Iterator<Item = Self> {
-        const FIXED: [Shortcut; 3] = [Shortcut::Dictation, Shortcut::Second, Shortcut::Raw];
-        FIXED
-            .into_iter()
-            .chain((0..MAX_EXTRA_DICTATION_SHORTCUTS).map(Shortcut::Extra))
+        [Shortcut::Dictation, Shortcut::Raw].into_iter()
     }
 }
 
@@ -43,18 +32,13 @@ pub(super) struct ActiveCapture {
     pub(super) print: Option<PrintReply>,
 }
 
-/// The dictation shortcut machines: dictation, Labs › Second dictation
-/// shortcut while it is on and bound, Dictate without processing while it is
-/// bound, and Labs › More dictation shortcuts' rows.
+/// The dictation shortcut machines: dictation, and Dictate without processing
+/// while it is bound.
 /// One records at a time, and the one that started a capture finishes or
 /// cancels it.
 pub(super) struct Hotkeys {
     pub(super) dictation: DictationHotkey,
-    pub(super) second: Option<DictationHotkey>,
     pub(super) raw: Option<DictationHotkey>,
-    /// Labs › More dictation shortcuts: each bound row's own machine, with
-    /// its own activation mode.
-    pub(super) extra: [Option<DictationHotkey>; MAX_EXTRA_DICTATION_SHORTCUTS],
     /// Output metadata for the recording currently in progress, if any.
     pub(super) active: Option<ActiveCapture>,
     /// Whether the listener last saw shortcuts suspended, so that a capture
@@ -68,47 +52,27 @@ impl Hotkeys {
     pub(super) fn new(dictation: DictationHotkey) -> Self {
         Self {
             dictation,
-            second: None,
             raw: None,
-            extra: std::array::from_fn(|_| None),
             active: None,
             suspended: false,
         }
     }
 
-    /// The fixed shortcuts' machines, in matching order. The extra rows have
-    /// their own trigger modes and are configured separately.
-    fn fixed_machines(&mut self) -> impl Iterator<Item = &mut DictationHotkey> {
-        std::iter::once(&mut self.dictation)
-            .chain(self.second.as_mut())
-            .chain(self.raw.as_mut())
-    }
-
     fn machines(&mut self) -> impl Iterator<Item = &mut DictationHotkey> {
-        std::iter::once(&mut self.dictation)
-            .chain(self.second.as_mut())
-            .chain(self.raw.as_mut())
-            .chain(self.extra.iter_mut().flatten())
+        std::iter::once(&mut self.dictation).chain(self.raw.as_mut())
     }
 
     fn machine(&self, shortcut: Shortcut) -> Option<&DictationHotkey> {
         match shortcut {
             Shortcut::Dictation => Some(&self.dictation),
-            Shortcut::Second => self.second.as_ref(),
             Shortcut::Raw => self.raw.as_ref(),
-            Shortcut::Extra(index) => self.extra.get(index).and_then(|machine| machine.as_ref()),
         }
     }
 
     fn machine_mut(&mut self, shortcut: Shortcut) -> Option<&mut DictationHotkey> {
         match shortcut {
             Shortcut::Dictation => Some(&mut self.dictation),
-            Shortcut::Second => self.second.as_mut(),
             Shortcut::Raw => self.raw.as_mut(),
-            Shortcut::Extra(index) => self
-                .extra
-                .get_mut(index)
-                .and_then(|machine| machine.as_mut()),
         }
     }
 
@@ -147,7 +111,7 @@ impl Hotkeys {
 
     /// The dictation cap: ends whichever machine's hands-free capture records
     /// now, as its own finishing press would, and reports which one it was. A
-    /// held press (Hold mode, or Toggle's push-to-talk) records on.
+    /// held press records on.
     pub(super) fn finish_hands_free(&mut self) -> Option<(Shortcut, HotkeyAction)> {
         let shortcut = Shortcut::all().find(|shortcut| {
             self.machine(*shortcut)
@@ -163,15 +127,6 @@ impl Hotkeys {
         Shortcut::all()
             .filter_map(|shortcut| self.machine(shortcut))
             .find_map(DictationHotkey::recording_cancel)
-    }
-
-    /// The cancel shortcut a held capture takes by its key alone (Labs ›
-    /// Cancel in any mode), for the tap to keep from the app in front while
-    /// the trigger's modifiers are down.
-    pub(super) fn held_cancel(&self) -> Option<crate::app_settings::RuntimeHotkey> {
-        Shortcut::all()
-            .filter_map(|shortcut| self.machine(shortcut))
-            .find_map(DictationHotkey::held_cancel)
     }
 
     /// Whether a held capture takes Escape at `now`, for the tap to keep it
@@ -240,10 +195,8 @@ impl Hotkeys {
         }
     }
 
-    /// Applies the saved shortcut options. Unbinding the raw or
-    /// second shortcut (or turning the second's Labs toggle off) while it
-    /// records reports true: the caller cancels that recording. The same goes
-    /// for an extra shortcut whose row disappears.
+    /// Applies the saved shortcut options. Unbinding the raw shortcut while it
+    /// records reports true: the caller cancels that recording.
     pub(super) fn configure(&mut self, now: CaptureInstant) -> bool {
         self.configure_with(crate::app_settings::runtime_hotkeys(), now)
     }
@@ -256,67 +209,20 @@ impl Hotkeys {
         now: CaptureInstant,
     ) -> bool {
         let raw_cancelled = rebind(&mut self.raw, hotkeys.raw_dictation, now);
-        let second_cancelled = rebind(&mut self.second, hotkeys.second_dictation, now);
-        let extra_cancelled = self.rebind_extra(hotkeys.extra_dictation, now);
         if let Some(active) = &self.active
-            && ((raw_cancelled && active.shortcut == Shortcut::Raw)
-                || (second_cancelled && active.shortcut == Shortcut::Second)
-                || (extra_cancelled && matches!(active.shortcut, Shortcut::Extra(_))))
+            && raw_cancelled
+            && active.shortcut == Shortcut::Raw
         {
             self.fail_print("its recording already ended");
         }
         self.dictation.set_binding(hotkeys.dictation);
-        for machine in self.fixed_machines() {
+        for machine in self.machines() {
             machine.set_double_tap_enabled(crate::app_settings::double_tap_lock());
             machine.set_double_tap_only(crate::app_settings::double_tap_only());
             machine.set_toggle(crate::app_settings::shortcut_toggle());
             machine.set_cancel(hotkeys.cancel);
-            // Labs › Cancel in any mode: a held Hold capture and a
-            // double-tap lock take the cancel shortcut a toggled one does.
-            machine.set_cancel_in_any_mode(hotkeys.cancel_any_mode);
         }
-        // Each extra row triggers its own way and keeps its own cancel key:
-        // the configured one if Toggle mode arms it, else Escape.
-        let extra_cancel = hotkeys
-            .cancel
-            .unwrap_or_else(|| crate::app_settings::HotkeyBinding::cancel_default().runtime());
-        for (index, machine) in self.extra.iter_mut().enumerate() {
-            let Some(machine) = machine else {
-                continue;
-            };
-            machine.set_trigger(hotkeys.extra_dictation_modes[index]);
-            machine.set_cancel(Some(extra_cancel));
-            machine.set_cancel_in_any_mode(true);
-        }
-        raw_cancelled || second_cancelled || extra_cancelled
-    }
-
-    /// Rebinds the extra rows by binding identity, so clearing or adding one
-    /// row keeps every other row's machine, including a capture in progress.
-    /// Returns whether a dropped machine was recording.
-    pub(super) fn rebind_extra(
-        &mut self,
-        bindings: [Option<crate::app_settings::RuntimeHotkey>; MAX_EXTRA_DICTATION_SHORTCUTS],
-        now: CaptureInstant,
-    ) -> bool {
-        let mut existing = std::mem::take(&mut self.extra);
-        let mut rebound: [Option<DictationHotkey>; MAX_EXTRA_DICTATION_SHORTCUTS] =
-            std::array::from_fn(|_| None);
-        for (index, binding) in bindings.into_iter().enumerate() {
-            let Some(binding) = binding else {
-                continue;
-            };
-            let matched = existing
-                .iter()
-                .position(|machine| machine.as_ref().is_some_and(|m| m.binding() == binding));
-            rebound[index] = Some(match matched {
-                Some(position) => existing[position].take().expect("matched a machine"),
-                None => DictationHotkey::new(now, crate::app_settings::double_tap_lock(), binding),
-            });
-        }
-        let cancelled = existing.iter().flatten().any(DictationHotkey::is_recording);
-        self.extra = rebound;
-        cancelled
+        raw_cancelled
     }
 
     /// Records a newly started capture's owning shortcut and `raw` mode. Any
@@ -374,11 +280,6 @@ impl Hotkeys {
             self.begin_capture(shortcut, raw);
             return (raw, None);
         }
-        // Labs › Model switch shortcut: it switches no capture, so it never
-        // takes the active one; its own action does the swap.
-        if action == HotkeyAction::ModelSwitch {
-            return (false, None);
-        }
         if self
             .active
             .as_ref()
@@ -390,17 +291,14 @@ impl Hotkeys {
             return (false, None);
         };
         match action {
-            HotkeyAction::Finish | HotkeyAction::FinishNow => (active.raw, active.print),
+            HotkeyAction::Finish => (active.raw, active.print),
             HotkeyAction::Discard(_) => {
                 if let Some(print) = active.print {
                     print.send(PrintedTranscript::NoSpeech);
                 }
                 (active.raw, None)
             }
-            HotkeyAction::PasteLast
-            | HotkeyAction::ModelSwitch
-            | HotkeyAction::Cancel
-            | HotkeyAction::CancelShortcut => {
+            HotkeyAction::PasteLast | HotkeyAction::Cancel | HotkeyAction::CancelShortcut => {
                 if let Some(print) = active.print {
                     print.send(PrintedTranscript::Cancelled);
                 }
@@ -446,10 +344,9 @@ impl Hotkeys {
                 Some(HotkeyAction::Start) if others_recording => {
                     machine.suspend();
                 }
-                // Every machine carries the shared Paste Last and model switch
-                // keys; one action is enough.
-                Some(HotkeyAction::PasteLast | HotkeyAction::ModelSwitch)
-                    if shortcut != Shortcut::Dictation => {}
+                // Every machine carries the shared Paste Last key; one action is
+                // enough.
+                Some(HotkeyAction::PasteLast) if shortcut != Shortcut::Dictation => {}
                 Some(action) => actions.push((shortcut, action)),
                 None => {}
             }
@@ -515,7 +412,6 @@ mod tests {
     /// recording runs, and none in Hold mode.
     #[test]
     fn the_tap_cancels_with_the_recording_machines_own_key() {
-        let escape = crate::app_settings::HotkeyBinding::cancel_default().runtime();
         let custom = RuntimeHotkey {
             modifiers: crate::app_settings::HotkeyModifiers::default(),
             key_code: Some(1),
@@ -527,22 +423,12 @@ mod tests {
         assert_eq!(machines.recording_cancel(), None, "Hold mode has no cancel");
         machines.dictation.set_toggle(true);
         assert_eq!(machines.recording_cancel(), Some(custom));
-
-        // An extra row cancels in its own mode, Hold included.
-        let mut machines = hotkeys();
-        let mut extra = DictationHotkey::new(CaptureInstant::ZERO, false, custom);
-        extra.set_cancel(Some(escape));
-        extra.set_cancel_in_any_mode(true);
-        assert!(extra.lock());
-        machines.extra[0] = Some(extra);
-        assert_eq!(machines.recording_cancel(), Some(escape));
     }
 
-    /// Labs › Cancel in any mode: the saved cancel shortcut reaches the
-    /// dictation machine in Hold through `configure`; off, a Hold recording
-    /// still takes none (issue 3399).
+    /// A Hold recording takes no cancel shortcut, even a saved one (issue
+    /// 3399).
     #[test]
-    fn cancel_any_mode_wires_the_saved_cancel_key_into_a_hold_recording() {
+    fn a_hold_recording_ignores_the_saved_cancel_key() {
         use crate::app_settings::{HotkeyBinding, HotkeyKey, HotkeyModifiers};
         let base = CaptureInstant::ZERO;
         let trigger = RuntimeHotkey {
@@ -575,37 +461,24 @@ mod tests {
             flags: crate::app_settings::FUNCTION_KEY_MASK | crate::app_settings::SHIFT_KEY_MASK,
         };
         let ms = |millis| base + Duration::from_millis(millis);
-        for armed in [false, true] {
-            let mut machines = hotkeys();
-            machines.configure_with(
-                RuntimeHotkeys {
-                    dictation: trigger,
-                    cancel: Some(cancel.runtime()),
-                    cancel_any_mode: armed,
-                    ..RuntimeHotkeys::default()
-                },
-                base,
-            );
-            assert_eq!(
-                machines.process(press, ms(10)),
-                vec![(Shortcut::Dictation, HotkeyAction::Start)],
-                "a held Hold recording starts"
-            );
-            let actions = machines.process(cancel_press, ms(500));
-            if armed {
-                assert_eq!(
-                    actions,
-                    vec![(Shortcut::Dictation, HotkeyAction::CancelShortcut)],
-                    "the saved cancel key cancels a held Hold recording"
-                );
-                assert!(!machines.any_recording());
-            } else {
-                assert!(actions.is_empty(), "off, the lab changes nothing");
-                assert!(machines.any_recording());
-                machines.suspend_all();
-            }
-            machines.process(release, ms(600));
-        }
+        let mut machines = hotkeys();
+        machines.configure_with(
+            RuntimeHotkeys {
+                dictation: trigger,
+                cancel: Some(cancel.runtime()),
+                ..RuntimeHotkeys::default()
+            },
+            base,
+        );
+        assert_eq!(
+            machines.process(press, ms(10)),
+            vec![(Shortcut::Dictation, HotkeyAction::Start)],
+            "a held Hold recording starts"
+        );
+        assert!(machines.process(cancel_press, ms(500)).is_empty());
+        assert!(machines.any_recording());
+        machines.suspend_all();
+        machines.process(release, ms(600));
     }
 
     #[test]

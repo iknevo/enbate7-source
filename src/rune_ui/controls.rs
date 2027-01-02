@@ -490,20 +490,6 @@ pub(super) fn icon_described_row(
     )
 }
 
-/// A [`select`] showing its one choice, disabled: the value as a select
-/// draws it, so a fixed choice sits level with the ones beside it.
-pub(super) fn fixed_select(p: Paint, key: &str, name: &str, label: &str) -> El {
-    Select::new::<&str>(format!("{key}-field"), &[])
-        .appearance(SelectAppearance::Inline)
-        .current(Some(label))
-        .disabled(true)
-        .trigger(p.k)
-        .key(key)
-        .label(name)
-        .a11y_value(label)
-        .disabled(true)
-}
-
 /// A switch an organization holds off (`crate::policy`): shown off and
 /// disabled with the managed note; pressing it does nothing.
 pub(super) fn managed_row(

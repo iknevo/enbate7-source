@@ -29,7 +29,6 @@ mod hungarian;
 mod italian;
 mod labs;
 mod menu;
-mod model_switch;
 mod navigation;
 pub(crate) mod numbers;
 mod onboarding;
@@ -483,75 +482,74 @@ mod tests {
     #[test]
     fn traditional_chinese_translates_with_its_column() {
         super::set_current(super::TRADITIONAL_CHINESE_COLUMN);
-        assert_eq!(super::tr("Don't switch"), "不切換");
-        assert_eq!(super::tr("Not installed"), "未安裝");
+        assert_eq!(super::tr("Cancel"), "取消");
+        assert_eq!(super::tr("Settings"), "設定");
         assert_eq!(super::tr_fill("Remove {}?", "x"), "移除 x？");
         super::set_current(super::ENGLISH);
-        assert_eq!(super::tr("Don't switch"), "Don't switch");
+        assert_eq!(super::tr("Cancel"), "Cancel");
     }
 
     #[test]
     fn french_translates_with_its_column() {
         super::set_current(super::FRENCH_COLUMN);
-        assert_eq!(super::tr("Don't switch"), "Ne pas changer");
+        assert_eq!(super::tr("Cancel"), "Annuler");
         assert_eq!(super::tr_fill("Remove {}?", "x"), "Supprimer x ?");
         super::set_current(super::ENGLISH);
-        assert_eq!(super::tr("Don't switch"), "Don't switch");
+        assert_eq!(super::tr("Cancel"), "Cancel");
     }
 
     #[test]
     fn russian_translates_with_its_column() {
         super::set_current(super::RUSSIAN_COLUMN);
-        assert_eq!(super::tr("Don't switch"), "Не переключать");
+        assert_eq!(super::tr("Cancel"), "Отмена");
         assert_eq!(super::tr_fill("Remove {}?", "x"), "Удалить x?");
         super::set_current(super::ENGLISH);
-        assert_eq!(super::tr("Don't switch"), "Don't switch");
+        assert_eq!(super::tr("Cancel"), "Cancel");
     }
 
     #[test]
     fn hungarian_translates_with_its_column() {
         super::set_current(super::HUNGARIAN_COLUMN);
-        assert_eq!(super::tr("Don't switch"), "Ne váltson");
+        assert_eq!(super::tr("Cancel"), "Mégsem");
         assert_eq!(super::tr_fill("Remove {}?", "x"), "Eltávolítja ezt: x?");
         super::set_current(super::ENGLISH);
-        assert_eq!(super::tr("Don't switch"), "Don't switch");
+        assert_eq!(super::tr("Cancel"), "Cancel");
     }
 
     #[test]
     fn turkish_translates_with_its_column() {
         super::set_current(super::TURKISH_COLUMN);
-        assert_eq!(super::tr("Don't switch"), "Değiştirme");
+        assert_eq!(super::tr("Cancel"), "İptal");
         assert_eq!(super::tr_fill("Remove {}?", "x"), "x kaldırılsın mı?");
         super::set_current(super::ENGLISH);
-        assert_eq!(super::tr("Don't switch"), "Don't switch");
+        assert_eq!(super::tr("Cancel"), "Cancel");
     }
 
     #[test]
     fn italian_translates_with_its_column() {
         super::set_current(super::ITALIAN_COLUMN);
-        assert_eq!(super::tr("Don't switch"), "Non cambiare");
+        assert_eq!(super::tr("Cancel"), "Annulla");
         assert_eq!(super::tr_fill("Remove {}?", "x"), "Rimuovere x?");
         super::set_current(super::ENGLISH);
-        assert_eq!(super::tr("Don't switch"), "Don't switch");
+        assert_eq!(super::tr("Cancel"), "Cancel");
     }
 
     #[test]
     fn dutch_translates_with_its_column() {
         super::set_current(super::DUTCH_COLUMN);
-        assert_eq!(super::tr("Don't switch"), "Niet wisselen");
+        assert_eq!(super::tr("Cancel"), "Annuleren");
         assert_eq!(super::tr_fill("Remove {}?", "x"), "x verwijderen?");
         super::set_current(super::ENGLISH);
-        assert_eq!(super::tr("Don't switch"), "Don't switch");
+        assert_eq!(super::tr("Cancel"), "Cancel");
     }
 
     #[test]
     fn portuguese_translates_with_its_column() {
         super::set_current(super::PORTUGUESE_COLUMN);
-        assert_eq!(super::tr("Labs"), "Labs");
-        assert_eq!(super::tr("Don't switch"), "Não trocar");
+        assert_eq!(super::tr("Cancel"), "Cancelar");
         assert_eq!(super::tr_fill("Remove {}?", "x"), "Remover x?");
         super::set_current(super::ENGLISH);
-        assert_eq!(super::tr("Don't switch"), "Don't switch");
+        assert_eq!(super::tr("Cancel"), "Cancel");
     }
 
     #[test]
@@ -693,7 +691,6 @@ mod tests {
         include_str!("../rune_ui/explainer.rs"),
         include_str!("../rune_ui/general.rs"),
         include_str!("../rune_ui/general/chinese.rs"),
-        include_str!("../rune_ui/general/extra_shortcuts.rs"),
         include_str!("../rune_ui/general/page.rs"),
         include_str!("../rune_ui/general/shortcuts.rs"),
         include_str!("../rune_ui/find_popover.rs"),
@@ -766,7 +763,6 @@ mod tests {
         include_str!("../rune_ui/sidebar_update.rs"),
         include_str!("../rune_ui/shortcut_mode.rs"),
         include_str!("../rune_ui/sound_sets.rs"),
-        include_str!("../rune_ui/speech_model.rs"),
         include_str!("../rune_ui/vocabulary.rs"),
         include_str!("../rune_ui/windows_host.rs"),
         include_str!("tray_menu.rs"),

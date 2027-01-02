@@ -60,7 +60,7 @@ pub(super) fn paste_last(
     paster
         .as_mut()
         .map_err(|error| eyre!("{error:#}"))?
-        .paste_dictation(last.text(), false)
+        .paste_dictation(last.text())
 }
 
 /// Waits for one submitted dictation, prepares and delivers its transcript,
@@ -118,7 +118,7 @@ pub(super) fn process_job(
                     Ok(InsertResult { copied: true })
                 }
                 InsertPlan::Paste => {
-                    paster.paste_dictation(text, flavour.terminal_paste())?;
+                    paster.paste_dictation(text)?;
                     Ok(InsertResult { copied: false })
                 }
             }

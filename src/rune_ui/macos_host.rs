@@ -10,9 +10,8 @@
 
 use std::cell::RefCell;
 use std::ptr::NonNull;
-use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
 use block2::RcBlock;
@@ -148,17 +147,7 @@ impl Backend {
     }
 
     pub(super) fn take_chord(&mut self) -> Option<Chord> {
-        // Presses the listener's session tap took for the recorder: macOS
-        // never gave them to the window, so the monitor below cannot see them.
-        let captured = crate::suppression::dictation_key::take_captured();
         let watch = self.chords.as_mut()?;
-        for key in captured {
-            if let Some(chord) = recorded_microphone_key(&mut watch.capture.borrow_mut(), key) {
-                // The same channel the monitor's chords arrive on, so they
-                // read in the order they were recorded.
-                let _ = watch.sender.send(chord);
-            }
-        }
         let chord = watch.results.try_recv().ok();
         if matches!(chord, Some(Chord::Cancelled)) {
             self.chords = None;
@@ -170,31 +159,15 @@ impl Backend {
 /// Records chords from the window's keyboard events while Settings listens,
 /// with the listener's event tap suspended. Removing the monitor ends it.
 struct ChordWatch {
-    /// The monitor's chords, and the listener's microphone-key presses once
-    /// they are read.
     results: Receiver<Chord>,
-    sender: Sender<Chord>,
-    /// The same recorder the monitor feeds, for presses the listener's session
-    /// tap took instead (Labs › Microphone key alone).
-    capture: Rc<RefCell<ChordCapture>>,
-    /// This watch's registration with the session tap's recorder feed.
-    watching: u64,
     monitor: Retained<AnyObject>,
 }
 
 impl ChordWatch {
     fn start(wake: Arc<dyn Fn() + Send + Sync>) -> Result<Self> {
         crate::app_settings::set_hotkey_capture_active(true);
-        // A press the listener took for an earlier watch is not this one's.
-        crate::suppression::dictation_key::clear_captured();
-        let watching = crate::suppression::dictation_key::watch(wake.clone());
         let (sender, results) = mpsc::channel();
-        let chord_sender = sender.clone();
-        // Labs › Left and right keys is read once, as recording starts.
-        let capture = Rc::new(RefCell::new(ChordCapture::with_sides(
-            crate::labs::sided_modifier_chords(),
-        )));
-        let events = capture.clone();
+        let events = RefCell::new(ChordCapture::new());
         let block = RcBlock::new(move |event: NonNull<NSEvent>| -> *mut NSEvent {
             // SAFETY: AppKit passes a live event for the handler's duration.
             let event_ref = unsafe { event.as_ref() };
@@ -217,17 +190,6 @@ impl ChordWatch {
                     )
                 }
                 NSEventType::FlagsChanged => events.borrow_mut().flags_changed(flags),
-                // Mouse buttons record only with Labs › Mouse shortcuts on;
-                // otherwise the click reaches the window as usual.
-                NSEventType::LeftMouseDown
-                | NSEventType::RightMouseDown
-                | NSEventType::OtherMouseDown
-                    if crate::labs::mouse_shortcuts() =>
-                {
-                    events
-                        .borrow_mut()
-                        .mouse_down(event_ref.buttonNumber(), flags)
-                }
                 // Key releases still reach the window so its key state
                 // stays balanced.
                 _ => return event.as_ptr(),
@@ -243,24 +205,13 @@ impl ChordWatch {
         // is removed on drop, on the main thread that installed it.
         let monitor = unsafe {
             NSEvent::addLocalMonitorForEventsMatchingMask_handler(
-                NSEventMask::KeyDown
-                    | NSEventMask::FlagsChanged
-                    | NSEventMask::LeftMouseDown
-                    | NSEventMask::RightMouseDown
-                    | NSEventMask::OtherMouseDown,
+                NSEventMask::KeyDown | NSEventMask::FlagsChanged,
                 &block,
             )
         };
         match monitor {
-            Some(monitor) => Ok(Self {
-                results,
-                sender: chord_sender,
-                capture,
-                watching,
-                monitor,
-            }),
+            Some(monitor) => Ok(Self { results, monitor }),
             None => {
-                crate::suppression::dictation_key::stop_watching(watching);
                 crate::app_settings::set_hotkey_capture_active(false);
                 Err(eyre!("could not watch the keyboard to record a shortcut"))
             }
@@ -272,33 +223,17 @@ impl Drop for ChordWatch {
     fn drop(&mut self) {
         // SAFETY: the monitor came from addLocalMonitor on this thread.
         unsafe { NSEvent::removeMonitor(&self.monitor) };
-        crate::suppression::dictation_key::stop_watching(self.watching);
-        crate::suppression::dictation_key::clear_captured();
         crate::app_settings::set_hotkey_capture_active(false);
     }
 }
 
-/// The chord a press the listener's session tap took records, through the same
-/// capture the window's own key events use (Labs › Microphone key alone: macOS
-/// never dispatches that key to the window).
-fn recorded_microphone_key(
-    capture: &mut ChordCapture,
-    key: crate::suppression::dictation_key::CapturedMicrophoneKey,
-) -> Option<Chord> {
-    capture.key_down(key.code, key.repeat, None, key.flags)
-}
-
 /// Turns key and modifier events into a chord: a key with its held
 /// modifiers, or the most modifier keys held at once when they are all
-/// released without a key, with the sides `recorded_sides` keeps (or,
-/// with Labs › Left and right keys on, the side each was pressed on).
+/// released without a key, with the sides `recorded_sides` keeps.
 struct ChordCapture {
     peak: HotkeyModifiers,
     /// A key went down with these modifiers; their release records nothing.
     keyed: bool,
-    /// A modifier-only chord keeps every modifier's side, such as
-    /// Right ⌘ + Right ⌥, instead of widening each to either side.
-    sided: bool,
     /// Names a key from the active layout when AppKit's characters are empty,
     /// as they are for a dead key (`^`, `´`, `` ` ``).
     layout_label: fn(u16) -> Option<String>,
@@ -309,31 +244,17 @@ impl Default for ChordCapture {
         Self {
             peak: HotkeyModifiers::default(),
             keyed: false,
-            sided: false,
             layout_label: |_| None,
         }
     }
 }
 
 impl ChordCapture {
-    fn with_sides(sided: bool) -> Self {
+    fn new() -> Self {
         Self {
-            sided,
             layout_label: crate::keyboard::key_label,
             ..Self::default()
         }
-    }
-
-    fn mouse_down(&mut self, button: isize, flags: u64) -> Option<Chord> {
-        let key = u16::try_from(button).ok().and_then(HotkeyKey::mouse)?;
-        let mut modifiers = modifiers_from_flags(flags).without_side_constraints();
-        modifiers.function = false;
-        self.keyed = !modifiers.is_empty();
-        self.peak = HotkeyModifiers::default();
-        Some(Chord::Captured(Ok(HotkeyBinding {
-            modifiers,
-            key: Some(key),
-        })))
     }
 
     fn key_down(
@@ -361,10 +282,9 @@ impl ChordCapture {
         };
         // Function and navigation keys type nothing, so one may be a shortcut
         // alone. The section key does type something, but the recorder takes it
-        // alone too: `settings::validate` refuses it while Labs › Section key
-        // alone is off, as Linux's recorder does. The microphone key has no
-        // character either, and the recorder likewise takes it alone: `validate`
-        // refuses it while Labs › Microphone key alone is off. Plain ⌫ turns an
+        // alone too: `settings::validate` refuses it, as Linux's recorder does.
+        // The microphone key has no character either, and the recorder likewise
+        // takes it alone for `validate` to refuse. Plain ⌫ turns an
         // optional shortcut off, and `settings::validate` refuses it as a
         // binding.
         let stands_alone = HotkeyKey::is_function_name(&key.label)
@@ -383,12 +303,7 @@ impl ChordCapture {
 
     /// While modifiers are down, reports the ones their release would record.
     fn flags_changed(&mut self, flags: u64) -> Option<Chord> {
-        let held = modifiers_from_flags(flags);
-        let current = if self.sided {
-            held
-        } else {
-            held.recorded_sides()
-        };
+        let current = modifiers_from_flags(flags).recorded_sides();
         if !current.is_empty() {
             if self.keyed {
                 return None;
@@ -424,10 +339,7 @@ pub(super) fn validate_hotkey(
     target: ShortcutTarget,
     binding: &HotkeyBinding,
 ) -> Result<(), &'static str> {
-    if matches!(
-        target,
-        ShortcutTarget::PasteLast | ShortcutTarget::ModelSwitch | ShortcutTarget::Cancel
-    ) && binding.key.is_none()
+    if matches!(target, ShortcutTarget::PasteLast | ShortcutTarget::Cancel) && binding.key.is_none()
     {
         return Err(tr("Add a key"));
     }
@@ -682,20 +594,6 @@ impl NativeHost for MacHost {
             return changed;
         }
         self.refresh_at = Instant::now() + PLATFORM_REFRESH;
-        // Input sources are read only while keyboard model switching is on.
-        let switching = crate::macos_rune::runtime()
-            .and_then(|runtime| runtime.published())
-            .is_some_and(|published| published.settings.keyboard_model_switching.enabled);
-        if let Some(mtm) = objc2::MainThreadMarker::new() {
-            changed |= update(
-                &mut state.input_sources,
-                if switching {
-                    crate::keyboard_input_sources::enabled(mtm)
-                } else {
-                    Vec::new()
-                },
-            );
-        }
         changed |= update(
             &mut state.accessibility_renamed,
             crate::desktop::permission_guide::list_name(PermissionKind::Accessibility)
@@ -985,59 +883,6 @@ mod tests {
     }
 
     #[test]
-    fn mouse_buttons_record_with_or_without_modifiers() {
-        for button in 0..32 {
-            for flags in [0, LEFT_OPTION, RIGHT_OPTION | LEFT_COMMAND] {
-                let mut capture = ChordCapture::default();
-                capture.flags_changed(flags);
-                let binding = captured(capture.mouse_down(button, flags)).unwrap();
-                assert_eq!(binding.key, HotkeyKey::mouse(button as u16));
-                assert_eq!(
-                    binding.modifiers,
-                    modifiers_from_flags(flags).without_side_constraints()
-                );
-                assert!(capture.flags_changed(0).is_none());
-                let text = crate::control::settings::format_hotkey(&binding);
-                let parsed = crate::control::settings::parse_hotkey(&text, |name| {
-                    hotkey_key_named(name).map_err(str::to_owned)
-                });
-                // A bare left click is recorded, then refused (issue 411).
-                if binding.is_bare_primary_click() {
-                    assert!(parsed.is_err());
-                } else {
-                    assert_eq!(parsed.unwrap(), binding);
-                }
-            }
-        }
-        let mut capture = ChordCapture::default();
-        assert!(capture.mouse_down(-1, 0).is_none());
-        assert!(capture.mouse_down(32, 0).is_none());
-        assert!(matches!(
-            capture.key_down(ESCAPE_KEY_CODE, false, None, 0),
-            Some(Chord::Cancelled)
-        ));
-    }
-
-    #[test]
-    fn mouse_bindings_persist_and_conflict_only_with_the_same_trigger() {
-        let binding = captured(ChordCapture::default().mouse_down(3, 0)).unwrap();
-        let restored: HotkeyBinding =
-            serde_json::from_str(&serde_json::to_string(&binding).unwrap()).unwrap();
-        assert_eq!(restored, binding);
-        assert_eq!(restored.keycaps(), ["Mouse 4"]);
-        assert!(binding.overlaps(&restored));
-        assert!(!binding.overlaps(&captured(ChordCapture::default().mouse_down(4, 0)).unwrap()));
-        assert!(!binding.overlaps(&HotkeyBinding::default()));
-        for name in ["mouse0", "mouse33", "mouse"] {
-            assert!(hotkey_key_named(name).is_err());
-        }
-        assert_eq!(
-            hotkey_key_named("mouse-1").unwrap(),
-            HotkeyKey::mouse(0).unwrap()
-        );
-    }
-
-    #[test]
     fn releasing_modifiers_records_the_most_held_with_their_side() {
         let mut capture = ChordCapture::default();
         assert_eq!(held(capture.flags_changed(LEFT_OPTION)), ["L⌥"]);
@@ -1072,46 +917,8 @@ mod tests {
     const RIGHT_COMMAND: u64 = 0x0010_0010;
 
     #[test]
-    fn with_sided_chords_each_modifier_keeps_its_side() {
-        let mut capture = ChordCapture::with_sides(true);
-        assert_eq!(held(capture.flags_changed(RIGHT_COMMAND)), ["R⌘"]);
-        assert_eq!(
-            held(capture.flags_changed(RIGHT_COMMAND | RIGHT_OPTION)),
-            ["R⌥", "R⌘"]
-        );
-        let binding = captured(capture.flags_changed(0)).unwrap();
-        assert_eq!(binding.key, None);
-        assert_eq!(binding.modifiers.option, Some(ModifierSide::Right));
-        assert_eq!(binding.modifiers.command, Some(ModifierSide::Right));
-        assert_eq!(binding.modifiers.count(), 2);
-        assert_eq!(binding.standalone_side(), None, "no side picker");
-        assert_eq!(binding.keycaps(), ["R⌥", "R⌘"]);
-        let runtime = binding.runtime();
-        assert!(runtime.exact_modifiers(RIGHT_COMMAND | RIGHT_OPTION));
-        assert!(!runtime.exact_modifiers(LEFT_COMMAND | LEFT_OPTION));
-        assert!(!runtime.exact_modifiers(LEFT_COMMAND | RIGHT_OPTION));
-        let restored: HotkeyBinding =
-            serde_json::from_str(&serde_json::to_string(&binding).unwrap()).unwrap();
-        assert_eq!(restored, binding);
-        // It still conflicts with ⌥⌘ from either side, not with the left keys.
-        let either = HotkeyBinding {
-            modifiers: HotkeyModifiers::option_command(),
-            key: None,
-        };
-        assert!(binding.overlaps(&either));
-        assert!(!binding.overlaps(&HotkeyBinding {
-            modifiers: HotkeyModifiers {
-                option: Some(ModifierSide::Left),
-                command: Some(ModifierSide::Left),
-                ..Default::default()
-            },
-            key: None,
-        }));
-    }
-
-    #[test]
-    fn without_sided_chords_two_modifiers_record_from_either_side() {
-        let mut capture = ChordCapture::with_sides(false);
+    fn two_modifiers_record_from_either_side() {
+        let mut capture = ChordCapture::new();
         capture.flags_changed(RIGHT_COMMAND);
         assert_eq!(
             held(capture.flags_changed(RIGHT_COMMAND | RIGHT_OPTION)),
@@ -1262,50 +1069,9 @@ mod tests {
         );
     }
 
-    /// The microphone key reaches the recorder through the listener's session
-    /// tap: macOS takes the key before the window's own key events, so
-    /// `recorded_microphone_key` is the whole capture for it, and it records
-    /// the same chord the monitor would.
-    #[test]
-    fn the_microphone_key_records_from_the_listener_tap() {
-        let mut capture = ChordCapture::default();
-        let press = crate::suppression::dictation_key::CapturedMicrophoneKey {
-            code: MICROPHONE_KEY_CODE,
-            repeat: false,
-            flags: FUNCTION,
-        };
-        let binding = captured(recorded_microphone_key(&mut capture, press)).unwrap();
-        assert!(binding.modifiers.is_empty());
-        assert_eq!(
-            binding.key,
-            Some(HotkeyKey {
-                code: MICROPHONE_KEY_CODE,
-                label: "Mic".into()
-            })
-        );
-        assert!(
-            recorded_microphone_key(
-                &mut ChordCapture::default(),
-                crate::suppression::dictation_key::CapturedMicrophoneKey {
-                    repeat: true,
-                    ..press
-                }
-            )
-            .is_none(),
-            "a held key's repeat records nothing"
-        );
-        // One press records one chord, and its release records nothing more.
-        let mut capture = ChordCapture::default();
-        assert!(recorded_microphone_key(&mut capture, press).is_some());
-        assert!(
-            capture.flags_changed(0).is_none(),
-            "the release is not a modifier-only chord"
-        );
-    }
-
     /// The recorder takes the microphone (dictation) key alone, as it takes
-    /// the section key; Labs › Microphone key alone is enforced by
-    /// `settings::validate` before saving, not by the recorder.
+    /// the section key; `settings::validate` refuses it before saving, not
+    /// the recorder.
     #[test]
     fn the_microphone_key_records_alone() {
         let mut capture = ChordCapture::default();
@@ -1341,9 +1107,8 @@ mod tests {
         assert_eq!(hotkey_key_named("mic").unwrap().code, MICROPHONE_KEY_CODE);
     }
 
-    /// The recorder takes the ISO section key alone, as Linux's does; Labs ›
-    /// § key alone is enforced by `settings::validate` before saving,
-    /// not by the recorder.
+    /// The recorder takes the ISO section key alone, as Linux's does;
+    /// `settings::validate` refuses it before saving, not the recorder.
     #[test]
     fn the_section_key_records_alone() {
         let mut capture = ChordCapture {

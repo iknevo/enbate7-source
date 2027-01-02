@@ -257,7 +257,6 @@ mod tests {
         let mut saved = AppSettings::default();
         saved.capture.enabled = true;
         saved.labs.live_text = true;
-        saved.keyboard_model_switching.enabled = true;
         let policy = Policy::default()
             .with(Lock::Annotate)
             .with(Lock::OpenCodeProcessing)
@@ -266,7 +265,6 @@ mod tests {
         policy.enforce(&mut loaded);
         assert!(!loaded.capture.enabled);
         assert!(!loaded.labs.live_text);
-        assert!(!loaded.keyboard_model_switching.enabled);
         for feature in crate::labs::Feature::ALL {
             assert!(!feature.on(&loaded), "{feature:?} reads on");
         }
@@ -277,7 +275,6 @@ mod tests {
         policy.keep_saved(&mut written, &saved);
         assert!(written.capture.enabled);
         assert!(written.labs.live_text);
-        assert!(written.keyboard_model_switching.enabled);
         assert_eq!(written.sound_effects, loaded.sound_effects);
     }
 
@@ -297,10 +294,6 @@ mod tests {
         let labs = Policy::default().with(Lock::Labs);
         assert_eq!(labs.setting_lock("labs.live_text"), Some(Lock::Labs));
         assert_eq!(labs.setting_lock("capture.enabled"), None);
-        assert_eq!(
-            labs.setting_lock("keyboard_model_switching.enabled"),
-            Some(Lock::Labs)
-        );
         assert_eq!(labs.setting_lock("sound_effects"), None);
         let annotate = Policy::default().with(Lock::Annotate);
         assert_eq!(

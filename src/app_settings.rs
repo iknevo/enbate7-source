@@ -22,10 +22,8 @@ mod capture;
 mod chinese;
 mod dictation_defaults;
 mod dictation_processing;
-mod extra_shortcuts;
 mod hotkeys;
 mod labs;
-mod microphone_key;
 mod persistence;
 #[cfg(target_os = "linux")]
 pub(crate) use persistence::LaunchLoad;
@@ -47,11 +45,9 @@ pub use dictation_defaults::{
 pub use dictation_processing::{
     DictationMode, DictationPostProcessing, DictationProcessingSettings,
 };
-pub use extra_shortcuts::*;
 pub use hotkeys::*;
 pub use labs::*;
 #[cfg_attr(not(target_os = "macos"), allow(unused_imports))]
-pub(crate) use microphone_key::{MicrophoneKey, MicrophoneKeyTap};
 pub use slots::{HotkeySlot, ShortcutRefusal, ShortcutValidationError, validate_shortcut};
 pub use typing_speed::{
     DEFAULT_TYPING_WPM, MAX_TYPING_WPM, MIN_TYPING_WPM, clamp as clamp_typing_wpm,
@@ -212,26 +208,6 @@ pub struct AppSettings {
     /// Dictate without processing: records like the dictation shortcut and
     /// pastes the transcript as heard. Unbound by default.
     pub raw_dictation_hotkey: Option<HotkeyBinding>,
-    /// Labs › Second dictation shortcut: another shortcut that dictates
-    /// exactly as `dictation_hotkey` does. Unbound by default and ignored
-    /// while its Labs toggle is off.
-    pub second_dictation_hotkey: Option<HotkeyBinding>,
-    /// Labs › More dictation shortcuts (macOS): up to
-    /// [`MAX_EXTRA_DICTATION_SHORTCUTS`] more, each with its own binding and
-    /// activation mode. Saved rows stay while the Lab is off but never
-    /// register or match.
-    #[serde(default)]
-    pub extra_dictation_hotkeys: Vec<ExtraDictationHotkey>,
-    /// Labs › Model switch shortcut: swaps the dictation selection with
-    /// this saved model and language, and back. Unset goes nowhere.
-    pub model_switch_other: Option<KeyboardModelChoice>,
-    /// Labs › Model switch shortcut: the shortcut that swaps the dictation
-    /// model. Unbound by default and ignored while its Labs toggle is off.
-    pub model_switch_hotkey: Option<HotkeyBinding>,
-    /// Labs › Terminal paste shortcut: another shortcut that dictates like
-    /// `dictation_hotkey` and always pastes with Ctrl+Shift+V (Windows,
-    /// Linux). Unbound by default and ignored while its Labs toggle is off.
-    pub terminal_paste_hotkey: Option<HotkeyBinding>,
     pub show_dock_icon: bool,
     pub transcription: TranscriptionSelection,
     pub chinese_script: ChineseScript,
@@ -248,7 +224,6 @@ pub struct AppSettings {
     /// Where the speech model runs (Linux and Windows).
     pub transcription_device: TranscriptionDevice,
     pub transcription_recents: Vec<TranscriptionSelection>,
-    pub keyboard_model_switching: KeyboardModelSwitching,
     pub dictation_processing: DictationProcessingSettings,
     /// Retired Voice Action settings, kept untouched in `settings.json`.
     #[serde(
@@ -282,13 +257,6 @@ pub struct AppSettings {
     /// Enbate7 keeps its own GNOME custom keyboard shortcuts, on GNOME without a
     /// shortcuts portal (Linux, #781).
     pub gnome_keyboard_shortcuts: bool,
-    /// Let other apps see the dictation shortcut's key presses too
-    /// (Windows), so a push-to-talk key can drive both.
-    pub share_dictation_shortcut: bool,
-    /// A mouse-button shortcut went back to its default because Labs ›
-    /// Mouse shortcuts is off; the window says so once, then clears it.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub mouse_shortcut_notice: bool,
     /// The interface language code; `None` follows the system language.
     pub ui_language: Option<String>,
     pub indicator_position: IndicatorPosition,
@@ -366,11 +334,6 @@ impl Default for AppSettings {
             paste_last_hotkey: Some(HotkeyBinding::paste_last_default()),
             cancel_hotkey: HotkeyBinding::cancel_default(),
             raw_dictation_hotkey: None,
-            second_dictation_hotkey: None,
-            model_switch_other: None,
-            model_switch_hotkey: None,
-            extra_dictation_hotkeys: Vec::new(),
-            terminal_paste_hotkey: None,
             // Enbate7 opens in the menu bar, and is in the Dock while its window is open.
             show_dock_icon: !crate::app_paths::is_enbate7(),
             transcription: default_transcription(),
@@ -382,7 +345,6 @@ impl Default for AppSettings {
             learn_from_corrections: dictation_defaults::default_learn_from_corrections(),
             transcription_device: TranscriptionDevice::Auto,
             transcription_recents: Vec::new(),
-            keyboard_model_switching: KeyboardModelSwitching::default(),
             dictation_processing: DictationProcessingSettings::default(),
             retired_voice_action: None,
             history_retention: crate::history::HistoryRetention::default(),
@@ -395,8 +357,6 @@ impl Default for AppSettings {
             enable_on_launch: true,
             paste_with_shift: false,
             gnome_keyboard_shortcuts: false,
-            share_dictation_shortcut: false,
-            mouse_shortcut_notice: false,
             ui_language: None,
             indicator_position: IndicatorPosition::default(),
             vocabulary: Vec::new(),
@@ -404,38 +364,6 @@ impl Default for AppSettings {
             migrations: MIGRATIONS.iter().map(|id| id.to_string()).collect(),
             text_replacements: Vec::new(),
         }
-    }
-}
-
-/// macOS input-source IDs mapped to the model and language they select. An
-/// absent entry means "Don't switch"; this never changes the model merely
-/// because dictation starts.
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(default)]
-pub struct KeyboardModelSwitching {
-    pub enabled: bool,
-    pub mappings: std::collections::BTreeMap<String, KeyboardModelChoice>,
-}
-
-/// What one input source selects: a model and a language it supports.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-pub struct KeyboardModelChoice {
-    pub model: TranscriptionModelId,
-    pub language: String,
-}
-
-impl KeyboardModelChoice {
-    pub fn validate(&self) -> Result<()> {
-        let selection = TranscriptionSelection {
-            model: self.model,
-            language: self.language.clone(),
-        };
-        // An import stays mapped while it is missing or off, like the
-        // saved selection; switching to it then runs the default model.
-        if self.model.is_labs_gated() {
-            return crate::transcription::models::validate_saved(&selection);
-        }
-        crate::transcription::models::validate(&selection).map(|_| ())
     }
 }
 
@@ -594,9 +522,7 @@ impl AppSettings {
         RECORDING_AUDIO_BEHAVIOR.store(self.recording_audio_behavior.encoded(), Ordering::Relaxed);
         DOUBLE_TAP_LOCK.store(self.double_tap_lock, Ordering::Relaxed);
         DOUBLE_TAP_ONLY.store(
-            self.double_tap_lock
-                && self.double_tap_only
-                && (self.dictation_hotkey.key.is_some() || self.double_tap_modifiers_allowed()),
+            self.double_tap_lock && self.double_tap_only && self.dictation_hotkey.key.is_some(),
             Ordering::Relaxed,
         );
         SHORTCUT_TOGGLE.store(
@@ -762,56 +688,10 @@ impl AppSettings {
         self.transcription = TranscriptionSelection::default();
     }
 
-    /// The cancel shortcut while it takes effect: in Toggle mode, or in
-    /// every trigger mode while Labs › Cancel in any mode is on.
+    /// The cancel shortcut while it takes effect: in Toggle mode.
     pub fn active_cancel_hotkey(&self) -> Option<&HotkeyBinding> {
-        (self.shortcut_mode == crate::dictation::ShortcutMode::Toggle || self.cancel_in_any_mode())
+        (self.shortcut_mode == crate::dictation::ShortcutMode::Toggle)
             .then_some(&self.cancel_hotkey)
-    }
-
-    /// Labs › Second dictation shortcut's binding while it takes effect:
-    /// its toggle on, bound, sharing no key with another active shortcut,
-    /// and, on Linux and Windows, naming a key (both register a key). On
-    /// macOS a shortcut without a key can still run. Otherwise Enbate7 matches,
-    /// suppresses, registers, and checks nothing for it.
-    pub fn active_second_dictation_hotkey(&self) -> Option<&HotkeyBinding> {
-        if !self.labs.second_dictation_shortcut {
-            return None;
-        }
-        self.second_dictation_hotkey
-            .as_ref()
-            .filter(|binding| cfg!(target_os = "macos") || binding.key.is_some())
-            .filter(|binding| !self.hotkey_in_use(HotkeySlot::SecondDictation, binding))
-    }
-
-    /// Labs › Model switch shortcut's binding while it takes effect: its
-    /// toggle on, a saved other model, bound with a key (every OS matches it
-    /// as a key press), and sharing no key with another active shortcut.
-    /// Otherwise nothing matches, suppresses, or registers it.
-    pub fn active_model_switch_hotkey(&self) -> Option<&HotkeyBinding> {
-        if !self.labs.model_switch_shortcut || self.model_switch_other.is_none() {
-            return None;
-        }
-        self.model_switch_hotkey
-            .as_ref()
-            .filter(|binding| binding.key.is_some())
-            .filter(|binding| !self.hotkey_in_use(HotkeySlot::ModelSwitch, binding))
-    }
-
-    /// Labs › Terminal paste shortcut's binding while it takes effect:
-    /// Windows or Linux, its toggle on, bound, and sharing no key with
-    /// another active shortcut. Otherwise Enbate7 registers, matches, and
-    /// checks nothing for it.
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code))]
-    pub fn active_terminal_paste_hotkey(&self) -> Option<&HotkeyBinding> {
-        if !cfg!(any(target_os = "windows", target_os = "linux"))
-            || !self.labs.terminal_paste_shortcut
-        {
-            return None;
-        }
-        self.terminal_paste_hotkey
-            .as_ref()
-            .filter(|binding| !self.hotkey_in_use(HotkeySlot::TerminalPaste, binding))
     }
 
     /// Annotate is on: the person hasn't turned it off.
@@ -1028,54 +908,6 @@ mod tests {
     }
 
     #[test]
-    fn keyboard_model_switching_is_opt_in_and_source_mappings_round_trip() {
-        let mut settings: AppSettings = serde_json::from_str("{}").unwrap();
-        assert!(!settings.keyboard_model_switching.enabled);
-        assert!(settings.keyboard_model_switching.mappings.is_empty());
-        settings.keyboard_model_switching.enabled = true;
-        settings.keyboard_model_switching.mappings.insert(
-            "com.apple.keylayout.Spanish".into(),
-            KeyboardModelChoice {
-                model: TranscriptionModelId::ParakeetV3,
-                language: "es".into(),
-            },
-        );
-        let restored: AppSettings =
-            serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
-        assert_eq!(
-            restored.keyboard_model_switching,
-            settings.keyboard_model_switching
-        );
-    }
-
-    #[test]
-    fn loading_drops_keyboard_mappings_to_a_language_the_model_lacks() {
-        let dir = TestSettingsDir::new("keyboard-mappings");
-        let mut settings = AppSettings::default();
-        let russian = KeyboardModelChoice {
-            model: TranscriptionModelId::ParakeetV3,
-            language: "ru".into(),
-        };
-        settings
-            .keyboard_model_switching
-            .mappings
-            .insert("Russian".into(), russian.clone());
-        settings.keyboard_model_switching.mappings.insert(
-            "Japanese".into(),
-            KeyboardModelChoice {
-                model: TranscriptionModelId::ParakeetUnifiedEnglish,
-                language: "ja".into(),
-            },
-        );
-        settings.write_to(&dir.path).unwrap();
-        let loaded = AppSettings::load_from(&dir.path).unwrap();
-        assert_eq!(
-            loaded.keyboard_model_switching.mappings,
-            [("Russian".to_owned(), russian)].into()
-        );
-    }
-
-    #[test]
     fn loading_folds_saved_recognition_hints_into_the_vocabulary_once() {
         let dir = TestSettingsDir::new("folded-hints");
         let mut file = serde_json::to_value(AppSettings {
@@ -1113,109 +945,6 @@ mod tests {
             AppSettings::load_from(&dir.path).unwrap().vocabulary,
             loaded.vocabulary
         );
-    }
-
-    /// Labs › Second dictation shortcut (issue 627): its binding takes
-    /// effect on every OS with its toggle on, never sharing a key with
-    /// another shortcut, and the other shortcuts' checks count it. Linux and
-    /// Windows register a key, so a shortcut without one never runs there.
-    #[test]
-    fn the_second_dictation_shortcut_needs_its_lab_and_its_own_keys() {
-        let function = HotkeyBinding {
-            modifiers: HotkeyModifiers {
-                function: true,
-                ..HotkeyModifiers::default()
-            },
-            key: None,
-        };
-        let mut settings = AppSettings {
-            second_dictation_hotkey: Some(function.clone()),
-            ..AppSettings::default()
-        };
-        assert!(!settings.labs.second_dictation_shortcut);
-        assert_eq!(settings.runtime_hotkeys().second_dictation, None);
-        assert!(!settings.hotkey_in_use(HotkeySlot::RawDictation, &function));
-
-        settings.labs.second_dictation_shortcut = true;
-        let active = settings.runtime_hotkeys().second_dictation;
-        if cfg!(target_os = "macos") {
-            assert_eq!(active, Some(function.runtime()));
-            assert!(settings.hotkey_in_use(HotkeySlot::RawDictation, &function));
-            assert!(settings.hotkey_in_use(HotkeySlot::Dictation, &function));
-        } else {
-            assert_eq!(active, None, "a keyless shortcut never runs off macOS");
-            assert!(!settings.hotkey_in_use(HotkeySlot::RawDictation, &function));
-        }
-
-        // A key runs on every OS, and the other shortcuts see it.
-        let keyed = HotkeyBinding {
-            modifiers: HotkeyModifiers {
-                control: Some(ModifierSide::Either),
-                shift: Some(ModifierSide::Either),
-                ..HotkeyModifiers::default()
-            },
-            key: Some(HotkeyKey::named("f7")),
-        };
-        settings.second_dictation_hotkey = Some(keyed.clone());
-        assert_eq!(
-            settings.runtime_hotkeys().second_dictation,
-            Some(keyed.runtime())
-        );
-        assert!(settings.hotkey_in_use(HotkeySlot::RawDictation, &keyed));
-
-        // The dictation shortcut's own keys are refused, and a saved overlap
-        // is dropped rather than matched twice.
-        let dictation = settings.dictation_hotkey.clone();
-        assert!(settings.hotkey_in_use(HotkeySlot::SecondDictation, &dictation));
-        settings.second_dictation_hotkey = Some(dictation);
-        assert_eq!(settings.runtime_hotkeys().second_dictation, None);
-    }
-
-    /// Labs › Terminal paste shortcut: its binding takes effect only on
-    /// Windows and Linux with its toggle on, never sharing a key with
-    /// another shortcut, and off it stays saved but inactive.
-    #[test]
-    fn the_terminal_paste_shortcut_needs_its_lab_and_its_own_keys() {
-        let binding = HotkeyBinding {
-            modifiers: HotkeyModifiers {
-                control: Some(crate::app_settings::ModifierSide::Either),
-                shift: Some(crate::app_settings::ModifierSide::Either),
-                ..HotkeyModifiers::default()
-            },
-            key: Some(crate::app_settings::HotkeyKey::named("t")),
-        };
-        let mut settings = AppSettings {
-            terminal_paste_hotkey: Some(binding.clone()),
-            ..AppSettings::default()
-        };
-        assert!(!settings.labs.terminal_paste_shortcut);
-        assert_eq!(settings.active_terminal_paste_hotkey(), None);
-        assert!(!settings.hotkey_in_use(HotkeySlot::RawDictation, &binding));
-
-        settings.labs.terminal_paste_shortcut = true;
-        let active = settings.active_terminal_paste_hotkey();
-        if cfg!(any(target_os = "windows", target_os = "linux")) {
-            assert_eq!(active, Some(&binding));
-            assert!(settings.hotkey_in_use(HotkeySlot::RawDictation, &binding));
-            assert!(settings.hotkey_in_use(HotkeySlot::Dictation, &binding));
-        } else {
-            assert_eq!(active, None);
-        }
-
-        // The dictation shortcut's own keys are refused, and a saved overlap
-        // is dropped rather than matched twice.
-        let dictation = settings.dictation_hotkey.clone();
-        assert!(settings.hotkey_in_use(HotkeySlot::TerminalPaste, &dictation));
-        settings.terminal_paste_hotkey = Some(dictation);
-        assert_eq!(settings.active_terminal_paste_hotkey(), None);
-
-        // The binding survives a save and load while the lab is off.
-        settings.labs.terminal_paste_shortcut = false;
-        settings.terminal_paste_hotkey = Some(binding.clone());
-        let decoded: AppSettings =
-            serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
-        assert_eq!(decoded.terminal_paste_hotkey, Some(binding));
-        assert_eq!(decoded.active_terminal_paste_hotkey(), None);
     }
 
     #[test]
@@ -1287,35 +1016,33 @@ mod tests {
         let loaded = AppSettings::load_from(&dir.path).unwrap();
         assert_eq!(loaded.dictation_hotkey, HotkeyBinding::default());
 
-        let mut settings = AppSettings {
+        let settings = AppSettings {
             dictation_hotkey: back_button.clone(),
             ..AppSettings::default()
         };
-        // macOS keeps a mouse shortcut only with Labs › Mouse shortcuts on.
-        settings.labs.mouse_shortcuts = true;
         fs::write(&dir.path, serde_json::to_vec(&settings).unwrap()).unwrap();
         let loaded = AppSettings::load_from(&dir.path).unwrap();
-        assert_eq!(loaded.dictation_hotkey, back_button);
+        // macOS takes no mouse button as a shortcut.
+        let expected = if cfg!(target_os = "macos") {
+            HotkeyBinding::default()
+        } else {
+            back_button
+        };
+        assert_eq!(loaded.dictation_hotkey, expected);
     }
 
     #[test]
-    fn mouse_shortcuts_go_back_to_their_default_while_their_labs_toggle_is_off() {
+    fn the_mouse_repair_puts_a_mouse_shortcut_back_to_its_default() {
         let mouse = HotkeyBinding {
             modifiers: HotkeyModifiers::default(),
             key: HotkeyKey::mouse(3),
         };
         let mut settings = AppSettings {
-            dictation_hotkey: mouse.clone(),
+            dictation_hotkey: mouse,
             ..Default::default()
         };
-        settings.labs.mouse_shortcuts = true;
-        settings.repair_mouse_shortcuts();
-        assert_eq!(settings.dictation_hotkey, mouse);
-        assert!(!settings.mouse_shortcut_notice);
-        settings.labs.mouse_shortcuts = false;
         settings.repair_mouse_shortcuts();
         assert_eq!(settings.dictation_hotkey, HotkeyBinding::default());
-        assert!(settings.mouse_shortcut_notice);
     }
 
     #[test]

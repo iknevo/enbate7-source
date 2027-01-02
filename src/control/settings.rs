@@ -6,9 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::ControlError;
-use crate::app_settings::{
-    AppSettings, HotkeyBinding, HotkeyKey, HotkeySlot, MAX_EXTRA_DICTATION_SHORTCUTS,
-};
+use crate::app_settings::{AppSettings, HotkeyBinding, HotkeyKey, HotkeySlot};
 
 mod access;
 #[cfg(test)]
@@ -71,7 +69,7 @@ fn keys() -> impl Iterator<Item = &'static Key> {
 
 /// Settings `enbate7 settings` never shows: Enbate7's own bookkeeping.
 #[cfg(test)]
-const INTERNAL: &[&str] = &["migrations", "mouse_shortcut_notice", "labs.groups"];
+const INTERNAL: &[&str] = &["migrations", "labs.groups"];
 
 /// Settings another `hex` command edits instead (`enbate7 vocabulary`).
 #[cfg(test)]
@@ -295,21 +293,11 @@ pub fn apply(
     match key.key {
         "double_tap_lock" if !candidate.double_tap_lock => candidate.double_tap_only = false,
         "double_tap_only" if candidate.double_tap_only => {
-            if !candidate.double_tap_lock
-                || (candidate.dictation_hotkey.key.is_none()
-                    && !candidate.double_tap_modifiers_allowed())
-            {
-                let modifier_only = if cfg!(target_os = "macos") {
-                    ", or with Labs › Double-tap Option, Command, or Globe on, a shortcut without a key"
-                } else {
-                    ""
-                };
+            if !candidate.double_tap_lock || candidate.dictation_hotkey.key.is_none() {
                 return Err(invalid(
                     name,
-                    &format!(
-                        "a double-tap-only start needs double_tap_lock on and a dictation \
-                         shortcut with a key, such as option+space{modifier_only}"
-                    ),
+                    "a double-tap-only start needs double_tap_lock on and a dictation \
+                     shortcut with a key, such as option+space",
                 ));
             }
         }
@@ -318,53 +306,10 @@ pub fn apply(
                 unreachable!("shortcut keys have the shortcut kind");
             };
             if let Some(binding) = slot.get(&candidate) {
-                check_shortcut(settings, &candidate, name, slot, binding, shortcuts)?;
+                check_shortcut(settings, name, slot, binding, shortcuts)?;
             }
-            if candidate.dictation_hotkey.key.is_none() && !candidate.double_tap_modifiers_allowed()
-            {
+            if candidate.dictation_hotkey.key.is_none() {
                 candidate.double_tap_only = false;
-            }
-        }
-        "extra_dictation_hotkeys" => {
-            if candidate.extra_dictation_hotkeys.len() > MAX_EXTRA_DICTATION_SHORTCUTS {
-                return Err(invalid(
-                    name,
-                    &format!("at most {MAX_EXTRA_DICTATION_SHORTCUTS} extra dictation shortcuts"),
-                ));
-            }
-            for (index, row) in candidate.extra_dictation_hotkeys.iter().enumerate() {
-                if let Some(binding) = &row.binding {
-                    check_shortcut(
-                        &candidate,
-                        &candidate,
-                        name,
-                        HotkeySlot::ExtraDictation(index),
-                        binding,
-                        shortcuts,
-                    )?;
-                }
-            }
-            // A row can't be double-tap only without a key, or with Labs ›
-            // Double-tap Option, Command, or Globe, without a key but modifiers.
-            let modifiers_allowed = candidate.double_tap_modifiers_allowed();
-            for row in &mut candidate.extra_dictation_hotkeys {
-                row.mode = row
-                    .mode
-                    .for_binding(row.binding.as_ref(), modifiers_allowed);
-            }
-        }
-        "keyboard_model_switching.mappings" => {
-            for choice in candidate.keyboard_model_switching.mappings.values() {
-                choice
-                    .validate()
-                    .map_err(|error| invalid(name, &error.to_string()))?;
-            }
-        }
-        "model_switch_other" => {
-            if let Some(choice) = &candidate.model_switch_other {
-                choice
-                    .validate()
-                    .map_err(|error| invalid(name, &error.to_string()))?;
             }
         }
         #[cfg(hex_capture)]
@@ -385,11 +330,6 @@ pub fn apply(
         }
         "show_dock_icon" => effects.push(Effect::DockIcon),
         _ => {}
-    }
-    if let Some(feature) = crate::labs::Feature::for_settings_key(key.key)
-        && feature.settings_key() == key.key
-    {
-        feature.apply_side_effects(&mut candidate);
     }
     Ok(Change {
         settings: candidate,
@@ -781,59 +721,17 @@ mod tests {
     }
 
     #[test]
-    fn keyboard_model_switching_settings_map_sources_to_a_model_and_its_language() {
-        let settings = apply(
-            &AppSettings::default(),
-            "keyboard_model_switching.enabled",
-            "on",
-            &rules(),
-        )
-        .unwrap()
-        .settings;
-        assert!(settings.keyboard_model_switching.enabled);
-        let change = apply(
-            &settings,
-            "keyboard_model_switching.mappings",
-            r#"{"com.apple.keylayout.Spanish":{"model":"parakeet_v3","language":"es"}}"#,
-            &rules(),
-        )
-        .unwrap();
-        assert_eq!(
-            change
-                .settings
-                .keyboard_model_switching
-                .mappings
-                .get("com.apple.keylayout.Spanish"),
-            Some(&crate::app_settings::KeyboardModelChoice {
-                model: crate::transcription::models::TranscriptionModelId::ParakeetV3,
-                language: "es".into(),
-            })
-        );
-        for invalid in [
-            r#"{"Spanish":"parakeet_v3"}"#,
-            r#"{"Spanish":{"model":"unknown-model","language":"es"}}"#,
-            r#"{"Japanese":{"model":"parakeet_unified_en","language":"ja"}}"#,
-        ] {
-            assert!(
-                apply(
-                    &settings,
-                    "keyboard_model_switching.mappings",
-                    invalid,
-                    &rules()
-                )
-                .is_err(),
-                "{invalid} was accepted"
-            );
-        }
-    }
-
-    #[test]
     fn settings_read_by_key_and_prefix() {
         let settings = AppSettings::default();
         let all = list(&settings);
         assert_eq!(all.len(), keys().count());
-        let switching = get(&settings, "keyboard_model_switching").unwrap();
-        assert_eq!(switching.len(), 2);
+        let annotate = get(&settings, "capture").unwrap();
+        assert!(annotate.len() > 1);
+        assert!(
+            annotate
+                .iter()
+                .all(|value| value.key.starts_with("capture."))
+        );
         assert_eq!(get(&settings, "nope").unwrap_err().code, "unknown-setting");
         let retention = get(&settings, "history_retention").unwrap();
         assert_eq!(retention[0].value, Value::String("week".into()));
@@ -921,62 +819,38 @@ mod tests {
         assert!(history.effects.is_empty());
     }
 
-    /// Issue 767: Menu alone (Caps Lock remapped to it) is a Linux
-    /// shortcut only with Labs › Special keys alone on, and turning the
-    /// toggle off puts it back to the default. Windows takes it alone
-    /// without the toggle (#794).
+    /// Issue 767: Menu alone (Caps Lock remapped to it) is a shortcut on
+    /// Windows (#794) and nowhere else.
     #[test]
-    fn menu_alone_needs_its_labs_toggle() {
+    fn menu_alone_is_a_shortcut_only_on_windows() {
         assert!(parse_hotkey("menu", rules().key_named).is_ok());
         assert!(parse_hotkey("space", rules().key_named).is_err());
-        let settings = AppSettings::default();
-        let without_toggle = apply(&settings, "dictation_hotkey", "menu", &rules());
+        let result = apply(
+            &AppSettings::default(),
+            "dictation_hotkey",
+            "menu",
+            &rules(),
+        );
         if cfg!(target_os = "windows") {
-            let change = without_toggle.unwrap();
+            let change = result.unwrap();
             assert_eq!(format_hotkey(&change.settings.dictation_hotkey), "menu");
-            return;
-        }
-        assert_eq!(without_toggle.unwrap_err().code, "invalid-value");
-        let on = apply(&settings, "labs.standalone_special_keys", "on", &rules())
-            .unwrap()
-            .settings;
-        let change = apply(&on, "dictation_hotkey", "menu", &rules());
-        if cfg!(target_os = "linux") {
-            let change = change.unwrap();
-            assert_eq!(format_hotkey(&change.settings.dictation_hotkey), "menu");
-            let off = apply(
-                &change.settings,
-                "labs.standalone_special_keys",
-                "off",
-                &rules(),
-            )
-            .unwrap();
-            assert_eq!(off.settings.dictation_hotkey, HotkeyBinding::default());
         } else {
-            assert!(change.is_err(), "only Linux has the toggle");
+            assert_eq!(result.unwrap_err().code, "invalid-value");
         }
     }
 
     #[test]
-    fn caps_lock_alone_needs_no_lab_on_windows_but_navigation_still_does() {
+    fn caps_lock_alone_is_a_shortcut_on_windows_but_navigation_needs_a_modifier() {
         let rules = ShortcutRules {
             key_named: |name| Ok(HotkeyKey::named(name)),
             rule: |_, _| Ok(()),
         };
         let settings = AppSettings::default();
-        assert!(!settings.labs.standalone_special_keys);
         for name in ["capslock", "caps_lock", "Caps Lock"] {
             let result = apply(&settings, "dictation_hotkey", name, &rules);
             if cfg!(target_os = "windows") {
                 let saved = result.unwrap().settings;
                 assert_eq!(format_hotkey(&saved.dictation_hotkey), "capslock");
-                let on = apply(&saved, "labs.standalone_special_keys", "on", &rules)
-                    .unwrap()
-                    .settings;
-                let off = apply(&on, "labs.standalone_special_keys", "off", &rules)
-                    .unwrap()
-                    .settings;
-                assert_eq!(off.dictation_hotkey, saved.dictation_hotkey);
             } else {
                 assert_eq!(result.unwrap_err().code, "invalid-value");
             }
@@ -984,78 +858,23 @@ mod tests {
         for name in ["insert", "home", "end", "pageup", "pagedown"] {
             let error = apply(&settings, "dictation_hotkey", name, &rules).unwrap_err();
             assert_eq!(error.code, "invalid-value", "{name}");
-            if cfg!(target_os = "windows") {
-                assert!(error.message.contains("Special keys alone"), "{name}");
-                let on = apply(&settings, "labs.standalone_special_keys", "on", &rules)
-                    .unwrap()
-                    .settings;
-                let saved = apply(&on, "dictation_hotkey", name, &rules)
-                    .unwrap()
-                    .settings;
-                let off = apply(&saved, "labs.standalone_special_keys", "off", &rules)
-                    .unwrap()
-                    .settings;
-                assert_eq!(off.dictation_hotkey, HotkeyBinding::default(), "{name}");
-            }
         }
     }
 
-    /// Issue 1050: § alone is a Linux shortcut only with Labs › Section key
-    /// alone on, and turning the toggle off puts it back to the default.
+    /// Issues 1050 and 181: § alone and the microphone (dictation) key, with
+    /// or without a modifier, are refused on every OS.
     #[test]
-    fn section_alone_needs_its_labs_toggle() {
+    fn section_alone_and_the_microphone_key_are_refused() {
         let settings = AppSettings::default();
-        let without_toggle = apply(&settings, "dictation_hotkey", "§", &rules());
-        assert_eq!(without_toggle.unwrap_err().code, "invalid-value");
-        if !cfg!(any(target_os = "linux", target_os = "macos")) {
-            return;
+        for (key, text) in [
+            ("dictation_hotkey", "§"),
+            ("dictation_hotkey", "microphone"),
+            ("dictation_hotkey", "option+microphone"),
+            ("cancel_hotkey", "microphone"),
+        ] {
+            let error = apply(&settings, key, text, &rules()).unwrap_err();
+            assert_eq!(error.code, "invalid-value", "{key} {text}");
         }
-        let on = apply(&settings, "labs.section_key_alone", "on", &rules())
-            .unwrap()
-            .settings;
-        let change = apply(&on, "dictation_hotkey", "§", &rules()).unwrap();
-        assert!(change.settings.dictation_hotkey.is_lone_section_key());
-        assert_eq!(format_hotkey(&change.settings.dictation_hotkey), "§");
-        let off = apply(&change.settings, "labs.section_key_alone", "off", &rules()).unwrap();
-        assert_eq!(off.settings.dictation_hotkey, HotkeyBinding::default());
-    }
-
-    /// Issue 181: any shortcut on the microphone (dictation) key needs Labs ›
-    /// Microphone key alone on macOS, with or without a modifier. Off, both
-    /// are refused pointing at the lab, and turning the toggle off puts a
-    /// saved one back to its default.
-    #[test]
-    fn the_microphone_key_needs_its_labs_toggle() {
-        let settings = AppSettings::default();
-        let without_toggle = apply(&settings, "dictation_hotkey", "microphone", &rules());
-        assert_eq!(without_toggle.unwrap_err().code, "invalid-value");
-        if !cfg!(target_os = "macos") {
-            return;
-        }
-        let with_modifier = apply(&settings, "dictation_hotkey", "option+microphone", &rules());
-        let error = with_modifier.unwrap_err();
-        assert_eq!(error.code, "invalid-value");
-        assert!(error.message.contains("mic key"), "{}", error.message);
-        assert!(
-            error.message.contains("microphone-key"),
-            "{}",
-            error.message
-        );
-        let error = apply(&settings, "cancel_hotkey", "microphone", &rules()).unwrap_err();
-        assert_eq!(error.code, "invalid-value");
-        assert!(error.message.contains("mic key"), "{}", error.message);
-        let on = apply(&settings, "labs.microphone_key", "on", &rules())
-            .unwrap()
-            .settings;
-        assert!(on.labs.microphone_key);
-        let change = apply(&on, "dictation_hotkey", "option+microphone", &rules()).unwrap();
-        assert!(change.settings.dictation_hotkey.uses_microphone_key());
-        assert_eq!(
-            format_hotkey(&change.settings.dictation_hotkey),
-            "option+mic"
-        );
-        let off = apply(&change.settings, "labs.microphone_key", "off", &rules()).unwrap();
-        assert_eq!(off.settings.dictation_hotkey, HotkeyBinding::default());
     }
 
     #[test]
@@ -1203,140 +1022,6 @@ mod tests {
         );
     }
 
-    /// `extra_dictation_hotkeys` takes up to four rows, each binding meets a
-    /// recorded shortcut's checks, a row's mode folds to one its binding can
-    /// trigger, and the key only works on macOS.
-    #[test]
-    fn extra_dictation_hotkeys_takes_up_to_four_checked_rows() {
-        use crate::app_settings::{
-            ExtraDictationMode, HotkeyModifiers, MAX_EXTRA_DICTATION_SHORTCUTS,
-        };
-        let rules = rules();
-        let binding = |name: &str| {
-            serde_json::to_value(HotkeyBinding {
-                modifiers: HotkeyModifiers::control_option(),
-                key: Some(HotkeyKey::named(name)),
-            })
-            .unwrap()
-        };
-        let rows = |rows: Vec<Value>| Value::Array(rows).to_string();
-
-        let change = apply(
-            &AppSettings::default(),
-            "extra_dictation_hotkeys",
-            &rows(vec![
-                serde_json::json!({"binding": binding("f5"), "mode": "tap"}),
-            ]),
-            &rules,
-        )
-        .unwrap();
-        assert_eq!(change.settings.extra_dictation_hotkeys.len(), 1);
-        assert_eq!(
-            change.settings.extra_dictation_hotkeys[0].mode,
-            ExtraDictationMode::Tap
-        );
-
-        // A row without a key can't be double-tap only.
-        let change = apply(
-            &AppSettings::default(),
-            "extra_dictation_hotkeys",
-            &rows(vec![serde_json::json!({"mode": "double_tap"})]),
-            &rules,
-        )
-        .unwrap();
-        assert_eq!(
-            change.settings.extra_dictation_hotkeys[0].mode,
-            ExtraDictationMode::HoldOrDoubleTap
-        );
-
-        // More than four rows are refused.
-        let too_many = rows(
-            (0..=MAX_EXTRA_DICTATION_SHORTCUTS)
-                .map(|_| serde_json::json!({"mode": "hold"}))
-                .collect(),
-        );
-        assert_eq!(
-            apply(
-                &AppSettings::default(),
-                "extra_dictation_hotkeys",
-                &too_many,
-                &rules
-            )
-            .unwrap_err()
-            .code,
-            "invalid-value"
-        );
-
-        // Windows accepts Menu alone without the special-keys Lab.
-        let menu = HotkeyBinding {
-            modifiers: HotkeyModifiers::default(),
-            key: Some(HotkeyKey::named("menu")),
-        };
-        let without_lab = apply(
-            &AppSettings::default(),
-            "extra_dictation_hotkeys",
-            &rows(vec![serde_json::json!({"binding": menu})]),
-            &rules,
-        );
-        if cfg!(target_os = "windows") {
-            let change = without_lab.unwrap();
-            assert_eq!(
-                change.settings.extra_dictation_hotkeys[0].binding,
-                Some(menu)
-            );
-        } else {
-            assert_eq!(without_lab.unwrap_err().code, "invalid-value");
-        }
-
-        // The OS's own rule for a recorded shortcut applies to a row too.
-        let refuse = ShortcutRules {
-            key_named: rules.key_named,
-            rule: |_, _| Err("Modifier-only shortcuts aren't supported here".into()),
-        };
-        assert_eq!(
-            apply(
-                &AppSettings::default(),
-                "extra_dictation_hotkeys",
-                &rows(vec![serde_json::json!({"binding": binding("f5")})]),
-                &refuse
-            )
-            .unwrap_err()
-            .code,
-            "invalid-value"
-        );
-
-        // Two rows can't share a key while their Lab is on (macOS).
-        #[cfg(target_os = "macos")]
-        {
-            let mut settings = AppSettings::default();
-            settings.labs.more_dictation_shortcuts = true;
-            assert_eq!(
-                apply(
-                    &settings,
-                    "extra_dictation_hotkeys",
-                    &rows(vec![
-                        serde_json::json!({"binding": binding("f5")}),
-                        serde_json::json!({"binding": binding("f5")}),
-                    ]),
-                    &rules
-                )
-                .unwrap_err()
-                .code,
-                "shortcut-in-use"
-            );
-        }
-
-        // Off macOS the key is refused before it is read.
-        if cfg!(target_os = "macos") {
-            assert!(unavailable("extra_dictation_hotkeys").is_none());
-        } else {
-            assert_eq!(
-                unavailable("extra_dictation_hotkeys").map(|error| error.code),
-                Some("unsupported")
-            );
-        }
-    }
-
     #[test]
     fn auto_languages_take_a_comma_or_json_list_of_known_codes() {
         let change = apply(
@@ -1394,38 +1079,6 @@ mod tests {
         assert!(change.settings.double_tap_only);
         let change = apply(&change.settings, "double_tap_lock", "off", &rules()).unwrap();
         assert!(!change.settings.double_tap_only);
-    }
-
-    #[test]
-    fn double_tap_only_takes_a_lone_modifier_with_the_lab() {
-        let settings = AppSettings {
-            dictation_hotkey: parse_hotkey("option", rules().key_named).unwrap(),
-            ..AppSettings::default()
-        };
-        let refused = apply(&settings, "double_tap_only", "on", &rules()).unwrap_err();
-        assert_eq!(refused.code, "invalid-value");
-        // Only macOS has the lab, so only there does the refusal name it.
-        assert_eq!(
-            refused
-                .message
-                .contains("Labs › Double-tap Option, Command, or Globe"),
-            cfg!(target_os = "macos"),
-            "{}",
-            refused.message
-        );
-        let mut with_lab = settings.clone();
-        with_lab.labs.double_tap_modifiers = true;
-        if with_lab.double_tap_modifiers_allowed() {
-            let change = apply(&with_lab, "double_tap_only", "on", &rules()).unwrap();
-            assert!(change.settings.double_tap_only);
-        } else {
-            assert!(apply(&with_lab, "double_tap_only", "on", &rules()).is_err());
-        }
-        // Turning the lab off clears a modifier-only double-tap-only start.
-        with_lab.double_tap_only = true;
-        let change = apply(&with_lab, "labs.double_tap_modifiers", "off", &rules()).unwrap();
-        assert!(!change.settings.double_tap_only);
-        assert!(change.settings.double_tap_lock);
     }
 
     #[test]

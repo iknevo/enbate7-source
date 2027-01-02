@@ -96,9 +96,6 @@ pub enum ControlCommand {
         mic: Option<String>,
     },
     PasteLast,
-    /// Labs › Model switch shortcut: swaps the dictation model with the saved
-    /// other one, as its shortcut does.
-    ModelSwitch,
     SettingsGet {
         #[serde(default)]
         key: Option<String>,
@@ -1574,7 +1571,6 @@ mod tests {
                 mic: None,
             },
             ControlCommand::PasteLast,
-            ControlCommand::ModelSwitch,
             ControlCommand::SettingsGet { key: None },
             ControlCommand::SettingsSet {
                 key: "release_microphone_while_idle".into(),

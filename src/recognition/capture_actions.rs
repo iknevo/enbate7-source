@@ -62,7 +62,7 @@ pub(super) fn handle_hotkey_action(
             events.dictation(DictationPhase::Started, "")?;
             emit_state(events, true, device)
         }
-        HotkeyAction::Finish | HotkeyAction::FinishNow => {
+        HotkeyAction::Finish => {
             // The capture's own page, or none rather than the last
             // dictation's.
             let context = context.finish(events)?;
@@ -77,13 +77,7 @@ pub(super) fn handle_hotkey_action(
                 release.capture,
                 print,
                 raw,
-                // Labs › Stop immediately in Toggle mode: Toggle's stopping
-                // press keeps no release tail.
-                if action == HotkeyAction::FinishNow {
-                    FinishTail::Immediate
-                } else {
-                    FinishTail::After(POST_RELEASE_TAIL)
-                },
+                POST_RELEASE_TAIL,
             )
             .map(drop)
         }
@@ -104,23 +98,6 @@ pub(super) fn handle_hotkey_action(
                 events,
                 indicator,
             )
-        }
-        // Labs › Model switch shortcut. It records nothing, and the chord's
-        // modifier press may have started a provisional capture, which is
-        // withdrawn as Paste Last's is. A capture already under way keeps its
-        // model: the shortcut is ignored until it ends.
-        HotkeyAction::ModelSwitch => {
-            if crate::audio::recording_environment::intentional_recording_active() {
-                tracing::info!("the model switch shortcut was ignored while a capture records");
-            } else {
-                context.cancel();
-                feedback::retract_start();
-                dictation.cancel()?;
-                // The runtime owns model preparation, so the press only asks
-                // it for the swap.
-                crate::transcription::other_model::request();
-            }
-            emit_engine_state(events, false, worker, device)
         }
         HotkeyAction::PasteLast => {
             // The paste chord's modifier press started a provisional capture.
@@ -150,7 +127,7 @@ pub(super) fn finish_hotkey_dictation(
     pressed_cold: bool,
     print: Option<PrintReply>,
     raw: bool,
-    tail: FinishTail,
+    tail: Duration,
 ) -> Result<FinishResult> {
     if dictation.become_intentional(action_at)? && pressed_cold {
         feedback::play(Tone::DictationStart);
@@ -395,7 +372,7 @@ pub(super) fn control_dictation(
                 release.capture,
                 print,
                 raw,
-                FinishTail::After(POST_RELEASE_TAIL),
+                POST_RELEASE_TAIL,
             )?;
             match finished {
                 FinishResult::Discarded | FinishResult::Silent if printing => {

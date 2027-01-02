@@ -25,7 +25,6 @@ use crate::desktop::host::{
     DesktopAction, DesktopListenerSnapshot, DesktopShortcut, DesktopSnapshot,
     DesktopTranscriptionSnapshot, ListenerStatus,
 };
-use crate::desktop::i18n::tr_fill;
 use crate::linux::dictation::{ListenerUpdate, wake};
 use crate::linux::input::{LinuxHotkey, ListenerCommand};
 use crate::linux::service::{
@@ -45,8 +44,6 @@ const REFRESH_INTERVAL: Duration = Duration::from_millis(20);
 /// notify it, so only an outside settings edit or the updater waits for a
 /// tick.
 const IDLE_REFRESH_INTERVAL: Duration = Duration::from_millis(250);
-/// How often the host asks X11 for the active keyboard group.
-const INPUT_SOURCE_POLL: Duration = Duration::from_millis(250);
 /// Left by "Update" so the restarted process shows the window again; a
 /// crash restart finds none and stays in the background.
 const REOPEN_MARKER: &str = "reopen-window";
@@ -63,15 +60,6 @@ pub(crate) enum ShortcutTarget {
     PasteLast,
     Capture,
     RawDictation,
-    /// Labs › Terminal paste shortcut: dictates like the dictation shortcut
-    /// and always pastes with Ctrl+Shift+V.
-    TerminalPaste,
-    /// Labs › Second dictation shortcut: another key that dictates exactly
-    /// like the dictation shortcut.
-    SecondDictation,
-    /// Labs › Model switch shortcut: swaps the dictation model with the
-    /// saved other one.
-    ModelSwitch,
     /// Toggle mode's cancel shortcut.
     Cancel,
 }
@@ -156,9 +144,6 @@ struct LinuxDesktopHost {
     /// The preparation a newer choice superseded, started once that worker
     /// exits so two models never load at once.
     pending_preparation: Option<PendingPreparation>,
-    /// The selection the running swap preparation swaps back to, while a
-    /// Labs › Model switch preparation is in flight.
-    swap_other: Option<crate::app_settings::KeyboardModelChoice>,
     /// The preparation Enable started to check the selected model. Only this
     /// one is canceled by Disable; a model download is left running.
     checking: bool,
@@ -172,10 +157,6 @@ struct LinuxDesktopHost {
     /// the window (by hand or by an agent) is adopted instead of being
     /// overwritten by the next save (#970).
     settings_modified: Option<std::time::SystemTime>,
-    keyboard_switcher: crate::transcription::keyboard_model_switching::Switcher,
-    /// The XKB connection, only while keyboard model switching is on.
-    input_sources: Option<crate::keyboard_input_sources::Watcher>,
-    input_sources_polled_at: Instant,
 }
 
 /// What the window shows of the host.
@@ -205,10 +186,6 @@ pub(crate) enum HostRequest {
         language: String,
     },
     CancelModel,
-    /// Labs › Model switch shortcut: swaps the dictation model with the saved
-    /// other one, through the same installed-only preparation as a picker
-    /// choice.
-    SwapModel,
 }
 
 struct Shared {
@@ -280,12 +257,7 @@ impl HostHandle {
                 HostRequest::ChooseModel { model, language } => {
                     host.choose_transcription(model, language)
                 }
-                HostRequest::SwapModel => {
-                    host.swap_model();
-                    Ok(())
-                }
                 HostRequest::CancelModel => {
-                    host.manual_choice();
                     host.cancel_transcription_preparation();
                     if !host.is_running() && host.status == ListenerStatus::Enabling {
                         host.status = ListenerStatus::ModelRequired;
@@ -645,16 +617,6 @@ impl LinuxDesktopHost {
         };
         let output = crate::linux::dictation::DictationOutput::from_settings(&settings, history)
             .sharing(mode_runtime);
-        // Known before the first poll, so launching keeps the saved model
-        // instead of applying the current layout's mapping.
-        let keyboard_switcher = crate::transcription::keyboard_model_switching::Switcher::new(
-            settings.keyboard_model_switching.clone(),
-            settings
-                .keyboard_model_switching
-                .enabled
-                .then(crate::keyboard_input_sources::current)
-                .flatten(),
-        );
         Self {
             event_reader,
             event_path,
@@ -676,7 +638,6 @@ impl LinuxDesktopHost {
             prepared_transcriber: None,
             transcription_preparation: None,
             pending_preparation: None,
-            swap_other: None,
             checking: false,
             transcription_error: None,
             updater,
@@ -684,9 +645,6 @@ impl LinuxDesktopHost {
             dictations: crate::dictation::service::DictationQueue::default(),
             settings_checked_at: Instant::now(),
             settings_modified: settings_modified(),
-            keyboard_switcher,
-            input_sources: None,
-            input_sources_polled_at: Instant::now(),
         }
     }
 
@@ -881,10 +839,6 @@ impl LinuxDesktopHost {
     }
 
     fn refresh(&mut self) {
-        if crate::transcription::other_model::take_request() {
-            self.swap_model();
-        }
-        self.switch_with_keyboard();
         // Restart to update puts the new version in place after the updater's
         // final check, and Enbate7 quits for it. A restart that never happened
         // must not reopen the window on the next launch.
@@ -915,11 +869,8 @@ impl LinuxDesktopHost {
                 .join()
                 .unwrap_or_else(|_| Err("model preparation worker stopped unexpectedly".into()));
             if was_canceled {
-                self.swap_other = None;
                 self.transcription_error = None;
             } else {
-                let swap_other = self.swap_other.take();
-                let was_swap = swap_other.is_some();
                 match result {
                     Ok(prepared) => {
                         let selection = prepared.selection.clone();
@@ -930,21 +881,13 @@ impl LinuxDesktopHost {
                         let effective = crate::transcription::custom_models::runnable(
                             &self.settings.transcription,
                         );
-                        let saved = if selection == effective && swap_other.is_none() {
+                        let saved = if selection == effective {
                             Ok(self.settings.clone())
                         } else {
-                            save_with(|settings| {
-                                if let Some(other) = swap_other {
-                                    settings.model_switch_other = Some(other);
-                                }
-                                settings.remember_transcription(selection)
-                            })
+                            save_with(|settings| settings.remember_transcription(selection))
                         };
                         match saved {
                             Ok(candidate) => {
-                                if preparation.automatic {
-                                    self.keyboard_switcher.commit();
-                                }
                                 // Read from disk, so it may carry an outside
                                 // edit the modes must pick up too.
                                 self.settings = candidate;
@@ -974,9 +917,6 @@ impl LinuxDesktopHost {
                                 }
                             }
                             Err(error) => {
-                                if preparation.automatic {
-                                    self.keyboard_switcher.fail(Instant::now());
-                                }
                                 self.transcription_error = Some(format!(
                                     "Could not save transcription selection: {error:#}"
                                 ));
@@ -984,16 +924,7 @@ impl LinuxDesktopHost {
                         }
                     }
                     Err(error) => {
-                        if preparation.automatic {
-                            self.keyboard_switcher.fail(Instant::now());
-                        }
                         self.note_model_check_failure();
-                        if was_swap && let Some(listener) = &self.listener {
-                            listener.update(ListenerUpdate::Notice(tr_fill(
-                                "Couldn't switch the speech model: {}",
-                                &error,
-                            )));
-                        }
                         self.transcription_error = Some(error);
                     }
                 }
@@ -1104,12 +1035,6 @@ impl LinuxDesktopHost {
             self.settings.source = settings.source;
             return;
         }
-        if self
-            .keyboard_switcher
-            .configure(settings.keyboard_model_switching.clone(), Instant::now())
-        {
-            self.supersede_automatic();
-        }
         let was_valid = self.settings_valid;
         self.settings = settings;
         self.settings_valid = true;
@@ -1209,94 +1134,8 @@ impl LinuxDesktopHost {
         model: crate::transcription::models::TranscriptionModelId,
         language: String,
     ) -> Result<()> {
-        self.manual_choice();
         let selection = crate::transcription::models::TranscriptionSelection { model, language };
-        self.prepare_transcription(selection, false, false)
-    }
-
-    /// A layout change not yet polled counts as before this choice, so it
-    /// cannot later undo it.
-    fn manual_choice(&mut self) {
-        if let Some(source) = self
-            .input_sources
-            .as_mut()
-            .and_then(|watcher| watcher.poll())
-        {
-            self.keyboard_switcher
-                .source_changed(source, Instant::now());
-        }
-        self.keyboard_switcher.manual_choice();
-        self.supersede_automatic();
-    }
-
-    /// Cancels only keyboard-switch work; a manual operation is superseded
-    /// once the debounced choice is due.
-    fn supersede_automatic(&mut self) {
-        self.keyboard_switcher.cancel_applying();
-        if self
-            .pending_preparation
-            .as_ref()
-            .is_some_and(|pending| pending.automatic)
-        {
-            self.pending_preparation = None;
-        }
-        if let Some(preparation) = &self.transcription_preparation
-            && preparation.automatic
-        {
-            preparation.canceled.store(true, Ordering::Relaxed);
-        }
-    }
-
-    /// Follows the XKB group while switching is on, and prepares a
-    /// mapping's installed model once it is due.
-    fn switch_with_keyboard(&mut self) {
-        let enabled = self.settings.keyboard_model_switching.enabled;
-        if !enabled {
-            self.input_sources = None;
-        } else if self.input_sources_polled_at.elapsed() >= INPUT_SOURCE_POLL {
-            self.input_sources_polled_at = Instant::now();
-            if self.input_sources.is_none() {
-                self.input_sources = crate::keyboard_input_sources::Watcher::connect();
-            }
-            if let Some(source) = self
-                .input_sources
-                .as_mut()
-                .and_then(|watcher| watcher.poll())
-                && self
-                    .keyboard_switcher
-                    .source_changed(source, Instant::now())
-            {
-                self.supersede_automatic();
-            }
-        }
-        if let Some(choice) = self.keyboard_switcher.take_due_when_idle(Instant::now()) {
-            let selection = crate::transcription::models::TranscriptionSelection {
-                language: choice.language,
-                ..self.settings.transcription_for_model(choice.model)
-            };
-            if selection.model != self.settings.transcription.model
-                || selection.language != self.settings.transcription.language
-            {
-                let request = PendingPreparation {
-                    selection,
-                    installed_only: true,
-                    automatic: true,
-                    swap_other: None,
-                };
-                if let Err(error) = self.request_transcription(request) {
-                    self.keyboard_switcher.fail(Instant::now());
-                    self.transcription_error = Some(format!("{error:#}"));
-                }
-            } else {
-                // The current model stays, but an older preparation must not
-                // replace it once its debounced choice is due.
-                self.keyboard_switcher.commit();
-                if let Some(preparation) = &self.transcription_preparation {
-                    preparation.canceled.store(true, Ordering::Relaxed);
-                }
-                self.pending_preparation = None;
-            }
-        }
+        self.prepare_transcription(selection, false)
     }
 
     fn cancel_transcription_preparation(&mut self) {
@@ -1304,7 +1143,6 @@ impl LinuxDesktopHost {
             preparation.canceled.store(true, Ordering::Relaxed);
         }
         self.pending_preparation = None;
-        self.swap_other = None;
         self.checking = false;
         self.transcription_error = None;
     }
@@ -1563,42 +1401,6 @@ mod tests {
         assert_eq!(*published.lock().unwrap(), Some(2));
     }
 
-    /// The GNOME sync cache key must move when the model-switch lab, its
-    /// binding, or the other model changes, or a stale entry stays behind.
-    #[test]
-    fn the_gnome_shortcut_key_tracks_the_model_switch() {
-        use crate::app_settings::{HotkeyKey, HotkeyModifiers, KeyboardModelChoice};
-
-        let binding = HotkeyBinding {
-            modifiers: HotkeyModifiers::control_option(),
-            key: Some(HotkeyKey::named("m")),
-        };
-        let mut settings = AppSettings {
-            model_switch_hotkey: Some(binding.clone()),
-            model_switch_other: Some(KeyboardModelChoice {
-                model: TranscriptionModelId::ParakeetV3,
-                language: "en".into(),
-            }),
-            ..AppSettings::default()
-        };
-        let lab_off = gnome_shortcuts_key(&settings, true);
-
-        settings.labs.model_switch_shortcut = true;
-        let enabled = gnome_shortcuts_key(&settings, true);
-        assert_ne!(lab_off, enabled, "turning the lab on adds an entry");
-
-        settings.model_switch_hotkey = Some(HotkeyBinding {
-            modifiers: HotkeyModifiers::control(),
-            ..binding
-        });
-        let rebound = gnome_shortcuts_key(&settings, true);
-        assert_ne!(enabled, rebound, "changing the binding rewrites it");
-
-        settings.model_switch_other = None;
-        let no_other = gnome_shortcuts_key(&settings, true);
-        assert_ne!(rebound, no_other, "clearing the other model removes it");
-    }
-
     #[test]
     fn a_settings_parse_note_does_not_block_capture() {
         let mut host = test_host(
@@ -1740,7 +1542,6 @@ mod tests {
                 }
                 Err("check canceled".into())
             }),
-            automatic: false,
         });
         // The preparation is Enable's own installed-only check.
         host.checking = true;
@@ -1767,7 +1568,6 @@ mod tests {
             progress: Arc::new(AtomicU64::new(10)),
             stage: Arc::new(AtomicU8::new(ModelPreparationStage::Downloading as u8)),
             worker: std::thread::spawn(|| Err("download finished".into())),
-            automatic: false,
         });
         host.checking = false;
         host.stop();
@@ -1800,7 +1600,6 @@ mod tests {
             progress: Arc::new(AtomicU64::new(0)),
             stage: Arc::new(AtomicU8::new(ModelPreparationStage::Verifying as u8)),
             worker: std::thread::spawn(|| Err("check canceled".into())),
-            automatic: false,
         });
         while !host
             .transcription_preparation
@@ -1827,7 +1626,6 @@ mod tests {
                     ),
                     language: "en".into(),
                 },
-                false,
                 false,
             )
             .unwrap_err();
@@ -1864,7 +1662,6 @@ mod tests {
                     assert!(!panics, "fixture preparation panic");
                     Err("model unavailable".into())
                 }),
-                automatic: false,
             });
             if canceled {
                 host.cancel_transcription_preparation();
@@ -2125,7 +1922,6 @@ mod tests {
             progress: Arc::new(AtomicU64::new(0)),
             stage: Arc::new(AtomicU8::new(ModelPreparationStage::Downloading as u8)),
             worker: std::thread::spawn(|| Err("fixture preparation".into())),
-            automatic: false,
         });
 
         host.dispatch(DesktopAction::StartListening).unwrap();
@@ -2146,10 +1942,10 @@ mod tests {
         assert!(host.settings.enable_on_launch);
     }
 
-    /// A newer choice cancels a running swap but waits for its model load to
+    /// A newer choice cancels a running preparation but waits for its model load to
     /// exit before starting, so two models never load at once.
     #[test]
-    fn a_newer_choice_waits_for_the_swap_it_supersedes() {
+    fn a_newer_choice_waits_for_the_load_it_supersedes() {
         let mut host = host_for_edit(false);
         let canceled = Arc::new(AtomicBool::new(false));
         let (release, held) = mpsc::channel();
@@ -2164,22 +1960,15 @@ mod tests {
             stage: Arc::new(AtomicU8::new(ModelPreparationStage::Loading as u8)),
             worker: std::thread::spawn(move || {
                 held.recv_timeout(Duration::from_secs(5)).unwrap();
-                Err("swap canceled".into())
+                Err("load canceled".into())
             }),
-            automatic: false,
-        });
-        let current = host.settings.transcription.clone();
-        host.swap_other = Some(crate::app_settings::KeyboardModelChoice {
-            model: current.model,
-            language: current.language,
         });
 
         let newer = TranscriptionSelection {
             model: TranscriptionModelId::ParakeetV3,
             language: "fr".into(),
         };
-        host.prepare_transcription(newer.clone(), true, false)
-            .unwrap();
+        host.prepare_transcription(newer.clone(), true).unwrap();
 
         assert!(canceled.load(Ordering::Relaxed));
         assert_eq!(
@@ -2209,7 +1998,6 @@ mod tests {
         host.refresh();
 
         assert!(host.pending_preparation.is_none());
-        assert!(host.swap_other.is_none());
         assert_eq!(
             host.transcription_preparation
                 .as_ref()
@@ -2217,120 +2005,6 @@ mod tests {
             Some(&newer)
         );
         // Stop the fixture worker; it only verifies a model that isn't here.
-        host.cancel_transcription_preparation();
-        let _ = host.transcription_preparation.take().unwrap().worker.join();
-    }
-
-    /// A switch never cancels a download or check someone else started: it
-    /// is refused cleanly instead.
-    #[test]
-    fn a_switch_never_cancels_another_preparation() {
-        let mut host = host_for_edit(false);
-        let canceled = Arc::new(AtomicBool::new(false));
-        host.transcription_preparation = Some(TranscriptionPreparation {
-            canceled: canceled.clone(),
-            selection: TranscriptionSelection::default(),
-            progress: Arc::new(AtomicU64::new(10)),
-            stage: Arc::new(AtomicU8::new(ModelPreparationStage::Downloading as u8)),
-            worker: std::thread::spawn(|| Err("download canceled".into())),
-            automatic: false,
-        });
-
-        let error = host
-            .request_transcription(PendingPreparation {
-                selection: TranscriptionSelection {
-                    model: TranscriptionModelId::ParakeetV3,
-                    language: "es".into(),
-                },
-                installed_only: true,
-                automatic: false,
-                swap_other: Some(crate::app_settings::KeyboardModelChoice {
-                    model: TranscriptionModelId::ParakeetV2,
-                    language: "en".into(),
-                }),
-            })
-            .unwrap_err();
-
-        assert_eq!(
-            format!("{error:#}"),
-            "The previous model preparation is still running"
-        );
-        assert!(!canceled.load(Ordering::Relaxed));
-        assert!(host.transcription_preparation.is_some());
-        assert!(host.pending_preparation.is_none());
-        let _ = host.transcription_preparation.take().unwrap().worker.join();
-    }
-
-    /// A keyboard choice the user already moved away from must not load
-    /// later; a queued manual choice stays.
-    #[test]
-    fn a_superseded_automatic_choice_never_loads() {
-        let mut host = host_for_edit(false);
-        let selection = TranscriptionSelection {
-            model: TranscriptionModelId::ParakeetV3,
-            language: "fr".into(),
-        };
-        host.pending_preparation = Some(PendingPreparation {
-            selection: selection.clone(),
-            installed_only: true,
-            automatic: true,
-            swap_other: None,
-        });
-        host.supersede_automatic();
-        assert!(host.pending_preparation.is_none());
-
-        host.pending_preparation = Some(PendingPreparation {
-            selection,
-            installed_only: true,
-            automatic: false,
-            swap_other: None,
-        });
-        host.supersede_automatic();
-        assert!(
-            host.pending_preparation.is_some(),
-            "a manual choice is not automatic work"
-        );
-        host.pending_preparation = None;
-    }
-
-    /// A keyboard switch that arrives while the shortcut recorder is open
-    /// waits for the edit to end instead of failing into Settings.
-    #[test]
-    fn a_keyboard_switch_waits_for_an_open_shortcut_edit() {
-        let mut host = host_for_edit(false);
-        host.begin_shortcut_edit(ShortcutTarget::Dictation, None);
-        let selection = TranscriptionSelection {
-            model: TranscriptionModelId::ParakeetV3,
-            language: "fr".into(),
-        };
-        host.request_transcription(PendingPreparation {
-            selection: selection.clone(),
-            installed_only: true,
-            automatic: true,
-            swap_other: None,
-        })
-        .unwrap();
-
-        assert!(host.transcription_preparation.is_none());
-        assert_eq!(
-            host.pending_preparation
-                .as_ref()
-                .map(|pending| &pending.selection),
-            Some(&selection)
-        );
-        assert!(host.transcription_error.is_none());
-
-        set_finished_edit(&mut host, Ok(AppSettings::default()));
-        host.refresh_shortcut_edit();
-
-        assert!(host.shortcut_edit.is_none());
-        assert!(host.pending_preparation.is_none());
-        let started = host
-            .transcription_preparation
-            .as_ref()
-            .expect("the queued switch started once the edit ended");
-        assert_eq!(started.selection, selection);
-        assert!(started.automatic);
         host.cancel_transcription_preparation();
         let _ = host.transcription_preparation.take().unwrap().worker.join();
     }

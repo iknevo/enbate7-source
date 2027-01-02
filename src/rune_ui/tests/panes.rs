@@ -158,22 +158,7 @@ fn clean_up_says_why_it_cannot_run_and_disables_its_switch() {
         "Your model doesn't say which language it heard. Set Language to English to use it",
     );
 
-    // Russian, with a keyboard layout on Auto: a model that reports its
-    // language lets that layout's dictations be cleaned, so nothing is said
-    // while switching is on (#3767).
     rt.state.settings.transcription.language = "ru".into();
-    let layout = crate::app_settings::KeyboardModelChoice {
-        model: TranscriptionModelId::Qwen3Asr17B,
-        language: "auto".into(),
-    };
-    let switching = &mut rt.state.settings.keyboard_model_switching;
-    switching
-        .mappings
-        .insert("com.apple.keylayout.ABC".into(), layout);
-    switching.enabled = true;
-    refresh(&mut rt);
-    assert_eq!(note(&rt), None);
-    rt.state.settings.keyboard_model_switching.enabled = false;
     blocked(&mut rt, "Only works in English. Your language is Russian");
     rt.state.settings.transcription.language = "auto".into();
 
@@ -423,28 +408,6 @@ fn the_cancel_shortcut_shows_in_toggle_and_restores_escape() {
     let portal = runtime("portal-toggle-cancel", true, PANE_SIZE);
     assert!(portal.find("cancel-shortcut").is_some());
     assert!(portal.find("cancel-hotkey").is_none());
-}
-
-/// Labs › Cancel in any mode: Hold shows the cancel row too, with the key
-/// the person saved (issue 3399).
-#[test]
-fn the_cancel_shortcut_shows_in_hold_while_cancel_any_mode_is_on() {
-    use crate::app_settings::{HotkeyBinding, HotkeyKey};
-    let mut rt = runtime("mac-settings", true, PANE_SIZE);
-    assert!(rt.find("cancel-shortcut").is_none(), "Hold has no cancel");
-    rt.state.settings.labs.cancel_any_mode = true;
-    rt.state.settings.cancel_hotkey = HotkeyBinding {
-        modifiers: Default::default(),
-        key: Some(HotkeyKey {
-            code: 105,
-            label: "F13".into(),
-        }),
-    };
-    refresh(&mut rt);
-    assert!(rt.find("cancel-shortcut").is_some(), "the lab shows it");
-    assert!(rt.find("cancel-hotkey").is_some());
-    // The row offers Reset because the saved key is not Escape.
-    assert!(rt.find("restore-cancel-shortcut").is_some());
 }
 
 #[test]

@@ -365,10 +365,6 @@ mod tests {
             OutputTarget::from_flavour(DictationFlavour::Raw, true),
             OutputTarget::RawPrint
         );
-        assert_eq!(
-            OutputTarget::from_flavour(DictationFlavour::TerminalPaste, false),
-            OutputTarget::Paste
-        );
     }
 
     #[test]

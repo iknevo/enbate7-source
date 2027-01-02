@@ -45,15 +45,6 @@ fn is_remote_desktop(stem: Option<&str>) -> bool {
     stem.is_some_and(|stem| REMOTE_DESKTOP_STEMS.contains(&stem))
 }
 
-/// Java games such as Minecraft (#1362; GLFW and LWJGL windows run inside
-/// `javaw`/`java`) take only Ctrl+V as paste and ignore Ctrl+Shift+V, so
-/// Terminal paste sends them plain Ctrl+V.
-const PLAIN_PASTE_STEMS: &[&str] = &["javaw", "java"];
-
-fn paste_with_shift_into(stem: Option<&str>, terminal_paste: bool) -> bool {
-    terminal_paste && !stem.is_some_and(|stem| PLAIN_PASTE_STEMS.contains(&stem))
-}
-
 /// What a paste did with the text.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Paste {
@@ -228,17 +219,12 @@ impl WindowsPaster {
         })
     }
 
-    /// Pastes `text`, with Ctrl+Shift+V when `shift` asks for it. Java games still take Ctrl+V.
+    /// Pastes `text`.
     /// `return_to` is the window the capture started in: the desktop, a
     /// taskbar, or the taskbar's overflow flyout takes no paste, so Enbate7
     /// returns there first and, when it can't, leaves the transcript on the
     /// clipboard instead of sending it nowhere.
-    pub fn paste(
-        &mut self,
-        text: &str,
-        shift: bool,
-        return_to: Option<CaptureWindow>,
-    ) -> Result<Paste> {
+    pub fn paste(&mut self, text: &str, return_to: Option<CaptureWindow>) -> Result<Paste> {
         if text.trim().is_empty() {
             return Err(eyre!("refusing to paste an empty transcript"));
         }
@@ -319,8 +305,7 @@ impl WindowsPaster {
         if remote_desktop {
             thread::sleep(REMOTE_DESKTOP_PASTE_DELAY);
         }
-        let shift = paste_with_shift_into(target.application.as_deref(), shift);
-        if let Err(error) = send_paste_shortcut(shift) {
+        if let Err(error) = send_paste_shortcut() {
             // Windows refused the chord, so nothing was pasted: the
             // transcript stays on the clipboard for a manual Ctrl+V or Paste
             // Last instead of the old clipboard coming back over it (#2975).
@@ -399,8 +384,7 @@ fn restore_clipboard_generation(clipboard_restore: &Arc<Mutex<ClipboardRestore>>
 
 /// Waits until Shift, Alt, and Win are up (see [`wait_for_modifiers`] for
 /// its limit): held, they
-/// would turn the synthesized Ctrl+V (or Ctrl+Shift+V, whose Shift Enbate7
-/// presses and releases itself) into a different shortcut. A held Ctrl
+/// would turn the synthesized Ctrl+V into a different shortcut. A held Ctrl
 /// is harmless, so the user may keep it down after finishing with a chord.
 /// An Annotate paste waits here too: Labs › Shortcut pastes a capture
 /// starts it on the Annotate shortcut's key-down, while its keys are held.
@@ -446,30 +430,19 @@ fn wait_for_modifiers(
     true
 }
 
-/// Ctrl plus `key` (Ctrl+Shift plus `key` with `shift`), leaving a Ctrl the
+/// Ctrl plus `key`, leaving a Ctrl the
 /// user physically holds (`control_held`) untouched: synthesizing its
 /// release would leave Windows thinking it is up while the user holds it.
-/// Shift goes down after Ctrl and comes up before it. Each key carries its
+/// Each key carries its
 /// scan code (`scan`), as a physical press does.
-fn control_chord(
-    key: u16,
-    shift: bool,
-    control_held: bool,
-    scan: impl Fn(u16) -> u16,
-) -> Vec<INPUT> {
+fn control_chord(key: u16, control_held: bool, scan: impl Fn(u16) -> u16) -> Vec<INPUT> {
     let input = |key, flags| keyboard_input(key, scan(key), flags);
-    let mut inputs = Vec::with_capacity(6);
+    let mut inputs = Vec::with_capacity(4);
     if !control_held {
         inputs.push(input(VK_CONTROL, 0));
     }
-    if shift {
-        inputs.push(input(VK_SHIFT, 0));
-    }
     inputs.push(input(key, 0));
     inputs.push(input(key, KEYEVENTF_KEYUP));
-    if shift {
-        inputs.push(input(VK_SHIFT, KEYEVENTF_KEYUP));
-    }
     if !control_held {
         inputs.push(input(VK_CONTROL, KEYEVENTF_KEYUP));
     }
@@ -548,8 +521,8 @@ fn bring_to_front(capture: CaptureWindow) -> bool {
     }
 }
 
-fn send_paste_shortcut(shift: bool) -> Result<()> {
-    let inputs = control_chord(VK_V, shift, key_down(VK_CONTROL), foreground_scan_code);
+fn send_paste_shortcut() -> Result<()> {
+    let inputs = control_chord(VK_V, key_down(VK_CONTROL), foreground_scan_code);
     let sent = send_inputs(&inputs);
     if sent != inputs.len() as u32 {
         // Release only what this chord pressed; never a key the user holds.
@@ -688,15 +661,6 @@ mod tests {
         assert!(!is_remote_desktop(None));
     }
 
-    #[test]
-    fn terminal_paste_sends_plain_control_v_to_java_games() {
-        assert!(paste_with_shift_into(Some("windowsterminal"), true));
-        assert!(paste_with_shift_into(None, true));
-        assert!(!paste_with_shift_into(Some("javaw"), true));
-        assert!(!paste_with_shift_into(Some("java"), true));
-        assert!(!paste_with_shift_into(Some("notepad"), false));
-    }
-
     /// US-layout scan codes for the chord's keys.
     fn scan(key: u16) -> u16 {
         match key {
@@ -709,7 +673,7 @@ mod tests {
 
     #[test]
     fn paste_chords_carry_each_keys_scan_code() {
-        let inputs = control_chord(VK_V, true, false, scan);
+        let inputs = control_chord(VK_V, false, scan);
         assert!(inputs.iter().all(|input| {
             let ki = unsafe { input.Anonymous.ki };
             ki.wScan == scan(ki.wVk) && ki.wScan != 0
@@ -727,9 +691,9 @@ mod tests {
     }
 
     #[test]
-    fn paste_chords_press_shift_inside_control_and_leave_a_held_control_alone() {
+    fn paste_chords_leave_a_held_control_alone() {
         assert_eq!(
-            keys(&control_chord(VK_V, false, false, scan)),
+            keys(&control_chord(VK_V, false, scan)),
             [
                 (VK_CONTROL, false),
                 (VK_V, false),
@@ -738,28 +702,8 @@ mod tests {
             ]
         );
         assert_eq!(
-            keys(&control_chord(VK_V, false, true, scan)),
+            keys(&control_chord(VK_V, true, scan)),
             [(VK_V, false), (VK_V, true)]
-        );
-        assert_eq!(
-            keys(&control_chord(VK_V, true, false, scan)),
-            [
-                (VK_CONTROL, false),
-                (VK_SHIFT, false),
-                (VK_V, false),
-                (VK_V, true),
-                (VK_SHIFT, true),
-                (VK_CONTROL, true)
-            ]
-        );
-        assert_eq!(
-            keys(&control_chord(VK_V, true, true, scan)),
-            [
-                (VK_SHIFT, false),
-                (VK_V, false),
-                (VK_V, true),
-                (VK_SHIFT, true)
-            ]
         );
     }
 }

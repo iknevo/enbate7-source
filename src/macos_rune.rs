@@ -148,22 +148,6 @@ impl RuntimeHandle {
     }
 
     pub(crate) fn send(&self, request: Request) -> Result<()> {
-        if matches!(
-            &request,
-            Request::ChooseModel { .. }
-                | Request::SelectInstalledModel(_)
-                | Request::UseInstalledSelection(_)
-                | Request::CancelModel
-                | Request::ReloadSettings
-        ) && let Some(mtm) = MainThreadMarker::new()
-            && let Some(source) = crate::keyboard_input_sources::take_change(mtm)
-        {
-            // Deliver a source change not yet pumped before this UI/control
-            // choice, so it cannot later undo the newer manual choice.
-            self.requests
-                .send(Request::InputSourceChanged(source))
-                .map_err(|_| eyre!("Enbate7's runtime stopped"))?;
-        }
         self.requests
             .send(request)
             .map_err(|_| eyre!("Enbate7's runtime stopped"))
@@ -311,13 +295,6 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
     // sheet play immediately even before permissions let `recognition` start.
     // Opens no audio output device until a tone actually plays.
     let _ = crate::feedback::preload();
-    // Known before the observer's first report, so launching keeps the saved
-    // model instead of applying the current source's mapping.
-    let initial_input_source = settings
-        .keyboard_model_switching
-        .enabled
-        .then(|| crate::keyboard_input_sources::current(mtm))
-        .flatten();
     // A file that only awaits its pinned check is here, and macOS runs it as
     // it is: setup is not what an upgrade needs to reopen, but a missing
     // permission still is.
@@ -421,13 +398,11 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
         .spawn(move || {
             run_runtime(
                 runtime_settings,
-                initial_input_source,
                 request_receiver,
                 &shared,
                 shutdown,
                 (!setup_ready).then_some(recognition_start),
                 listener_failure,
-                indicator.clone(),
             )
         })?;
     // The first-run tour opens centred at one size; a tiling window manager

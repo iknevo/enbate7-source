@@ -1,54 +1,18 @@
-//! What each low-level hook decided for one event, and whether one of Enbate7's
-//! own shortcuts caused it.
+//! Whether what a low-level hook did with one event ends a paste
+//! continuation.
 
 use super::Disposition;
 use super::activity;
 
-/// What a hook decided for one event, and whether one of Enbate7's own shortcut
-/// triggers sent it.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) struct Handled {
-    pub(super) disposition: Disposition,
-    trigger: bool,
-}
-
-impl Handled {
-    /// An event no shortcut claimed.
-    pub(super) const PASS: Self = Self {
-        disposition: Disposition::Pass,
-        trigger: false,
-    };
-
-    /// An event one of Enbate7's shortcut triggers caused, whatever the hook did
-    /// with it. Labs › Share shortcut lets the dictation trigger's key reach
-    /// the app, and that press is Enbate7's, not the user's typing.
-    pub(super) const fn own(disposition: Disposition) -> Self {
-        Self {
-            disposition,
-            trigger: true,
-        }
-    }
-
-    /// An event the hook decided for, `trigger` saying whether one of Enbate7's
-    /// shortcut triggers caused it.
-    pub(super) const fn new(disposition: Disposition, trigger: bool) -> Self {
-        Self {
-            disposition,
-            trigger,
-        }
-    }
-
+impl Disposition {
     /// Whether the event is the user's own typing or clicking, which ends a
-    /// paste continuation: it reached the app in front, and no shortcut of
-    /// Enbate7's triggered it.
+    /// paste continuation: it reached the app in front.
     pub(super) fn ends_continuation(
         self,
         is_down: bool,
         modifier: bool,
         extra_info: usize,
     ) -> bool {
-        self.disposition == Disposition::Pass
-            && !self.trigger
-            && activity::ends_continuation(is_down, modifier, extra_info)
+        self == Self::Pass && activity::ends_continuation(is_down, modifier, extra_info)
     }
 }

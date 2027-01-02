@@ -66,7 +66,6 @@ pub(super) struct JobResult {
 
 struct WindowsOutputAdapter<'a> {
     paster: &'a mut Result<WindowsPaster>,
-    terminal_paste: bool,
     return_to: Option<CaptureWindow>,
     last_dictation: &'a Mutex<Option<LastDictation>>,
 }
@@ -83,7 +82,7 @@ impl OutputAdapter for WindowsOutputAdapter<'_> {
             }
             InsertPlan::Paste => {
                 let pasted = paster
-                    .paste(text, self.terminal_paste, self.return_to)
+                    .paste(text, self.return_to)
                     .map_err(|error| format!("{error:#}"))?;
                 Ok(InsertResult {
                     copied: pasted == Paste::Copied,
@@ -168,7 +167,6 @@ pub(super) fn process_dictation_job(
         };
         let mut adapter = WindowsOutputAdapter {
             paster,
-            terminal_paste: job.flavour.terminal_paste(),
             return_to: job.return_to,
             last_dictation,
         };
@@ -224,7 +222,7 @@ pub(super) fn process_paste_last(
             let paste = paster
                 .as_mut()
                 .map_err(|error| format!("{error:#}"))?
-                .paste(last.text(), false, None)
+                .paste(last.text(), None)
                 .map_err(|error| format!("{error:#}"))?;
             copied = paste == Paste::Copied;
             Ok(last.text().to_owned())

@@ -11,11 +11,6 @@ pub(super) enum Shortcut {
     PasteLast,
     Capture,
     RawDictation,
-    TerminalPaste,
-    /// Labs › Second dictation shortcut.
-    SecondDictation,
-    /// Labs › Model switch shortcut.
-    ModelSwitch,
 }
 
 // `HeldKeys` keeps one bit per shortcut.
@@ -23,14 +18,11 @@ const _: () = assert!(Shortcut::ALL.len() <= u16::BITS as usize);
 
 impl Shortcut {
     /// Every shortcut, in declaration order: `index` is its place here.
-    pub(super) const ALL: [Self; 7] = [
+    pub(super) const ALL: [Self; 4] = [
         Self::Dictation,
         Self::PasteLast,
         Self::Capture,
         Self::RawDictation,
-        Self::TerminalPaste,
-        Self::SecondDictation,
-        Self::ModelSwitch,
     ];
 
     pub(super) fn index(self) -> usize {
@@ -43,9 +35,7 @@ impl Shortcut {
         match self {
             Self::Dictation => Some(DictationFlavour::Normal),
             Self::RawDictation => Some(DictationFlavour::Raw),
-            Self::TerminalPaste => Some(DictationFlavour::TerminalPaste),
-            Self::SecondDictation => Some(DictationFlavour::Second),
-            Self::PasteLast | Self::Capture | Self::ModelSwitch => None,
+            Self::PasteLast | Self::Capture => None,
         }
     }
 
@@ -54,16 +44,13 @@ impl Shortcut {
     pub(super) fn requested<'a>(
         binding: &'a LinuxHotkey,
         options: &'a HotkeyOptions,
-    ) -> [Option<(Self, &'a LinuxHotkey)>; 7] {
+    ) -> [Option<(Self, &'a LinuxHotkey)>; 4] {
         let key = |shortcut, key: &'a Option<LinuxHotkey>| key.as_ref().map(|key| (shortcut, key));
         [
             Some((Self::Dictation, binding)),
             key(Self::PasteLast, &options.paste_last),
             key(Self::Capture, &options.capture),
             key(Self::RawDictation, &options.raw_dictation),
-            key(Self::TerminalPaste, &options.terminal_paste),
-            key(Self::SecondDictation, &options.second_dictation),
-            key(Self::ModelSwitch, &options.model_switch),
         ]
     }
 
@@ -72,8 +59,6 @@ impl Shortcut {
         match flavour {
             DictationFlavour::Normal => Self::Dictation,
             DictationFlavour::Raw => Self::RawDictation,
-            DictationFlavour::TerminalPaste => Self::TerminalPaste,
-            DictationFlavour::Second => Self::SecondDictation,
         }
     }
 
@@ -84,9 +69,6 @@ impl Shortcut {
             Self::PasteLast => ("paste-last", "Paste last dictation"),
             Self::Capture => ("capture", "Annotate"),
             Self::RawDictation => ("raw-dictation", "Dictate without processing"),
-            Self::TerminalPaste => ("terminal-paste", "Terminal paste shortcut"),
-            Self::SecondDictation => ("second-dictation", "Second dictation shortcut"),
-            Self::ModelSwitch => ("model-switch", "Model switch shortcut"),
         }
     }
 }

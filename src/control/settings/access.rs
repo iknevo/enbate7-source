@@ -88,9 +88,7 @@ mod tests {
     fn capability(os: Os, name: &str) -> bool {
         match name {
             "dock_icon" | "screen_vocabulary" | "learn_from_corrections" => os == Os::Macos,
-            "keyboard_model_switching" => true,
             "listener_control" => os != Os::Macos,
-            "share_shortcut" => os == Os::Windows,
             _ => panic!("add a capability fixture for {name}"),
         }
     }
@@ -100,68 +98,58 @@ mod tests {
         let json = serde_json::to_value(AppSettings::default()).unwrap();
         for os in [Os::Macos, Os::Windows, Os::Linux] {
             for dev_build in [false, true] {
-                for session_features in [false, true] {
-                    for policy in [
-                        Policy::default(),
-                        Policy::default().with(Lock::Labs).with(Lock::Annotate),
-                    ] {
-                        let capabilities = |name: &str| {
-                            capability(os, name)
-                                && (name != "keyboard_model_switching" || session_features)
+                for policy in [
+                    Policy::default(),
+                    Policy::default().with(Lock::Labs).with(Lock::Annotate),
+                ] {
+                    let capabilities = |name: &str| capability(os, name);
+                    let features = |feature: Feature| feature.oses().contains(&os);
+                    let env = Environment {
+                        os,
+                        dev_build,
+                        policy,
+                        capability: &capabilities,
+                        feature_on_os: &features,
+                    };
+                    for key in keys() {
+                        let described = describe(key, &json, &env);
+                        let write = check_write(key, &env);
+                        assert_eq!(
+                            described.writable,
+                            write.is_ok(),
+                            "{}: {os:?}, dev={dev_build}",
+                            key.key
+                        );
+                        let unlocked = Environment {
+                            policy: Policy::default(),
+                            ..env
                         };
-                        let features = |feature: Feature| {
-                            feature.oses().contains(&os)
-                                && (feature != Feature::KeyboardModelSwitching || session_features)
-                        };
-                        let env = Environment {
-                            os,
-                            dev_build,
-                            policy,
-                            capability: &capabilities,
-                            feature_on_os: &features,
-                        };
-                        for key in keys() {
-                            let described = describe(key, &json, &env);
-                            let write = check_write(key, &env);
-                            assert_eq!(
-                                described.writable,
-                                write.is_ok(),
-                                "{}: {os:?}, dev={dev_build}",
-                                key.key
-                            );
-                            let unlocked = Environment {
-                                policy: Policy::default(),
-                                ..env
-                            };
-                            assert_eq!(
-                                described.available,
-                                describe(key, &json, &unlocked).available,
-                                "locks cannot change support: {}",
-                                key.key
-                            );
-                            if !described.available {
-                                assert!(!described.writable, "{}", key.key);
-                            }
-                            if key.read_only.is_some() {
-                                assert_eq!(write.unwrap_err().code, "read-only");
-                            }
+                        assert_eq!(
+                            described.available,
+                            describe(key, &json, &unlocked).available,
+                            "locks cannot change support: {}",
+                            key.key
+                        );
+                        if !described.available {
+                            assert!(!described.writable, "{}", key.key);
                         }
-                        let key = keys()
-                            .find(|key| key.key == "extra_dictation_hotkeys")
-                            .unwrap();
-                        assert_eq!(describe(key, &json, &env).available, os == Os::Macos);
-                        for key in keys().filter(|key| key.key.starts_with("labs.")) {
-                            if let Some(feature) = Feature::for_settings_key(key.key)
-                                && !features(feature)
-                            {
-                                assert!(!describe(key, &json, &env).available, "{}", key.key);
-                            }
+                        if key.read_only.is_some() {
+                            assert_eq!(write.unwrap_err().code, "read-only");
                         }
-                        let key = keys().find(|key| key.key == "capture.enabled").unwrap();
-                        let access = setting_access(key, &env);
-                        assert!(access.supported);
-                        assert_eq!(access.writable, policy.setting_lock(key.key).is_none());
                     }
+                    let key = keys().find(|key| key.key == "show_dock_icon").unwrap();
+                    assert_eq!(describe(key, &json, &env).available, os == Os::Macos);
+                    for key in keys().filter(|key| key.key.starts_with("labs.")) {
+                        if let Some(feature) = Feature::for_settings_key(key.key)
+                            && !features(feature)
+                        {
+                            assert!(!describe(key, &json, &env).available, "{}", key.key);
+                        }
+                    }
+                    let key = keys().find(|key| key.key == "capture.enabled").unwrap();
+                    let access = setting_access(key, &env);
+                    assert!(access.supported);
+                    assert_eq!(access.writable, policy.setting_lock(key.key).is_none());
                 }
             }
         }

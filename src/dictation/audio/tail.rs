@@ -7,19 +7,6 @@ use super::Owner;
 use crate::audio::{CaptureInstant, RecoveringAudioInputEvent};
 use crate::dictation::{MAX_PADDED_GAP, POST_RELEASE_TAIL, ReleaseTail, TAIL_DELIVERY_GRACE};
 
-/// How much audio past its boundary a finish keeps.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum FinishTail {
-    /// Up to this much, waiting a bounded time for it (longer while speech
-    /// carries on). A nonzero tail announces the stop itself; zero keeps
-    /// nothing past the boundary and leaves the stop cue to the caller.
-    After(Duration),
-    /// Labs › Stop immediately in Toggle mode: the audio through the
-    /// boundary, still waiting for a late buffer that holds it, and nothing
-    /// after it. The audio owner announces the stop as a tail would.
-    Immediate,
-}
-
 impl Owner {
     /// Waits a bounded time for the release tail
     /// ([`crate::dictation::DictationCapture::release_tail`]): the base tail plus

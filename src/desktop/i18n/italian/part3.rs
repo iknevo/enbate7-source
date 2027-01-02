@@ -2,7 +2,6 @@
 
 #[rustfmt::skip]
 pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
-    ("Dictates like the shortcut above", "Detta come la scorciatoia qui sopra"),
     ("Discards the recording", "Scarta la registrazione"),
     ("Bind enbate7 dictation cancel to a key in your desktop's keyboard shortcuts", "Assegna enbate7 dictation cancel a un tasto nelle scorciatoie da tastiera del desktop"),
     ("Restore default shortcut", "Ripristina scorciatoia predefinita"),
@@ -264,7 +263,6 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("Unavailable", "Non disponibile"),
     ("Recording", "Registrazione"),
     ("Transcribing", "Trascrizione"),
-    ("Add", "Aggiungi"),
     ("Add a key", "Aggiungi un tasto"),
     ("Add a key Linux can register", "Aggiungi un tasto che Linux può registrare"),
     ("Let Enbate7 hear you", "Fai in modo che Enbate7 ti senta"),
@@ -369,7 +367,6 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("Context", "Contesto"),
     ("Current context", "Contesto attuale"),
     ("None", "Nessuno"),
-    ("Don't switch", "Non cambiare"),
     ("Keyboard", "Tastiera"),
     ("Browser navigation", "Navigazione nel browser"),
     ("Application navigation", "Navigazione nelle applicazioni"),

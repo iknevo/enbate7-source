@@ -8,7 +8,6 @@ const MACOS: &[Os] = &[Os::Macos];
 const WINDOWS: &[Os] = &[Os::Windows];
 const LINUX: &[Os] = &[Os::Linux];
 const MACOS_WINDOWS: &[Os] = &[Os::Macos, Os::Windows];
-const MACOS_LINUX: &[Os] = &[Os::Macos, Os::Linux];
 const WINDOWS_LINUX: &[Os] = &[Os::Windows, Os::Linux];
 const EVERY: &[Os] = &[Os::Macos, Os::Windows, Os::Linux];
 
@@ -129,20 +128,10 @@ macro_rules! define_features {
 define_features! {
     LiveText => labs(live_text), EVERY;
     FasterLiveText => labs(faster_live_text), EVERY;
-    KeyboardModelSwitching => app(keyboard_model_switching.enabled), EVERY;
-    ModelSwitchShortcut => labs(model_switch_shortcut), EVERY;
-    MouseShortcuts => labs(mouse_shortcuts), MACOS;
-    ShareShortcut => app(share_dictation_shortcut), WINDOWS;
     UnloadIdle => labs(unload_idle), EVERY, extra: ["labs.unload_idle_minutes"];
-    SecondDictationShortcut => labs(second_dictation_shortcut), EVERY;
-    TerminalPasteShortcut => labs(terminal_paste_shortcut), WINDOWS_LINUX;
     PickerSortFilter => labs(picker_sort_filter), EVERY;
-    SidedChords => labs(sided_modifier_chords), MACOS;
-    TapOrHold => labs(tap_or_hold), MACOS_LINUX;
-    DoubleTapModifiers => labs(double_tap_modifiers), MACOS;
     BenchmarkDetails => labs(benchmark_details), EVERY;
     ParakeetUltra => labs(parakeet_ultra), EVERY;
-    StandaloneSpecialKeys => labs(standalone_special_keys), WINDOWS_LINUX;
     HistoryStats => labs(history_stats), EVERY;
     HistoryStatsStrip => labs(history_stats_strip), EVERY;
     RecentDictations => labs(recent_dictations), MACOS;
@@ -151,8 +140,6 @@ define_features! {
     ModelInPlace => labs(model_in_place), EVERY;
     KQuantModels => labs(k_quant_models), EVERY;
     PickerDownloaded => labs(picker_downloaded), EVERY;
-    SectionKeyAlone => labs(section_key_alone), MACOS_LINUX;
-    MicrophoneKeyAlone => labs(microphone_key), MACOS;
     KeepRecordings => labs(keep_recordings), EVERY, extra: ["labs.dictation_audio_max_count"];
     HideMenuBarIcon => labs(hide_menu_bar_icon), MACOS;
     StartInMenuBar => labs(start_in_menu_bar), MACOS;
@@ -163,10 +150,8 @@ define_features! {
     ApiProcessing => labs(api_processing), EVERY;
     ApiTimestamps => labs(api_timestamps), EVERY;
     SpeakersOnly => labs(speakers_only), EVERY;
-    MoreDictationShortcuts => labs(more_dictation_shortcuts), MACOS;
     PauseMenu => labs(pause_menu), MACOS;
     CopyDictationAudio => labs(copy_dictation_audio), EVERY;
-    HoldThroughKeys => labs(hold_through_keys), MACOS_WINDOWS;
     KeepCancelledWords => labs(keep_cancelled_words), MACOS;
     VocabularyFiles => labs(vocabulary_files), EVERY;
     VocabularyMenu => labs(vocabulary_menu), MACOS;
@@ -180,25 +165,16 @@ define_features! {
     DictationMic => labs(dictation_mic), MACOS;
     VocabularySpellings => labs(vocabulary_spellings), EVERY;
     SoundAlikeVocabulary => labs(sound_alike_vocabulary), EVERY;
-    CancelAnyMode => labs(cancel_any_mode), EVERY;
-    ShortcutPicksMode => labs(shortcut_picks_mode), MACOS;
     HistoryActions => labs(history_actions), EVERY;
-    CompositorShortcuts => labs(compositor_shortcuts), LINUX;
     OnlyMyLanguages => labs(only_my_languages), EVERY, extra: ["labs.auto_languages"];
-    ToggleStopImmediately => labs(toggle_stop_immediately), MACOS;
     WindowsProxySignIn => labs(windows_proxy_sign_in), WINDOWS;
 }
 
 impl Feature {
     /// The OSes that have the feature, in the order Enbate7's website names
-    /// them. Linux's keyboard-language switching needs an X11 session.
+    /// them.
     pub const fn oses(self) -> &'static [Os] {
         self.descriptor().oses
-    }
-
-    /// Its `enbate7 settings` key.
-    pub const fn settings_key(self) -> &'static str {
-        self.descriptor().settings_key
     }
 
     /// The feature `enbate7 settings` key `key` switches (its toggle, or a
@@ -211,12 +187,9 @@ impl Feature {
     }
 
     /// Whether this OS has the feature at all, in any build: one of its
-    /// [`Self::oses`], unless this session or build leaves it out.
+    /// [`Self::oses`].
     pub fn on_this_os(self) -> bool {
-        match self {
-            Self::KeyboardModelSwitching => crate::keyboard_input_sources::available(),
-            _ => self.oses().contains(&Os::CURRENT),
-        }
+        self.oses().contains(&Os::CURRENT)
     }
 
     /// Why turning this feature off is refused now: Parakeet Ultra stays on
@@ -232,24 +205,5 @@ impl Feature {
 
     pub fn set(self, settings: &mut AppSettings, on: bool) {
         self.set_field(settings, on);
-        self.apply_side_effects(settings);
-    }
-
-    /// Runs any setting normalization or shortcut repair implied by this
-    /// feature's current value in `settings`. Shared by [`Self::set`] and
-    /// `enbate7 settings set`.
-    pub(crate) fn apply_side_effects(self, settings: &mut AppSettings) {
-        match self {
-            Self::DoubleTapModifiers => {
-                // Off, a modifier-only shortcut can't be double-tap-only, so
-                // it falls back as a fresh load would.
-                settings.normalize_double_tap_settings();
-            }
-            // Off, no shortcut keeps a key only the feature allows.
-            Self::StandaloneSpecialKeys => settings.repair_special_keys(),
-            Self::SectionKeyAlone => settings.repair_section_key(),
-            Self::MicrophoneKeyAlone => settings.repair_microphone_key(),
-            _ => {}
-        }
     }
 }

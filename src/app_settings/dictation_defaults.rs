@@ -24,49 +24,18 @@ pub(super) const fn default_learn_from_corrections() -> bool {
     true
 }
 
-/// Every speech model and language a dictation can be asked for: the
-/// dictation's, and the keyboard layouts' while Labs › Switch model with keyboard language is on.
-fn speech_choices(
-    settings: &AppSettings,
-) -> impl Iterator<Item = (crate::transcription::models::TranscriptionModelId, &str)> {
-    let layouts = settings
-        .keyboard_model_switching
-        .enabled
-        .then_some(&settings.keyboard_model_switching.mappings);
-    std::iter::once((
-        settings.transcription.model,
-        settings.transcription.language.as_str(),
-    ))
-    .chain(
-        layouts
-            .into_iter()
-            .flat_map(|mappings| mappings.values())
-            .map(|choice| (choice.model, choice.language.as_str())),
-    )
-}
-
-/// Whether any language the cleanup tagger reads is English.
-fn any_english_configured(settings: &AppSettings) -> bool {
-    speech_choices(settings).any(|(_, language)| crate::dictation::cleanup::applies_to(language))
-}
-
 /// Whether Clean up what I say may run on some dictation: English is
-/// configured, or a choice is Auto on a model that reports the language it
+/// configured, or the language is Auto on a model that reports the language it
 /// heard. The Output pane asks this of its settings, so a language changed
 /// there reads honestly before any save.
 pub(crate) fn clean_up_may_run(settings: &AppSettings) -> bool {
-    any_english_configured(settings) || any_auto_reporting_language(settings)
-}
-
-/// Whether a speech choice is Auto on a model that says which language it
-/// heard, so its dictations heard as English are cleaned.
-fn any_auto_reporting_language(settings: &AppSettings) -> bool {
-    speech_choices(settings).any(|(model, language)| {
-        language
+    let choice = &settings.transcription;
+    crate::dictation::cleanup::applies_to(&choice.language)
+        || (choice
+            .language
             .trim()
             .eq_ignore_ascii_case(crate::transcription::models::AUTO_LANGUAGE)
-            && crate::transcription::models::definition(model).reports_language()
-    })
+            && crate::transcription::models::definition(choice.model).reports_language())
 }
 
 pub(crate) fn apply_dictation_defaults(settings: &AppSettings) {
@@ -157,28 +126,5 @@ mod tests {
         assert!(!clean_up_may_run(&settings));
         settings.transcription.language = "en".into();
         assert!(clean_up_may_run(&settings));
-    }
-
-    /// A keyboard layout's own language counts while its lab is on, so an
-    /// English layout, or an Auto one on a model that reports its language,
-    /// warms the cleanup (#3767).
-    #[test]
-    fn keyboard_layout_languages_count_while_switching_is_on() {
-        let mut settings = AppSettings::default();
-        settings.transcription.language = "ru".into();
-        let choice = |language: &str| crate::app_settings::KeyboardModelChoice {
-            model: TranscriptionModelId::Qwen3Asr17B,
-            language: language.into(),
-        };
-        let mappings = &mut settings.keyboard_model_switching.mappings;
-        mappings.insert("abc".into(), choice("en"));
-        mappings.insert("us".into(), choice("auto"));
-        assert!(!any_english_configured(&settings));
-        assert!(!clean_up_may_run(&settings));
-        settings.keyboard_model_switching.enabled = true;
-        assert!(any_english_configured(&settings));
-        settings.keyboard_model_switching.mappings.remove("abc");
-        assert!(!any_english_configured(&settings));
-        assert!(clean_up_may_run(&settings), "Auto on Qwen3-ASR");
     }
 }

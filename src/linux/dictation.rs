@@ -77,8 +77,8 @@ struct Job {
     recording: Option<crate::history::Recording>,
     /// `enbate7 dictation stop --print`: the text goes here, never pasted.
     print: Option<PrintReply>,
-    /// The shortcut that started this capture: dictation, Dictate without
-    /// processing, or Labs › Terminal paste.
+    /// The shortcut that started this capture: dictation or Dictate without
+    /// processing.
     flavour: crate::dictation::DictationFlavour,
     /// The microphone stopped mid-dictation: the audio heard before the loss
     /// is copied, never pasted, since whatever stopped it may have taken
@@ -96,8 +96,6 @@ enum OutputJob {
 /// dictation records, so changing one never stops listening.
 pub(crate) enum ListenerUpdate {
     Settings(Box<AppSettings>),
-    /// A model switch failed; show it beside the HUD (Labs › Failure notices).
-    Notice(String),
     /// A model the host prepared, swapped in once no transcription is pending.
     Transcriber {
         selection: crate::transcription::models::TranscriptionSelection,
@@ -312,7 +310,6 @@ pub(crate) fn run(
         for update in updates.try_iter() {
             match update {
                 ListenerUpdate::Settings(next) => next_settings = Some(*next),
-                ListenerUpdate::Notice(message) => indicator.failed(message),
                 ListenerUpdate::Transcriber {
                     selection,
                     transcriber,
@@ -654,17 +651,6 @@ pub(crate) fn run(
                             return Err(eyre!("dictation worker is unavailable"));
                         }
                     }
-                }
-                // Labs › Model switch shortcut: ask the host that owns model
-                // preparation to swap, installed only. A capture, an accepted
-                // job, or a client's dictation keeps the model it started with.
-                HotkeyEvent::ModelSwitch
-                    if !capture.is_recording()
-                        && !start_pending
-                        && finishing.is_none()
-                        && !service.is_active() =>
-                {
-                    crate::transcription::other_model::request();
                 }
                 HotkeyEvent::Cancel if capture.is_recording() => {
                     capture.cancel();
@@ -1489,43 +1475,6 @@ mod tests {
         ));
         drop(events);
         let _ = std::fs::remove_file(path);
-    }
-
-    #[test]
-    fn second_dictation_is_registered_only_while_its_lab_is_on() {
-        use crate::app_settings::{HotkeyBinding, HotkeyKey, HotkeyModifiers};
-        let binding = HotkeyBinding {
-            modifiers: HotkeyModifiers::default(),
-            key: Some(HotkeyKey::named("f7")),
-        };
-        let mut settings = AppSettings {
-            second_dictation_hotkey: Some(binding.clone()),
-            ..AppSettings::default()
-        };
-        let (_, options) = shortcuts(&settings);
-        assert!(
-            options.second_dictation.is_none(),
-            "the lab off registers nothing"
-        );
-
-        settings.labs.second_dictation_shortcut = true;
-        assert_eq!(
-            shortcuts(&settings).1.second_dictation,
-            Some(LinuxHotkey::from(&binding))
-        );
-
-        // A shortcut without a key never runs on Linux.
-        settings.second_dictation_hotkey = Some(HotkeyBinding {
-            modifiers: HotkeyModifiers {
-                control: Some(crate::app_settings::ModifierSide::Either),
-                ..HotkeyModifiers::default()
-            },
-            key: None,
-        });
-        assert!(shortcuts(&settings).1.second_dictation.is_none());
-
-        settings.second_dictation_hotkey = None;
-        assert!(shortcuts(&settings).1.second_dictation.is_none());
     }
 
     #[test]

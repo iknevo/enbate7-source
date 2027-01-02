@@ -200,7 +200,6 @@ pub fn log_launch() {
         screen_vocabulary = crate::app_settings::screen_vocabulary(),
         learn_from_corrections = crate::app_settings::learn_from_corrections(),
         copy_dictation_audio = copy_dictation_audio(),
-        hold_through_keys = hold_through_keys(),
         "labs"
     );
 }

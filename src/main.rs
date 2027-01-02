@@ -28,9 +28,8 @@ mod feedback;
 mod history;
 #[cfg(target_os = "macos")]
 mod keyboard;
-#[cfg_attr(target_os = "macos", path = "keyboard_input_sources/macos.rs")]
-#[cfg_attr(target_os = "windows", path = "keyboard_input_sources/windows.rs")]
-#[cfg_attr(target_os = "linux", path = "keyboard_input_sources/x11.rs")]
+#[cfg(target_os = "macos")]
+#[path = "keyboard_input_sources/macos.rs"]
 mod keyboard_input_sources;
 mod labs;
 #[cfg(target_os = "linux")]

@@ -1,6 +1,5 @@
 //! The runtime thread: it applies the window's and the menu bar's requests,
-//! prepares and commits the transcription model, follows the keyboard layout
-//! switcher, and publishes what the window and the menu bar show.
+//! prepares and commits the transcription model, and publishes what the window and the menu bar show.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender};
@@ -20,33 +19,24 @@ use crate::transcription::preparation::TranscriptionPreparation;
 use super::{Published, RUNTIME_TICK, Request, Shared, UPDATER, lock, update_status};
 
 /// Idle poll interval when the Settings window and status menu are closed and
-/// no dictation, preparation, or layout-switch debounce is active. Matches the
+/// no dictation or preparation is active. Matches the
 /// 2 s external `settings.json` refresh cadence; requests still wake immediately.
 const RUNTIME_IDLE_TICK: Duration = Duration::from_secs(2);
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn run_runtime(
     settings: AppSettings,
-    initial_input_source: Option<String>,
     requests: Receiver<Request>,
     shared: &Shared,
     shutdown: &AtomicBool,
     recognition_start: Option<SyncSender<()>>,
     listener_failure: Arc<Mutex<Option<String>>>,
-    hud: crate::dictation::indicator::DictationIndicatorSender,
 ) {
     let mut event_reader = EventReader::open(shared.event_path().to_path_buf());
     let mut activity = DesktopActivity::default();
     activity.refresh(&mut event_reader);
     let last_completed_at = last_completed_at(event_reader.events().iter());
     let mut runtime = Runtime {
-        keyboard_switcher: crate::transcription::keyboard_model_switching::Switcher::new(
-            settings.keyboard_model_switching.clone(),
-            initial_input_source,
-        ),
-        automatic_preparation: None,
-        pending_swap: None,
-        hud: hud.clone(),
         settings,
         preparation: TranscriptionPreparation::default(),
         recognition_start,
@@ -90,7 +80,7 @@ pub(super) fn run_runtime(
             settings_checked = now;
             dirty |= runtime.reload_settings();
         }
-        dirty |= runtime.tick_at(now);
+        dirty |= runtime.tick();
         dirty |= runtime.refresh_activity();
         let preparation_active = runtime.preparation.is_active();
         let running =
@@ -171,22 +161,9 @@ pub(super) fn launch_ready(settings: &AppSettings) -> bool {
     crate::desktop::onboarding::launch_ready(&settings.transcription)
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum AutomaticSwitch {
-    Keyboard,
-    /// Labs › Model switch shortcut: the preparation swaps both selections.
-    Swap,
-}
-
 pub(super) struct Runtime {
     pub(super) settings: AppSettings,
     pub(super) preparation: TranscriptionPreparation,
-    pub(super) keyboard_switcher: crate::transcription::keyboard_model_switching::Switcher,
-    pub(super) automatic_preparation: Option<AutomaticSwitch>,
-    /// The selection a running swap preparation swaps back to.
-    pub(super) pending_swap: Option<crate::app_settings::KeyboardModelChoice>,
-    /// The HUD, for a switch that failed where the person asked for it.
-    pub(super) hud: crate::dictation::indicator::DictationIndicatorSender,
     /// Starts the listener once setup is ready; `None` once started.
     pub(super) recognition_start: Option<SyncSender<()>>,
     /// Why the listener stopped, once it has.
@@ -264,39 +241,27 @@ impl Runtime {
     pub(super) fn handle(&mut self, request: Request) {
         match request {
             Request::ChooseModel { model, language } => {
-                self.manual_choice();
                 let selection = TranscriptionSelection { model, language };
-                self.start_preparation(selection, false);
+                self.preparation.start(selection, false);
             }
             Request::SelectInstalledModel(model) => {
                 self.reload_settings();
-                self.manual_choice();
-                self.start_preparation(self.settings.transcription_for_model(model), true);
+                self.preparation
+                    .start(self.settings.transcription_for_model(model), true);
             }
             Request::UseInstalledSelection(selection) => {
-                self.manual_choice();
                 // A saved file still needs its check even when the choice
                 // names it again; one with no file has nothing to load.
                 let same = same_model_and_language(&selection, &self.settings.transcription);
                 let check = crate::transcription::models::validate(&selection)
                     .is_ok_and(|model| crate::transcription::models::needs_check(&model));
                 if !same || check {
-                    self.start_preparation(selection, true);
-                }
-            }
-            Request::InputSourceChanged(source) => {
-                if self
-                    .keyboard_switcher
-                    .source_changed(source, Instant::now())
-                {
-                    self.supersede_automatic();
+                    self.preparation.start(selection, true);
                 }
             }
             Request::CancelModel => {
-                self.manual_choice();
                 self.preparation.cancel();
             }
-            Request::SwapModel => self.swap_model(),
             Request::ReloadSettings => {
                 self.reload_settings();
             }
@@ -311,7 +276,6 @@ impl Runtime {
         let active = ui_open
             || self.preparation.is_active()
             || self.recognition_start.is_some()
-            || self.keyboard_switcher.has_pending()
             || matches!(
                 self.activity.state,
                 Some(VoiceState::Dictating | VoiceState::Transcribing | VoiceState::Stopping)
@@ -326,12 +290,6 @@ impl Runtime {
     fn reload_settings(&mut self) -> bool {
         match self.settings.refreshed() {
             Ok(Some(settings)) => {
-                if self
-                    .keyboard_switcher
-                    .configure(settings.keyboard_model_switching.clone(), Instant::now())
-                {
-                    self.supersede_automatic();
-                }
                 self.settings = settings;
                 true
             }
@@ -341,93 +299,6 @@ impl Runtime {
                 false
             }
         }
-    }
-
-    fn manual_choice(&mut self) {
-        self.keyboard_switcher.manual_choice();
-        self.supersede_automatic();
-    }
-
-    /// Starts a preparation that isn't a swap, dropping any swap it
-    /// supersedes so that swap's way back can never commit.
-    fn start_preparation(&mut self, selection: TranscriptionSelection, installed_only: bool) {
-        self.pending_swap = None;
-        self.preparation.start(selection, installed_only);
-    }
-
-    fn supersede_automatic(&mut self) {
-        // A source being cycled through must not cancel a manual operation.
-        // Manual work is superseded only when the debounced choice is due.
-        if let Some(source) = self.automatic_preparation.take() {
-            self.preparation.cancel();
-            match source {
-                AutomaticSwitch::Keyboard => self.keyboard_switcher.cancel_applying(),
-                AutomaticSwitch::Swap => self.pending_swap = None,
-            }
-        }
-    }
-
-    /// Labs › Model switch shortcut: prepares the saved other model, installed
-    /// only, and swaps both selections together once it loads. A press while a
-    /// capture records is ignored; a failure leaves the running model and the
-    /// saved selection as they were.
-    fn swap_model(&mut self) {
-        use crate::transcription::other_model;
-        if crate::transcription::engine::dictation_busy() {
-            tracing::info!("the model switch request was ignored while dictating");
-            return;
-        }
-        let plan = match other_model::planned(&self.settings) {
-            Ok(Some(plan)) => plan,
-            Ok(None) => return,
-            Err(error) => {
-                self.report_switch_error(&error);
-                return;
-            }
-        };
-        if let Err(error) = other_model::installed(&plan) {
-            self.report_switch_error(&error);
-            return;
-        }
-        self.manual_choice();
-        self.pending_swap = Some(plan.other);
-        self.preparation.start(plan.to, true);
-        self.automatic_preparation = Some(AutomaticSwitch::Swap);
-    }
-
-    /// Shows a failed switch in Settings, and beside the HUD.
-    fn report_switch_error(&self, error: &crate::transcription::other_model::SwitchError) {
-        self.preparation.set_error(Some(error.message()));
-        if let Some((template, detail)) = error.notice() {
-            self.hud.send(
-                crate::dictation::indicator::DictationIndicatorEvent::Failed {
-                    message: Some(crate::desktop::i18n::tr_fill(template, detail)),
-                },
-            );
-        }
-    }
-
-    /// Follows the keyboard layout switcher's due choice, if any.
-    fn switch_with_keyboard(&mut self, now: Instant) -> bool {
-        let Some(choice) = self.keyboard_switcher.take_due_when_idle(now) else {
-            return false;
-        };
-        let selection = TranscriptionSelection {
-            language: choice.language,
-            ..self.settings.transcription_for_model(choice.model)
-        };
-        if !same_model_and_language(&selection, &self.settings.transcription) {
-            self.start_preparation(selection, true);
-            self.automatic_preparation = Some(AutomaticSwitch::Keyboard);
-        } else {
-            // The debounced choice keeps the current model, but must
-            // still prevent an older manual preparation replacing it.
-            self.keyboard_switcher.commit();
-            self.automatic_preparation = None;
-            self.pending_swap = None;
-            self.preparation.cancel();
-        }
-        true
     }
 
     /// Reads the listener's newest events, bounded by `EventReader`'s
@@ -440,21 +311,10 @@ impl Runtime {
         true
     }
 
-    pub(super) fn tick_at(&mut self, now: Instant) -> bool {
+    pub(super) fn tick(&mut self) -> bool {
         let mut changed = false;
-        if crate::transcription::other_model::take_request() {
-            self.swap_model();
-            changed = true;
-        }
-        changed |= self.switch_with_keyboard(now);
         if let Some(result) = self.preparation.poll() {
             changed = true;
-            let automatic = self.automatic_preparation.take();
-            // A swap's way back is saved with the selection it swaps in, in
-            // one write, only once the new model has loaded.
-            let swap_other = (automatic == Some(AutomaticSwitch::Swap))
-                .then(|| self.pending_swap.take())
-                .flatten();
             let result = result.and_then(|selection| {
                 crate::transcription::models::validate(&selection).map_err(|e| e.to_string())?;
                 // Only a preparation that changes what Enbate7 runs replaces the
@@ -462,14 +322,11 @@ impl Runtime {
                 // import's fallback, leaves the saved selection alone.
                 let effective =
                     crate::transcription::custom_models::runnable(&self.settings.transcription);
-                if same_model_and_language(&selection, &effective) && swap_other.is_none() {
+                if same_model_and_language(&selection, &effective) {
                     return Ok(());
                 }
                 let mut settings = AppSettings::load().map_err(|e| format!("{e:#}"))?;
                 let mut candidate = settings.clone();
-                if let Some(other) = swap_other {
-                    candidate.model_switch_other = Some(other);
-                }
                 candidate.remember_transcription(selection);
                 settings = settings.update(&candidate).map_err(|e| format!("{e:#}"))?;
                 self.settings = settings;
@@ -477,28 +334,10 @@ impl Runtime {
             });
             match result {
                 Ok(()) => {
-                    match automatic {
-                        Some(AutomaticSwitch::Keyboard) => self.keyboard_switcher.commit(),
-                        Some(AutomaticSwitch::Swap) | None => {}
-                    }
                     self.preparation.set_error(None);
                 }
                 Err(error) => {
-                    match automatic {
-                        Some(AutomaticSwitch::Keyboard) => self.keyboard_switcher.fail(now),
-                        Some(AutomaticSwitch::Swap) | None => {}
-                    }
                     tracing::warn!(%error, "could not select transcription model");
-                    if automatic == Some(AutomaticSwitch::Swap) {
-                        self.hud.send(
-                            crate::dictation::indicator::DictationIndicatorEvent::Failed {
-                                message: Some(crate::desktop::i18n::tr_fill(
-                                    "Couldn't switch the speech model: {}",
-                                    &error,
-                                )),
-                            },
-                        );
-                    }
                     self.preparation.set_error(Some(error));
                 }
             }

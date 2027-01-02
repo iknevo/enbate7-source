@@ -1,9 +1,9 @@
-//! Labs › Compositor shortcuts: on a Wayland compositor that offers the
+//! Compositor shortcuts: on a Wayland compositor that offers the
 //! wayland-protocols `xx-hotkey-v1` protocol (Hyprland 0.57 and newer), Enbate7
 //! asks the compositor for exactly the keys Settings records, and the
 //! compositor answers each with `bound` or `denied` and then reports its
-//! presses and releases. Without the lab, or on a compositor without the
-//! protocol, the listener uses the shortcuts portal as before.
+//! presses and releases. On a compositor without the protocol,
+//! the listener uses the shortcuts portal as before.
 //!
 //! The protocol keeps nothing: every binding lives as long as its object and
 //! this connection, so stopping the listener releases every key.

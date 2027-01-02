@@ -11,16 +11,6 @@ pub struct LabsSettings {
     /// Live text with a shorter lookahead, so its words appear sooner at a
     /// little more GPU work (Parakeet buffered streaming).
     pub faster_live_text: bool,
-    /// On Wayland, shortcuts bind through the compositor's `xx-hotkey-v1`
-    /// protocol where it offers it, else the shortcuts portal (Linux; Labs ›
-    /// Compositor shortcuts).
-    pub compositor_shortcuts: bool,
-    /// Mouse buttons may be recorded as shortcuts (macOS, issue 209).
-    pub mouse_shortcuts: bool,
-    /// `cancel_hotkey` discards a recording in every trigger mode, not only
-    /// in Toggle: a held Hold capture and a double-tap lock take it too
-    /// (every OS; Labs › Cancel in any mode).
-    pub cancel_any_mode: bool,
     /// The engine unloads the speech model after `unload_idle_minutes` (1, 5, 15 default, 30, 60) unused (issue 442).
     pub unload_idle: bool,
     pub unload_idle_minutes: u32,
@@ -28,36 +18,12 @@ pub struct LabsSettings {
     /// the microphone named, leaving the saved one as it is (macOS; Labs ›
     /// Pick the microphone from the CLI).
     pub dictation_mic: bool,
-    /// `second_dictation_hotkey` dictates like the dictation shortcut (issue 627).
-    pub second_dictation_shortcut: bool,
-    /// Up to four more dictation shortcuts, each with its own activation
-    /// mode (`extra_dictation_hotkeys`, macOS).
-    pub more_dictation_shortcuts: bool,
-    /// Each extra dictation shortcut names the mode its dictations use, in
-    /// place of the mode matching the app in front (`extra_dictation_hotkeys`,
-    /// macOS).
-    pub shortcut_picks_mode: bool,
-    /// `terminal_paste_hotkey` dictates like the dictation shortcut and always pastes
-    /// with Ctrl+Shift+V (Windows, Linux).
-    pub terminal_paste_shortcut: bool,
     /// The Local transcription picker offers a sort and a "Supports the saved language" toggle (issue 645).
     pub picker_sort_filter: bool,
-    /// The recorder keeps each modifier's side in a modifier-only chord, such as Right ⌘ + Right ⌥ (macOS, issue 710).
-    pub sided_modifier_chords: bool,
-    /// In Toggle mode, a press held past the hold threshold dictates until it lifts (macOS, issue 711).
-    pub tap_or_hold: bool,
-    /// In Toggle mode, the press that stops a capture keeps audio only
-    /// through itself instead of listening a little longer (macOS, issue 4023).
-    pub toggle_stop_immediately: bool,
-    /// Double-tap-only accepts a dictation shortcut without a key: one or
-    /// more modifiers, such as Option, Globe, or ⌃⌥ (macOS).
-    pub double_tap_modifiers: bool,
     /// The picker shows each model's raw error rate, benchmark, source, and conditions (issue 647).
     pub benchmark_details: bool,
     /// Parakeet Ultra joins the Local transcription picker (issue 648).
     pub parakeet_ultra: bool,
-    /// Menu, Pause, and Scroll Lock may be shortcut keys (Linux, issue 767).
-    pub standalone_special_keys: bool,
     pub history_stats: bool,
     /// History draws the Dictation stats dialog's headline numbers as one
     /// compact strip above its list; it needs `history_stats` too.
@@ -80,12 +46,6 @@ pub struct LabsSettings {
     /// signed-in user's, so model downloads get through (Windows; Labs ›
     /// Sign in to proxies with Windows, issue 4131).
     pub windows_proxy_sign_in: bool,
-    /// The ISO section key, left of 1, may be a shortcut on its own (Linux
-    /// and macOS, issue 1050).
-    pub section_key_alone: bool,
-    /// The microphone (dictation) key in a laptop keyboard's top row may be
-    /// a shortcut on its own (macOS, issue 181).
-    pub microphone_key: bool,
     /// Dictations saved to History keep their audio, for Transcribe again (issue 1032).
     pub keep_recordings: bool,
     /// While Keep recordings is on, only the newest this many dictations
@@ -171,19 +131,12 @@ pub struct LabsSettings {
     /// "While dictating" applies only while the default output is speakers;
     /// headphones are left alone.
     pub speakers_only: bool,
-    /// `model_switch_hotkey` swaps the dictation selection with the saved
-    /// other model and language, and back.
-    pub model_switch_shortcut: bool,
     /// The menu bar offers Pause Enbate7, which makes every capture shortcut
     /// inert until Resume (macOS).
     pub pause_menu: bool,
     /// The menu bar offers Start Dictation (Stop Dictation while one
     /// records), as the shortcut would (macOS; Labs › Dictate from menu bar).
     pub dictation_menu: bool,
-    /// A key or click joining a held modifier-only shortcut a second or more
-    /// after it went down reaches the app in front and leaves the dictation
-    /// recording, which the release still finishes (macOS and Windows).
-    pub hold_through_keys: bool,
     /// Settings › Labs' groups opened or closed by hand, by `labs::Group`
     /// id; a group not here is open while it holds a lab that's on.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
@@ -229,24 +182,12 @@ impl Default for LabsSettings {
         Self {
             live_text: false,
             faster_live_text: false,
-            compositor_shortcuts: false,
-            mouse_shortcuts: false,
-            cancel_any_mode: false,
             unload_idle: false,
             unload_idle_minutes: 15,
             dictation_mic: false,
-            second_dictation_shortcut: false,
-            more_dictation_shortcuts: false,
-            shortcut_picks_mode: false,
-            terminal_paste_shortcut: false,
             picker_sort_filter: false,
-            sided_modifier_chords: false,
-            tap_or_hold: false,
-            toggle_stop_immediately: false,
-            double_tap_modifiers: false,
             benchmark_details: false,
             parakeet_ultra: false,
-            standalone_special_keys: false,
             history_stats: false,
             history_stats_strip: false,
             history_actions: false,
@@ -257,8 +198,6 @@ impl Default for LabsSettings {
             k_quant_models: false,
             picker_downloaded: false,
             windows_proxy_sign_in: false,
-            section_key_alone: false,
-            microphone_key: false,
             keep_recordings: false,
             dictation_audio_max_count: None,
             copy_dictation_audio: false,
@@ -283,10 +222,8 @@ impl Default for LabsSettings {
             api_processing: false,
             api_timestamps: false,
             speakers_only: false,
-            model_switch_shortcut: false,
             pause_menu: false,
             dictation_menu: false,
-            hold_through_keys: false,
             gnome_annotate: false,
             annotate_pointer_screen: false,
             groups: std::collections::BTreeMap::new(),

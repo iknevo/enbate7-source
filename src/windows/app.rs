@@ -52,13 +52,6 @@ impl RunningListener {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum AutomaticSwitch {
-    Keyboard,
-    /// Labs › Model switch shortcut: the preparation swaps both selections.
-    Swap,
-}
-
 /// The Windows runtime: owns the listener, model preparation, and
 /// self-updater.
 pub(crate) struct WindowsDesktopHost {
@@ -87,13 +80,6 @@ pub(crate) struct WindowsDesktopHost {
     /// The preparation Enable started to check the selected model. Only this
     /// one is canceled by Disable; a model download is left running.
     checking: bool,
-    keyboard_switcher: crate::transcription::keyboard_model_switching::Switcher,
-    /// Present only while keyboard model switching is on.
-    input_sources: Option<crate::keyboard_input_sources::Watcher>,
-    /// Which automatic switcher owns the in-flight preparation, if any.
-    automatic_preparation: Option<AutomaticSwitch>,
-    /// The selection a running swap preparation swaps back to.
-    pending_swap: Option<crate::app_settings::KeyboardModelChoice>,
     updater: crate::updater::Updater,
     /// The newest foreground window of another app, where the tray's Paste
     /// last dictation goes once its menu has taken the foreground.
@@ -242,16 +228,6 @@ impl WindowsDesktopHost {
         activity.refresh(&mut event_reader);
         let last_completed_at = last_completed_at(event_reader.events().iter());
         let started_at = crate::desktop::events::now_ms();
-        // Known before the first poll, so launching keeps the saved model
-        // instead of applying the current layout's mapping.
-        let keyboard_switcher = crate::transcription::keyboard_model_switching::Switcher::new(
-            settings.keyboard_model_switching.clone(),
-            settings
-                .keyboard_model_switching
-                .enabled
-                .then(crate::keyboard_input_sources::current)
-                .flatten(),
-        );
         let mut host = Self {
             event_path,
             event_reader,
@@ -273,10 +249,6 @@ impl WindowsDesktopHost {
             settings_checked_at: Instant::now(),
             preparation: TranscriptionPreparation::default(),
             checking: false,
-            keyboard_switcher,
-            input_sources: None,
-            automatic_preparation: None,
-            pending_swap: None,
             updater: crate::updater::Updater::start(),
             foreground: ForeignWindow::default(),
             dictations,
@@ -293,14 +265,13 @@ impl WindowsDesktopHost {
         host
     }
 
-    /// True while the listener, model preparation, or automatic switching needs
+    /// True while the listener, or model preparation needs
     /// the fast runtime tick. When false and the window is closed, the runtime
     /// thread sleeps on its request channel with minimal wakeups.
     pub(crate) fn is_active(&self) -> bool {
         self.is_running()
             || self.checking
             || self.listen_after_setup
-            || self.automatic_preparation.is_some()
             || self.preparation.status().model.is_some()
     }
 
@@ -329,9 +300,7 @@ impl WindowsDesktopHost {
                 self.remember_listening(self.listen_when_ready);
             }
             Request::ChooseModel { model, language } => self.choose_model(model, language),
-            Request::SwapModel => self.swap_model(),
             Request::CancelModel => {
-                self.manual_choice();
                 self.checking = false;
                 self.preparation.cancel();
                 if !self.is_running() && self.status == ListenerStatus::Enabling {
@@ -396,135 +365,11 @@ impl WindowsDesktopHost {
         false
     }
 
-    /// Labs › Model switch shortcut: prepares the saved other model,
-    /// installed only, and swaps both selections together once it loads. A
-    /// failure leaves the running model and the saved selection as they were.
-    fn swap_model(&mut self) {
-        use crate::transcription::other_model;
-        if crate::transcription::engine::dictation_busy() {
-            tracing::info!("the model switch request was ignored while dictating");
-            return;
-        }
-        let plan = match other_model::planned(&self.settings) {
-            Ok(Some(plan)) => plan,
-            Ok(None) => return,
-            Err(error) => {
-                self.report_switch_error(&error);
-                return;
-            }
-        };
-        if let Err(error) = other_model::installed(&plan) {
-            self.report_switch_error(&error);
-            return;
-        }
-        self.manual_choice();
-        self.checking = false;
-        self.pending_swap = Some(plan.other);
-        self.preparation.start(plan.to, true);
-        self.automatic_preparation = Some(AutomaticSwitch::Swap);
-    }
-
-    /// Shows a failed switch in Settings, and beside the HUD.
-    fn report_switch_error(&self, error: &crate::transcription::other_model::SwitchError) {
-        self.preparation.set_error(Some(error.message()));
-        if let Some((template, detail)) = error.notice() {
-            self.indicator.send(crate::rune_hud::HudEvent::Failed {
-                message: Some(tr_fill(template, detail)),
-            });
-        }
-    }
-
     /// A model chosen by its memorable name in the tray or by a hex command.
     fn choose_model(&mut self, model: TranscriptionModelId, language: String) {
-        self.manual_choice();
         self.checking = false;
         let selection = crate::transcription::models::TranscriptionSelection { model, language };
-        self.start_preparation(selection, false);
-    }
-
-    /// Starts a preparation that isn't a swap, dropping any swap it
-    /// supersedes so that swap's way back can never commit.
-    fn start_preparation(
-        &mut self,
-        selection: crate::transcription::models::TranscriptionSelection,
-        installed_only: bool,
-    ) {
-        self.pending_swap = None;
-        self.preparation.start(selection, installed_only);
-    }
-
-    /// A layout change not yet polled counts as before this choice, so it
-    /// cannot later undo it.
-    fn manual_choice(&mut self) {
-        if let Some(source) = self
-            .input_sources
-            .as_mut()
-            .and_then(|watcher| watcher.poll())
-        {
-            self.keyboard_switcher
-                .source_changed(source, Instant::now());
-        }
-        self.keyboard_switcher.manual_choice();
-        self.supersede_automatic();
-    }
-
-    /// A layout being cycled through cancels only automatic work; a manual
-    /// operation is superseded once the debounced choice is due.
-    fn supersede_automatic(&mut self) {
-        if let Some(source) = self.automatic_preparation.take() {
-            self.preparation.cancel();
-            match source {
-                AutomaticSwitch::Keyboard => self.keyboard_switcher.cancel_applying(),
-                AutomaticSwitch::Swap => self.pending_swap = None,
-            }
-        }
-    }
-
-    /// Follows the focused window's layout while switching is on, and starts
-    /// the installed-only preparation of a mapping once it is due.
-    fn switch_with_keyboard(&mut self) {
-        let enabled = self.settings.keyboard_model_switching.enabled;
-        if enabled != self.input_sources.is_some() {
-            self.input_sources = enabled.then(Default::default);
-        }
-        if let Some(source) = self
-            .input_sources
-            .as_mut()
-            .and_then(|watcher| watcher.poll())
-        {
-            tracing::info!(
-                source = source.as_deref().unwrap_or("none"),
-                "keyboard input source changed"
-            );
-            if self
-                .keyboard_switcher
-                .source_changed(source, Instant::now())
-            {
-                self.supersede_automatic();
-            }
-        }
-        let Some(choice) = self.keyboard_switcher.take_due_when_idle(Instant::now()) else {
-            return;
-        };
-        let selection = crate::transcription::models::TranscriptionSelection {
-            language: choice.language,
-            ..self.settings.transcription_for_model(choice.model)
-        };
-        if selection.model != self.settings.transcription.model
-            || selection.language != self.settings.transcription.language
-        {
-            self.checking = false;
-            self.start_preparation(selection, true);
-            self.automatic_preparation = Some(AutomaticSwitch::Keyboard);
-        } else {
-            // The current model stays, but an older manual preparation must
-            // not replace it.
-            self.keyboard_switcher.commit();
-            self.checking = false;
-            self.automatic_preparation = None;
-            self.pending_swap = None;
-            self.preparation.cancel();
-        }
+        self.preparation.start(selection, false);
     }
 
     fn model_ready(&self) -> bool {
@@ -547,8 +392,7 @@ impl WindowsDesktopHost {
         self.checking = true;
         // This is Enable's check, not the swap it replaced: a failed check
         // must not say "Couldn't switch the speech model".
-        self.automatic_preparation = None;
-        self.start_preparation(selection, true);
+        self.preparation.start(selection, true);
         self.status = ListenerStatus::Enabling;
         true
     }
@@ -677,12 +521,6 @@ impl WindowsDesktopHost {
     /// listener reads changes in place; anything the listener captured at
     /// start restarts a running listener.
     fn apply_settings(&mut self, settings: &AppSettings) {
-        if self
-            .keyboard_switcher
-            .configure(settings.keyboard_model_switching.clone(), Instant::now())
-        {
-            self.supersede_automatic();
-        }
         let previous = std::mem::replace(&mut self.settings, settings.clone());
         let current = settings;
         crate::feedback::set_enabled(current.sound_effects);
@@ -763,31 +601,18 @@ impl WindowsDesktopHost {
     }
 
     pub(crate) fn refresh(&mut self) {
-        if crate::transcription::other_model::take_request() {
-            self.swap_model();
-        }
-        self.switch_with_keyboard();
         let mut checked = false;
         if let Some(result) = self.preparation.poll() {
-            let automatic = self.automatic_preparation.take();
             self.checking = false;
-            // A swap's way back is saved with the selection it swaps in, in
-            // one write, only once the new model has loaded.
-            let swap_other = (automatic == Some(AutomaticSwitch::Swap))
-                .then(|| self.pending_swap.take())
-                .flatten();
             let result = result.and_then(|selection| {
                 crate::transcription::models::validate(&selection).map_err(|e| e.to_string())?;
                 // Only a preparation that changes what Enbate7 runs replaces the
                 // saved choice: a check of that same model, or of a lost
                 // import's fallback, leaves the saved selection alone.
-                if selection == self.runtime_selection() && swap_other.is_none() {
+                if selection == self.runtime_selection() {
                     return Ok(());
                 }
                 let mut candidate = self.settings.clone();
-                if let Some(other) = swap_other {
-                    candidate.model_switch_other = Some(other);
-                }
                 candidate.remember_transcription(selection);
                 let saved = self
                     .settings
@@ -798,10 +623,6 @@ impl WindowsDesktopHost {
             });
             match result {
                 Ok(()) => {
-                    match automatic {
-                        Some(AutomaticSwitch::Keyboard) => self.keyboard_switcher.commit(),
-                        Some(AutomaticSwitch::Swap) | None => {}
-                    }
                     checked = true;
                     if self.status == ListenerStatus::Enabling && !self.model_ready() {
                         // One check per Enable: a check that finished without
@@ -810,17 +631,6 @@ impl WindowsDesktopHost {
                     }
                 }
                 Err(error) => {
-                    match automatic {
-                        Some(AutomaticSwitch::Keyboard) => {
-                            self.keyboard_switcher.fail(Instant::now())
-                        }
-                        Some(AutomaticSwitch::Swap) | None => {}
-                    }
-                    if automatic == Some(AutomaticSwitch::Swap) {
-                        self.indicator.send(crate::rune_hud::HudEvent::Failed {
-                            message: Some(tr_fill("Couldn't switch the speech model: {}", &error)),
-                        });
-                    }
                     // An Enable that stopped to check a model failed to reach
                     // listening; say so instead of Enabling… forever.
                     if self.listen_when_ready

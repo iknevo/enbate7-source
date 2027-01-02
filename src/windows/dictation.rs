@@ -71,8 +71,7 @@ struct Job {
     language: String,
     /// The clip, kept for History while Labs › Keep recordings is on.
     recording: Option<crate::history::Recording>,
-    /// The shortcut that started this capture (dictation, raw, terminal
-    /// paste, or second dictation).
+    /// The shortcut that started this capture (dictation or raw).
     flavour: crate::dictation::DictationFlavour,
     /// `enbate7 dictation stop --print`: the text goes here, never pasted.
     print: Option<PrintReply>,
@@ -102,24 +101,13 @@ pub struct WindowsDictationConfig {
     pub paste_last_hotkey: Option<WindowsHotkey>,
     /// Dictate without processing, while it is bound.
     pub raw_dictation_hotkey: Option<WindowsHotkey>,
-    /// Labs › Terminal paste shortcut, while the lab is on and it is bound.
-    pub terminal_paste_hotkey: Option<WindowsHotkey>,
-    /// Labs › Second dictation shortcut, while the lab is on and it is bound.
-    pub second_dictation_hotkey: Option<WindowsHotkey>,
-    /// Labs › Model switch shortcut, while the lab is on and it is bound.
-    pub model_switch_hotkey: Option<WindowsHotkey>,
     /// The Annotate key, while Annotate is on.
     pub annotate_hotkey: Option<WindowsHotkey>,
-    /// The cancel shortcut; none in Hold mode without Labs › Cancel in any
-    /// mode.
+    /// The cancel shortcut; none in Hold mode.
     pub cancel_hotkey: Option<WindowsHotkey>,
-    /// Labs › Cancel in any mode: the cancel shortcut records in every
-    /// trigger mode, not only in Toggle.
-    pub cancel_any_mode: bool,
     pub double_tap_lock: bool,
     pub double_tap_only: bool,
     pub shortcut_mode: crate::dictation::ShortcutMode,
-    pub share_dictation_shortcut: bool,
     pub while_dictating: crate::app_settings::RecordingAudioBehavior,
     pub release_microphone_while_idle: bool,
     pub feedback_volume: u8,
@@ -164,24 +152,13 @@ impl WindowsDictationConfig {
                 .raw_dictation_hotkey
                 .as_ref()
                 .map(WindowsHotkey::from),
-            terminal_paste_hotkey: settings
-                .active_terminal_paste_hotkey()
-                .map(WindowsHotkey::from),
-            second_dictation_hotkey: settings
-                .active_second_dictation_hotkey()
-                .map(WindowsHotkey::from),
-            model_switch_hotkey: settings
-                .active_model_switch_hotkey()
-                .map(WindowsHotkey::from),
             annotate_hotkey: settings
                 .capture_on()
                 .then(|| WindowsHotkey::from(&settings.capture.hotkey)),
             cancel_hotkey: settings.active_cancel_hotkey().map(WindowsHotkey::from),
-            cancel_any_mode: settings.cancel_in_any_mode(),
             double_tap_lock: settings.double_tap_lock,
             double_tap_only: settings.double_tap_only,
             shortcut_mode: settings.shortcut_mode,
-            share_dictation_shortcut: settings.share_dictation_shortcut,
             while_dictating: settings.recording_audio_behavior,
             release_microphone_while_idle: settings.release_microphone_while_idle,
             feedback_volume: if settings.sound_effects {
@@ -782,12 +759,6 @@ pub fn run(
                     events.dictation(DictationPhase::Cancelled, "")?;
                     emit_current_state(&mut events, phase.is_recording(), pending, &device_label)?;
                     release_microphone!();
-                }
-                // Labs › Model switch shortcut: ask the host that owns model
-                // preparation to swap, installed only. A capture or a client's
-                // dictation keeps the model it started with.
-                HotkeyAction::ModelSwitch if phase.is_idle() && !service.is_active() => {
-                    crate::transcription::other_model::request();
                 }
                 HotkeyAction::PasteLast if phase.is_idle() => {
                     submit_paste_last(

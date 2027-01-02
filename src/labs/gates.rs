@@ -15,20 +15,6 @@ pub fn faster_live_text() -> bool {
     feature_on(Feature::FasterLiveText)
 }
 
-/// Mouse buttons may be recorded as shortcuts (macOS).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn mouse_shortcuts() -> bool {
-    feature_on(Feature::MouseShortcuts)
-}
-
-/// The microphone (dictation) key in a laptop keyboard's top row may be a
-/// shortcut, alone or with modifiers (macOS; read as the session tap attaches
-/// and by the tap on every press).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn microphone_key() -> bool {
-    feature_on(Feature::MicrophoneKeyAlone)
-}
-
 /// Labs › Shortcut pastes a capture: pressing the Annotate shortcut while a
 /// finished capsule shows Paste (and no list is open) pastes, as clicking
 /// Paste does (macOS and Windows; read on every poll of the capsule).
@@ -59,46 +45,6 @@ pub(crate) fn copy_dictation_audio_enabled_under(
 ) -> bool {
     Feature::CopyDictationAudio.enabled_under(settings, policy)
         && Feature::KeepRecordings.enabled_under(settings, policy)
-}
-
-/// The shortcut recorder keeps each modifier's side in a modifier-only
-/// chord of two or more keys (macOS; read as each recording starts).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn sided_modifier_chords() -> bool {
-    feature_on(Feature::SidedChords)
-}
-
-/// In Toggle mode, a press held past the hold threshold finishes its capture
-/// when it lifts instead of locking it (macOS reads it at each release;
-/// Linux's listener reads the saved switch with its shortcut options).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn tap_or_hold() -> bool {
-    feature_on(Feature::TapOrHold)
-}
-
-/// In Toggle mode, the press that stops a capture keeps audio only through
-/// itself, without waiting for a release tail (macOS; read at each press
-/// that stops a locked capture).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn toggle_stop_immediately() -> bool {
-    feature_on(Feature::ToggleStopImmediately)
-}
-
-/// Double-tap shortcut mode accepts a shortcut without a key, such as
-/// Option, Globe, or ⌃⌥ (macOS; read as each shortcut machine is
-/// configured).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn double_tap_modifiers() -> bool {
-    feature_on(Feature::DoubleTapModifiers)
-}
-
-/// A key or click joining a held modifier-only shortcut a second or more
-/// after it went down is left to the app in front, so the release still
-/// finishes the dictation (macOS and Windows; read by each OS's shortcut
-/// machine as the key or click arrives).
-#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
-pub fn hold_through_keys() -> bool {
-    feature_on(Feature::HoldThroughKeys)
 }
 
 /// Parakeet Ultra joins the catalog (read wherever a model is listed,

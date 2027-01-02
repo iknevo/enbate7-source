@@ -1,7 +1,6 @@
-//! Issue 181: any shortcut on the microphone (dictation) key needs Labs ›
-//! Microphone key alone on macOS, with or without a modifier. macOS's
-//! recorder records the chord and `validate` refuses it before saving, with
-//! the same "Unsupported key" the key gave before.
+//! Issue 181: a macOS shortcut can't use the microphone (dictation) key, with
+//! or without a modifier. macOS's recorder records the chord and `validate`
+//! refuses it before saving, with "Unsupported key".
 //!
 //! Split from `settings.rs` to keep that file under the source cap.
 
@@ -16,7 +15,7 @@ fn microphone() -> HotkeyKey {
 }
 
 #[test]
-fn the_microphone_key_needs_its_labs_toggle() {
+fn the_microphone_key_is_refused() {
     let alone = HotkeyBinding {
         modifiers: HotkeyModifiers::default(),
         key: Some(microphone()),
@@ -30,7 +29,7 @@ fn the_microphone_key_needs_its_labs_toggle() {
         ShortcutTarget::Cancel,
         ShortcutTarget::PasteLast,
     ];
-    let mut settings = AppSettings::default();
+    let settings = AppSettings::default();
     for target in dictation_targets {
         for binding in [&alone, &with_control] {
             assert_eq!(
@@ -38,12 +37,6 @@ fn the_microphone_key_needs_its_labs_toggle() {
                 Err(tr("Unsupported key")),
                 "{target:?}"
             );
-        }
-    }
-    settings.labs.microphone_key = true;
-    for target in dictation_targets {
-        for binding in [&alone, &with_control] {
-            assert_eq!(validate(&settings, target, binding), Ok(()), "{target:?}");
         }
     }
     assert_eq!(alone.keycaps(), ["Mic"]);

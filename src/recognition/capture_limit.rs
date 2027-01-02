@@ -9,7 +9,7 @@ use super::capture_actions::finish_hotkey_dictation;
 use super::{ContextWatch, DictationSink, Hotkeys};
 use crate::desktop::events::EventLog;
 use crate::dictation::POST_RELEASE_TAIL;
-use crate::dictation::audio::{DictationAudio, FinishTail};
+use crate::dictation::audio::DictationAudio;
 use crate::parakeet::DictationWorker;
 
 #[allow(clippy::too_many_arguments)]
@@ -42,7 +42,7 @@ pub(super) fn finish_at_limit(
         pressed_cold,
         print,
         raw,
-        FinishTail::After(POST_RELEASE_TAIL),
+        POST_RELEASE_TAIL,
     )
     .map(drop)
 }
