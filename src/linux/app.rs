@@ -1655,6 +1655,23 @@ mod tests {
         );
     }
 
+    /// Output's Dictate without processing switch saves keys or none; GNOME
+    /// gets its entry only if the sync cache key moves with them.
+    #[test]
+    fn the_gnome_shortcut_key_tracks_dictating_without_processing() {
+        use crate::app_settings::{HotkeyKey, HotkeyModifiers};
+
+        let mut settings = AppSettings::default();
+        let off = gnome_shortcuts_key(&settings, true);
+        settings.raw_dictation_hotkey = Some(HotkeyBinding {
+            modifiers: HotkeyModifiers::control_option(),
+            key: Some(HotkeyKey::named("d")),
+        });
+        assert_ne!(off, gnome_shortcuts_key(&settings, true));
+        settings.raw_dictation_hotkey = None;
+        assert_eq!(off, gnome_shortcuts_key(&settings, true));
+    }
+
     /// The GNOME sync cache key must move when the model-switch lab, its
     /// binding, or the other model changes, or a stale entry stays behind.
     #[test]

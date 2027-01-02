@@ -17,9 +17,10 @@ const LIST_SCHEMA: &str = "org.gnome.settings-daemon.plugins.media-keys";
 const ENTRY_SCHEMA: &str = "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding";
 const BASE: &str = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/";
 /// Every entry Enbate7 may write, by path name.
-const ENTRIES: [&str; 5] = [
+const ENTRIES: [&str; 6] = [
     "hex-dictation",
     "hex-paste-last",
+    "hex-raw-dictation",
     "hex-typed-text",
     "hex-annotate",
     "hex-model-switch",
@@ -176,6 +177,13 @@ fn entries(settings: &AppSettings) -> Vec<Entry> {
         "Enbate7: paste last dictation",
         "paste-last",
         settings.paste_last_hotkey.as_ref(),
+    );
+    // Output › Dictate without processing.
+    add(
+        "hex-raw-dictation",
+        "Enbate7: dictate without processing",
+        "dictation toggle --raw",
+        settings.raw_dictation_hotkey.as_ref(),
     );
     // Only while Labs › Transform typed text is on and its key is bound.
     if settings.labs.typed_text {
@@ -350,6 +358,33 @@ mod tests {
             "/home/a/.local/bin/hex"
         );
         assert_eq!(shell_word("/home/a b/hex"), "'/home/a b/hex'");
+    }
+
+    /// Output's switch saves keys or none, so its entry comes and goes with
+    /// them, and an entry it leaves behind is one Enbate7 resets.
+    #[test]
+    fn dictating_without_processing_has_an_entry_while_it_has_keys() {
+        let mut settings = AppSettings {
+            raw_dictation_hotkey: Some(chord(HotkeyModifiers::control_option(), "d")),
+            ..AppSettings::default()
+        };
+        let on = entries(&settings);
+        let raw = on
+            .iter()
+            .find(|entry| entry.id == "hex-raw-dictation")
+            .expect("an entry for dictating without processing");
+        assert_eq!(raw.name, "Enbate7: dictate without processing");
+        assert_eq!(raw.arguments, "dictation toggle --raw");
+        assert_eq!(raw.accelerator, "<Control><Alt>d");
+
+        settings.raw_dictation_hotkey = None;
+        let off = entries(&settings);
+        assert!(off.iter().all(|entry| entry.id != "hex-raw-dictation"));
+        let listed = [format!("{BASE}hex-raw-dictation/")];
+        assert_eq!(
+            list_after(&listed, &[]),
+            (vec!["hex-raw-dictation"], vec![])
+        );
     }
 
     /// Transform typed text gets a `enbate7 typed-text` entry only while its lab

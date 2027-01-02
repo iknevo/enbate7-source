@@ -42,6 +42,8 @@ version you have.
   if it can, and is slower without one. If it fails, Claude can take over.
 - **Dictate without processing** (Output): a second shortcut that pastes your
   words exactly as you said them, whenever you want Arabic instead of English.
+  On a Linux desktop that gives apps no shortcuts, such as Sway, it is a command
+  to bind there.
 - **History**: your past dictations and annotations. Press a wrong word to
   correct it: the sentence is updated, ready to copy, and Enbate7 remembers the
   word next time.

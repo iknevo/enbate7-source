@@ -503,7 +503,9 @@ hl.bind("F10", hl.dsp.global("io.github.iknevo.oolha:paste-last"))
 - **Wayland without the portal** (for example Sway): nothing registers global
   shortcuts. Settings lists these commands; bind them in your desktop's own
   keyboard configuration. They reach only the listener `enbate7 start` or
-  `hex service` runs; a foreground `hex dictate` can't receive them:
+  `hex service` runs; a foreground `hex dictate` can't receive them. Output ›
+  Without processing shows its own command (`toggle --raw`) in place of its
+  switch, whose keys would do nothing here:
 
 ```sh
 enbate7 dictation start     # bind to a key's press: start recording
@@ -532,14 +534,19 @@ GNOME 46 and older (Ubuntu 24.04) have no shortcuts portal. There, Settings ›
 Desktop shortcuts › **Add GNOME keyboard shortcuts** writes Enbate7's own entries
 into GNOME Settings › Keyboard › Custom Shortcuts with your shortcuts:
 `enbate7 dictation toggle` (GNOME runs custom shortcuts on the key press only, so
-dictation toggles), `enbate7 paste-last`, `enbate7 typed-text` while Transform typed
-text is on and its shortcut is bound, and `enbate7 annotate toggle` while Annotate
-is on. Enbate7 removes them while it's disabled and puts them back when you enable
-it; **Remove** takes them out for good. Quitting, restarting, or updating Enbate7
-leaves them in place (they do nothing while Enbate7 isn't running), and Enbate7 writes
-only entries that changed. Before uninstalling Enbate7, choose **Remove** so its
-entries don't stay behind. Keys you change in GNOME Settings stay. Enbate7 never
-touches your other custom shortcuts.
+dictation toggles), `enbate7 paste-last`, `enbate7 dictation toggle --raw` while
+Output › **Dictate without processing** is on, `enbate7 typed-text` while
+Transform typed text is on and its shortcut is bound, and
+`enbate7 annotate toggle` while Annotate is on. With these entries on, Output
+shows Dictate without processing as a switch, with the keys Enbate7 gave GNOME;
+without them it shows the command and points here. Enbate7 removes them while
+it's disabled and puts them back when you enable it; **Remove** takes them out
+for good.
+Quitting, restarting, or updating Enbate7 leaves them in place (they do nothing
+while Enbate7 isn't running), and Enbate7 writes only entries that changed.
+Before uninstalling Enbate7, choose **Remove** so its entries don't stay behind.
+Keys you change in GNOME Settings stay. Enbate7 never touches your other custom
+shortcuts.
 
 If GNOME custom shortcuts stop firing while their commands still work from a
 terminal, and `journalctl --user` shows `gsd-media-keys` logging `Could not

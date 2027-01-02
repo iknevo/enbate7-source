@@ -143,16 +143,6 @@ pub(super) fn gnome_keeps(keys: &str) -> bool {
     GNOME_KEYS.contains(&chord(keys).as_str())
 }
 
-#[cfg(target_os = "linux")]
-pub(in crate::rune_ui) fn on_gnome() -> bool {
-    crate::linux::portal::gnome()
-}
-
-#[cfg(not(target_os = "linux"))]
-pub(in crate::rune_ui) fn on_gnome() -> bool {
-    false
-}
-
 /// On GNOME, the note under `target`'s row when its key, the one GNOME
 /// granted or else the one Enbate7 asks for, is one GNOME keeps for itself.
 pub(in crate::rune_ui) fn gnome_clash_note(
@@ -160,7 +150,7 @@ pub(in crate::rune_ui) fn gnome_clash_note(
     p: Paint,
     target: ShortcutTarget,
 ) -> Option<El> {
-    if !on_gnome() {
+    if !ui.platform.gnome {
         return None;
     }
     let keys = match portal_grant(ui, target) {

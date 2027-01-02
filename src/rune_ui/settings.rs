@@ -21,8 +21,8 @@ use crate::transcription::models::{self as transcription_models, ModelPreparatio
 
 mod grants;
 
+use self::grants::portal_grant;
 pub(super) use self::grants::{gnome_clash_note, granted};
-use self::grants::{on_gnome, portal_grant};
 
 static CHECK: &rune::Icon = &rune_theme_opencode::icons::CHECK_SMALL;
 
@@ -824,7 +824,7 @@ pub(super) fn desktop_commands(ui: &Ui, p: Paint) -> El {
     }
     // GNOME without a shortcuts portal (GNOME 46 and older, #781): Enbate7 writes
     // the commands into GNOME's own custom shortcuts.
-    if on_gnome() {
+    if ui.platform.gnome {
         rows.insert(1, gnome_shortcuts_row(ui, p));
     }
     section(p, "desktop-shortcuts", tr("Desktop shortcuts"), rows)

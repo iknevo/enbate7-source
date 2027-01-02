@@ -263,6 +263,16 @@ pub(super) fn entry_titles(ui: &Ui) -> Vec<&'static str> {
     entries(ui).into_iter().map(|entry| entry.title).collect()
 }
 
+/// The key of every row settings search can open on `pane`.
+#[cfg(test)]
+pub(super) fn setting_keys(ui: &Ui, pane: Pane) -> Vec<&'static str> {
+    let setting = |entry: Entry| match entry.link {
+        Link::Setting(on, key) if on == pane => Some(key),
+        _ => None,
+    };
+    entries(ui).into_iter().filter_map(setting).collect()
+}
+
 pub(super) fn close(ui: &mut Ui) {
     ui.find.open = false;
     ui.find.entries.clear();

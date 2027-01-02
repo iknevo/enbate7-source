@@ -93,6 +93,7 @@ pub(in crate::rune_ui) fn fixture(shortcuts: DesktopShortcuts) -> Ui {
     };
     let mut ui = Ui::with(settings, Service::Fixture(Vec::new()));
     ui.platform.wayland = true;
+    ui.platform.gnome = false;
     ui.models = models::Models::fixture();
     ui.picker.installed = Some(vec![TranscriptionModelId::ParakeetUnifiedEnglish]);
     ui.view = Some(ServiceView {

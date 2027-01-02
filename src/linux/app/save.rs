@@ -26,9 +26,10 @@ pub(super) fn capture_shortcut(
 /// toggling either resyncs.
 pub(super) fn gnome_shortcuts_key(settings: &AppSettings, wanted: bool) -> String {
     format!(
-        "{wanted} {:?} {:?} {:?} {:?} {:?}",
+        "{wanted} {:?} {:?} {:?} {:?} {:?} {:?}",
         settings.dictation_hotkey,
         settings.paste_last_hotkey,
+        settings.raw_dictation_hotkey,
         capture_shortcut(settings),
         settings.active_typed_text_hotkey(),
         settings.active_model_switch_hotkey()

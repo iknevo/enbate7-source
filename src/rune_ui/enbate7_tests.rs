@@ -621,6 +621,105 @@ fn dictate_without_processing_turns_on_with_keys_and_off_again() {
     assert_eq!(caps(&rt).unwrap(), ["⌥", "⇧", "D"]);
 }
 
+/// Without a shortcuts portal Output gives the command to bind, and no switch:
+/// the keys it saves would do nothing. On GNOME it says what adds them.
+#[test]
+fn dictate_without_processing_is_a_command_without_a_portal() {
+    let mut rt = runtime("output-spoken-command");
+    let shown = |rt: &Runtime<Ui>| texts(rt).join(" | ");
+    for (gnome, hint) in [
+        (false, "Bind this command in its keyboard settings"),
+        (true, "General › Add GNOME keyboard shortcuts"),
+    ] {
+        rt.state.platform.gnome = gnome;
+        rt.invalidate();
+        settle(&mut rt);
+        let output = shown(&rt);
+        assert!(output.contains("Dictate without processing"), "{output}");
+        assert!(output.contains("enbate7 dictation toggle --raw"));
+        assert!(output.contains(hint), "{output}");
+        tap(&mut rt, "raw-dictation");
+        assert_eq!(rt.state.settings.raw_dictation_hotkey, None);
+        assert_eq!(raw_dictation_results(&rt), ["raw-dictation"]);
+    }
+}
+
+/// With Enbate7's own GNOME shortcuts on, the switch is back. GNOME keeps the
+/// keys it was given, so they are shown and not recorded.
+#[test]
+fn dictate_without_processing_is_a_switch_with_gnomes_shortcuts() {
+    use crate::app_settings::{HotkeyBinding, HotkeyModifiers, ModifierSide};
+    let mut rt = runtime("output-spoken-gnome");
+    let on = |rt: &Runtime<Ui>| {
+        let shown = texts(rt).join(" | ");
+        assert!(!shown.contains("toggle --raw"), "{shown}");
+        assert!(rt.find("raw-dictation-hotkey").is_none(), "no recorder");
+        let keys = rt.find("raw-dictation-keys").is_some();
+        assert_eq!(keys, rt.state.settings.raw_dictation_hotkey.is_some());
+        keys
+    };
+    assert!(on(&rt));
+    assert_eq!(
+        raw_dictation_results(&rt),
+        ["raw-dictation", "raw-dictation-shortcut"]
+    );
+    let keys = rt.state.settings.raw_dictation_hotkey.clone();
+    tap(&mut rt, "raw-dictation");
+    assert!(!on(&rt));
+    assert_eq!(raw_dictation_results(&rt), ["raw-dictation"]);
+    tap(&mut rt, "raw-dictation");
+    assert!(on(&rt));
+    assert_eq!(rt.state.settings.raw_dictation_hotkey, keys);
+
+    // GNOME can't run modifiers alone, so keys saved elsewhere read as off,
+    // and on replaces them.
+    let mut modifiers = keys.clone().unwrap();
+    modifiers.key = None;
+    rt.state.settings.raw_dictation_hotkey = Some(modifiers);
+    rt.invalidate();
+    settle(&mut rt);
+    assert!(rt.find("raw-dictation-keys").is_none());
+    tap(&mut rt, "raw-dictation");
+    assert!(on(&rt));
+    assert_eq!(rt.state.settings.raw_dictation_hotkey, keys);
+
+    // With every suggestion taken there is nothing to turn on: the command
+    // shows instead of a recorder GNOME wouldn't follow.
+    let either = Some(ModifierSide::Either);
+    let option = HotkeyModifiers {
+        option: either,
+        ..Default::default()
+    };
+    let d = |modifiers| HotkeyBinding {
+        modifiers,
+        key: shortcut_rule::hotkey_key_named("d").ok(),
+    };
+    rt.state.settings.dictation_hotkey = d(HotkeyModifiers {
+        shift: either,
+        ..option
+    });
+    rt.state.settings.paste_last_hotkey = Some(d(HotkeyModifiers {
+        control: either,
+        ..option
+    }));
+    rt.state.settings.raw_dictation_hotkey = None;
+    rt.invalidate();
+    settle(&mut rt);
+    tap(&mut rt, "raw-dictation");
+    assert!(texts(&rt).join(" | ").contains("toggle --raw"));
+    assert!(rt.state.capture == settings::Capture::Idle);
+}
+
+/// Where settings search finds Dictate without processing in Output, each a
+/// row the page draws.
+fn raw_dictation_results(rt: &Runtime<Ui>) -> Vec<&'static str> {
+    let found = find_popover::setting_keys(&rt.state, Pane::Output);
+    let found = found.into_iter().filter(|key| key.starts_with("raw-"));
+    found
+        .inspect(|key| assert!(rt.find(key).is_some(), "{key} isn't drawn"))
+        .collect()
+}
+
 /// The sidebar's foot: Enbate7's version with a check beside it, how a check
 /// that was asked for went, and the update once there is one. It never offers
 /// another channel.

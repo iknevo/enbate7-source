@@ -324,6 +324,8 @@ pub(super) const SCENES: &[Scene] = &[
         output::english::fixture(ui);
         output::spoken::fixture(ui);
     }),
+    ("output-spoken-command", output::spoken::command_fixture),
+    ("output-spoken-gnome", output::spoken::gnome_fixture),
     ("output-english-models", |ui| {
         *ui = portal_fixture();
         output::english::fixture(ui);
