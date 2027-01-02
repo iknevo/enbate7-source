@@ -55,7 +55,7 @@ pub(super) fn row(ui: &Ui, p: Paint, key: &str) -> Option<El> {
                 } else {
                     tr("Enbate7 can't see your screen yet")
                 },
-                ui.platform.control_for(permission, false),
+                ui.platform.control_for(permission),
                 if stale {
                     PermissionAction::ResetAndPrompt(permission)
                 } else {

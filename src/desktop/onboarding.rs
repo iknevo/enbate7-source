@@ -35,8 +35,6 @@ pub enum PermissionState {
 pub enum PermissionKind {
     Microphone,
     Accessibility,
-    /// System Audio Recording, asked only by the features that need it.
-    SystemAudio,
     /// Screen Recording, asked only from the Scrawl pane or at a first
     /// capture, never in the tour.
     ScreenRecording,
@@ -655,11 +653,10 @@ pub enum TccResetOutcome {
 
 /// TCC services reset for the running Enbate7 bundle on `"Still grey? Fix it"`.
 /// Resets only the stuck service so a working Screen Recording grant is never
-/// cleared while fixing System Audio, or vice versa.
+/// cleared while fixing Accessibility, or vice versa.
 pub const fn own_tcc_services(kind: PermissionKind) -> &'static [&'static str] {
     match kind {
         PermissionKind::Accessibility => &["Accessibility"],
-        PermissionKind::SystemAudio => &["AudioCapture"],
         PermissionKind::ScreenRecording => &["ScreenCapture"],
         PermissionKind::Microphone => &[],
     }
@@ -2565,10 +2562,6 @@ mod tests {
         assert_eq!(
             own_tcc_services(PermissionKind::Accessibility),
             ["Accessibility"]
-        );
-        assert_eq!(
-            own_tcc_services(PermissionKind::SystemAudio),
-            ["AudioCapture"]
         );
         assert_eq!(
             own_tcc_services(PermissionKind::ScreenRecording),

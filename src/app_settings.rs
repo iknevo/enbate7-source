@@ -83,7 +83,6 @@ static RECORDING_AUDIO_BEHAVIOR: AtomicU8 =
 static DOUBLE_TAP_LOCK: AtomicBool = AtomicBool::new(DEFAULT_DOUBLE_TAP_LOCK);
 static DOUBLE_TAP_ONLY: AtomicBool = AtomicBool::new(false);
 static SHORTCUT_TOGGLE: AtomicBool = AtomicBool::new(false);
-static PAUSE_BROWSER_MEDIA: AtomicBool = AtomicBool::new(false);
 static MICROPHONE_POLICY: AtomicU8 = AtomicU8::new(0);
 static CUSTOM_TRANSFORMATIONS_SELECTED: AtomicBool = AtomicBool::new(false);
 static INDICATOR_POSITION: AtomicU8 = AtomicU8::new(0);
@@ -211,8 +210,6 @@ pub struct AppSettings {
     pub recording_audio_behavior: RecordingAudioBehavior,
     /// Fraction of the original output volume while ducking.
     pub recording_duck_volume: f32,
-    /// With Pause media on macOS, also pause a browser that is audibly playing.
-    pub pause_browser_media: bool,
     pub double_tap_lock: bool,
     pub double_tap_only: bool,
     pub shortcut_mode: crate::dictation::ShortcutMode,
@@ -393,7 +390,6 @@ impl Default for AppSettings {
             avoid_bluetooth_microphone: true,
             recording_audio_behavior: RecordingAudioBehavior::DoNothing,
             recording_duck_volume: DEFAULT_RECORDING_DUCK_VOLUME,
-            pause_browser_media: false,
             double_tap_lock: DEFAULT_DOUBLE_TAP_LOCK,
             double_tap_only: false,
             shortcut_mode: crate::dictation::ShortcutMode::Hold,
@@ -636,7 +632,6 @@ impl AppSettings {
         crate::transcription::local_transcriber::set_device(self.transcription_device);
         RECORDING_DUCK_VOLUME.store(self.recording_duck_volume.to_bits(), Ordering::Relaxed);
         RECORDING_AUDIO_BEHAVIOR.store(self.recording_audio_behavior.encoded(), Ordering::Relaxed);
-        PAUSE_BROWSER_MEDIA.store(self.pause_browser_media, Ordering::Relaxed);
         DOUBLE_TAP_LOCK.store(self.double_tap_lock, Ordering::Relaxed);
         DOUBLE_TAP_ONLY.store(
             self.double_tap_lock
@@ -955,10 +950,6 @@ pub fn recording_duck_volume() -> f32 {
 
 pub fn recording_audio_behavior() -> RecordingAudioBehavior {
     RecordingAudioBehavior::decode(RECORDING_AUDIO_BEHAVIOR.load(Ordering::Relaxed))
-}
-
-pub fn pause_browser_media() -> bool {
-    PAUSE_BROWSER_MEDIA.load(Ordering::Relaxed)
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -1575,7 +1566,6 @@ mod tests {
             settings.recording_audio_behavior,
             RecordingAudioBehavior::DoNothing
         );
-        assert!(!settings.pause_browser_media);
         assert!(settings.double_tap_lock);
         assert!(!settings.double_tap_only);
         assert_eq!(settings.dictation_hotkey, HotkeyBinding::default());

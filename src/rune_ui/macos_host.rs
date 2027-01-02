@@ -472,8 +472,7 @@ pub(super) fn native_host(wake: Arc<dyn Fn() + Send + Sync>) -> Box<dyn NativeHo
 fn stale_slot(kind: PermissionKind) -> Option<usize> {
     match kind {
         PermissionKind::Accessibility => Some(0),
-        PermissionKind::SystemAudio => Some(1),
-        PermissionKind::ScreenRecording => Some(2),
+        PermissionKind::ScreenRecording => Some(1),
         PermissionKind::Microphone => None,
     }
 }
@@ -487,13 +486,13 @@ struct MacHost {
     refresh_at: Instant,
     notes: Option<NotesAvailability>,
     practice: Option<PracticeFeed>,
-    /// Tracks System Settings return timing for Accessibility, System Audio,
-    /// and Screen Recording.
-    stale: [StalePermissionTracker; 3],
+    /// Tracks System Settings return timing for Accessibility and Screen
+    /// Recording.
+    stale: [StalePermissionTracker; 2],
     /// Brings Enbate7 back once an asked permission is granted in System Settings.
     returning: ReturnFromSettings,
     /// In-flight `"Still grey? Fix it"` resets, indexed by [`stale_slot`].
-    resetting: [bool; 3],
+    resetting: [bool; 2],
     reset_tx: mpsc::Sender<PermissionKind>,
     reset_rx: Receiver<PermissionKind>,
     #[cfg(hex_capture)]
@@ -515,7 +514,7 @@ impl MacHost {
             practice: None,
             stale: Default::default(),
             returning: ReturnFromSettings::default(),
-            resetting: [false; 3],
+            resetting: [false; 2],
             reset_tx,
             reset_rx,
             #[cfg(hex_capture)]
@@ -546,14 +545,6 @@ impl MacHost {
                     // Protection Override, which lists Enbate7 only after it asks.
                     crate::desktop::permission_guide::request_post_event_access();
                     crate::desktop::permission_guide::show(PermissionKind::Accessibility);
-                }
-            }
-            PermissionKind::SystemAudio => {
-                crate::audio::system_audio::reset_system_audio_request();
-                if !crate::audio::system_audio::system_audio_ready()
-                    && !crate::audio::system_audio::request_system_audio_access()
-                {
-                    crate::desktop::permission_guide::show(PermissionKind::SystemAudio);
                 }
             }
             PermissionKind::ScreenRecording => {
@@ -632,14 +623,6 @@ impl NativeHost for MacHost {
                     return Err("could not restart Enbate7".into());
                 }
                 crate::macos_rune::quit();
-            }
-            PlatformRequest::SystemAudio => {
-                self.note_permission_asked(PermissionKind::SystemAudio);
-                // macOS prompts once; after that the switch is in System
-                // Settings, with the guide beside it.
-                if !crate::audio::system_audio::request_system_audio_access() {
-                    crate::desktop::permission_guide::show(PermissionKind::SystemAudio);
-                }
             }
             PlatformRequest::SetLaunchAtLogin(enabled) => {
                 self.request_login(LoginItemRequest::SetEnabled(enabled))?;
@@ -737,9 +720,7 @@ impl NativeHost for MacHost {
         let permissions = crate::desktop::onboarding::status_with_transcription_model(
             state.permissions.transcription_model,
         );
-        let system_audio = crate::audio::system_audio::system_audio_ready();
         changed |= update(&mut state.permissions, permissions);
-        changed |= update(&mut state.system_audio, system_audio);
         // Below 27.3 there is no marker to read or clear, so neither the stat
         // nor the removal runs.
         if state.accessibility_split {
@@ -778,7 +759,6 @@ impl NativeHost for MacHost {
         state.permissions_asked.retain(|kind| match kind {
             PermissionKind::Microphone => permissions.microphone != PermissionState::Ready,
             PermissionKind::Accessibility => permissions.accessibility != PermissionState::Ready,
-            PermissionKind::SystemAudio => !system_audio,
             PermissionKind::ScreenRecording => {
                 screen_access == crate::capture_host::ScreenAccess::Off
             }
@@ -798,7 +778,6 @@ impl NativeHost for MacHost {
                     PermissionState::NeedsRequest | PermissionState::NeedsSettings
                 ),
             ),
-            (PermissionKind::SystemAudio, !system_audio),
             (PermissionKind::ScreenRecording, {
                 screen_access == crate::capture_host::ScreenAccess::Off
             }),

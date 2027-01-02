@@ -298,7 +298,6 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("Cancel in any mode", "Annulla in ogni modalità"),
     ("The Cancel shortcut discards a dictation in every trigger mode, including a double-tap lock, not only in Tap", "La scorciatoia Annulla scarta una dettatura in ogni modalità di attivazione, incluso il blocco con doppio tocco, non solo in Tocco"),
     ("Use a mouse button, such as a side button, as a shortcut", "Usa un pulsante del mouse, come un pulsante laterale, come scorciatoia"),
-    ("While dictating with Pause media: YouTube and other tabs, resumed only if Enbate7 paused them", "Durante la dettatura con Metti in pausa i media: YouTube e altre schede, riprese solo se le ha messe in pausa Enbate7"),
     ("Mouse shortcuts are in Labs now, so your mouse-button shortcut went back to the default. Turn on Labs › Mouse shortcuts to use one again.", "Le scorciatoie del mouse ora sono in Labs, quindi la tua scorciatoia con il pulsante del mouse è tornata a quella predefinita. Attiva Labs › Scorciatoie del mouse per usarne di nuovo una."),
     ("Frees the speech model's memory after a while unused. The next dictation reloads it.", "Libera la memoria del modello vocale dopo un periodo di inutilizzo. La dettatura successiva lo ricarica."),
     ("Keep dictation on clipboard", "Lascia la dettatura negli appunti"),

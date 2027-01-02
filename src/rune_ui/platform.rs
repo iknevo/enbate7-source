@@ -224,8 +224,6 @@ pub(super) struct PlatformState {
     /// host clears retired Enbate7 bundle IDs' stale TCC rows once in the
     /// background.
     pub(super) permissions_shown: Vec<PermissionKind>,
-    /// Screen & System Audio Recording.
-    pub(super) system_audio: bool,
     /// `None` while the login item worker checks, or when it is unavailable.
     pub(super) login_item: Option<LoginItemStatus>,
     pub(super) login_item_checking: bool,
@@ -299,7 +297,6 @@ impl PlatformState {
             permissions_asked: Vec::new(),
             permissions_stale: Vec::new(),
             permissions_shown: Vec::new(),
-            system_audio: false,
             login_item: None,
             login_item_checking: false,
             login_item_error: None,
@@ -425,15 +422,9 @@ impl PlatformState {
             && kind == PermissionKind::Accessibility
     }
 
-    pub(super) fn control_for(
-        &self,
-        kind: PermissionKind,
-        permitted: bool,
-    ) -> super::lists::PermissionControl {
+    pub(super) fn control_for(&self, kind: PermissionKind) -> super::lists::PermissionControl {
         use super::lists::PermissionControl;
-        if permitted {
-            PermissionControl::Allowed
-        } else if self.stale(kind) && self.restart_on_stale(kind) {
+        if self.stale(kind) && self.restart_on_stale(kind) {
             // macOS 27.3: the post-event preflight reads stale until Enbate7
             // restarts, so resetting TCC would drop a grant that is already on.
             PermissionControl::Restart
@@ -458,7 +449,6 @@ impl PlatformState {
             accessibility: ready,
             transcription_model: true,
         };
-        state.system_audio = true;
         state.login_item = caps.launch_at_login.then_some(LoginItemStatus::Disabled);
         state
     }
@@ -468,8 +458,6 @@ impl PlatformState {
 pub(super) enum PlatformRequest {
     /// Request the microphone or open the System Settings guide.
     Permission(PermissionAction),
-    /// Screen & System Audio Recording.
-    SystemAudio,
     SetLaunchAtLogin(bool),
     OpenLoginItemSettings,
     RefreshLoginItem,

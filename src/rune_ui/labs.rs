@@ -29,8 +29,7 @@ pub(in crate::rune_ui) use self::header::{header_actions, view_switch};
 pub(super) use self::store::page;
 use super::controls::{self, Paint};
 use super::icons::{
-    BOOK, CIRCLE_X, GLOBE, KEYBOARD, LANGUAGES, MIC, MOUSE, PANEL, SPARKLES, TERMINAL, TIMER,
-    VOLUME, WAVE,
+    BOOK, CIRCLE_X, KEYBOARD, LANGUAGES, MIC, MOUSE, PANEL, SPARKLES, TERMINAL, TIMER, VOLUME, WAVE,
 };
 use super::{Pane, Ui};
 use crate::desktop::i18n::{tr, tr_fill};
@@ -707,7 +706,6 @@ fn rows(ui: &Ui) -> Vec<Row> {
     if caps.os == super::platform::Os::Macos {
         rows.push(row(Feature::MouseShortcuts, Some(&MOUSE)));
         rows.push(row(Feature::CapsLockDictation, Some(&KEYBOARD)));
-        rows.push(row(Feature::PauseBrowser, Some(&GLOBE)));
         // macOS's listener only, so Linux renders of macOS scenes leave it out.
         if cfg!(target_os = "macos") {
             // Up to four more, each with its own activation mode.
@@ -1010,10 +1008,6 @@ fn flip(ui: &mut Ui, lab: Lab) {
         Feature::ClipboardPhrase => {
             let saved = ui.settings.labs.clipboard_phrase_text.clone();
             ui.lab_store.sync_clipboard_phrase(&saved);
-        }
-        // Enbate7 hears the browser through System Audio Recording.
-        Feature::PauseBrowser if on && !ui.platform.system_audio => {
-            ui.ask(super::platform::PlatformRequest::SystemAudio);
         }
         // Both the featured card and its normal row toggle through `flip`.
         #[cfg(all(target_os = "macos", hex_capture))]

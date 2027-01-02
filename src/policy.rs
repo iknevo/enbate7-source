@@ -395,7 +395,7 @@ mod tests {
         saved.capture.enabled = true;
         saved.labs.live_text = true;
         saved.labs.voice_prompt = true;
-        saved.pause_browser_media = true;
+        saved.keyboard_model_switching.enabled = true;
         let policy = Policy::default()
             .with(Lock::Annotate)
             .with(Lock::OpenCodeProcessing)
@@ -405,7 +405,7 @@ mod tests {
         assert!(!loaded.capture.enabled);
         assert!(!loaded.labs.live_text);
         assert!(!loaded.labs.voice_prompt);
-        assert!(!loaded.pause_browser_media);
+        assert!(!loaded.keyboard_model_switching.enabled);
         for feature in crate::labs::Feature::ALL {
             assert!(!feature.on(&loaded), "{} reads on", feature.name());
         }
@@ -417,7 +417,7 @@ mod tests {
         assert!(written.capture.enabled);
         assert!(written.labs.live_text);
         assert!(written.labs.voice_prompt);
-        assert!(written.pause_browser_media);
+        assert!(written.keyboard_model_switching.enabled);
         assert_eq!(written.sound_effects, loaded.sound_effects);
     }
 
@@ -437,7 +437,10 @@ mod tests {
         let labs = Policy::default().with(Lock::Labs);
         assert_eq!(labs.setting_lock("labs.live_text"), Some(Lock::Labs));
         assert_eq!(labs.setting_lock("capture.enabled"), None);
-        assert_eq!(labs.setting_lock("pause_browser_media"), Some(Lock::Labs));
+        assert_eq!(
+            labs.setting_lock("keyboard_model_switching.enabled"),
+            Some(Lock::Labs)
+        );
         assert_eq!(labs.setting_lock("sound_effects"), None);
         let annotate = Policy::default().with(Lock::Annotate);
         assert_eq!(

@@ -732,13 +732,6 @@ pub(super) const SCENES: &[Scene] = &[
     ("mac-settings-permissions-stale", |ui| {
         platform_settings::mac_permissions_fixture(ui, true)
     }),
-    ("mac-settings-pause-browser", |ui| {
-        *ui = mac_fixture();
-        ui.settings.recording_audio_behavior =
-            crate::app_settings::RecordingAudioBehavior::PauseMedia;
-        ui.settings.pause_browser_media = true;
-        ui.platform.system_audio = false;
-    }),
     ("mac-settings-advanced", |ui| {
         *ui = mac_fixture();
     }),

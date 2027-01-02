@@ -17,7 +17,6 @@ use objc2_core_audio::{
 
 use crate::app_settings::{self, RecordingAudioBehavior};
 use crate::audio::CaptureInstant;
-use crate::audio::browser_media::{self, NativeBrowserAudio, PausedBrowser};
 pub(crate) use crate::audio::effect_holds::Effect;
 use crate::audio::effect_holds::{EffectHolds, Hold};
 use crate::audio::output_route;
@@ -341,29 +340,15 @@ enum AudioBehaviorGuard {
     },
     Paused {
         players: Vec<MediaPlayer>,
-        browser: Option<PausedBrowser>,
     },
     None,
 }
 
-/// Only with the permission already granted: a tap without it opens the
-/// macOS dialog, and a dialog must never open while you dictate.
-fn browser_pause_allowed(
-    enabled: bool,
-    authorization: crate::audio::system_audio::SystemAudioAuthorization,
-) -> bool {
-    enabled
-        && matches!(
-            authorization,
-            crate::audio::system_audio::SystemAudioAuthorization::Granted
-        )
-}
-
-fn paused_guard(players: Vec<MediaPlayer>, browser: Option<PausedBrowser>) -> AudioBehaviorGuard {
-    if players.is_empty() && browser.is_none() {
+fn paused_guard(players: Vec<MediaPlayer>) -> AudioBehaviorGuard {
+    if players.is_empty() {
         AudioBehaviorGuard::None
     } else {
-        AudioBehaviorGuard::Paused { players, browser }
+        AudioBehaviorGuard::Paused { players }
     }
 }
 
@@ -402,27 +387,11 @@ impl AudioBehaviorGuard {
                 if !players.is_empty() {
                     tracing::info!(?players, "paused media while recording");
                 }
-                let browser = browser_pause_allowed(
-                    app_settings::pause_browser_media(),
-                    crate::audio::system_audio::system_audio_authorization(),
-                )
-                .then(|| browser_media::pause(&mut NativeBrowserAudio::for_pause()))
-                .flatten();
-                if browser.is_some() {
-                    tracing::info!("paused the browser while recording");
+                // Reported when the pause was issued, not when AppleScript ended.
+                if !players.is_empty() {
+                    send_report(report, players_at);
                 }
-                // Each source reports when its pause was issued: the browser
-                // confirms silence for up to 500 ms after sending the
-                // command, and that wait is not when it stopped playing.
-                let browser_at = browser.as_ref().map(|(_, at)| *at);
-                if let Some(at) = [(!players.is_empty()).then_some(players_at), browser_at]
-                    .into_iter()
-                    .flatten()
-                    .max()
-                {
-                    send_report(report, at);
-                }
-                paused_guard(players, browser.map(|(paused, _)| paused))
+                paused_guard(players)
             }
             RecordingAudioBehavior::Duck => {
                 match ducking::start(app_settings::recording_duck_volume(), report) {
@@ -446,15 +415,7 @@ impl Drop for AudioBehaviorGuard {
                 }
             }
             Self::Ducked { guard } => guard.restore(),
-            Self::Paused { players, browser } => {
-                // The browser first: its play goes to it by name, but where
-                // macOS cannot name it, it goes to whatever macOS treats as
-                // playing, which a player resumed just before could become.
-                if let Some(paused) = browser.take() {
-                    browser_media::resume(&mut NativeBrowserAudio::for_resume(), paused);
-                }
-                resume_media(players);
-            }
+            Self::Paused { players } => resume_media(players),
             Self::None => {}
         }
     }
@@ -680,18 +641,6 @@ mod tests {
     use RecordingAudioBehavior::{DoNothing, Mute as MuteOutput, PauseMedia};
 
     #[test]
-    fn the_browser_pauses_only_with_system_audio_granted() {
-        use crate::audio::system_audio::SystemAudioAuthorization::{
-            Denied, Granted, NotDetermined, Unknown,
-        };
-        assert!(browser_pause_allowed(true, Granted));
-        for authorization in [Denied, NotDetermined, Unknown] {
-            assert!(!browser_pause_allowed(true, authorization));
-        }
-        assert!(!browser_pause_allowed(false, Granted));
-    }
-
-    #[test]
     fn muting_an_already_silent_output_changes_nothing() {
         assert!(!muting_changes(0.0));
         assert!(!muting_changes(SILENT_VOLUME));
@@ -700,11 +649,8 @@ mod tests {
 
     #[test]
     fn a_pause_with_nothing_paused_holds_nothing() {
-        assert!(matches!(
-            paused_guard(Vec::new(), None),
-            AudioBehaviorGuard::None
-        ));
-        let guard = paused_guard(Vec::new(), Some(PausedBrowser::for_test()));
+        assert!(matches!(paused_guard(Vec::new()), AudioBehaviorGuard::None));
+        let guard = paused_guard(vec![MediaPlayer::Music]);
         assert!(matches!(guard, AudioBehaviorGuard::Paused { .. }));
         // Dropping it would send a real play.
         std::mem::forget(guard);

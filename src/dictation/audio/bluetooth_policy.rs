@@ -45,7 +45,7 @@ impl BluetoothPolicy {
         if let Some(probe) = &self.probe {
             return probe() == Some(true);
         }
-        crate::microphone_activity::any_other_process_running_output() == Some(true)
+        crate::audio::other_output::any_other_process_running_output() == Some(true)
     }
 
     pub(super) fn arm(&mut self, now: Instant, window: Duration) {

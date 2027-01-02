@@ -20,7 +20,6 @@ pub(super) fn row_key(lab: super::Lab) -> &'static str {
         Feature::ModelSwitchShortcut => "lab-model-switch-shortcut",
         Feature::MouseShortcuts => "lab-mouse-shortcuts",
         Feature::CancelAnyMode => "lab-cancel-any-mode",
-        Feature::PauseBrowser => "lab-pause-browser",
         Feature::ShareShortcut => "lab-share-shortcut",
         Feature::UnloadIdle => "lab-unload-idle",
         Feature::KeepOnClipboard => "lab-keep-on-clipboard",

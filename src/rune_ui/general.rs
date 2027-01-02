@@ -16,7 +16,7 @@ use super::controls::{
     quiet_button, row_switch, value_button, value_font,
 };
 use super::icons::*;
-use super::lists::{PermissionControl, permission_control, slider};
+use super::lists::slider;
 use super::platform::PlatformRequest;
 use super::settings::{self as s, Capture, Face};
 use super::{Menu, Pane, Request, ShortcutTarget, Ui};
@@ -24,7 +24,6 @@ use crate::app_settings::{IndicatorPosition, RecordingAudioBehavior};
 use crate::desktop::host::DesktopAction;
 use crate::desktop::i18n::{tr, tr_fill, tr_named};
 use crate::desktop::login_item::LoginItemStatus;
-use crate::desktop::onboarding::PermissionKind;
 use crate::transcription::models as transcription_models;
 
 pub(in crate::rune_ui) mod chinese;
@@ -313,38 +312,6 @@ fn microphone_release_row(ui: &Ui, p: Paint) -> CardRow {
         },
     )
     .into()
-}
-
-/// Labs › Also pause the browser's permission, under Pause media on macOS:
-/// Enbate7 hears the browser through System Audio Recording, asked for here,
-/// never while you dictate.
-fn pause_browser_rows(ui: &Ui, p: Paint) -> Vec<El> {
-    let on = ui.settings.pause_browser_media;
-    let mut rows = Vec::new();
-    if on {
-        let control = if ui.platform.system_audio {
-            PermissionControl::Allowed
-        } else if ui.platform.asked(PermissionKind::SystemAudio) {
-            PermissionControl::Waiting
-        } else {
-            PermissionControl::Allow
-        };
-        rows.push(icon_row(
-            p,
-            "pause-browser-audio",
-            &SPEAKER,
-            tr("Screen & System Audio Recording"),
-            Some(tr("Lets Enbate7 hear whether a tab is playing")),
-            permission_control(
-                p,
-                "pause-browser-allow",
-                control,
-                ButtonKind::Secondary,
-                |ui: &mut Ui| ui.ask(PlatformRequest::SystemAudio),
-            ),
-        ));
-    }
-    rows
 }
 
 /// The dictation language, always offered above Speech model so any language
@@ -954,11 +921,6 @@ fn audio(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
             )
             .into(),
         );
-    }
-    if ui.platform.caps.os == super::platform::Os::Macos
-        && settings.recording_audio_behavior == RecordingAudioBehavior::PauseMedia
-    {
-        rows.extend(pause_browser_rows(ui, p).into_iter().map(CardRow::from));
     }
     rows
 }

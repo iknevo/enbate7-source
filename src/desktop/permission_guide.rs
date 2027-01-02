@@ -38,8 +38,7 @@ const fn code(kind: PermissionKind) -> i32 {
     match kind {
         PermissionKind::Accessibility => 1,
         PermissionKind::Microphone => 2,
-        PermissionKind::SystemAudio => 3,
-        PermissionKind::ScreenRecording => 4,
+        PermissionKind::ScreenRecording => 3,
     }
 }
 
@@ -246,7 +245,6 @@ mod tests {
     #[test]
     fn only_macos_27_3_accessibility_refuses_the_dragged_tile() {
         assert!(!drag_supported(PermissionKind::Microphone));
-        assert!(drag_supported(PermissionKind::SystemAudio));
         assert!(drag_supported(PermissionKind::ScreenRecording));
         assert_eq!(
             drag_supported(PermissionKind::Accessibility),

@@ -298,7 +298,6 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("Cancel in any mode", "Annuleren in elke modus"),
     ("The Cancel shortcut discards a dictation in every trigger mode, including a double-tap lock, not only in Tap", "De sneltoets Annuleren verwerpt een dictatie in elke activeringsmodus, ook bij vergrendelen met dubbeltikken, niet alleen bij Tikken"),
     ("Use a mouse button, such as a side button, as a shortcut", "Gebruik een muisknop, zoals een zijknop, als sneltoets"),
-    ("While dictating with Pause media: YouTube and other tabs, resumed only if Enbate7 paused them", "Tijdens dicteren met Media pauzeren: YouTube en andere tabbladen, alleen hervat als Enbate7 ze pauzeerde"),
     ("Mouse shortcuts are in Labs now, so your mouse-button shortcut went back to the default. Turn on Labs › Mouse shortcuts to use one again.", "Muissneltoetsen staan nu in Labs, dus je muisknopsneltoets is teruggezet naar de standaard. Zet Labs › Muissneltoetsen aan om er weer een te gebruiken."),
     ("Frees the speech model's memory after a while unused. The next dictation reloads it.", "Maakt het geheugen van het spraakmodel vrij na een tijd zonder gebruik. De volgende dictatie laadt het opnieuw."),
     ("Keep dictation on clipboard", "Dictatie op klembord houden"),

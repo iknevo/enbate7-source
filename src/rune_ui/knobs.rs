@@ -189,12 +189,7 @@ impl Paint {
         let mut el = el.data(Part::Button);
         if let Some(v) = self.tuning {
             if let Some(delta) = v.button_h {
-                el = el.h(delta
-                    + if small {
-                        super::lists::ROW_CONTROL_H
-                    } else {
-                        METRICS.row_h_compact
-                    });
+                el = el.h(delta + if small { 24.0 } else { METRICS.row_h_compact });
             }
             if let Some(delta) = v.button_px {
                 el = el.px(delta + if small { 9.0 } else { 11.0 });

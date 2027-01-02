@@ -2,8 +2,6 @@
 //! stream it keeps open and reopens, and the routes that say when the OS's
 //! devices changed.
 
-#[cfg(target_os = "macos")]
-pub(crate) mod browser_media;
 pub(crate) mod capture_marker;
 #[cfg(target_os = "windows")]
 mod default_endpoint;
@@ -23,6 +21,8 @@ mod lid;
 #[cfg(any(target_os = "windows", test))]
 mod mix_format;
 mod open;
+#[cfg(target_os = "macos")]
+pub(crate) mod other_output;
 pub(crate) mod output_ducking;
 pub(crate) mod output_route;
 mod overloads;
@@ -37,8 +37,6 @@ mod stream;
 #[cfg(any(target_os = "macos", test))]
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod stream_clock;
-#[cfg(target_os = "macos")]
-pub(crate) mod system_audio;
 pub(crate) mod system_idle;
 mod transport;
 #[cfg(target_os = "windows")]

@@ -233,8 +233,7 @@ pub(in crate::rune_ui) fn screen_recording_row(ui: &Ui, p: Paint, view: &ScrawlV
         permission_control(
             p,
             "screen-recording-allow",
-            ui.platform
-                .control_for(PermissionKind::ScreenRecording, false),
+            ui.platform.control_for(PermissionKind::ScreenRecording),
             ButtonKind::Secondary,
             move |ui: &mut Ui| {
                 let action = if stale {

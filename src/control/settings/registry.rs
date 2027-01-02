@@ -154,11 +154,6 @@ pub(super) const KEYS: &[Key] = &[
         "Fraction of original output volume while lowering audio, from 0 to 1",
     ),
     key(
-        "pause_browser_media",
-        Kind::Bool,
-        "Labs: also pause a playing browser tab while dictating (macOS, with Pause media)",
-    ),
-    key(
         "double_tap_lock",
         Kind::Bool,
         "Double-tap the dictation shortcut to keep recording hands-free",

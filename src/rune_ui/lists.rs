@@ -2,17 +2,10 @@
 //! share: list rows and group labels, the detail header and facts, tinted
 //! status tags, and the permission control.
 
-use std::sync::LazyLock;
-
-use rune::{
-    Beat, Color, Easing, Edge, El, Sequence, Shadow, Spring, SpringPair, Transition, Tx, col, el,
-    row, text,
-};
+use rune::{Color, El, Spring, Tx, col, el, row, text};
 
 use super::Ui;
-use super::controls::{
-    self, ButtonKind, DESCRIPTION, METRICS, Paint, PushSize, pulsing_dot, status_dot,
-};
+use super::controls::{self, ButtonKind, DESCRIPTION, METRICS, Paint, PushSize, pulsing_dot};
 use crate::desktop::i18n::tr;
 
 /// A [`list_row`]'s text inset.
@@ -312,52 +305,18 @@ pub(super) enum PermissionControl {
     /// Returned from System Settings still untrusted where only a restart can
     /// see the grant (macOS 27.3's post-event preflight), so nothing is reset.
     Restart,
-    Allowed,
 }
 
-/// A grant's first beat, the gather: the control dips to `DIP` while the
-/// pill's chrome drains and the waiting dot contracts to a point. Every
-/// layout move rides this spring and lands inside the beat, so nothing that
-/// snaps to pixels is still creeping when the control comes to rest.
+/// How the control moves from Allow to waiting: the dot and the pill slide
+/// apart on one spring.
 const GATHER: Spring = Spring::new(0.16, 0.0);
-const GATHER_SECS: f64 = 0.14;
-const DIP: f32 = 0.94;
-/// The second beat, the release: the control springs back to full size as
-/// the check draws on and "ed" wipes in.
-const RELEASE: Spring = Spring::new(0.3, 0.2);
-/// Long enough for `RELEASE` to come within a hundredth of a point of rest,
-/// so the sequence's last keyframe is no step.
-const RELEASE_SECS: f64 = 0.45;
-const DRAW: Spring = Spring::new(0.42, 0.0);
-const SUFFIX: Spring = Spring::new(0.4, 0.0);
-/// The label's colour, green by the time "ed" has arrived.
-const INK: Spring = Spring::new(0.3, 0.0);
-/// The check and "ed" stay hidden through the gather (masks can't wait, so
-/// their wipes start with it), then appear quickly: the dot has gone.
-const APPEAR: &[Beat] = &[
-    Beat::new(0.0).opacity(0.0),
-    Beat::new(0.1).opacity(0.0),
-    Beat::new(0.15).opacity(1.0).easing(Easing::EASE_OUT),
-];
-/// The Allow button's padding, which Allowed keeps on the left so "Allow"
-/// keeps its place in the pill and "ed" follows it.
-const PILL_PADDING: f32 = 9.0;
-/// The check's ink inside its 16-point icon: OpenCode's `check-small` path
-/// (6.5,6.5)–(13.5,13.5) of 20, scaled to 16, plus the stroke's half-width.
-const CHECK_INK: [f32; 4] = [4.6, 4.6, 6.8, 6.8];
-/// Where the stroke starts, the point the waiting dot contracts into.
-const CHECK_START: [f32; 2] = [5.2, 9.15];
-/// The icon's place in its 9-point mark; the ink overhangs into the gap.
-const CHECK_X: f32 = 4.0;
 
 /// The one control every permission uses, in the tour and in Settings:
-/// Allow, a pulsing dot while macOS is asked, then a green Allowed.
+/// Allow, then a pulsing dot while macOS is asked. A granted permission's row
+/// goes away.
 ///
-/// Every state is the same keyed button, so a grant morphs instead of
-/// cross-fading, in two beats. The control gathers (dips, drains its
-/// chrome, contracts the dot to the start of the check), then releases:
-/// it springs back as the check draws on from that point and "ed" wipes in
-/// after "Allow", whose glyphs never change.
+/// Every state is the same keyed button, so asking moves it instead of
+/// cross-fading.
 pub(super) fn permission_control(
     p: Paint,
     key: &str,
@@ -365,10 +324,9 @@ pub(super) fn permission_control(
     kind: ButtonKind,
     allow: impl Fn(&mut Ui) + 'static,
 ) -> El {
-    let (mark, gap, pill) = match control {
+    let (mark, pill) = match control {
         PermissionControl::Allow => (
             None,
-            12.0,
             row_button(p, key, tr("Allow"), kind, move |ui: &mut Ui, _| allow(ui)),
         ),
         PermissionControl::Waiting | PermissionControl::Stale => (
@@ -377,7 +335,6 @@ pub(super) fn permission_control(
                     .size(8.0, 8.0)
                     .child(pulsing_dot(p.accent()).absolute(0.0, 0.0)),
             ),
-            12.0,
             row_button(
                 p,
                 key,
@@ -392,7 +349,6 @@ pub(super) fn permission_control(
         ),
         PermissionControl::Restart => (
             None,
-            12.0,
             row_button(
                 p,
                 key,
@@ -401,156 +357,14 @@ pub(super) fn permission_control(
                 move |ui: &mut Ui, _| allow(ui),
             ),
         ),
-        PermissionControl::Allowed => (Some(check_mark(p)), 6.0, allowed_pill(p, key, kind)),
     };
-    let control_row = row()
+    row()
         .key(format!("{key}-control"))
-        .gap(gap)
+        .gap(12.0)
         .center_y()
         .motion(GATHER)
         .children(mark.map(El::a11y_hidden))
-        .child(pill.motion(GATHER));
-    if control == PermissionControl::Allowed {
-        control_row.sequence(Sequence::new(grant_beats()))
-    } else {
-        control_row
-    }
-}
-
-/// The control's scale through a grant: an eased dip, then `RELEASE`
-/// baked into the sequence's last segment, which only takes easings.
-fn grant_beats() -> &'static [Beat] {
-    static BEATS: LazyLock<[Beat; 3]> = LazyLock::new(|| {
-        static CURVE: LazyLock<Vec<[f32; 2]>> = LazyLock::new(|| {
-            const STOPS: usize = 48;
-            (0..=STOPS)
-                .map(|i| {
-                    let x = i as f32 / STOPS as f32;
-                    let t = x * RELEASE_SECS as f32;
-                    let y = if i == STOPS {
-                        1.0
-                    } else {
-                        RELEASE.sample(0.0, 0.0, 1.0, t).0
-                    };
-                    [x, y]
-                })
-                .collect()
-        });
-        [
-            Beat::new(0.0),
-            Beat::new(GATHER_SECS).scale(DIP).easing(Easing::EASE_IN),
-            Beat::new(GATHER_SECS + RELEASE_SECS).easing(Easing::Piecewise(&CURVE)),
-        ]
-    });
-    &*BEATS
-}
-
-/// The check, drawn on left to right from the point the dot contracted to.
-fn check_mark(p: Paint) -> El {
-    let [x, y, w, h] = CHECK_INK;
-    el().key("mark")
-        .size(9.0, 16.0)
-        .child(
-            status_dot(p.success())
-                .absolute(CHECK_X + CHECK_START[0], CHECK_START[1])
-                .size(0.0, 0.0)
-                .radius(0.0)
-                .opacity(0.0)
-                .motion(GATHER),
-        )
-        .child(
-            el().key("ink")
-                .absolute(CHECK_X + x, y)
-                .size(w, h)
-                .transition(wipe(DRAW, 3.0))
-                .sequence(Sequence::new(APPEAR))
-                .child(
-                    rune::icon(p.k.glyph.check_small, 16.0)
-                        .key("check")
-                        .absolute(-x, -y)
-                        .color(p.success()),
-                ),
-        )
-}
-
-/// A left-to-right mask reveal with a soft edge.
-fn wipe(spring: Spring, feather: f32) -> Transition {
-    let mut wipe = Transition::reveal(Edge::Leading).springs(SpringPair::new(spring, spring));
-    for reveal in [&mut wipe.insertion.reveal, &mut wipe.removal.reveal]
-        .into_iter()
-        .flatten()
-    {
-        reveal.feather = feather;
-    }
-    wipe
-}
-
-/// The Allow button with its chrome faded out: the same pill, fill, and
-/// shadows at zero alpha, and the label in green. It keeps the button's
-/// left padding so "Allow" stays put inside it and "ed" lands right after,
-/// never over it.
-fn allowed_pill(p: Paint, key: &str, kind: ButtonKind) -> El {
-    let k = p.k;
-    let (fill, shadows) = match kind {
-        ButtonKind::Primary => (k.c.bg_contrast, &k.elevation.button_contrast),
-        ButtonKind::Secondary | ButtonKind::Danger => {
-            (k.c.bg_button_neutral, &k.elevation.button_neutral)
-        }
-    };
-    let font = k.ty.ui_medium;
-    let ink = p.success();
-    let (allow, allowed) = (tr("Allow"), tr("Allowed"));
-    // Announced as the grant lands; the label says what its texts show.
-    let mut pill = row()
-        .key(key)
-        .role("status")
-        .label(allowed)
-        .h(ROW_CONTROL_H)
-        .pl(PILL_PADDING)
-        .center_y()
-        .radius(k.radius.sm)
-        .fill(fill.alpha(0.0));
-    for shadow in k.shadow_layers(shadows) {
-        pill = pill.box_shadow(Shadow {
-            color: shadow.color.alpha(0.0),
-            ..shadow
-        });
-    }
-    if kind == ButtonKind::Primary {
-        pill = pill.gradient(Color::TRANSPARENT, Color::TRANSPARENT);
-    }
-    match allowed
-        .strip_prefix(allow)
-        .filter(|suffix| !suffix.is_empty())
-    {
-        // "Allow" stays and "ed" wipes in after it.
-        Some(suffix) => pill
-            .child(
-                text(allow)
-                    .key("label")
-                    .font(font)
-                    .color(ink)
-                    .motion(INK)
-                    .a11y_hidden(),
-            )
-            .child(
-                text(suffix)
-                    .key("suffix")
-                    .font(font)
-                    .color(ink)
-                    .transition(wipe(SUFFIX, 2.0))
-                    .sequence(Sequence::new(APPEAR))
-                    .a11y_hidden(),
-            ),
-        // Languages whose word changes cross-fade it.
-        None => pill.child(
-            text(allowed)
-                .key("allowed")
-                .font(font)
-                .color(ink)
-                .a11y_hidden(),
-        ),
-    }
+        .child(pill.motion(GATHER))
 }
 
 /// A green check and label: a granted permission or a ready model.
@@ -573,12 +387,8 @@ pub(super) fn allowed(p: Paint, key: &str, label: &str) -> El {
         )
 }
 
-/// A row's controls: a push button, a borderless select, and a value that
-/// opens a sheet are all this tall, so a row's action never stands taller
-/// than the choice beside it.
-pub(super) const ROW_CONTROL_H: f32 = 24.0;
-
-/// A push button inside a settings or list row, [`ROW_CONTROL_H`] tall.
+/// A push button inside a settings or list row, 24 points tall like a select,
+/// so a row's action never stands taller than the choice beside it.
 /// [`button`] is for a pane's header, a modal's footer, and free-standing
 /// actions.
 pub(super) fn row_button(

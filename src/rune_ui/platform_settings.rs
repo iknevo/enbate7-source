@@ -35,11 +35,6 @@ fn permission_copy(
             accessibility_name(accessibility_renamed, accessibility_drag),
             tr("Enbate7 cannot recognize the dictation shortcut or paste into other apps."),
         ),
-        PermissionKind::SystemAudio => (
-            "permission-system-audio",
-            tr("Screen & System Audio Recording"),
-            tr("Required to hear the other participants"),
-        ),
         PermissionKind::ScreenRecording => (
             "permission-screen-recording",
             tr("Screen Recording"),
@@ -130,7 +125,7 @@ pub(super) fn permissions_section(ui: &Ui, p: Paint) -> Option<El> {
             let control = permission_control(
                 p,
                 &format!("{key}-allow"),
-                ui.platform.control_for(warning.kind, false),
+                ui.platform.control_for(warning.kind),
                 ButtonKind::Secondary,
                 move |ui: &mut Ui| {
                     if restart {

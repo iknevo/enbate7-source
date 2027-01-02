@@ -17,7 +17,6 @@ impl Feature {
             Self::ModelSwitchShortcut => "Model switch shortcut",
             Self::MouseShortcuts => "Mouse shortcuts",
             Self::CancelAnyMode => "Cancel in any mode",
-            Self::PauseBrowser => "Also pause the browser",
             Self::ShareShortcut => "Share dictation shortcut with other apps",
             Self::UnloadIdle => "Free memory when idle",
             Self::KeepOnClipboard => "Keep dictation on clipboard",
@@ -133,9 +132,6 @@ impl Feature {
             Self::MouseShortcuts => "Use a mouse button, such as a side button, as a shortcut",
             Self::CancelAnyMode => {
                 "The Cancel shortcut discards a dictation in every trigger mode, including a double-tap lock, not only in Tap"
-            }
-            Self::PauseBrowser => {
-                "While dictating with Pause media: YouTube and other tabs, resumed only if Enbate7 paused them"
             }
             Self::ShareShortcut => {
                 "Other apps see your dictation key too, so it can also be push-to-talk in apps like Discord"

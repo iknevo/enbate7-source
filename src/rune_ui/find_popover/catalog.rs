@@ -300,16 +300,6 @@ fn general(ui: &Ui, c: &mut Catalog) {
             .about(tr("Percent of the current output volume"))
             .keywords("duck volume quieter music");
     }
-    if caps.os == platform::Os::Macos && ui.settings.pause_browser_media {
-        c.add(
-            g,
-            "pause-browser-audio",
-            audio,
-            tr_both("Screen & System Audio Recording"),
-        )
-        .about(tr("Lets Enbate7 hear whether a tab is playing"))
-        .keywords("permission browser tab pause media system audio");
-    }
     let dictation = Some(tr("Dictation"));
     if ui.history.words {
         c.add(

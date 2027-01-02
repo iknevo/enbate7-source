@@ -847,8 +847,7 @@ impl Ui {
             platform::PlatformRequest::Permission(
                 crate::desktop::onboarding::PermissionAction::ShowGuide(kind),
             ) => {
-                // Previews grant Screen Recording on the second ask, as for
-                // system audio.
+                // Previews grant Screen Recording on the second ask.
                 #[cfg(hex_capture)]
                 if *kind == crate::desktop::onboarding::PermissionKind::ScreenRecording
                     && self.host.is_fixture()
@@ -865,16 +864,6 @@ impl Ui {
             ) => {
                 self.platform.clear_stale(*kind);
                 self.platform.note_asked(*kind);
-            }
-            platform::PlatformRequest::SystemAudio => {
-                let kind = crate::desktop::onboarding::PermissionKind::SystemAudio;
-                // Previews grant on the second ask, so a scene can play
-                // Allow, waiting, and Allowed in turn.
-                if self.host.is_fixture() && self.platform.asked(kind) {
-                    self.platform.system_audio = true;
-                }
-                self.platform.clear_stale(kind);
-                self.platform.note_asked(kind);
             }
             #[cfg(hex_capture)]
             platform::PlatformRequest::Scrawl(platform::ScrawlRequest::QuitScrawl) => {
