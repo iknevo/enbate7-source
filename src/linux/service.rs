@@ -1247,16 +1247,19 @@ mod tests {
     fn the_default_folder_named_explicitly_is_not_a_custom_root() {
         let data = Path::new("/home/alex/.local/share");
         assert!(default_root(
-            Path::new("/home/alex/.local/share/enbate7"),
+            Path::new("/home/alex/.local/share/enbate7-test"),
             Some(data)
         ));
         assert!(default_root(
-            Path::new("/home/alex/.local/share/enbate7/"),
+            Path::new("/home/alex/.local/share/enbate7-test/"),
             Some(data)
         ));
-        assert!(!default_root(Path::new("/tmp/enbate7-test"), Some(data)));
         assert!(!default_root(
-            Path::new("/home/alex/.local/share/enbate7"),
+            Path::new("/tmp/enbate7-elsewhere"),
+            Some(data)
+        ));
+        assert!(!default_root(
+            Path::new("/home/alex/.local/share/enbate7-test"),
             None
         ));
     }
