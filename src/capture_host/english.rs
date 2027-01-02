@@ -31,7 +31,7 @@ pub(super) fn write(bundle: &Path) {
         return;
     }
     let profiles = match profiles() {
-        Ok(profiles) if profiles.rewrites_by_default() => profiles,
+        Ok(profiles) if profiles.rewrites() => profiles,
         Ok(_) => return,
         Err(error) => {
             tracing::warn!(

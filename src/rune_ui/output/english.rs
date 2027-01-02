@@ -10,8 +10,7 @@ use super::super::Ui;
 use super::super::controls::{
     ButtonKind, Paint, button, described_row, icon_button, setting_row, toggle_row,
 };
-use super::super::models::{self, Target};
-use super::super::modes::Selection;
+use super::super::models;
 use super::section;
 use crate::dictation::local_model::{self, Status};
 
@@ -58,12 +57,7 @@ pub(super) fn english(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         flip,
     )];
     if on {
-        rows.push(models::model_row(
-            ui,
-            p,
-            Target::Mode(Selection::Default),
-            layer,
-        ));
+        rows.push(models::model_row(ui, p, layer));
         if on_this_computer(ui) {
             rows.push(download(ui, p));
         } else if ui.models.no_claude() {

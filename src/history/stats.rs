@@ -44,8 +44,7 @@ pub fn time_saved_ms(words: u64, audio_ms: u64, typing_wpm: u32) -> u64 {
     typing_ms.saturating_sub(audio_ms)
 }
 
-/// One mode's Output processing time, in milliseconds: its rewrite plus any
-/// transformations that ran after it.
+/// One mode's Output processing time, in milliseconds: its rewrite.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct ProfileOutputTime {
     pub profile: String,
@@ -73,7 +72,7 @@ pub struct HistoryStats {
     /// `None` without any.
     pub words_per_minute: Option<u32>,
     /// Entries whose inserted text differs from the transcript (Output's
-    /// replacements, modes, rewriting, or transformations changed it).
+    /// replacements or rewriting changed it).
     pub changed_by_output: u64,
     /// Consecutive local days with a dictation, ending today, or yesterday
     /// when there is none yet today.
@@ -173,10 +172,9 @@ pub fn summarize<'a>(
             && processing.fallback.is_none()
         {
             // A fallback run is a failure or a deadline, not the time Output
-            // takes, and a transformation-only run is not a mode.
+            // takes.
             let profile = processing.profile.trim();
-            if !profile.is_empty() && profile != crate::dictation::processor::CUSTOM_TRANSFORMATIONS
-            {
+            if !profile.is_empty() {
                 profiles
                     .entry(profile)
                     .or_default()
@@ -359,7 +357,6 @@ mod tests {
             kind: HistoryKind::Dictation,
             raw_text: raw.into(),
             final_text: final_text.into(),
-            ocr_prompt: None,
             application: app.map(str::to_owned),
             processing: None,
             audio_ms,
@@ -576,8 +573,6 @@ mod tests {
             rewritten(1, "Email", 900),
             rewritten(1, "Email", 400),
             rewritten(1, "Notes", 120),
-            // A transformation-only run is not a mode.
-            rewritten(1, crate::dictation::processor::CUSTOM_TRANSFORMATIONS, 400),
             rewritten(1, "  ", 500),
             entry(1, "a", "a", None, 0),
         ];
@@ -690,7 +685,6 @@ mod tests {
             kind: HistoryKind::Dictation,
             raw_text: text.into(),
             final_text: text.into(),
-            ocr_prompt: None,
             application: None,
             processing: None,
             audio_ms: 0,

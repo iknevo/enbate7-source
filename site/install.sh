@@ -206,7 +206,6 @@ Icon=$id
 Terminal=false
 Categories=Utility;Accessibility;
 StartupWMClass=$id
-X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2
 X-Oolha-Managed=true
 ENTRY
   fi

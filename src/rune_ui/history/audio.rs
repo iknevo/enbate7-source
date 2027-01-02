@@ -93,7 +93,7 @@ pub(super) fn copy_audio(ui: &mut Ui, id: u64) {
         return;
     };
     let (sender, receiver) = channel();
-    let waker = ui.modes.waker.clone();
+    let waker = ui.waker.clone();
     let started = std::thread::Builder::new()
         .name("hex-copy-audio".into())
         .spawn(move || {

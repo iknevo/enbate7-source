@@ -1,10 +1,10 @@
-//! The application picker Modes and Labs › YOLO mode share: a popover over
+//! Labs › YOLO mode's application picker: a popover over
 //! the cards below its +, closed by a pick, a click outside, or Escape.
 
 use super::*;
 
 fn open(rt: &Runtime<Ui>) -> bool {
-    rt.state.modes.application_picker_open
+    rt.state.applications.picker_open
 }
 
 /// Opens, then closes it each way, from the + keyed `trigger`; `first` is
@@ -42,24 +42,9 @@ fn dismisses_every_way(
 }
 
 #[test]
-fn the_modes_picker_closes_on_a_pick_a_click_outside_or_escape() {
-    dismisses_every_way(
-        runtime("modes", true, PANE_SIZE),
-        "open-application-picker",
-        // Chat already has Firefox and Slack.
-        "Visual Studio Code",
-        |ui| {
-            ui.settings.dictation_processing.modes[0]
-                .applications
-                .clone()
-        },
-    );
-}
-
-#[test]
 fn the_yolo_mode_picker_closes_on_a_pick_a_click_outside_or_escape() {
     let mut rt = runtime("mac-labs-yolo-mode-picker", true, PANE_SIZE);
-    rt.state.modes.application_picker_open = false;
+    rt.state.applications.picker_open = false;
     rt.invalidate();
     settle(&mut rt);
     dismisses_every_way(rt, "open-yolo-mode-picker", "Firefox", |ui| {

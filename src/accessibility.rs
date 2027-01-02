@@ -79,12 +79,6 @@ unsafe extern "C" {
     fn CFArrayGetValueAtIndex(array: CfTypeRef, index: isize) -> CfTypeRef;
 }
 
-pub fn focused_window_title(pid: i32) -> Option<String> {
-    let application = foreign_application(pid)?;
-    let window = copy_element(&application, c"AXFocusedWindow")?;
-    copy_string(&window, c"AXTitle").filter(|title| !title.is_empty())
-}
-
 /// Sanitized document or file basenames attached to another process's focused
 /// element or window (`AXFilename`, `AXDocument`), with directory components
 /// stripped immediately so local folder paths never leave this reader.
@@ -668,7 +662,6 @@ mod tests {
 
     #[test]
     fn a_missing_attribute_is_none() {
-        assert_eq!(focused_window_title(i32::MAX), None);
         assert!(focused_document_names(i32::MAX).is_empty());
         assert_eq!(focused_window_text(i32::MAX), None);
         assert_eq!(focused_web_url(i32::MAX), None);
@@ -683,7 +676,6 @@ mod tests {
     fn hex_never_reads_its_own_accessibility_tree() {
         let own_pid = std::process::id() as i32;
         assert!(foreign_application(own_pid).is_none());
-        assert_eq!(focused_window_title(own_pid), None);
         assert!(focused_document_names(own_pid).is_empty());
         assert_eq!(focused_window_text(own_pid), None);
         assert_eq!(focused_web_url(own_pid), None);

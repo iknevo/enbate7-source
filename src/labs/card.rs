@@ -8,20 +8,16 @@ impl Feature {
     /// The card's title.
     pub const fn title(self) -> &'static str {
         match self {
-            Self::VoiceFilter => "Voice Filter",
             Self::LiveText => "Live text",
             Self::FasterLiveText => "Faster live text",
-            Self::LiveTyping => "Live typing",
             Self::CompositorShortcuts => "Compositor shortcuts",
             Self::TerminalPaste => "Terminal paste",
             Self::KeyboardModelSwitching => "Switch model with keyboard language",
             Self::ModelSwitchShortcut => "Model switch shortcut",
             Self::MouseShortcuts => "Mouse shortcuts",
             Self::CancelAnyMode => "Cancel in any mode",
-            Self::PauseBrowser => "Also pause the browser",
             Self::ShareShortcut => "Share dictation shortcut with other apps",
             Self::UnloadIdle => "Free memory when idle",
-            Self::KeepMicrophoneOpen => "Keep mic open after dictating",
             Self::KeepOnClipboard => "Keep dictation on clipboard",
             Self::PasteDictationAudio => "Paste dictation audio",
             Self::CopyOnly => "Copy dictation only",
@@ -30,9 +26,6 @@ impl Feature {
             Self::FillerWords => "Remove filler words",
             Self::TechWords => "Tech terms",
             Self::ItalianCleanup => "Clean up Italian",
-            Self::CleanUpWithAppleIntelligence => "Clean up with Apple Intelligence",
-            Self::NeutralVoice => "Neutral voice",
-            Self::PromptRewrite => "Rewrite as a prompt",
             Self::SecondDictationShortcut => "Second dictation shortcut",
             Self::TerminalPasteShortcut => "Terminal paste shortcut",
             Self::SmartSpacing => "Smart spacing",
@@ -59,11 +52,9 @@ impl Feature {
             Self::HideMenuBarIcon => "Hide menu bar icon",
             Self::StartInMenuBar => "Start in the menu bar",
             Self::GnomeClipboardRestore => "Restore clipboard on GNOME",
-            Self::TypedText => "Transform typed text",
             Self::NotchIndicator => "Notch indicator",
             Self::GnomeAnnotate => "Annotate on GNOME",
             Self::AnnotatePointerScreen => "Record the screen under the pointer",
-            Self::CapsLockDictation => "Caps Lock dictation",
             Self::ApiProcessing => "Process API transcripts",
             Self::ApiTimestamps => "Timestamps in API transcripts",
             Self::SpeakersOnly => "Only on speakers",
@@ -75,9 +66,7 @@ impl Feature {
             Self::CopyDictationAudio => "Copy dictation audio",
             Self::StopPhrase => "Stop phrase",
             Self::HoldThroughKeys => "Hold through other keys",
-            Self::ModesEditor => "Modes editor",
             Self::SkipShortRewrites => "Paste short dictations fast",
-            Self::DropTranscribe => "Transcribe dropped audio",
             Self::KeepCancelledWords => "Keep cancelled words",
             Self::VocabularyFiles => "Vocabulary files",
             Self::VocabularyMenu => "Vocabulary menu",
@@ -86,19 +75,12 @@ impl Feature {
             Self::DictationStyle => "Dictation style",
             Self::HudHeight => "HUD height",
             Self::IndicatorFollowsMouse => "Indicator follows mouse",
-            Self::VoiceIsolation => "Voice isolation",
             Self::ClipboardPhrase => "Clipboard phrase",
-            Self::MiddleMouseDictation => "Middle mouse dictation",
             Self::DictationMenu => "Dictate from menu bar",
             Self::LiquidGlassHud => "Liquid Glass HUD",
-            Self::VoiceRemote => "Voice remote",
             Self::ClassicIndicator => "Classic indicator",
             Self::RiseAndFallSounds => "Rise and fall sounds",
-            Self::KeepBluetoothMicWarm => "Keep Bluetooth microphone warm",
             Self::DictationMic => "Pick the microphone from the CLI",
-            Self::BackupMicrophone => "Backup microphone",
-            Self::AirPodsDirectCapture => "AirPods direct microphone",
-            Self::AirpodsStereo => "Keep AirPods in stereo",
             Self::HorizonTyping => "Type into Omnissa Horizon",
             Self::VocabularySpellings => "Misheard as for every model",
             Self::SoundAlikeVocabulary => "Sound-alike vocabulary",
@@ -107,9 +89,7 @@ impl Feature {
             Self::OnlyMyLanguages => "Only my languages",
             Self::NewSettingsWindow => "New settings window",
             Self::ToggleStopImmediately => "Stop immediately in Toggle mode",
-            Self::Translate => "Translate",
             Self::WindowsProxySignIn => "Sign in to proxies with Windows",
-            Self::LocalOcr => "Read text from screen",
             Self::KeyboardShortcuts => "Keyboard shortcuts",
             Self::RefinedNavigation => "Refined navigation",
         }
@@ -118,7 +98,6 @@ impl Feature {
     /// The card's one line, under its title.
     pub const fn summary(self) -> &'static str {
         match self {
-            Self::VoiceFilter => "A Hex Microphone other apps can pick, with live voice filters",
             Self::LiveText => {
                 "Show your words next to the small recording indicator (Dictation HUD) as you speak, before the text is pasted"
             }
@@ -127,9 +106,6 @@ impl Feature {
             }
             Self::CompositorShortcuts => {
                 "On Wayland desktops that offer it, such as Hyprland, the desktop binds the exact keys you record, without a config edit"
-            }
-            Self::LiveTyping => {
-                "On Wayland, show your words in the text box as you speak, then Enbate7 types the text there"
             }
             Self::TerminalPaste => "Paste with Ctrl+Shift+V so terminals accept it",
             Self::KeyboardModelSwitching => {
@@ -142,17 +118,11 @@ impl Feature {
             Self::CancelAnyMode => {
                 "The Cancel shortcut discards a dictation in every trigger mode, including a double-tap lock, not only in Tap"
             }
-            Self::PauseBrowser => {
-                "While dictating with Pause media: YouTube and other tabs, resumed only if Enbate7 paused them"
-            }
             Self::ShareShortcut => {
                 "Other apps see your dictation key too, so it can also be push-to-talk in apps like Discord"
             }
             Self::UnloadIdle => {
                 "Frees the speech model's memory after a while unused. The next dictation reloads it."
-            }
-            Self::KeepMicrophoneOpen => {
-                "With Turn off the mic when not dictating on, the microphone stays open for a while after each dictation, so the next one starts at once"
             }
             Self::KeepOnClipboard => {
                 "Leave the dictation on the clipboard after pasting instead of restoring what was there"
@@ -175,15 +145,6 @@ impl Feature {
             }
             Self::ItalianCleanup => {
                 "Remove ehm, uhm, and mmm from Italian dictations and fix slips like perchè and pò, without an AI model"
-            }
-            Self::CleanUpWithAppleIntelligence => {
-                "Fix clearly misheard words and things you correct out loud in each dictation, using Apple Intelligence on this Mac"
-            }
-            Self::NeutralVoice => {
-                "Rewrite dictations in chosen modes into plain, neutral wording on this Mac, so your writing style doesn't show"
-            }
-            Self::PromptRewrite => {
-                "Turn dictations in chosen modes into a short prompt for coding agents on this Mac: the goal first, then constraints, done when, and open questions as lists"
             }
             Self::SecondDictationShortcut => {
                 "Another shortcut that dictates like the main one, such as a key on an external keyboard"
@@ -262,9 +223,6 @@ impl Feature {
             Self::GnomeClipboardRestore => {
                 "Put back what you copied before a dictation, through XWayland. Works only while XWayland is already running"
             }
-            Self::TypedText => {
-                "Add a shortcut that runs your Output steps on text you typed and replaces it."
-            }
             Self::NotchIndicator => {
                 "On a screen with a notch, the recording indicator grows out of the notch instead of sitting below the menu bar"
             }
@@ -273,9 +231,6 @@ impl Feature {
             }
             Self::AnnotatePointerScreen => {
                 "On Wayland, a capture records the monitor you point at, and each monitor remembers its own screen"
-            }
-            Self::CapsLockDictation => {
-                "Press Caps Lock to start dictating and again to finish. Enbate7 keeps Caps Lock off and uses its light while it records and writes the text"
             }
             Self::ApiProcessing => {
                 "Apps that use Enbate7's local API can ask for text with Global mode's replacements, corrections, rewriting, and transformations applied"
@@ -313,14 +268,8 @@ impl Feature {
             Self::HoldThroughKeys => {
                 "If a shortcut is made only of Option, Command, Shift, Control, or Globe, with no letter or number key, pressing another key or clicking after the first second no longer ends the dictation. Let go to finish."
             }
-            Self::ModesEditor => {
-                "Edit each mode's apps, corrections and OpenCode rewrite in a Modes pane"
-            }
             Self::SkipShortRewrites => {
                 "Short dictations paste without the OpenCode rewrite, under a word count you set per mode"
-            }
-            Self::DropTranscribe => {
-                "Drop a WAV, MP3, AAC, M4A, MP4, MOV, AIFF, CAF, FLAC, OGG, Opus, WebM, or MKV file on the Enbate7 window to save its transcript as a text file next to it"
             }
             Self::KeepCancelledWords => {
                 "A cancelled dictation keeps what you said in History, labeled Cancelled"
@@ -346,14 +295,8 @@ impl Feature {
             Self::IndicatorFollowsMouse => {
                 "Show the dictation indicator next to your mouse pointer instead of at the top or bottom of the screen"
             }
-            Self::VoiceIsolation => {
-                "Record dictation through Apple's voice processing so Mic Mode can turn on Voice Isolation and cut background noise."
-            }
             Self::ClipboardPhrase => {
                 "Say \"my clipboard\" while dictating and Enbate7 pastes what you copied there, in quotes"
-            }
-            Self::MiddleMouseDictation => {
-                "Hold the middle mouse button for half a second to start dictating hands-free, and again to finish. Escape cancels"
             }
             Self::DictationMenu => {
                 "Add Start Dictation to the menu bar, for when the shortcut doesn't reach Enbate7"
@@ -361,29 +304,14 @@ impl Feature {
             Self::LiquidGlassHud => {
                 "Give the dictation HUD and Enbate7's floating panels a smoked Liquid Glass shell, and a hover button to lock or finish dictation"
             }
-            Self::VoiceRemote => {
-                "Scroll windows and switch OpenCode sessions silently by voice, with a brief HUD echo and no spoken reply"
-            }
             Self::ClassicIndicator => {
                 "Show Enbate7's classic slim red recording bar instead of the dot indicator"
             }
             Self::RiseAndFallSounds => {
                 "Add Rise and fall to Sounds: a rising start and a lower, falling stop"
             }
-            Self::KeepBluetoothMicWarm => {
-                "Keep a Bluetooth headset's microphone open between dictations so recording starts right away. Headset audio stays in call quality while it's open."
-            }
             Self::DictationMic => {
                 "enbate7 dictation start --mic <name> records that dictation from the microphone named. Your saved microphone stays."
-            }
-            Self::BackupMicrophone => {
-                "When your microphone is connected but silent, like a wireless receiver whose transmitter is off, the backup records that dictation. The next one tries your microphone again."
-            }
-            Self::AirPodsDirectCapture => {
-                "Use your AirPods microphone directly over Bluetooth without switching headphones into call-quality audio."
-            }
-            Self::AirpodsStereo => {
-                "Keep supported AirPods in 48 kHz stereo with faster mic startup while dictating"
             }
             Self::HorizonTyping => {
                 "Type dictations into Omnissa Horizon one key at a time instead of pasting, for sessions that block the clipboard"
@@ -409,12 +337,8 @@ impl Feature {
             Self::ToggleStopImmediately => {
                 "Stop listening when you press the shortcut again. Text can appear sooner, but pressing too early can cut off your last word."
             }
-            Self::Translate => "Translate your speech into another language.",
             Self::WindowsProxySignIn => {
                 "When your network's proxy asks for a sign-in, Enbate7 signs in with your Windows account so model downloads get through."
-            }
-            Self::LocalOcr => {
-                "Read text from the focused window screenshot with local OCR and add it as dictation context"
             }
             Self::KeyboardShortcuts => "List available shortcuts. Requires New settings window.",
             Self::RefinedNavigation => {

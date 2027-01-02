@@ -1,7 +1,3 @@
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub(crate) mod apple_cleanup;
-#[allow(dead_code)]
-pub(crate) mod attachment;
 #[cfg(target_os = "macos")]
 pub(crate) mod audio;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -35,19 +31,13 @@ pub(crate) mod live_text;
 pub(crate) mod local_model;
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub(crate) mod modes;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub(crate) mod neutral_voice;
 mod numbers;
-pub(crate) mod ocr;
-pub(crate) mod ocr_capture;
 mod opening_head;
 pub(crate) mod paste_last;
 #[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
 pub(crate) mod paste_target;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
 pub(crate) mod processor;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub(crate) mod prompt_rewrite;
 mod release_tail;
 pub(crate) mod repeats;
 #[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
@@ -67,8 +57,6 @@ pub(crate) mod text_replacements;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) mod vocabulary;
 pub(crate) mod voice_prompt;
-#[cfg(all(target_os = "macos", hex_capture))]
-mod window_capture;
 pub(crate) mod yolo_mode;
 
 use std::collections::VecDeque;
@@ -629,18 +617,9 @@ struct Recording {
     suppression_reports: Option<mpsc::Receiver<CaptureInstant>>,
     #[cfg(target_os = "macos")]
     capture: Option<crate::audio::recording_environment::CaptureMarker>,
-    /// Keeps Apple's on-device model loaded for Labs › Clean up with Apple
-    /// Intelligence from the moment this recording is intentional (at start,
-    /// or when it passes the hold threshold) until it is dropped.
-    #[cfg(target_os = "macos")]
-    apple_warmth: Option<crate::dictation::apple_cleanup::warmth::Warmth>,
     /// Keeps a Claude Code waiting for this recording's words; cancelling the
     /// recording ends it.
     writer: Option<crate::dictation::claude_code::Ahead>,
-    /// Filters Hex Microphone from the hold threshold until the recording
-    /// ends (macOS follows its recording environment instead).
-    #[cfg(target_os = "linux")]
-    voice_filter: Option<crate::audio::hex_microphone::Dictation>,
 }
 
 impl Recording {
@@ -698,11 +677,7 @@ impl Recording {
             suppression_reports: None,
             #[cfg(target_os = "macos")]
             capture: None,
-            #[cfg(target_os = "macos")]
-            apple_warmth: None,
             writer: None,
-            #[cfg(target_os = "linux")]
-            voice_filter: None,
         })
     }
 
@@ -787,12 +762,7 @@ impl Recording {
         #[cfg(target_os = "macos")]
         {
             self.load_translation_model();
-            self.begin_apple_warmth();
             self.environment.activate(&mut self.suppression_reports);
-        }
-        #[cfg(target_os = "linux")]
-        {
-            self.voice_filter = Some(crate::audio::hex_microphone::Dictation::begin());
         }
         true
     }
@@ -812,18 +782,6 @@ impl Recording {
     fn start_writer(&mut self) {
         crate::dictation::local_model::recording_started();
         self.writer = crate::dictation::claude_code::recording_started();
-    }
-
-    /// Starts keeping Apple's on-device model loaded for this recording, once
-    /// it is intentional. Only the app's own capture has a recording
-    /// environment, so tests and resamplers never prewarm the model.
-    #[cfg(target_os = "macos")]
-    fn begin_apple_warmth(&mut self) {
-        if self.apple_warmth.is_none()
-            && !matches!(self.environment, RecordingEnvironmentState::Disabled)
-        {
-            self.apple_warmth = crate::dictation::apple_cleanup::warmth::Warmth::begin();
-        }
     }
 
     /// Raises the head for the moment output suppression actually took
@@ -1055,11 +1013,6 @@ impl DictationCapture {
         let pre_roll = samples_for(duration, self.sample_rate).min(self.ring.len());
         let mut recording = Recording::new(now, self.sample_rate);
         recording.intentional = intentional;
-        #[cfg(target_os = "linux")]
-        {
-            recording.voice_filter =
-                intentional.then(crate::audio::hex_microphone::Dictation::begin);
-        }
         #[cfg(target_os = "macos")]
         {
             let (environment, reports) = match &self.recording_environment {
@@ -1080,11 +1033,6 @@ impl DictationCapture {
                 .recording_environment
                 .is_some()
                 .then(crate::audio::recording_environment::CaptureMarker::new);
-            // Like the environment, the prewarm waits for intent: a tap or
-            // chord that never holds loads no model.
-            if intentional {
-                recording.begin_apple_warmth();
-            }
         }
         recording.pre_press = crate::audio::duration_for_frames(pre_roll, self.sample_rate);
         let skip = self.ring.len() - pre_roll;
@@ -1246,8 +1194,8 @@ impl DictationCapture {
 
     /// The active recording's text so far when its live stream published a
     /// change since the last call: only while something asks the engine for
-    /// partials (Labs › Live text, Live typing, a `/dictations` client, the
-    /// first run's practice, or Stop phrase), and only for display or Stop
+    /// partials (Labs › Live text, a `/dictations` client, the first run's
+    /// practice, or Stop phrase), and only for display or Stop
     /// phrase's matching. The finished clip's transcript replaces it.
     pub fn take_partial(&mut self) -> Option<Partial> {
         self.recording.as_mut()?.stream.as_mut()?.take_partial()
@@ -1258,9 +1206,8 @@ impl DictationCapture {
     /// has got: word counts against the audio fed, never the words (the
     /// engine logs each stream's count of changes). Every OS's capture loop
     /// calls it after ingesting audio; it takes nothing without a live stream.
-    /// The change is also returned, so a host can send it to Live typing's
-    /// input method, a `/dictations` client, or Stop phrase's matching, without
-    /// showing the plate.
+    /// The change is also returned, so a host can send it to a `/dictations`
+    /// client or Stop phrase's matching, without showing the plate.
     pub fn report_live_text(&mut self) -> Option<Partial> {
         let partial = self.take_partial()?;
         let recording = self.recording.as_mut()?;
@@ -1305,12 +1252,7 @@ impl DictationCapture {
             recording.prewarm_sent = Some(now);
             engine.prewarm();
         }
-        // A local OCR capture decodes the whole clip with its OCR prompt;
-        // background pause chunks would decode without it.
-        let local_ocr_prompt =
-            crate::labs::local_ocr() && crate::dictation::vocabulary::uses_ocr_prompt();
         if recording.pause_chunks.is_some()
-            || local_ocr_prompt
             || recording.stream.as_ref().is_some_and(|stream| {
                 recording.feed_limit.is_some() || !stream.needs_screen_terms()
             })

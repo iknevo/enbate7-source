@@ -11,11 +11,7 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
 use strings::TRANSLATIONS;
 
-mod airpods_direct;
-mod airpods_stereo;
 mod arabic_dialect;
-mod backup_microphone;
-mod bluetooth_warm;
 mod chinese_output;
 mod classic_indicator;
 mod cleanup;
@@ -37,9 +33,7 @@ mod hud_height;
 mod hungarian;
 mod italian;
 mod labs;
-mod local_ocr;
 mod menu;
-mod middle_mouse;
 mod model_switch;
 mod navigation;
 pub(crate) mod numbers;
@@ -71,8 +65,6 @@ mod traditional_chinese;
 mod translate_lab;
 mod turkish;
 mod vocabulary_spellings;
-mod voice_isolation;
-mod voice_remote;
 mod window_refresh;
 mod windows_proxy_sign_in;
 
@@ -370,7 +362,6 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         dictation_menu::TRANSLATIONS,
         windows_proxy_sign_in::TRANSLATIONS,
         confirm_cancel::TRANSLATIONS,
-        middle_mouse::TRANSLATIONS,
         shortcut_paste::TRANSLATIONS,
         paste_inspector::TRANSLATIONS,
         style::TRANSLATIONS,
@@ -385,13 +376,8 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         chinese_output::TRANSLATIONS,
         cohere_v2::TRANSLATIONS,
         classic_indicator::TRANSLATIONS,
-        bluetooth_warm::TRANSLATIONS,
         dictation_mic::TRANSLATIONS,
-        backup_microphone::TRANSLATIONS,
-        airpods_direct::TRANSLATIONS,
-        airpods_stereo::TRANSLATIONS,
         rise_and_fall::TRANSLATIONS,
-        voice_remote::TRANSLATIONS,
         window_refresh::TRANSLATIONS,
         horizon_typing::TRANSLATIONS,
         paste_dictation_audio::TRANSLATIONS,
@@ -411,7 +397,6 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         sound_server::TRANSLATIONS,
         toggle_stop_immediately::TRANSLATIONS,
         translate_lab::TRANSLATIONS,
-        local_ocr::TRANSLATIONS,
     ];
     TABLES.iter().flat_map(|table| table.iter())
 }
@@ -736,9 +721,7 @@ mod tests {
         include_str!("activity.rs"),
         include_str!("../recognition.rs"),
         include_str!("../rune_ui.rs"),
-        include_str!("../rune_ui/drop_transcribe.rs"),
         include_str!("../rune_ui/explainer.rs"),
-        include_str!("../rune_ui/fun.rs"),
         include_str!("../rune_ui/general.rs"),
         include_str!("../rune_ui/general/chinese.rs"),
         include_str!("../rune_ui/general/extra_shortcuts.rs"),
@@ -762,10 +745,6 @@ mod tests {
         include_str!("../rune_ui/labs/signature.rs"),
         include_str!("../rune_ui/labs/store.rs"),
         include_str!("../rune_ui/labs/stop_phrase.rs"),
-        include_str!("../rune_ui/labs/translate.rs"),
-        include_str!("../rune_ui/translate.rs"),
-        include_str!("../rune_ui/translate/view.rs"),
-        include_str!("../translate/session.rs"),
         include_str!("../rune_ui/labs/voice_prompt.rs"),
         include_str!("../rune_ui/linux_host.rs"),
         include_str!("../rune_ui/list_detail.rs"),
@@ -776,10 +755,7 @@ mod tests {
         include_str!("../rune_ui/found_choice.rs"),
         include_str!("../rune_ui/model_details.rs"),
         include_str!("../rune_ui/model_import.rs"),
-        include_str!("../rune_ui/modes.rs"),
-        include_str!("../rune_ui/modes/neutral_voice.rs"),
-        include_str!("../rune_ui/modes/prompt_rewrite.rs"),
-        include_str!("../rune_ui/modes/short_rewrite.rs"),
+        include_str!("../rune_ui/applications.rs"),
         include_str!("../rune_ui/onboarding_kit/first_run.rs"),
         include_str!("../rune_ui/onboarding_kit/flows.rs"),
         include_str!("../rune_ui/onboarding_kit/game.rs"),
@@ -847,7 +823,6 @@ mod tests {
         include_str!("../windows/rune.rs"),
         include_str!("../rune_hud.rs"),
         include_str!("../rune_hud/hover_lock.rs"),
-        include_str!("../voice_remote/hud.rs"),
     ];
 
     /// The string literals passed to `tr`, `tr_fill`, `tr_named`, and

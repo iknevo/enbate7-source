@@ -1,49 +1,10 @@
-//! Fixture modes and installed applications for scenes and tests.
+//! Fixture installed applications for scenes and tests.
 
 use std::path::PathBuf;
 
-use super::{Applications, Selection, StatusTransformation};
+use super::Catalog;
 use crate::application_catalog::InstalledApplication;
-use crate::dictation::text_replacements::TextReplacement;
 use crate::rune_ui::Ui;
-
-/// Representative modes: a configured chat mode and an empty one.
-pub(in crate::rune_ui) fn fixture(ui: &mut Ui) {
-    let mut chat = ui.settings.dictation_processing.default_mode.clone();
-    chat.name = "Chat".into();
-    chat.applications = vec!["Firefox".into(), "Slack".into()];
-    chat.replacements = vec![
-        TextReplacement {
-            matched_phrase: "open code".into(),
-            output: "OpenCode".into(),
-        },
-        TextReplacement {
-            matched_phrase: "enbate7 app".into(),
-            output: "Enbate7".into(),
-        },
-    ];
-    chat.transformations = vec!["smart-punctuation".into()];
-    chat.post_processing.enabled = true;
-    chat.post_processing.model = Some("claude-code/haiku".into());
-    let mut code = ui.settings.dictation_processing.default_mode.clone();
-    code.name = "Terminal".into();
-    code.applications = vec!["WezTerm".into()];
-    ui.settings.dictation_processing.modes = vec![chat, code];
-    ui.modes.status.transformations = vec![
-        StatusTransformation {
-            id: "smart-punctuation".into(),
-            name: "Smart punctuation".into(),
-            description: Some("Curly quotes, dashes, and ellipses".into()),
-        },
-        StatusTransformation {
-            id: "normalize-links".into(),
-            name: "Normalize links".into(),
-            description: None,
-        },
-    ];
-    fixture_catalog(ui);
-    ui.modes.select_in(&ui.settings, Selection::Custom(0));
-}
 
 /// The fixture's installed applications and their stand-in icons.
 pub(in crate::rune_ui) fn fixture_catalog(ui: &mut Ui) {
@@ -52,7 +13,7 @@ pub(in crate::rune_ui) fn fixture_catalog(ui: &mut Ui) {
         bundle_id: None,
         path: PathBuf::from(path),
     };
-    ui.modes.applications = Applications::Loaded(vec![
+    ui.applications.catalog = Catalog::Loaded(vec![
         app("Firefox", "/usr/share/applications/firefox.desktop"),
         app("Slack", "/usr/share/applications/slack.desktop"),
         app("Visual Studio Code", "/usr/share/applications/code.desktop"),
@@ -64,7 +25,7 @@ pub(in crate::rune_ui) fn fixture_catalog(ui: &mut Ui) {
     ]);
     // Stand-in icons avoid host dependencies; Zed keeps its monogram.
     let cache = ui
-        .modes
+        .applications
         .icon_cache
         .get_or_insert_with(|| rune::ImageCache::new(std::sync::Arc::new(|| {})));
     let icons = [
@@ -81,7 +42,7 @@ pub(in crate::rune_ui) fn fixture_catalog(ui: &mut Ui) {
             icon,
         )
     });
-    ui.modes.icons.get_mut().extend(icons);
+    ui.applications.icons.get_mut().extend(icons);
 }
 
 const FIXTURE_ICON: u32 = 48;

@@ -38,7 +38,7 @@ fn each_os_lists_only_the_panes_it_can_run() {
 fn settings_rows_follow_each_os() {
     let present = |rt: &Runtime<Ui>, key: &str| rt.find(key).is_some();
     let mut linux = runtime("portal", true, TALL_SIZE);
-    open_advanced(&mut linux, Pane::General);
+    redraw(&mut linux);
     assert!(present(&linux, "terminal-paste"));
     assert!(present(&linux, "toggle-listening"));
     assert!(present(&linux, "enable-on-launch"));
@@ -50,7 +50,7 @@ fn settings_rows_follow_each_os() {
     assert!(!present(&linux, "learn-from-corrections"));
 
     let mut mac = runtime("mac-settings", true, TALL_SIZE);
-    open_advanced(&mut mac, Pane::General);
+    redraw(&mut mac);
     for key in [
         "launch-at-login",
         "dock-icon",
@@ -84,7 +84,7 @@ fn settings_rows_follow_each_os() {
     );
 
     let mut windows = runtime("windows-settings", true, TALL_SIZE);
-    open_advanced(&mut windows, Pane::General);
+    redraw(&mut windows);
     assert!(present(&windows, "launch-at-login"));
     assert!(present(&windows, "toggle-listening"));
     assert!(present(&windows, "speech-engine"));
@@ -197,22 +197,12 @@ fn clean_up_says_why_it_cannot_run_and_disables_its_switch() {
     assert!(!rt.state.settings.clean_up_what_i_say);
     tap(&mut rt, "clean-up-what-i-say");
     assert!(rt.state.settings.clean_up_what_i_say);
-
-    // An English mode keeps it running whatever the dictation language is.
-    rt.state.settings.transcription.model = TranscriptionModelId::ParakeetV3;
-    rt.state.settings.dictation_processing.default_mode.speech =
-        Some(crate::app_settings::KeyboardModelChoice {
-            model: TranscriptionModelId::WhisperLargeV3Turbo,
-            language: "en".into(),
-        });
-    refresh(&mut rt);
-    assert_eq!(note(&rt), None);
 }
 
 #[test]
 fn a_listener_notice_reads_apart_from_a_dictation_failure() {
     let mut rt = runtime("portal", true, TALL_SIZE);
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     if let Some(view) = &mut rt.state.view {
         view.listener.warning = Some("Microphone unavailable".into());
     }
@@ -406,150 +396,20 @@ fn drawn(rt: &Runtime<Ui>, path: &str) -> Option<([f32; 4], f32)> {
         .map(|e| (e.rect, e.opacity))
 }
 
-/// General with the browser permission still to allow.
-fn pause_browser_allow() -> Runtime<Ui> {
-    let mut rt = runtime("mac-settings-pause-browser", true, TALL_SIZE);
-    rt.state.platform.system_audio = false;
-    refresh(&mut rt);
-    rt
-}
-
-#[test]
-fn a_grant_gathers_then_releases_into_allowed() {
-    let mut rt = pause_browser_allow();
-    let pill = "pause-browser-allow";
-    let control = format!("{pill}-control");
-    tap(&mut rt, pill);
-    assert_eq!(asked(&rt), [PlatformRequest::SystemAudio]);
-    assert!(
-        rt.find(&format!("{control}/mark/dot")).is_some(),
-        "waits with a dot"
-    );
-    let at_rest = drawn(&rt, &control).unwrap().0;
-
-    // The fixture grants on the second ask.
-    let (x, y) = rt.find(pill).unwrap();
-    rt.pointer_down(x, y);
-    rt.pointer_up(x, y);
-    let mut smallest = f32::MAX;
-    for _ in 0..120 {
-        rt.frame(1.0 / 120.0);
-        smallest = smallest.min(drawn(&rt, &control).unwrap().0[2]);
-        let label = drawn(&rt, &format!("{pill}/label")).unwrap().0;
-        let (suffix, _) = drawn(&rt, &format!("{pill}/suffix")).unwrap();
-        assert!(
-            suffix[0] >= label[0] + label[2] - 0.5,
-            "\"ed\" follows \"Allow\" without overlapping it: {label:?} {suffix:?}"
-        );
-        let (dot, _) = drawn(&rt, &format!("{control}/mark/dot")).unwrap();
-        let (_, ink) = drawn(&rt, &format!("{control}/mark/ink")).unwrap();
-        assert!(
-            ink < 0.05 || dot[2] < 1.0,
-            "the check appears once the dot has gone: dot {dot:?}, check opacity {ink}"
-        );
-    }
-    assert!(rt.state.platform.system_audio);
-    assert!(
-        smallest < at_rest[2] * 0.97,
-        "the control gathers: {smallest} of {}",
-        at_rest[2]
-    );
-    let allowed = drawn(&rt, &control).unwrap().0;
-    assert!(
-        (allowed[2] - at_rest[2]).abs() < 2.0,
-        "and releases to its size: {at_rest:?} → {allowed:?}"
-    );
-    assert!(rt.find(&format!("{control}/mark/ink/check")).is_some());
-    let shown = texts(&rt);
-    assert!(shown.iter().any(|text| text == "Allow"));
-    assert!(shown.iter().any(|text| text == "ed"));
-
-    tap(&mut rt, pill);
-    assert_eq!(asked(&rt).len(), 2, "Allowed is not a button");
-
-    // Coming back to the pane shows Allowed at rest, without replaying.
-    tap(&mut rt, "nav-history");
-    let (x, y) = rt.find("nav-general").unwrap();
-    rt.pointer_down(x, y);
-    rt.pointer_up(x, y);
-    rt.frame(1.0 / 60.0);
-    let moving: Vec<_> = rt
-        .elements()
-        .into_iter()
-        .filter(|e| e.path.contains(&control) && e.moving)
-        .map(|e| e.path)
-        .collect();
-    assert!(moving.is_empty(), "replayed: {moving:?}");
-}
-
-#[test]
-fn reduce_motion_swaps_allow_for_allowed_at_once() {
-    let mut rt = pause_browser_allow();
-    let pill = "pause-browser-allow";
-    tap(&mut rt, pill);
-    let mut settled = pause_browser_allow();
-    tap(&mut settled, pill);
-    settled.state.platform.system_audio = true;
-    refresh(&mut settled);
-    let allowed = settled.presented(pill).unwrap().0;
-
-    rt.set_system_reduced_motion(true);
-    let (x, y) = rt.find(pill).unwrap();
-    rt.pointer_down(x, y);
-    rt.pointer_up(x, y);
-    rt.frame(1.0 / 60.0);
-    assert_eq!(rt.presented(pill).unwrap().0, allowed, "no travel");
-}
-
-#[test]
-fn the_browser_permission_shows_with_pause_media_and_its_labs_toggle() {
-    let mut rt = runtime("mac-settings-pause-browser", true, TALL_SIZE);
-    rt.state.settings.pause_browser_media = false;
-    refresh(&mut rt);
-    open_advanced(&mut rt, Pane::General);
-    assert!(rt.find("pause-browser").is_none(), "the toggle is in Labs");
-    assert!(rt.find("pause-browser-audio").is_none());
-    rt.state.settings.pause_browser_media = true;
-    refresh(&mut rt);
-    assert!(rt.find("pause-browser-audio").is_some());
-}
-
-#[test]
-fn the_browser_labs_toggle_turns_on_and_asks_for_system_audio() {
-    let mut rt = runtime("mac-settings", true, TALL_SIZE);
-    rt.state.platform.system_audio = false;
-    open_labs(&mut rt);
-    tap_lab(&mut rt, "lab-pause-browser");
-    assert!(rt.state.settings.pause_browser_media);
-    assert_eq!(asked(&rt), [PlatformRequest::SystemAudio]);
-
-    let mut rt = runtime("mac-settings", true, TALL_SIZE);
-    rt.state.platform.system_audio = true;
-    open_labs(&mut rt);
-    tap_lab(&mut rt, "lab-pause-browser");
-    assert!(rt.state.settings.pause_browser_media);
-    assert!(asked(&rt).is_empty());
-}
-
 #[test]
 fn contributed_options_are_labs_toggles_off_by_default() {
     let mut rt = runtime("mac-settings", true, (980.0, 4000.0));
     open_labs(&mut rt);
     for row in [
         "lab-mouse-shortcuts",
-        "lab-pause-browser",
         "lab-keep-on-clipboard",
         "lab-signature",
         "lab-copy-only",
         "lab-return-to-app",
         "lab-spoken-formatting",
         "lab-filler-words",
-        "lab-clean-up",
-        "lab-neutral-voice",
-        "lab-prompt-rewrite",
         "lab-skip-short-rewrites",
         "lab-spoken-symbols",
-        "lab-caps-lock-dictation",
         "lab-copy-dictation-audio",
     ] {
         assert!(rt.find(row).is_some(), "Labs lacks {row}");
@@ -563,15 +423,6 @@ fn contributed_options_are_labs_toggles_off_by_default() {
     assert!(!rt.state.settings.labs.filler_words);
     tap_lab(&mut rt, "lab-filler-words");
     assert!(rt.state.settings.labs.filler_words);
-    assert!(!rt.state.settings.labs.clean_up_with_apple_intelligence);
-    tap_lab(&mut rt, "lab-clean-up");
-    assert!(rt.state.settings.labs.clean_up_with_apple_intelligence);
-    assert!(!rt.state.settings.labs.neutral_voice);
-    tap_lab(&mut rt, "lab-neutral-voice");
-    assert!(rt.state.settings.labs.neutral_voice);
-    assert!(!rt.state.settings.labs.prompt_rewrite);
-    tap_lab(&mut rt, "lab-prompt-rewrite");
-    assert!(rt.state.settings.labs.prompt_rewrite);
     assert!(!rt.state.settings.labs.skip_short_rewrites);
     tap_lab(&mut rt, "lab-skip-short-rewrites");
     assert!(rt.state.settings.labs.skip_short_rewrites);
@@ -594,14 +445,11 @@ fn contributed_options_are_labs_toggles_off_by_default() {
     assert!(!rt.state.settings.labs.copy_dictation_audio);
     tap_lab(&mut rt, "lab-copy-dictation-audio");
     assert!(rt.state.settings.labs.copy_dictation_audio);
-    assert!(!rt.state.settings.labs.caps_lock_dictation);
-    tap_lab(&mut rt, "lab-caps-lock-dictation");
-    assert!(rt.state.settings.labs.caps_lock_dictation);
 
     // Tall enough that the last Labs rows (Share shortcut, Terminal paste)
     // sit inside the window, where a tap reaches them.
     let mut rt = runtime("windows-settings", true, (980.0, 4000.0));
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     assert!(rt.find("share-dictation-shortcut").is_none());
     open_labs(&mut rt);
     assert!(rt.find("lab-mouse-shortcuts").is_none(), "macOS only");
@@ -610,9 +458,6 @@ fn contributed_options_are_labs_toggles_off_by_default() {
     assert!(rt.find("lab-copy-only").is_some(), "macOS and Windows");
     assert!(rt.find("lab-spoken-formatting").is_some(), "every OS");
     assert!(rt.find("lab-filler-words").is_some(), "every OS");
-    assert!(rt.find("lab-clean-up").is_none(), "macOS only");
-    assert!(rt.find("lab-neutral-voice").is_none(), "macOS only");
-    assert!(rt.find("lab-prompt-rewrite").is_none(), "macOS only");
     assert!(rt.find("lab-skip-short-rewrites").is_some(), "every OS");
     assert!(rt.find("lab-spoken-symbols").is_some(), "every OS");
     assert!(!rt.state.settings.labs.keep_on_clipboard);
@@ -923,7 +768,7 @@ fn the_shortcut_row_holds_still_through_every_face_and_side() {
     for reduced in [false, true] {
         let mut rt = runtime("shortcut-row", true, TALL_SIZE);
         rt.set_system_reduced_motion(reduced);
-        open_advanced(&mut rt, Pane::General);
+        redraw(&mut rt);
         let at_rest = place(&rt);
         for side in [1, 2, 0] {
             pick(&mut rt, "dictation-side", side);
@@ -1585,96 +1430,6 @@ fn settings_search_goldens() {
 }
 
 #[test]
-fn voice_filter_saves_the_mode_and_applies_the_tuning_live() {
-    use crate::audio::voice_filter::VoiceFilterMode;
-    let mut rt = runtime("mac-voice-filter", true, (980.0, 1300.0));
-    assert!(rt.find("fun-slider-strength").is_none());
-    open_advanced(&mut rt, Pane::VoiceFilter);
-    tap(&mut rt, "muted/apply");
-    assert_eq!(
-        rt.state.settings.experimental.hex_microphone_mode,
-        VoiceFilterMode::Muted
-    );
-    assert!(matches!(
-        asked(&rt),
-        [PlatformRequest::SetTuning(cfg)] if cfg.mode == VoiceFilterMode::Muted
-    ));
-    assert!(
-        rt.find("fun-comfort-noise").is_some(),
-        "Muted offers comfort noise"
-    );
-    tap(&mut rt, "normal/apply");
-    assert!(
-        rt.find("fun-slider-strength").is_none(),
-        "Normal has no sliders"
-    );
-}
-
-#[test]
-fn preview_each_effect_before_install_without_applying_it() {
-    use crate::audio::{hex_microphone::DemoPlaybackTrack, voice_filter::VoiceFilterMode};
-    let mut rt = runtime("mac-voice-filter-driver-missing", false, PANE_SIZE);
-    let tuning = rt.state.platform.tuning.clone();
-    let saves = saved(&rt);
-    assert!(asked(&rt).is_empty());
-    for mode in VoiceFilterMode::ALL {
-        tap(&mut rt, &format!("{}/play", mode.id()));
-    }
-    let expected: Vec<_> = VoiceFilterMode::ALL
-        .into_iter()
-        .map(|mode| {
-            PlatformRequest::HexMicrophoneDemo(platform::DemoRequest::Play(
-                DemoPlaybackTrack::Effect(mode),
-            ))
-        })
-        .collect();
-    assert_eq!(asked(&rt), expected);
-    assert_eq!(rt.state.platform.tuning, tuning);
-    assert_eq!(saved(&rt), saves);
-}
-
-#[test]
-fn voice_filter_setup_distinguishes_an_available_input_from_a_call() {
-    let mut rt = runtime("mac-voice-filter", true, PANE_SIZE);
-    rt.state
-        .platform
-        .hex_microphone
-        .as_mut()
-        .unwrap()
-        .mic_in_use = false;
-    refresh(&mut rt);
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|s| s.contains("Select Hex Microphone"))
-    );
-    assert!(!texts(&rt).iter().any(|s| s.contains("Slack")));
-    let linux = runtime("voice-filter-unavailable", true, PANE_SIZE);
-    assert!(texts(&linux).iter().any(|s| s.contains("pw-cat")));
-    assert!(linux.find("install").is_none());
-    assert!(linux.find("robot/play").is_some());
-}
-
-#[test]
-fn voice_filter_sliders_set_the_filter_from_the_pointer() {
-    let mut rt = runtime("mac-voice-filter", true, (980.0, 1300.0));
-    open_advanced(&mut rt, Pane::VoiceFilter);
-    let before = rt.state.platform.tuning.muffled_wall_hz;
-    let (x, y) = rt.find("fun-slider-wall/track").unwrap();
-    rt.pointer_down(x + 140.0, y);
-    rt.pointer_up(x + 140.0, y);
-    settle(&mut rt);
-    let after = rt.state.platform.tuning.muffled_wall_hz;
-    assert!(after > before && after >= 2900.0, "{before} -> {after}");
-    assert!(matches!(
-        asked(&rt).last(),
-        Some(PlatformRequest::SetTuning(_))
-    ));
-    tap(&mut rt, "fun-reset-tuning");
-    assert_eq!(rt.state.platform.tuning.muffled_wall_hz, before);
-}
-
-#[test]
 fn sound_volume_slider_sets_the_level_and_zero_turns_tones_off() {
     let mut rt = runtime("sound-sets", true, (980.0, 1500.0));
     let (x, y) = rt.find("sound-volume-slider/track").unwrap();
@@ -1706,59 +1461,10 @@ fn sound_volume_slider_sets_the_level_and_zero_turns_tones_off() {
 }
 
 #[test]
-fn try_it_records_and_plays_through_the_host() {
-    use platform::DemoRequest;
-    let mut rt = runtime("mac-voice-filter", true, PANE_SIZE);
-    tap(&mut rt, "fun-demo-record");
-    tap(&mut rt, "robot/play");
-    tap(&mut rt, "fun-demo-source/segment1");
-    assert_eq!(
-        asked(&rt),
-        [
-            PlatformRequest::HexMicrophoneDemo(DemoRequest::Record),
-            PlatformRequest::HexMicrophoneDemo(DemoRequest::Play(
-                crate::audio::hex_microphone::DemoPlaybackTrack::Effect(
-                    crate::audio::voice_filter::VoiceFilterMode::Robot
-                )
-            )),
-            PlatformRequest::HexMicrophoneDemo(DemoRequest::SelectSource(
-                crate::audio::hex_microphone::DemoSourceKind::Recording
-            )),
-        ]
-    );
-    let mut rt = runtime("mac-voice-filter-muted", true, PANE_SIZE);
-    tap(&mut rt, "robot/play");
-    assert_eq!(
-        asked(&rt),
-        [PlatformRequest::HexMicrophoneDemo(
-            DemoRequest::StopPlayback
-        )]
-    );
-}
-
-#[test]
-fn voice_filter_shows_only_while_its_labs_toggle_is_on() {
-    let mut rt = runtime("mac-settings", true, PANE_SIZE);
-    rt.state.settings.experimental.hex_microphone = false;
-    rt.state.platform.hex_microphone = None;
-    refresh(&mut rt);
-    assert!(rt.find("nav-voice-filter").is_none());
-    open_labs(&mut rt);
-    tap_lab(&mut rt, "lab-voice-filter");
-    assert!(rt.state.settings.experimental.hex_microphone);
-    assert!(
-        rt.find("nav-voice-filter").is_some(),
-        "a top-level sidebar item"
-    );
-}
-
-#[test]
 fn labs_lists_every_toggle_off_by_default() {
     let mut rt = runtime("mac-production", true, (980.0, 2600.0));
-    rt.state.settings.experimental.hex_microphone = false;
-    rt.state.platform.hex_microphone = None;
     refresh(&mut rt);
-    for hidden in ["nav-annotate", "nav-capture", "nav-voice-filter"] {
+    for hidden in ["nav-annotate", "nav-capture"] {
         assert!(rt.find(hidden).is_none(), "the sidebar showed {hidden}");
     }
     open_labs(&mut rt);
@@ -1774,7 +1480,6 @@ fn labs_lists_every_toggle_off_by_default() {
     }
     let settings = &rt.state.settings;
     for (row, on) in [
-        ("lab-voice-filter", settings.experimental.hex_microphone),
         ("lab-live-text", settings.labs.live_text),
         ("lab-vocabulary-files", settings.labs.vocabulary_files),
         ("lab-cursor-context", settings.labs.cursor_context),
@@ -2211,59 +1916,6 @@ fn unload_after_fits_its_card_in_a_small_translated_window() {
         rt.state.settings.labs.unload_idle_minutes,
         crate::app_settings::UNLOAD_IDLE_MINUTES[last]
     );
-}
-
-#[test]
-fn keep_microphone_open_shows_its_window_on_its_card_while_on() {
-    use crate::labs::Feature;
-    let mut rt = runtime("mac-labs", true, (980.0, 4000.0));
-    rt.update(|ui, _| ui.lab_store.group = Some(Feature::KeepMicrophoneOpen.group()));
-    settle(&mut rt);
-    assert!(
-        rt.find("keep-microphone-open-seconds-trigger").is_none(),
-        "hidden while off"
-    );
-    tap_lab(&mut rt, "lab-keep-microphone-open");
-    assert!(rt.state.settings.labs.keep_microphone_open);
-    let (control, _) = rt
-        .presented("keep-microphone-open-seconds-trigger")
-        .expect("the window's control");
-    let (card, _) = rt
-        .presented("lab-card-keep-microphone-open")
-        .expect("its card");
-    assert!(
-        control[0] + control[2] <= card[0] + card[2],
-        "the window's control stays inside its card"
-    );
-    assert_eq!(
-        rt.state.settings.labs.keep_microphone_open_seconds,
-        crate::app_settings::LabsSettings::DEFAULT_KEEP_MICROPHONE_OPEN_SECONDS
-    );
-    // The last choice is reachable from the menu.
-    tap(&mut rt, "keep-microphone-open-seconds-trigger");
-    tap(&mut rt, "option4");
-    assert_eq!(
-        rt.state.settings.labs.keep_microphone_open_seconds,
-        crate::app_settings::KEEP_MICROPHONE_OPEN_SECONDS[4]
-    );
-    tap_lab(&mut rt, "lab-keep-microphone-open");
-    assert!(!rt.state.settings.labs.keep_microphone_open);
-    assert!(rt.find("keep-microphone-open-seconds-trigger").is_none());
-}
-
-#[test]
-fn caps_lock_light_shows_its_choices_on_its_card_while_on() {
-    let mut rt = runtime("mac-labs", true, (980.0, 4000.0));
-    rt.update(|ui, _| ui.lab_store.group = Some(crate::labs::Feature::CapsLockDictation.group()));
-    settle(&mut rt);
-    assert!(rt.find("caps-lock-light").is_none(), "hidden while off");
-    assert_eq!(
-        rt.state.settings.labs.caps_lock_light,
-        crate::app_settings::CapsLockLight::Steady
-    );
-    tap_lab(&mut rt, "lab-caps-lock-dictation");
-    assert!(rt.state.settings.labs.caps_lock_dictation);
-    assert!(rt.find("caps-lock-light").is_some());
 }
 
 #[test]
@@ -2757,13 +2409,6 @@ fn macos_27_3_names_accessibility_without_a_dragged_tile() {
 #[test]
 fn experiment_goldens() {
     let _goldens = Goldens::collect();
-    for dark in [true, false] {
-        check_golden("mac-voice-filter", dark, PANE_SIZE);
-    }
-    check_golden("voice-filter-unavailable", true, PANE_SIZE);
-    check_golden("voice-filter", false, PANE_SIZE);
-    check_golden("mac-voice-filter-muted", true, PANE_SIZE);
-    check_golden("mac-voice-filter-driver-missing", false, PANE_SIZE);
     check_golden("mac-settings-sides", true, PANE_SIZE);
     check_golden("mac-local-build", true, PANE_SIZE);
 }
@@ -2772,7 +2417,7 @@ fn experiment_goldens() {
 fn ducking_shows_a_persisted_slider_on_every_os_when_selected() {
     use crate::app_settings::RecordingAudioBehavior;
     let mut rt = runtime("mac-settings", true, (1100.0, 2800.0));
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     assert!(rt.find("recording-duck-slider").is_none());
     pick(&mut rt, "while-dictating", 2);
     assert_eq!(
@@ -2800,7 +2445,7 @@ fn ducking_shows_a_persisted_slider_on_every_os_when_selected() {
         if scene == "portal" {
             rt.state.platform.caps = platform::Capabilities::LINUX;
         }
-        open_advanced(&mut rt, Pane::General);
+        redraw(&mut rt);
         pick(&mut rt, "while-dictating", 2);
         assert_eq!(
             rt.state.settings.recording_audio_behavior,
@@ -2822,143 +2467,20 @@ fn ducking_goldens() {
     check_golden("mac-settings-sides", true, PANE_SIZE);
 }
 
-/// Labs › Live typing says when this desktop has no input method to use, and
-/// refuses to turn on; where it is offered it turns on as usual.
+/// An organization's lock keeps a card off, disabled, and saying so.
 #[test]
-fn live_typing_says_when_the_desktop_cannot_use_it() {
-    let mut rt = runtime("linux-labs", false, PANE_SIZE);
-    rt.state.platform.live_typing_unsupported = true;
-    refresh(&mut rt);
-    open_labs(&mut rt);
-    tap_lab(&mut rt, "lab-live-typing");
-    assert!(
-        !rt.state.settings.labs.live_typing,
-        "the switch stays off where it can't work"
-    );
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text.starts_with("This desktop doesn't offer the input method")),
-        "its card says why"
-    );
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text.starts_with("On Wayland, show your words in the text box")),
-        "its description stays under the note"
-    );
-
-    // Already on, it can still be turned off.
-    rt.state.settings.labs.live_typing = true;
-    refresh(&mut rt);
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text.starts_with("This desktop doesn't offer the input method")),
-        "the note stays while it's on"
-    );
-    tap_lab(&mut rt, "lab-live-typing");
-    assert!(!rt.state.settings.labs.live_typing);
-
-    // A compositor that offers the input method turns it on.
-    rt.state.platform.live_typing_unsupported = false;
-    refresh(&mut rt);
-    tap_lab(&mut rt, "lab-live-typing");
-    assert!(rt.state.settings.labs.live_typing);
-}
-
-/// Labs › Clean up with Apple Intelligence says why Apple Intelligence can't
-/// run here, locks its switch while it is off, and still turns off once on.
-#[test]
-fn clean_up_says_why_apple_intelligence_cannot_run() {
-    use crate::rune_ui::platform::NotesAvailability;
-    // Tall enough that the Output group's cards sit inside the window, where
-    // a tap reaches their switches.
-    let mut rt = runtime("mac-labs", true, (980.0, 2400.0));
-    rt.state.platform.notes = NotesAvailability::NotEnabled;
-    refresh(&mut rt);
-    open_labs(&mut rt);
-    assert!(rt.find("lab-clean-up").is_some());
-    tap_lab(&mut rt, "lab-clean-up");
-    assert!(
-        !rt.state.settings.labs.clean_up_with_apple_intelligence,
-        "the switch stays off where it can't work"
-    );
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text.starts_with("Turn on Apple Intelligence in System Settings")),
-        "its card says why"
-    );
-
-    // Already on, it can still be turned off.
-    rt.state.settings.labs.clean_up_with_apple_intelligence = true;
-    refresh(&mut rt);
-    tap_lab(&mut rt, "lab-clean-up");
-    assert!(!rt.state.settings.labs.clean_up_with_apple_intelligence);
-
-    // This Mac has Apple Intelligence: the switch turns on.
-    rt.state.platform.notes = NotesAvailability::Available;
-    refresh(&mut rt);
-    tap_lab(&mut rt, "lab-clean-up");
-    assert!(rt.state.settings.labs.clean_up_with_apple_intelligence);
-    assert!(
-        !texts(&rt)
-            .iter()
-            .any(|text| text.starts_with("Turn on Apple Intelligence in System Settings")),
-        "no note while it can run"
-    );
-}
-
-/// Labs › Neutral voice says why Apple Intelligence can't run here, locks its
-/// switch while it is off, and still turns off once on.
-#[test]
-fn neutral_voice_says_why_apple_intelligence_cannot_run() {
-    use crate::rune_ui::platform::NotesAvailability;
-    // Tall enough that the Output group's cards sit inside the window, where
-    // a tap reaches their switches.
-    let mut rt = runtime("mac-labs", true, (980.0, 2800.0));
-    rt.state.platform.notes = NotesAvailability::NotEnabled;
-    refresh(&mut rt);
-    open_labs(&mut rt);
-    assert!(rt.find("lab-neutral-voice").is_some());
-    tap_lab(&mut rt, "lab-neutral-voice");
-    assert!(
-        !rt.state.settings.labs.neutral_voice,
-        "the switch stays off where it can't work"
-    );
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text.starts_with("Turn on Apple Intelligence in System Settings")),
-        "its card says why"
-    );
-
-    // Already on, it can still be turned off.
-    rt.state.settings.labs.neutral_voice = true;
-    refresh(&mut rt);
-    tap_lab(&mut rt, "lab-neutral-voice");
-    assert!(!rt.state.settings.labs.neutral_voice);
-
-    // This Mac has Apple Intelligence: the switch turns on.
-    rt.state.platform.notes = NotesAvailability::Available;
-    refresh(&mut rt);
-    tap_lab(&mut rt, "lab-neutral-voice");
-    assert!(rt.state.settings.labs.neutral_voice);
-}
-
-/// An organization's lock keeps the cleanup card off, disabled, and saying
-/// so, instead of its Apple Intelligence note, whatever this Mac can run.
-#[test]
-fn a_managed_lock_holds_the_cleanup_lab_off() {
+fn a_managed_lock_holds_a_lab_off() {
     use crate::policy::{Lock, Policy};
     let _locked = Policy::forced_for_test(Policy::default().with(Lock::Labs));
     let mut rt = runtime("mac-labs", true, (980.0, 2400.0));
     open_labs(&mut rt);
-    assert!(rt.find("lab-clean-up").is_some(), "the card still lists");
-    tap_lab(&mut rt, "lab-clean-up");
     assert!(
-        !rt.state.settings.labs.clean_up_with_apple_intelligence,
+        rt.find("lab-filler-words").is_some(),
+        "the card still lists"
+    );
+    tap_lab(&mut rt, "lab-filler-words");
+    assert!(
+        !rt.state.settings.labs.filler_words,
         "a locked switch never turns on"
     );
     assert!(
@@ -2967,149 +2489,23 @@ fn a_managed_lock_holds_the_cleanup_lab_off() {
             .any(|text| text == "Managed by your organization"),
         "its row says why"
     );
-    assert!(
-        !texts(&rt)
-            .iter()
-            .any(|text| text.starts_with("Turn on Apple Intelligence")),
-        "the Apple Intelligence note would replace the lock's words"
-    );
-}
-
-/// An organization's lock keeps the drop card off and saying so; the formats
-/// line its copy is built from must not replace the lock's words.
-#[test]
-fn a_managed_lock_holds_the_drop_transcribe_lab_off() {
-    use crate::policy::{Lock, Policy};
-    let describe = |rt: &Runtime<Ui>| {
-        rt.elements()
-            .into_iter()
-            .find(|e| {
-                e.path.contains("lab-card-drop-transcribe") && e.path.ends_with("/description")
-            })
-            .and_then(|e| e.text)
-    };
-    let locked = Policy::forced_for_test(Policy::default().with(Lock::Labs));
-    let mut rt = runtime("mac-labs", true, (980.0, 2400.0));
-    open_labs(&mut rt);
-    assert_eq!(
-        describe(&rt).as_deref(),
-        Some("Managed by your organization"),
-        "its row says why"
-    );
-
-    drop(locked);
-    refresh(&mut rt);
-    assert!(
-        describe(&rt).is_some_and(|text| text.starts_with("Drop a ")),
-        "unlocked, the card names the formats the drop target offers"
-    );
-}
-
-#[test]
-fn an_installed_driver_keeps_the_voice_filter_on() {
-    let mut rt = runtime("mac-voice-filter", true, (980.0, 1400.0));
-    assert!(fun_driver_installed(&rt));
-    rt.state.settings.experimental.hex_microphone = false;
-    refresh(&mut rt);
-    assert!(
-        rt.find("nav-voice-filter").is_some(),
-        "the driver keeps it in the sidebar"
-    );
-    assert!(rt.find("fun-hex-microphone").is_some());
-    tap(&mut rt, "uninstall");
-    assert!(matches!(
-        asked(&rt).last(),
-        Some(PlatformRequest::UninstallHexMicrophone)
-    ));
-    open_labs(&mut rt);
-    tap_lab(&mut rt, "lab-voice-filter");
-    assert!(
-        !rt.state.settings.experimental.hex_microphone,
-        "the toggle is locked"
-    );
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|t| t.starts_with("On while the Hex Microphone driver is installed")),
-        "its card says why"
-    );
-    assert!(rt.find("nav-voice-filter").is_some());
-
-    if let Some(driver) = &mut rt.state.platform.hex_microphone {
-        driver.driver_bundle_installed = false;
-    }
-    refresh(&mut rt);
-    assert!(
-        rt.find("nav-voice-filter").is_none(),
-        "off once uninstalled"
-    );
-    tap_lab(&mut rt, "lab-voice-filter");
-    assert!(
-        rt.state.settings.experimental.hex_microphone,
-        "without the driver the toggle works"
-    );
-}
-
-#[test]
-fn a_stable_build_offers_only_uninstall_for_an_installed_driver() {
-    let _stable = crate::dev_build::pretend_stable();
-    let mut rt = runtime("mac-voice-filter", true, (980.0, 1400.0));
-    assert!(fun_driver_installed(&rt));
-    refresh(&mut rt);
-    assert!(
-        rt.find("nav-voice-filter").is_some(),
-        "the driver keeps its pane"
-    );
-    assert!(rt.find("hex-mic-driver").is_some());
-    assert!(rt.find("fun-mode").is_none(), "but no filter to tune");
-    assert!(rt.find("fun-try-it").is_none());
-    tap(&mut rt, "uninstall");
-    assert!(matches!(
-        asked(&rt).last(),
-        Some(PlatformRequest::UninstallHexMicrophone)
-    ));
-    if let Some(driver) = &mut rt.state.platform.hex_microphone {
-        driver.driver_bundle_installed = false;
-    }
-    refresh(&mut rt);
-    assert!(
-        rt.find("nav-voice-filter").is_none(),
-        "gone once uninstalled, though its setting is on"
-    );
 }
 
 #[test]
 fn a_stable_build_has_no_dev_only_labs() {
     let _stable = crate::dev_build::pretend_stable();
     let mut rt = runtime("mac-settings", true, (980.0, 4000.0));
-    rt.state.settings.labs.voice_remote = true;
-    rt.state.settings.experimental.hex_microphone = true;
-    rt.state.settings.labs.translate = true;
+    rt.state.settings.labs.refined_navigation = true;
     refresh(&mut rt);
     open_labs(&mut rt);
     unfold_labs(&mut rt);
     assert!(rt.find("lab-live-text").is_some());
-    assert!(rt.find("lab-voice-remote").is_none());
-    assert!(rt.find("lab-voice-filter").is_none());
-    assert!(rt.find("lab-translate").is_none());
-    assert!(rt.find("translate-speak").is_none());
+    assert!(rt.find("lab-refined-navigation").is_none());
     assert!(
-        super::super::labs::search_entries(&rt.state).all(|entry| entry.lab.id() != "translate"),
+        super::super::labs::search_entries(&rt.state)
+            .all(|entry| entry.lab.id() != "refined-navigation"),
         "Labs search hides Dev labs too"
     );
-    let rt = runtime("mac-labs-translate", true, PANE_SIZE);
-    assert!(rt.state.settings.labs.translate);
-    assert!(rt.find("lab-translate").is_none());
-    assert!(rt.find("translate-speak").is_none());
-    assert!(rt.find("empty-copy").is_some());
-}
-
-fn fun_driver_installed(rt: &rune::Runtime<Ui>) -> bool {
-    rt.state
-        .platform
-        .hex_microphone
-        .as_ref()
-        .is_some_and(|status| status.driver_bundle_installed)
 }
 
 /// The Labs store uses the same pane thumb, clearly visible once the pointer

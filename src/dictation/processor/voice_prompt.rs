@@ -27,13 +27,10 @@ pub(super) fn voice_prompt_processed(
             profile = profile.name,
             "voice prompt had nothing to ask; nothing is pasted"
         );
-        // No request ran, and no transformation gets a chance to turn an
-        // empty result into something that would paste.
         return Processed {
             text: String::new(),
             nothing: true,
             observation: None,
-            transformations: Vec::new(),
         };
     }
     let request = voice_prompt_request(
@@ -71,29 +68,21 @@ pub(super) fn voice_prompt_processed(
             "voice prompt failed; pasting what the speaker dictated"
         ),
     }
-    voice_prompt_answer(
-        instruction,
-        text,
-        corrected,
-        &profile.transformations,
-        Some(observation),
-    )
+    voice_prompt_answer(instruction, text, corrected, Some(observation))
 }
 
 /// The result a voice prompt pastes: the model's answer when it has one, else
-/// [`voice_prompt_fallback`], then the mode's transformations as usual.
+/// [`voice_prompt_fallback`].
 pub(super) fn voice_prompt_answer(
     instruction: &crate::dictation::voice_prompt::Instruction,
     generated: Option<String>,
     corrected: &str,
-    transformations: &[String],
     observation: Option<ProcessingObservation>,
 ) -> Processed {
     Processed {
         text: generated.unwrap_or_else(|| voice_prompt_fallback(instruction, corrected)),
         nothing: false,
         observation,
-        transformations: transformations.to_vec(),
     }
 }
 

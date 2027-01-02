@@ -1,6 +1,5 @@
 //! Labs › Shortcut pastes a capture's strings: the card that turns the lab
-//! on. Kept beside the main table so it stays under the source cap, like
-//! `middle_mouse`.
+//! on. Kept beside the main table so it stays under the source cap.
 //!
 //! Not yet reviewed by native speakers, like their neighbouring tables.
 

@@ -494,38 +494,6 @@ fn pick_part(rt: &mut Runtime<Ui>, key: &str, group: &str) {
 
 #[cfg(hex_live_knobs)]
 #[test]
-fn live_knobs_voice_filter_targets_and_layout() {
-    let mut rt = runtime("mac-voice-filter", (1040.0, 1100.0));
-    tap(&mut rt, "advanced-toggle");
-    let initial = rt.state.settings.clone();
-    let mode = rt.state.platform.tuning.mode;
-    knobs_chord(&mut rt);
-    for (key, group) in [
-        ("pane-title", "View heading"),
-        ("hex-mic-driver", "Settings rows"),
-        ("effect/header", "Section headings"),
-        ("advanced-toggle", "Section headings"),
-        ("fun-demo-record", "Buttons"),
-        ("fun-waveform", "Voice preview"),
-        ("fun-mode", "Voice effects"),
-    ] {
-        pick_part(&mut rt, key, group);
-    }
-    let tile = rect(&rt, "muffled/apply");
-    tap(&mut rt, "knobs-knob-2");
-    assert_ne!(rect(&rt, "muffled/apply")[3], tile[3]);
-    pick_part(&mut rt, "fun-demo-source", "Segmented controls");
-    tap(&mut rt, "knobs-knob-0");
-    assert_eq!(rect(&rt, "fun-demo-source")[3], 32.0);
-    pick_part(&mut rt, "fun-slider-wall", "Voice adjustments");
-    tap(&mut rt, "knobs-knob-3");
-    assert_ne!(rect(&rt, "fun-slider-wall")[2], fun::SLIDER_WIDTH);
-    assert_eq!(rt.state.platform.tuning.mode, mode);
-    assert!(initial == rt.state.settings);
-}
-
-#[cfg(hex_live_knobs)]
-#[test]
 fn live_knobs_shared_controls_pick_edit_and_reset() {
     for (scene, target, group, measured, axis) in [
         #[cfg(all(target_os = "macos", hex_capture))]
@@ -552,17 +520,17 @@ fn live_knobs_shared_controls_pick_edit_and_reset() {
             2,
         ),
         (
-            "mac-voice-filter",
-            "hex-mic-driver/controls/uninstall",
+            "output-english-local",
+            "local-delete",
             "Buttons",
-            "hex-mic-driver/controls/uninstall",
+            "local-delete",
             3,
         ),
         (
-            "mac-voice-filter",
-            "hex-mic-driver/copy/description",
+            "output-english-local",
+            "claude-backup/copy/description",
             "Descriptions",
-            "hex-mic-driver/copy/description",
+            "claude-backup/copy/description",
             1,
         ),
     ] {
@@ -589,8 +557,6 @@ fn live_knobs_pick_heading_gap_edit_and_reset() {
     for (scene, v2, group, heading) in [
         ("mac-settings", false, "audio", "header"),
         ("mac-settings-rows-knobs", true, "shortcut", "header"),
-        ("mac-voice-filter", false, "effect", "header"),
-        ("mac-voice-filter", true, "effect", "header"),
     ] {
         let mut rt = runtime(scene, (1100.0, 880.0));
         rt.update(|ui, _| ui.settings.labs.new_settings_window = v2);
@@ -630,18 +596,6 @@ fn live_knobs_pick_view_title_gap_edit_and_reset() {
             "shortcut/header",
             "microphone/header",
         ),
-        (
-            "mac-voice-filter",
-            false,
-            "fun-hex-microphone",
-            "effect/header",
-        ),
-        (
-            "mac-voice-filter",
-            true,
-            "fun-hex-microphone",
-            "effect/header",
-        ),
     ] {
         let mut rt = runtime(scene, (1100.0, 880.0));
         rt.update(|ui, _| ui.settings.labs.new_settings_window = v2);
@@ -679,8 +633,6 @@ fn live_knobs_preview_title_gap_drag_in_groups_and_filtered_results() {
             "clean-up-output/header",
             "clean-up-output/card",
         ),
-        ("capture", "", "shortcuts/header", "shortcuts/card"),
-        ("voice-filter", "", "fun-hex-microphone", "effect/header"),
         ("labs", "", "chip-all", "scroll"),
         ("labs", "labs-tab/segment1", "chip-all", "scroll"),
     ] {

@@ -4,7 +4,7 @@
 //! machine proxy; macOS: the network's proxy settings). Linux has only the
 //! environment variables. Answers are kept for a minute per scheme and host,
 //! since WPAD can take seconds. Old answers are evicted, and at most 256
-//! hosts are kept even when transformations contact new hosts continuously.
+//! hosts are kept.
 
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
@@ -48,8 +48,7 @@ pub fn proxy_for(url: &str) -> Option<ureq::Proxy> {
                     );
                 }
                 // Only a setting's answer is worth a line: with no proxy
-                // settings at all, hosts stay out of the log (a transform's
-                // `fetch` goes through here too).
+                // settings at all, hosts stay out of the log.
                 None if source != Source::NoSettings => {
                     tracing::info!(host, source = source.as_str(), "connecting without a proxy");
                 }

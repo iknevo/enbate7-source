@@ -200,16 +200,12 @@ fn only_an_open_that_asks_passes_over_a_bluetooth_default() {
         avoid_bluetooth: true,
     };
     let request = |avoids_bluetooth| OpenRequest {
-        stereo_hfp: false,
         device_override: None,
         selected_device: None,
         fallback: SelectedFallback::Immediate,
         keep: None,
         avoids_bluetooth,
         renegotiate_rate: false,
-        voice_processing: false,
-        voice_processing_fallback: false,
-        allow_direct_airpods: false,
     };
     let target = |request: OpenRequest| {
         resolve_input(

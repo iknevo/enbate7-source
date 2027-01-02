@@ -51,52 +51,6 @@ off, the portal path above runs unchanged. Settings › Labs lists the card only
 where the compositor offers the protocol (or while it is on). The `xx-`
 namespace is experimental and will likely be renamed when it is stabilised.
 
-With **Labs › Live typing** on (`labs.live_typing`, off by default), a hotkey
-dictation's provisional words are an underlined input-method preedit in the
-focused text field and the final text is committed through
-`zwp_input_method_v2`, so it lands without the clipboard and Ctrl-V.
-`zwp_input_method_manager_v2` is a wlroots-family protocol (Sway, Hyprland,
-and other wlroots compositors); KWin and Mutter do not offer it, so KDE and
-GNOME use the paste above. Enbate7 takes the input method when the capture
-becomes intentional (the hold threshold, or at once in Toggle) and gives the
-seat back at Finish or Cancel, including post-release processing; short taps
-and chords create none. It falls back to the paste above when the compositor
-does not offer the protocol, another input method (fcitx, ibus) holds the
-seat, the focused field has no active text input, the final text is
-multi-line, or the compositor does not answer in time. A CPU engine or a
-model that cannot stream shows no provisional words while speaking, but the
-final text still goes in through the input method. Enbate7 checks the
-compositor's registry when the window loads: on a Wayland desktop without the
-protocol (GNOME) Settings › Labs keeps its card, disabled while off, with a
-note that this desktop offers no input method Live typing needs, and `enbate7 labs`
-prints the same note in its list and after `enbate7 labs on live-typing`. The
-toggle is not refused, and dictations paste normally. It has **not** been
-verified on a real compositor yet; only its unit tests and the build ran.
-
-With **Labs › Transform typed text** on (`labs.typed_text`, off by default),
-Settings › Output adds a **Typed text** section whose shortcut
-(`typed_text_hotkey`) is unbound until you record one. Pressing it while
-nothing records clears the clipboard, sends Ctrl+A and Ctrl+C to the focused
-field, runs the focused app's Output steps on the copied text, clears and
-copies again to check the field still holds that text, then sends Ctrl+V to
-replace it. Spoken formatting, spoken symbols, and filler words are
-dictation-only and do not run on typed text. It takes the clipboard for the
-job, including any paste still waiting to restore, and puts the saved
-clipboard back 500 ms after the paste unless something newer replaced it. If
-Enbate7 could not snapshot the clipboard, the result stays on it. Without
-data-control on GNOME, text is read through `wl-paste`, the clipboard is
-cleared through `wl-copy --clear`, and a result Enbate7 could not snapshot stays
-on the clipboard. Because it sends Ctrl+A and Ctrl+C, it is not meant for
-terminals. With **Terminal paste** on, it refuses before sending any
-key: its Ctrl+V would become Ctrl+Shift+V. Select-all replaces the whole
-field, so mixed formatting is not preserved, and on GNOME `wl-paste` may
-briefly take focus. With the lab off, Output and the listener are unchanged
-and the shortcut is not registered; `enbate7 typed-text` runs the same job from a
-desktop keybinding, and refuses clearly when the lab is off, Terminal paste
-shortcut is on, or Enbate7 isn't listening.
-
-
-
 ## One Enbate7 Process
 
 Enbate7 on Linux is **one process per user** (and per data directory), not a
@@ -154,7 +108,7 @@ dictation records or transcribes unless `--force`. Linux runs the same
 control commands as macOS ([docs/cli.md](cli.md)): `settings`, `model`,
 `window`, `vocabulary`, `history clear`, `check-for-updates`, `onboarding
 reset`, `annotate status`, `launch-at-login` (the XDG autostart entry),
-`logs`, `commands init|check`, and `history`.
+`logs`, and `history`.
 
 A launch first asks the running Enbate7 over its socket. If one answers, it
 forwards `Activate` with the launcher's `XDG_ACTIVATION_TOKEN` or
@@ -274,22 +228,20 @@ Start/Stop, and operational errors. Changing a shortcut or a setting the
 listener reads at start temporarily stops listening and restores the previous
 running state after the edit.
 
-Modes apply corrections, rewriting, and transformations per
-application or website; the application picker lists `.desktop` entries. On
+The rewrite is told which application and site a dictation lands in. On
 X11, Enbate7 reads the focused application from the active window's process name
 (`code`, `chrome`). On Wayland, compositors with the foreign-toplevel protocol
 (wlroots compositors such as Sway, niri, Hyprland) report the activated
 window's app ID, which Enbate7 names by its `.desktop` entry
-(`google-chrome-stable`, `firefox`). GNOME and KDE don't report it, so the
-Global mode applies there.
+(`google-chrome-stable`, `firefox`). GNOME and KDE don't report it.
 
-Website rules read the focused page's address through AT-SPI, the desktop
+Enbate7 reads the focused page's address through AT-SPI, the desktop
 accessibility bus, on X11 and Wayland. Firefox exposes it whenever the
 accessibility bus is running. Chrome and other Chromium browsers expose it
 only with accessibility turned on: launch them with
 `--force-renderer-accessibility` (for example in
 `~/.config/chrome-flags.conf`), or run a screen reader. Without it, the
-application rule applies. Completed dictations are kept in History.
+rewrite is told only the application. Completed dictations are kept in History.
 
 **Turn off the mic when not dictating** (General) releases the microphone between dictations; it then opens
 on the shortcut press without pre-roll. The start sound and the HUD answer the
@@ -324,8 +276,8 @@ shows the same note and the open error (in `enbate7 status` and the log) says to
 install `pipewire-alsa` (#4599).
 A dictation whose microphone stops mid-recording keeps the audio heard before
 the loss, as on macOS and Windows: it is transcribed, kept in History and for
-Paste last dictation, and copied instead of pasted (never with Live typing or a
-YOLO Return), since whatever stopped the microphone may have moved focus. A
+Paste last dictation, and copied instead of pasted (never with a YOLO
+Return), since whatever stopped the microphone may have moved focus. A
 press still under the hold threshold reopens the microphone for the same press,
 and one with nothing worth keeping fails as before (#3939).
 After **Transcribe again › Replace** or **Use this version** on the last
@@ -378,21 +330,6 @@ default) helps only part of the way:
   system default.
 
 To avoid the switch entirely, use the recommended setup above.
-
-With **Labs › AirPods direct microphone** on (`labs.airpods_direct_capture`,
-off by default), Enbate7 captures wideband 16 kHz speech directly from paired Apple
-AirPods over Bluetooth L2CAP/DoAP without opening the hands-free `bluez_input.*`
-source, so stereo A2DP playback stays untouched while dictating. Between
-dictations the L2CAP channels stay armed with microphone streaming off, keeping
-AirPods stem media and noise-control gestures intact and capturing pre-press
-words from AirPods' hardware ring buffer on shortcut press. **System default**
-uses connected AirPods unless an external USB or FireWire microphone is the
-system default, and General › **Microphone** also lists `<Name> (AirPods Direct)`
-for explicit selection. If the AirPods refuse, cancel, or time out a microphone
-start on every retry, Enbate7 fails that start and routes dictation to the regular
-PipeWire input for the next two minutes (or until the AirPods reconnect), so
-dictation keeps working over the hands-free profile instead of failing every
-take. Turning the lab off closes every socket and background worker immediately.
 
 ## Shortcuts
 
@@ -495,7 +432,6 @@ enbate7 dictation start     # bind to a key's press: start recording
 enbate7 dictation stop      # bind to the same key's release: stop and transcribe
 enbate7 dictation toggle    # one key: start, then stop and transcribe
 enbate7 paste-last          # paste the last dictation again
-enbate7 typed-text          # Labs › Transform typed text: replace the focused field's text
 enbate7 dictation toggle --raw  # dictate without processing: paste the words as heard
 enbate7 model switch        # Labs › Model switch shortcut: swap to the other model, and back
 ```
@@ -517,9 +453,8 @@ GNOME 46 and older (Ubuntu 24.04) have no shortcuts portal. There, Settings ›
 Desktop shortcuts › **Add GNOME keyboard shortcuts** writes Enbate7's own entries
 into GNOME Settings › Keyboard › Custom Shortcuts with your shortcuts:
 `enbate7 dictation toggle` (GNOME runs custom shortcuts on the key press only, so
-dictation toggles), `enbate7 paste-last`, `enbate7 typed-text` while Transform typed
-text is on and its shortcut is bound, and `enbate7 annotate toggle` while Annotate
-is on. Enbate7 removes them while it's disabled and puts them back when you enable
+dictation toggles), `enbate7 paste-last`, and `enbate7 annotate toggle` while
+Annotate is on. Enbate7 removes them while it's disabled and puts them back when you enable
 it; **Remove** takes them out for good. Quitting, restarting, or updating Enbate7
 leaves them in place (they do nothing while Enbate7 isn't running), and Enbate7 writes
 only entries that changed. Before uninstalling Enbate7, choose **Remove** so its
@@ -617,9 +552,8 @@ Labs › Keep dictation on clipboard (`enbate7 labs on keep-on-clipboard`, off b
 default) leaves each ordinary dictation on the clipboard instead: the paste
 snapshots nothing and schedules no restore, and a restore an earlier paste was
 still waiting to make is dropped, so a later paste with the lab off cannot
-bring an older clipboard back. A typed-text replacement, which saved the
-clipboard before it copied the selection, and a capture's PNG still restore,
-and while the lab is off nothing changes.
+bring an older clipboard back. A capture's PNG still restores, and while the
+lab is off nothing changes.
 
 On Wayland, restoring needs the compositor's `ext-data-control` protocol
 (KDE Plasma 6, recent wlroots compositors) or `wlr-data-control` (wlroots
@@ -669,31 +603,6 @@ whenever a session starts, so reopening it per paste would pop up constantly.
   input-injection fallback; the only XWayland uses besides the HUD are the
   opt-in clipboard restore above and the opt-in Annotate overlays below. Transcript text travels on stdin, not command-line
   arguments.
-- Labs › Read text from screen (`enbate7 labs on local-ocr`, off by default) is
-  an opt-in exception: it captures only the focused window in memory as a
-  bounded JPEG (long edge 1280, no upscale, no temporary file or clipboard)
-  and runs local PP-OCRv6 OCR on this device without a picker, portal, or
-  full-screen fallback. X11 uses `_NET_ACTIVE_WINDOW` and `XGetImage`; Sway
-  1.12+ and compatible wlroots desktops (river, wayfire, labwc) use
-  foreign-toplevel and image-copy protocols; KDE uses KWin's
-  `org.kde.KWin.ScreenShot2` active-window method, declared in Enbate7's desktop
-  entry and preserved by launcher repair. GNOME on Wayland, Hyprland, niri,
-  older Sway, and unknown desktops return Unsupported. When the selected local
-  model reads prompts, the OCR text joins the 500-character prompt budget with
-  saved Vocabulary terms; it is recorded as `ocr_prompt` on the History entry
-  and never logged. OCR failures fail open without blocking dictation. The
-  pinned OCR weights download on first use.
-- KDE Plasma 6.7 authorizes that KWin method only for desktop entries that
-  declare `X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2`.
-  Packaged launchers and the direct installer's
-  `~/.local/share/applications/io.github.iknevo.oolha.desktop` carry that declaration;
-  Enbate7's launcher repair preserves it too. Plasma 6.8 no longer requires the
-  declaration but remains compatible with it. The autostart entry does not
-  need it.
-
-  Automated coverage uses synthetic frames and pure dispatch/error-mapping
-  tests. Two windows with the same `(app_id, title)` fail closed without a
-  capture; GNOME Wayland returns Unsupported without a portal prompt.
 - The overlay uses layer-shell. Without it (GNOME), only the HUD opens on
   XWayland as an override-redirect, click-through window that never takes
   focus. Annotate's capsule and ink take clicks, so a capture records with no

@@ -39,15 +39,11 @@ pub(super) fn interrupted_dictation(
     let mut silent = false;
     if let Some((clip, context)) = salvaged {
         let reply = print.take();
-        let retain_diagnostics = !reply
-            .as_ref()
-            .is_some_and(crate::control::PrintReply::is_translation);
         let submit = |clip| match reply {
             Some(reply) => worker.transcribe_printed(clip, reply, raw, context, None),
             None => worker.transcribe(clip, target, context, None),
         };
-        if salvage_dictation(clip, retain_diagnostics, submit, device, events, indicator)?.is_some()
-        {
+        if salvage_dictation(clip, submit, device, events, indicator)?.is_some() {
             // The capture ended with a job, not a failure: the HUD keeps
             // transcribing until the copy completes.
             return super::emit_engine_state(events, false, worker, device);
@@ -76,16 +72,13 @@ pub(super) fn interrupted_dictation(
 /// caller keeps the previous microphone-loss failure for it.
 pub(super) fn salvage_dictation(
     clip: DictationClip,
-    retain_diagnostics: bool,
     submit: impl FnOnce(DictationClip) -> Result<DictationJobId, &'static str>,
     device: &str,
     events: &mut EventLog,
     indicator: DictationSink<'_>,
 ) -> Result<Option<FinishResult>> {
     if clip.is_near_silent() {
-        if retain_diagnostics {
-            crate::dictation::diagnostics::persist_near_silent(&clip.into_transcription_samples());
-        }
+        crate::dictation::diagnostics::persist_near_silent(&clip.into_transcription_samples());
         return Ok(None);
     }
     submit_dictation(clip, submit, true, device, events, indicator).map(Some)
@@ -108,7 +101,6 @@ pub(super) fn finish_dictation(
         capture,
         ended_at,
         tail,
-        target.may_retain_audio(),
         |clip, salvaged| {
             let target = match target {
                 TranscriptionTarget::Paste if salvaged => TranscriptionTarget::CopyOnlyPaste,
@@ -145,7 +137,6 @@ pub(super) fn finish_dictation_with(
     capture: &DictationAudio,
     ended_at: CaptureInstant,
     tail: FinishTail,
-    retain_diagnostics: bool,
     submit: impl FnOnce(DictationClip, bool) -> Result<DictationJobId, &'static str>,
     device: &str,
     events: &mut EventLog,
@@ -172,11 +163,9 @@ pub(super) fn finish_dictation_with(
             return Ok(match finish {
                 Finish::Discard => FinishResult::Discarded,
                 Finish::Transcribe(clip) => {
-                    if retain_diagnostics {
-                        crate::dictation::diagnostics::persist_near_silent(
-                            &clip.into_transcription_samples(),
-                        );
-                    }
+                    crate::dictation::diagnostics::persist_near_silent(
+                        &clip.into_transcription_samples(),
+                    );
                     FinishResult::Silent
                 }
             });

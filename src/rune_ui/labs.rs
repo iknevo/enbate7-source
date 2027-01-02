@@ -2,11 +2,8 @@
 //! (`crate::labs`), each off by default. Discover shows what's new, then
 //! every lab as a card under its group's collapsible header, and Enabled
 //! what's on. Each card shows its description and switch, and while on any
-//! settings the lab has of its own. A feature with its own pane (Voice Filter,
-//! Modes editor) joins the main sidebar while on and is hidden
-//! while off.
+//! settings the lab has of its own.
 
-mod backup_microphone;
 mod clipboard_phrase;
 mod group;
 mod header;
@@ -18,7 +15,6 @@ mod new_settings;
 mod signature;
 mod stop_phrase;
 mod store;
-mod translate;
 mod voice_prompt;
 mod yolo_mode;
 
@@ -30,10 +26,8 @@ pub(in crate::rune_ui) use self::header::{header_actions, view_switch};
 pub(super) use self::store::page;
 use super::controls::{self, Paint};
 use super::icons::{
-    BOOK, CIRCLE_X, GLOBE, KEYBOARD, LANGUAGES, MIC, MOUSE, PANEL, SPARKLES, TERMINAL, TIMER,
-    VOLUME, WAVE,
+    BOOK, CIRCLE_X, KEYBOARD, LANGUAGES, MIC, MOUSE, PANEL, SPARKLES, TERMINAL, TIMER, VOLUME, WAVE,
 };
-use super::sidebar::VOICE_FILTER_ICON;
 use super::{Pane, Ui};
 use crate::desktop::i18n::{tr, tr_fill};
 use crate::labs::{Feature, Group};
@@ -56,14 +50,10 @@ pub(super) fn main_panes(ui: &Ui) -> Vec<Pane> {
         panes.push(Pane::Shortcuts);
     }
     panes.push(Pane::Output);
-    if Pane::Modes.shown(ui) {
-        panes.push(Pane::Modes);
-    }
     panes.push(Pane::History);
     let optional = [
         #[cfg(hex_capture)]
         Pane::Annotate,
-        Pane::VoiceFilter,
     ];
     panes.extend(optional.into_iter().filter(|pane| pane.shown(ui)));
     panes
@@ -512,13 +502,11 @@ struct Row {
     /// filled with this build's audio formats.
     about: Cow<'static, str>,
     /// A line computed from this computer's state, shown in addition to
-    /// `about` (the Live text card naming the models that stream, or the Live
-    /// typing card explaining this desktop has no input method it can use).
+    /// `about` (the Live text card naming the models that stream).
     note: Option<String>,
     on: bool,
-    /// Can't be switched: on while an installed Hex Microphone driver or
-    /// the dictation model needs it, off under an organization's lock, or off
-    /// because this desktop offers no input method Live typing uses.
+    /// Can't be switched: on while the dictation model needs it, or off
+    /// under an organization's lock.
     locked: bool,
     group: Group,
 }
@@ -613,22 +601,6 @@ fn rows(ui: &Ui) -> Vec<Row> {
         None => row(feature, icon),
     };
     let mut rows = Vec::new();
-    if caps.fun && Feature::VoiceFilter.managed().is_some() {
-        rows.push(row(Feature::VoiceFilter, Some(&VOICE_FILTER_ICON)));
-    } else if caps.fun {
-        let locked = super::fun::driver_installed(ui);
-        let voice_filter = row(Feature::VoiceFilter, Some(&VOICE_FILTER_ICON));
-        rows.push(Row {
-            on: super::fun::running(ui),
-            locked,
-            about: if locked {
-                tr("On while the Hex Microphone driver is installed. Uninstall the driver in Voice Filter to turn it off.").into()
-            } else {
-                voice_filter.about.clone()
-            },
-            ..voice_filter
-        });
-    }
     let live_text = row(Feature::LiveText, Some(&WAVE));
     rows.push(Row {
         note: live_text_note(ui),
@@ -636,32 +608,10 @@ fn rows(ui: &Ui) -> Vec<Row> {
     });
     rows.push(row(Feature::FasterLiveText, None));
     rows.push(row(Feature::StopPhrase, None));
-    if caps.os == super::platform::Os::Linux && ui.platform.wayland {
-        let live_typing = row(Feature::LiveTyping, Some(&KEYBOARD));
-        // An organization's lock and its note already say why the switch is
-        // off; the desktop's own limit only replaces an unlocked card.
-        if Feature::LiveTyping.managed().is_some() {
-            rows.push(live_typing);
-        } else {
-            let unsupported = ui.platform.live_typing_unsupported;
-            let on = live_typing.on;
-            rows.push(Row {
-                locked: unsupported && !on,
-                note: unsupported.then(|| {
-                    tr("This desktop doesn't offer the input method Live typing needs (GNOME doesn't), so dictations paste normally")
-                        .to_owned()
-                }),
-                ..live_typing
-            });
-        }
-    }
     rows.push(row(Feature::Appearance, Some(&PANEL)));
     rows.push(row(Feature::RefinedNavigation, Some(&PANEL)));
     rows.push(row(Feature::ClassicIndicator, Some(&WAVE)));
     rows.push(row(Feature::RiseAndFallSounds, Some(&VOLUME)));
-    // Every OS's dictation can read text from the focused window screenshot
-    // locally and add it as context.
-    rows.push(row(Feature::LocalOcr, Some(&BOOK)));
     rows.push(row(Feature::VocabularyFiles, Some(&BOOK)));
     rows.push(row(Feature::VocabularySpellings, None));
     rows.push(row(Feature::SoundAlikeVocabulary, None));
@@ -691,12 +641,6 @@ fn rows(ui: &Ui) -> Vec<Row> {
     // Every OS's output stage reads its clipboard before its own paste
     // replaces it.
     rows.push(row(Feature::ClipboardPhrase, None));
-    // macOS's Translation framework translates one hold dictation into the
-    // chosen language.
-    if caps.os == super::platform::Os::Macos && (Feature::Translate.on_this_os() || ui.is_fixture())
-    {
-        rows.push(row(Feature::Translate, Some(&LANGUAGES)));
-    }
     // Every OS's paster can press Return after its paste.
     rows.push(row(Feature::YoloMode, None));
     if matches!(
@@ -725,14 +669,10 @@ fn rows(ui: &Ui) -> Vec<Row> {
     }
     if caps.os == super::platform::Os::Macos {
         rows.push(row(Feature::MouseShortcuts, Some(&MOUSE)));
-        rows.push(row(Feature::CapsLockDictation, Some(&KEYBOARD)));
-        rows.push(row(Feature::PauseBrowser, Some(&GLOBE)));
         // macOS's listener only, so Linux renders of macOS scenes leave it out.
         if cfg!(target_os = "macos") {
             // Up to four more, each with its own activation mode.
             rows.push(row(Feature::MoreDictationShortcuts, Some(&KEYBOARD)));
-            // The event tap times a held middle button.
-            rows.push(row(Feature::MiddleMouseDictation, Some(&MOUSE)));
             // Reads the text before the cursor through macOS Accessibility.
             rows.push(row(Feature::SmartSpacing, None));
             // macOS's recorder reads each modifier key's side.
@@ -764,9 +704,6 @@ fn rows(ui: &Ui) -> Vec<Row> {
             // macOS's HUD and floating surfaces draw the glass shell, and
             // the HUD reveals Lock -> Submit on hover while recording.
             rows.push(row(Feature::LiquidGlassHud, Some(&SPARKLES)));
-            // macOS's AppKit URL opener and CoreGraphics pixel scroll wheel
-            // drive silent navigation with a companion HUD echo.
-            rows.push(row(Feature::VoiceRemote, Some(&WAVE)));
             // Enbate7's session tap hands a finished capsule the capture shortcut.
             #[cfg(hex_capture)]
             if ui.platform.scrawl.is_some() {
@@ -800,7 +737,6 @@ fn rows(ui: &Ui) -> Vec<Row> {
             rows.push(row(Feature::CompositorShortcuts, Some(&KEYBOARD)));
         }
         rows.push(row(Feature::GnomeClipboardRestore, None));
-        rows.push(row(Feature::TypedText, Some(&KEYBOARD)));
         rows.push(row(Feature::GnomeAnnotate, None));
         // Wayland's ScreenCast keeps one remembered screen; this one asks for
         // the monitor under the pointer at each screen capture.
@@ -818,43 +754,8 @@ fn rows(ui: &Ui) -> Vec<Row> {
     rows.push(row(Feature::ItalianCleanup, None));
 
     // Every OS writes each dictation in the chosen style after its
-    // corrections and before its transformations.
+    // corrections.
     rows.push(row(Feature::DictationStyle, None));
-    // macOS reads the pass through Apple Intelligence: a managed lock keeps
-    // the row it built (off, disabled, saying why), else the card says why.
-    if caps.os == super::platform::Os::Macos {
-        let clean_up = row(Feature::CleanUpWithAppleIntelligence, Some(&SPARKLES));
-        rows.push(match Feature::CleanUpWithAppleIntelligence.managed() {
-            Some(_) => clean_up,
-            None => Row {
-                locked: !ui.platform.notes.is_available() && !clean_up.on,
-                note: super::platform_settings::clean_up_note(ui.platform.notes),
-                ..clean_up
-            },
-        });
-        // The same local model, in the modes that opt in, instead of the
-        // OpenCode rewrite.
-        let neutral = row(Feature::NeutralVoice, Some(&SPARKLES));
-        rows.push(match Feature::NeutralVoice.managed() {
-            Some(_) => neutral,
-            None => Row {
-                locked: !ui.platform.notes.is_available() && !neutral.on,
-                note: super::platform_settings::clean_up_note(ui.platform.notes),
-                ..neutral
-            },
-        });
-        // The same local model again, restructuring a chosen mode's
-        // dictations into a prompt for a coding agent.
-        let prompt = row(Feature::PromptRewrite, Some(&SPARKLES));
-        rows.push(match Feature::PromptRewrite.managed() {
-            Some(_) => prompt,
-            None => Row {
-                locked: !ui.platform.notes.is_available() && !prompt.on,
-                note: super::platform_settings::clean_up_note(ui.platform.notes),
-                ..prompt
-            },
-        });
-    }
     rows.push(row(Feature::HistoryStats, None));
     rows.push(row(Feature::HistoryStatsStrip, None));
     rows.push(row(Feature::KeepRecordings, None));
@@ -864,8 +765,6 @@ fn rows(ui: &Ui) -> Vec<Row> {
         rows.push(row(Feature::KeepCancelledWords, None));
     }
     rows.push(row(Feature::OutputFixes, Some(&BOOK)));
-    // The Modes editor's card carries its pane.
-    rows.push(row(Feature::ModesEditor, Some(Pane::Modes.icon())));
     rows.push(row(Feature::SkipShortRewrites, Some(&TIMER)));
     rows.push(row(Feature::VoicePrompt, None));
     // macOS's Accessibility reads the text element's caret and nearby text.
@@ -897,36 +796,11 @@ fn rows(ui: &Ui) -> Vec<Row> {
     if caps.os == super::platform::Os::Windows {
         rows.push(row(Feature::WindowsProxySignIn, None));
     }
-    // The card names the kinds the drop target offers, unless an
-    // organization's lock already says why it can't be used.
-    let drop = row(Feature::DropTranscribe, Some(&WAVE));
-    rows.push(match Feature::DropTranscribe.managed() {
-        Some(_) => drop,
-        None => Row {
-            about: tr_fill(
-                "Drop a {} file on the Enbate7 window to save its transcript as a text file next to it",
-                super::drop_transcribe::formats(),
-            )
-            .into(),
-            ..drop
-        },
-    });
     rows.push(row(Feature::ApiProcessing, None));
     rows.push(row(Feature::ApiTimestamps, None));
     rows.push(row(Feature::SpeakersOnly, None));
-    rows.push(row(Feature::KeepMicrophoneOpen, Some(&TIMER)));
-    // macOS opens dictation's microphone through Apple's voice processing, so
-    // Control Center's Mic Mode can offer Voice Isolation, and can keep a
-    // Bluetooth dictation microphone warm across dictations.
     if caps.os == super::platform::Os::Macos {
-        rows.push(row(Feature::KeepBluetoothMicWarm, Some(&MIC)));
-        rows.push(row(Feature::AirpodsStereo, Some(&MIC)));
-        rows.push(row(Feature::VoiceIsolation, Some(&MIC)));
         rows.push(row(Feature::DictationMic, Some(&MIC)));
-        rows.push(row(Feature::BackupMicrophone, Some(&MIC)));
-    }
-    if caps.airpods_direct_capture {
-        rows.push(row(Feature::AirPodsDirectCapture, Some(&MIC)));
     }
     let ultra_locked = Feature::ParakeetUltra.managed().is_none()
         && Feature::ParakeetUltra.off_refusal(&ui.settings).is_some();
@@ -1000,9 +874,6 @@ fn flip(ui: &mut Ui, lab: Lab) {
     if feature.managed().is_some() {
         return;
     }
-    if feature == Feature::VoiceFilter && super::fun::driver_installed(ui) {
-        return;
-    }
     let on = !feature.on(&ui.settings);
     // Parakeet Ultra stays on while it dictates; its card says why.
     if !on && feature.off_refusal(&ui.settings).is_some() {
@@ -1014,13 +885,9 @@ fn flip(ui: &mut Ui, lab: Lab) {
     ui.update(|settings| feature.set(settings, on));
     match feature {
         Feature::KeyboardModelSwitching => ui.open = None,
-        // The card's duration menu closes when its lab does.
-        Feature::KeepMicrophoneOpen => ui.open = None,
         // Its application picker closes with it.
         Feature::YoloMode => {
-            if ui.modes.picker_target == super::modes::PickerTarget::YoloMode {
-                ui.modes.application_picker_open = false;
-            }
+            ui.applications.picker_open = false;
         }
         // The phrase field starts at the saved phrase, and an invalid draft
         // leaves with its lab.
@@ -1046,13 +913,6 @@ fn flip(ui: &mut Ui, lab: Lab) {
             let saved = ui.settings.labs.clipboard_phrase_text.clone();
             ui.lab_store.sync_clipboard_phrase(&saved);
         }
-        // Enbate7 hears the browser through System Audio Recording.
-        Feature::PauseBrowser if on && !ui.platform.system_audio => {
-            ui.ask(super::platform::PlatformRequest::SystemAudio);
-        }
-        // Both the featured card and its normal row toggle through `flip`.
-        #[cfg(all(target_os = "macos", hex_capture))]
-        Feature::LocalOcr if on => super::screen_recording::request(),
         _ => {}
     }
 }
@@ -1078,36 +938,7 @@ fn extras(ui: &Ui, p: Paint, entry: &Row, layer: &mut Vec<El>) -> Option<El> {
                 )
                 .child(unload_after(ui, p, layer)),
         ),
-        Lab::Feature(Feature::KeepMicrophoneOpen) => Some(
-            row()
-                .key("keep-microphone-open-row")
-                .gap(8.0)
-                .center_y()
-                .flex_wrap()
-                .child(
-                    text(tr("Keep open for"))
-                        .key("label")
-                        .font(controls::DESCRIPTION)
-                        .color(p.muted()),
-                )
-                .child(keep_microphone_open_for(ui, p, layer)),
-        ),
         Lab::Feature(Feature::YoloMode) => Some(yolo_mode::body(ui, p, layer)),
-        Lab::Feature(Feature::BackupMicrophone) => Some(backup_microphone::body(ui, p, layer)),
-        Lab::Feature(Feature::CapsLockDictation) => Some(
-            row()
-                .key("caps-lock-light-row")
-                .gap(8.0)
-                .center_y()
-                .flex_wrap()
-                .child(
-                    text(tr("Recording light"))
-                        .key("label")
-                        .font(controls::DESCRIPTION)
-                        .color(p.muted()),
-                )
-                .child(caps_lock_light(ui, p)),
-        ),
         Lab::Feature(Feature::Appearance) => Some(
             row()
                 .key("appearance-theme-row")
@@ -1127,7 +958,6 @@ fn extras(ui: &Ui, p: Paint, entry: &Row, layer: &mut Vec<El>) -> Option<El> {
         Lab::Feature(Feature::StopPhrase) => Some(stop_phrase::body(ui, p)),
         Lab::Feature(Feature::Signature) => Some(signature::body(ui, p)),
         Lab::Feature(Feature::ClipboardPhrase) => Some(clipboard_phrase::body(ui, p)),
-        Lab::Feature(Feature::Translate) => Some(translate::body(ui, p, layer)),
         #[cfg(target_os = "macos")]
         Lab::Feature(Feature::HudHeight) => Some(hud_height::body(ui, p)),
         Lab::Feature(Feature::DictationStyle) => Some(
@@ -1144,38 +974,8 @@ fn extras(ui: &Ui, p: Paint, entry: &Row, layer: &mut Vec<El>) -> Option<El> {
                 )
                 .child(dictation_style_choice(ui, p, layer)),
         ),
-        // Wayland reports no file drags, so its card offers the file dialog.
-        Lab::Feature(Feature::DropTranscribe) => Some(super::drop_transcribe::card(p)),
-        #[cfg(all(target_os = "macos", hex_capture))]
-        Lab::Feature(Feature::LocalOcr) => {
-            super::screen_recording::row(ui, p, "local-ocr-screen-recording")
-        }
         _ => None,
     }
-}
-
-/// Whether the Caps Lock light stays solid or blinks slowly while recording.
-fn caps_lock_light(ui: &Ui, p: Paint) -> El {
-    use crate::app_settings::CapsLockLight;
-    let labels: Vec<&str> = CapsLockLight::ALL
-        .iter()
-        .map(|light| tr(light.name()))
-        .collect();
-    let selected = CapsLockLight::ALL
-        .iter()
-        .position(|light| *light == ui.settings.labs.caps_lock_light)
-        .unwrap_or(0);
-    controls::segmented(
-        p,
-        "caps-lock-light",
-        tr("Recording light"),
-        &labels,
-        selected,
-        |ui, index| {
-            let light = CapsLockLight::ALL[index];
-            ui.update(|settings| settings.labs.caps_lock_light = light);
-        },
-    )
 }
 
 /// Which of the four styles every dictation is written as. Four labels no
@@ -1259,38 +1059,6 @@ fn unload_after(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         |ui, index| {
             let minutes = UNLOAD_IDLE_MINUTES[index];
             ui.update(|settings| settings.labs.unload_idle_minutes = minutes);
-        },
-        layer,
-    )
-}
-
-/// How long the microphone stays open after a dictation before it is
-/// released. Five choices no longer fit a segmented control on a half-width
-/// card, so the choice opens in a menu.
-fn keep_microphone_open_for(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
-    use crate::app_settings::KEEP_MICROPHONE_OPEN_SECONDS;
-    let labels: Vec<String> = KEEP_MICROPHONE_OPEN_SECONDS
-        .iter()
-        .map(|seconds| match *seconds {
-            0..=59 => tr_fill("{} s", &seconds.to_string()),
-            _ => tr_fill("{} min", &(seconds / 60).to_string()),
-        })
-        .collect();
-    let selected = KEEP_MICROPHONE_OPEN_SECONDS
-        .iter()
-        .position(|seconds| *seconds == ui.settings.labs.keep_microphone_open_seconds)
-        .unwrap_or(1);
-    super::general::quiet_select(
-        ui,
-        p,
-        super::Menu::Pick("keep-microphone-open"),
-        "keep-microphone-open-seconds".to_owned(),
-        tr("Keep open for"),
-        labels,
-        selected,
-        |ui, index| {
-            let seconds = KEEP_MICROPHONE_OPEN_SECONDS[index];
-            ui.update(|settings| settings.labs.keep_microphone_open_seconds = seconds);
         },
         layer,
     )

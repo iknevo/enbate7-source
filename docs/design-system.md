@@ -313,7 +313,7 @@ These live in [`rune_ui/controls.rs`](../src/rune_ui/controls.rs) and
 | Settings row (title, description, control) | `setting_row`, `described_row`, `link_row`, `toggle_row`. A whole-row toggle uses `pressable_row` with `row_switch`. Use `p.row_icon` for a glyph and `lists::lead_mark` for a number, app icon or dot. Output and Annotate share `step_row` for numbered steps with an optional description and tag. |
 | A few exclusive choices / a dropdown | `segmented`, `select` (the value and a chevron, no field, in rows and modals alike) |
 | A value whose choices open in a sheet, not a menu | `sheet_button` (the value and a trailing chevron) |
-| Main, other, and destructive actions | `button(…, ButtonKind::{Primary, Secondary, Danger}, …)` in a pane header, a modal footer, or free-standing; inside a row: `lists::row_button` (24 pt, `ROW_CONTROL_H`, as tall as a row's select or value, so an action never stands taller than the choice beside it; `small_button` is its Secondary; dark-mode Primary under Labs › New settings layout uses `style_primary_button` via `Button::skin_with`); icon only (with an accessible label): `icon_button` |
+| Main, other, and destructive actions | `button(…, ButtonKind::{Primary, Secondary, Danger}, …)` in a pane header, a modal footer, or free-standing; inside a row: `lists::row_button` (24 pt, as tall as a row's select or value, so an action never stands taller than the choice beside it; `small_button` is its Secondary; dark-mode Primary under Labs › New settings layout uses `style_primary_button` via `Button::skin_with`); icon only (with an accessible label): `icon_button` |
 | Modal shell, scrim, and transition | `modal_panel` (`ModalWidth`, title on the text rail, footer on the control rail) inside `modal_sheet` (`modal_transition` scale 0.96 + fade, `modal_scrim_transition`); a body that may outgrow a short window goes in `modal_scroll_body`, so the title and footer stay visible. |
 | Shortcut keycaps | `keycaps` (Classic: Small keys in a recessed tray as tall as a recorder; Labs › New settings layout: compact flat 18 pt squares with a 3 pt gap, no tray); one live key that sinks when pressed: `keycap` inside `key_tray`; the recorder is `settings::hotkey_control` |
 | Status (never clickable) | `tone_tag`; a live or recorded state: `status_dot` |
@@ -322,7 +322,6 @@ These live in [`rune_ui/controls.rs`](../src/rune_ui/controls.rs) and
 | Text entry saved when typing pauses | `text_field` |
 | Keyboard highlight in a search popover, and the shade on the row a result opens | `Highlight`, `landing_shade` (through `copy_row`'s `.landing`) |
 | Reading panes (History) | `list_detail::body` splits `list_column` and the document with a hairline. Put search over the list, aligned with the detail header. Group labels and row text start under the search icon. `row_end` reserves the width of hover actions that replace the timestamp. The document uses `card_header`, `card_title`, `meta_text`, `ghost_icon`, `card_scroll` and `facts`, or `empty_state` with no selection. |
-| List + detail (Modes) | `split` with a fixed-width list, `list_row`, `group_label`, `section_label` |
 | Keyboard-selectable list (sidebar, list + detail, picker languages) | `source_list` around rows made with `list_row` or `source_item` |
 | Nothing to show, errors | `error_panel` |
 | A permission's Allow / Allowed control | `permission_control`, `allowed` |
@@ -394,10 +393,6 @@ Click the target and pick any of these gaps or a card edge.
 For example, pick the space between General and Shortcut. Picking the
 heading itself opens **Section headings** for its type, color and inset.
 
-In `mac-voice-filter`, pick an effect tile, the waveform or the Example /
-Your voice switch. Open Adjust effect before picking a slider. These controls
-change the layout while leaving the audio settings alone.
-
 In History, pick a list item for List rows, or the search row
 or document for Reading panes. Pick an empty state’s badge to adjust its
 size and spacing. Pick a settings description for its type, color and gap,
@@ -419,13 +414,13 @@ feature-specific tests with
 ```sh
 # Headless renders of named fixture scenes (`SCENES` in src/rune_ui/scenes.rs):
 cargo run -- app -- --list-scenes
-cargo run -- app -- --snap /tmp/hex-modes.png --scene modes
-cargo run -- app -- --snap /tmp/hex-modes-light.png --scene modes --theme light
+cargo run -- app -- --snap /tmp/hex-output.png --scene output-english
+cargo run -- app -- --snap /tmp/hex-output-light.png --scene output-english --theme light
 cargo run -- app -- --snap /tmp/hex-mac-settings.png --scene mac-settings
 cargo run -- app -- --snap /tmp/hex-find.png --scene mac-settings-search --size 860x560
 cargo run -- app -- --snap /tmp/hex-sidebar-search.png --scene mac-sidebar-search
 # Both themes of several scenes into one folder:
-OUT=/tmp/hex-snaps scripts/snap-set.sh modes mac-settings
+OUT=/tmp/hex-snaps scripts/snap-set.sh output-english mac-settings
 # Goldens (light and dark) and pane behavior:
 scripts/check rune_ui
 # After an intended visual change, rewrite the goldens (Linux only):

@@ -14,7 +14,7 @@ commands through each OS's thin adapter (`linux/app`, `windows/rune`); macOS's
 host is `macos_rune::control`. A command the running Enbate7 can't do on its OS
 answers `unsupported` at runtime (exit 1) instead of being missing from the
 CLI; `enbate7 status --json` lists the OS's `capabilities`. Today that is
-`typed-text` outside Linux, and the local `model` tools on macOS.
+the local `model` tools on macOS.
 
 The read-only `enbate7 history` command reads files rather than the running
 Enbate7; see `docs/transcript-cli.md`.
@@ -33,7 +33,6 @@ hex
 │   ├── start|toggle --raw         paste the transcript as heard, skipping the Output steps
 │   └── start|toggle --mic <name>  Labs (macOS): record this dictation from that microphone (below)
 ├── paste-last                     paste the last dictation (Option-Shift-V); refused while recording
-├── typed-text                     Labs › Transform typed text (Linux): replace the focused field's text
 ├── transcribe <file> [--model <id>] [--language L]  print an audio or video file's transcript
 ├── settings
 │   ├── list                       every setting: key, value, kind, choices, writable, about
@@ -51,11 +50,8 @@ hex
 │   ├── repair <id>                rehash Enbate7's copy; ready again if it still matches
 │   ├── remove <id>                a downloaded model or an import (not the selected model)
 │   └── status|devices|check|transcribe <wav>  Linux and Windows, run in this process
-├── commands
-│   ├── init                       create ~/.config/oolha (local, no running Enbate7 needed)
-│   └── check                      validate ~/.config/oolha/hex.config.ts transformations
 ├── window
-│   ├── show [settings|models|modes|history]
+│   ├── show [settings|models|history]
 │   └── hide                       close the window; Enbate7 stays in the menu bar
 ├── onboarding reset (alias restart)  replay the first run now; every OS (below)
 ├── history clear --yes            delete every retained dictation
@@ -91,15 +87,13 @@ however long the backend takes, for the transcript and writes it to stdout
 instead of pasting it. Enbate7 sets no fixed deadline for that wait, so a remote
 request may take as long as the provider needs, and a caller's own client or
 runtime may give up first. The text gets the same processing as a paste
-(global replacements, the mode's corrections, rewriting, and
-transformations). History keeps it as `printed`, and Paste Last skips it. No
+(replacements and rewriting). History keeps it as `printed`, and Paste Last skips it. No
 speech (nothing recorded yet, a silent clip, or an empty transcript) exits 4
 with code `no-speech` and prints nothing; with nothing recording it refuses
 with `not-recording`. A failure prints nothing, exits 1, and never falls back
 to pasting. `--print` with `toggle` or `cancel` is a usage error
 (exit 2). The command is the same on Linux and Windows, where `enbate7 dictation`
-and `enbate7 paste-last` reach the listener's own queue as its shortcut would;
-Linux's `enbate7 typed-text` does too.
+and `enbate7 paste-last` reach the listener's own queue as its shortcut would.
 
 `dictation start --print` (macOS) records a dictation that belongs to the
 command instead of the person's focused app: the command blocks and answers only when the recording ends,
@@ -130,16 +124,6 @@ transcript as heard, skipping the Output pane's steps, as the Dictate without
 processing shortcut (`raw_dictation_hotkey`) does. History keeps it as `raw`,
 and Paste Last pastes it. `--raw` with `stop` is a usage error
 (exit 2); `stop --print` of a raw dictation prints the transcript as heard.
-
-On macOS 26 or later, dev builds only: `enbate7 labs on translate` enables
-**Translate**. Assign its hold shortcut in Enbate7 and choose a target language.
-Download both languages under System Settings → General → Language &
-Region → Translation Languages.
-Hold the shortcut to speak and release to see the original and translation.
-Enbate7 uses the dictation model's language, or identifies it from the transcript
-when set to Auto. Escape dismisses the result and stops speech. Only Copy
-changes the clipboard. Translations stay out of History and Paste Last, and
-`dictation stop --print` cannot read them.
 
 `dictation start --mic <name>` and `toggle --mic <name>` (macOS, Labs › Pick
 the microphone from the CLI, off by default: `enbate7 labs on dictation-mic`)
@@ -191,13 +175,6 @@ menu bar's Paste Last Dictation does nothing in that case.
 On a Mac, the same command immediately pastes the newest eligible dictation or
 Annotate capture. It does not open a picker or send the capture anywhere. Its
 reply acknowledges queue admission, not receipt by the focused app.
-
-`typed-text` (Linux) runs the same job as Labs › Transform typed text's
-shortcut, for desktops without the shortcuts portal. It needs a listening Enbate7
-and the lab on (`disabled` when it is off), and refuses while Terminal paste
-shortcut is on (`disabled`), because its Ctrl+V would become Ctrl+Shift+V. It
-sends Ctrl+A and Ctrl+C, so it is not meant for terminals. While a capture
-records or finishes, it answers done but the listener drops the job.
 
 `transcribe <file>` prints a recording's transcript to stdout with the
 selected dictation model, or the one `--model` names; `--language` picks a
@@ -436,7 +413,6 @@ status | quit {force} | restart {force}
 dictation {action, print?, raw?}                 action: start | stop | toggle | cancel;
                                                  print (start and stop) answers `transcript`
 paste-last
-typed-text
 settings-get {key?} | settings-set {key, value} | settings-apply {values}
 model-list | model-use {model, language?} | model-switch {model, language?} | model-install {model, language?} | model-cancel
 window-show {pane?} | window-hide
@@ -525,7 +501,7 @@ model.backend       {"kind", "device", "crash_fallback"} for the model actually 
 model.fallback      {"id", "name", "language", "reason": "missing" | "changed" | "labs-off"}, the
                     model Enbate7 runs while the saved one can't, or null
 permissions.*       ready | needs-request | needs-settings | needs-restart
-window.pane         settings | modes | history | …
+window.pane         settings | history | …
 update              current | checking | available | unavailable
 ```
 
@@ -596,24 +572,6 @@ reapply it. Wayland has no general
 protocol for the active layout, so there Enbate7 keeps the settings but does not
 observe input-source changes or show these controls.
 
-On macOS and Windows, `labs.app_model_switching` opts into switching the
-shared speech-model picker per dictation mode. Each mode, Global included, may
-carry `speech`, a model and a language it supports, for example
-`{"model":"parakeet_v3","language":"es"}` in
-`dictation_processing.default_mode` or `dictation_processing.modes[]`; omit it
-for "Don't switch". When the app in front changes, Enbate7 matches the mode by
-application, waits 300 ms, then prepares its choice through the same
-installed-only path as a manual pick; it never downloads a model and a
-dictation holds a due switch until it is idle. Matching is by application on
-both macOS and Windows, and a mode's website rules are ignored, so a mode
-chosen only by website never switches. Enbate7's own window, and a moment with no
-app in front, are ignored: they neither schedule nor cancel a switch, so
-enabling the lab while Enbate7 is in front applies nothing until you next focus
-another app. Editing a mode's choice applies when you next focus an app whose
-mode carries it. With keyboard switching also on, the switch that is due
-later wins, and an app switch wins a tie in the same tick. Linux does not
-support this lab.
-
 - Booleans take `on`/`off`, `true`/`false`, `yes`/`no`, or `1`/`0`.
 - Optional settings take `none` to clear them.
 - `microphone` takes a device name exactly as Settings lists it, or
@@ -665,7 +623,7 @@ support this lab.
   `double_tap` needs a binding with a key and otherwise reads as
   `hold_or_double_tap`, except that Labs › Double-tap Option, Command, or Globe also
   allows a binding without one. Turning the Lab off keeps the rows saved.
-- `json` settings (modes, extra dictation shortcuts) take the JSON value the file stores.
+- `json` settings (`dictation_processing.default_mode`, extra dictation shortcuts) take the JSON value the file stores.
 - `ui_language` takes `en`, `pl`, `zh` (Simplified Chinese), `zh-Hant`
   (Traditional Chinese), `ja`, `de`, `es`, `uk`, `pt`, `fr`, `ru`, `hu`,
   `tr`, `it`, `nl`, or `none` (follow the system language), the same languages Settings offers.
@@ -698,14 +656,11 @@ Writable keys: `release_microphone_while_idle`,
 `shortcut_mode`, `arabic_dialect`, `dictation_hotkey`, `paste_last_hotkey`, `raw_dictation_hotkey`,
 `second_dictation_hotkey`, `model_switch_hotkey`, `model_switch_other`,
 `labs.model_switch_shortcut`, `extra_dictation_hotkeys`, `labs.second_dictation_shortcut`,
-`labs.more_dictation_shortcuts`, `labs.standalone_special_keys`, `labs.app_model_switching`, `show_dock_icon`, `vocabulary_boost`,
-`labs.keep_microphone_open`, `labs.keep_microphone_open_seconds`,
+`labs.more_dictation_shortcuts`, `labs.standalone_special_keys`, `show_dock_icon`, `vocabulary_boost`,
 `labs.hud_height`, `labs.hud_bottom_gap`,
-`dictation_processing.default_mode`, `dictation_processing.modes`,
+`dictation_processing.default_mode`,
 `history_retention`,
-`experimental.hex_microphone`, `experimental.hex_microphone_mode`,
-`experimental.hex_microphone_comfort_noise`,
-`experimental.hex_microphone_strength`, `enable_on_launch`,
+`enable_on_launch`,
 `paste_with_shift`, `ui_language`, `indicator_position`.
 
 `transcription.recognition_hints` is deprecated: recognition hints merged into

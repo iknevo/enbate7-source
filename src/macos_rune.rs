@@ -303,7 +303,6 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
     // Never a silent launch failure: invalid settings start with defaults
     // and the window says why (#744).
     let launch = AppSettings::load_for_launch();
-    crate::audio::airpods_stereo::start();
     let mut settings = launch.settings;
     let settings_error = launch
         .note
@@ -335,7 +334,6 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
     let event_path = listener.event_path.clone();
     let event_log = crate::desktop::events::EventLog::create(&event_path)?;
     let drained_event_log = event_log.clone();
-    let transformations = Arc::new(crate::personal_commands::TransformationClient::default());
     let (developer_sender, developer_receiver) = mpsc::sync_channel(8);
     let (control_sender, control_receiver) = mpsc::sync_channel(8);
     let (recognition_controls, recognition_control_receiver) = mpsc::sync_channel(8);
@@ -345,7 +343,7 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
             developer_control: crate::DEVELOPER_FEATURES_ENABLED.then(|| developer_sender.clone()),
             dictation_control: Some(recognition_controls.clone()),
             control: Some(control_sender),
-            processing: crate::local_api::processing::profiles_processing(transformations.clone()),
+            processing: crate::local_api::processing::profiles_processing(),
             ..Default::default()
         },
     )?;
@@ -380,7 +378,6 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
                     Some(recognition_indicator.clone()),
                     recognition_history,
                     Some(recognition_control_receiver),
-                    transformations,
                 )
             }));
             let failure = match result {
@@ -473,12 +470,8 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
     };
     let hud = crate::rune_hud::install(&mut app);
     crate::rune_ui::live_text::install(&mut app, crate::rune_hud::live_text_place);
-    crate::voice_remote::hud::install(&mut app, crate::rune_hud::live_text_place);
     #[cfg(hex_capture)]
     crate::rune_ui::paste_picker::install(&mut app);
-    if crate::labs::Feature::Translate.shipped() {
-        crate::rune_ui::translate::install(&mut app);
-    }
     // The capture capsule, picker, and ink.
     #[cfg(hex_capture)]
     let capture_overlays =
@@ -538,7 +531,6 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
             }
         }
         crate::audio::recording_environment::wait_until_restored(Duration::from_secs(2));
-        crate::audio::airpods_stereo::shutdown_sync();
         if let Err(error) = drained_event_log.flush_within(Duration::from_millis(500)) {
             tracing::warn!(%error, "could not flush the event log before quitting");
         }
@@ -1011,7 +1003,6 @@ impl Pump {
             DeveloperCommand::ShowPane { pane } => {
                 let destination = match pane {
                     DeveloperPane::Settings => Destination::Settings,
-                    DeveloperPane::Modes => Destination::Modes,
                     DeveloperPane::History => Destination::History,
                     other => {
                         return DeveloperReply::error(

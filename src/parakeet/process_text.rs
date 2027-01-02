@@ -11,16 +11,8 @@ pub(super) fn process_job_text(
     processing: impl FnOnce(),
 ) -> crate::dictation::processor::Processed {
     let profiles = profiles();
-    // A voice prompt can run a request even when the mode's own rewrite and
-    // transformations are off, so the HUD shows its stage too.
-    if profiles.processes(&job.context)
-        || profiles.voice_prompts(
-            &job.text,
-            &job.language,
-            &job.context,
-            crate::dictation::processor::Source::Dictation,
-        )
-    {
+    // A voice prompt can run a request even when the rewrite is off, so the HUD shows its stage too.
+    if profiles.rewrites() || profiles.voice_prompts(&job.text, &job.language) {
         processing();
     }
     profiles.process_cancellable(
@@ -28,6 +20,5 @@ pub(super) fn process_job_text(
         &job.language,
         &job.context,
         &AtomicBool::new(false),
-        crate::dictation::processor::Source::Dictation,
     )
 }

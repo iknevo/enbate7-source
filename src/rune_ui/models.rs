@@ -1,5 +1,5 @@
-//! The models that can write a dictation's English, and the picker each mode's
-//! rewriting uses: they are looked for off the UI thread only while a pane that
+//! The models that can write a dictation's English, and the picker for
+//! it: they are looked for off the UI thread only while a pane that
 //! uses them shows, and again at a coarse interval while there are none.
 
 use std::sync::mpsc::Receiver;
@@ -10,7 +10,6 @@ use rune_kit::{Badge, Combobox, ComboboxOption, ComboboxState, Placement};
 
 use super::Ui;
 use super::controls::{Paint, setting_row};
-use super::modes::Selection;
 use crate::app_settings::AppSettings;
 use crate::desktop::i18n::tr;
 use crate::desktop::model_catalog::{
@@ -20,12 +19,6 @@ use crate::dictation::local_model;
 use crate::dictation::processor::{ModelCatalog, ModelChoice};
 
 const MODEL_FIELD_WIDTH: f32 = 240.0;
-
-/// Which setting a picker edits.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Target {
-    Mode(Selection),
-}
 
 pub(super) struct Models {
     state: ModelCatalogState,
@@ -192,22 +185,24 @@ impl Models {
     }
 }
 
-fn selected(settings: &AppSettings, target: Target) -> Option<&str> {
-    let Target::Mode(selection) = target;
-    super::modes::mode(settings, selection)?
+fn selected(settings: &AppSettings) -> Option<&str> {
+    settings
+        .dictation_processing
+        .default_mode
         .post_processing
         .model
         .as_deref()
 }
 
-fn choose_model(ui: &mut Ui, target: Target, model: String) {
+fn choose_model(ui: &mut Ui, model: String) {
     ui.open = None;
     ui.output.delete_armed = None;
     ui.update(|settings| {
-        let Target::Mode(selection) = target;
-        if let Some(mode) = super::modes::mode_mut(settings, selection) {
-            mode.post_processing.model = Some(model);
-        }
+        settings
+            .dictation_processing
+            .default_mode
+            .post_processing
+            .model = Some(model);
     });
 }
 
@@ -217,8 +212,8 @@ pub(super) fn close(ui: &mut Ui) {
 }
 
 /// The model row.
-pub(super) fn model_row(ui: &Ui, p: Paint, target: Target, layer: &mut Vec<El>) -> El {
-    let model = selected(&ui.settings, target);
+pub(super) fn model_row(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
+    let model = selected(&ui.settings);
     let presentation = model.map(|key| model_presentation(&ui.models.state, key));
     let field_label = tr("OpenCode model");
     let c = &p.k.c;
@@ -270,14 +265,14 @@ pub(super) fn model_row(ui: &Ui, p: Paint, target: Target, layer: &mut Vec<El>) 
                 .color(c.icon_muted),
         )
         .label(field_label);
-    let picker = model_picker(ui, p, target, field, layer);
+    let picker = model_picker(ui, p, field, layer);
     let control = row().key("model-control").gap(8.0).center_y().child(picker);
     setting_row(p, "opencode-model", tr("OpenCode model"), None, control)
 }
 
 /// The model field's popover: a search over every model. Options are keyed by their
 /// place in the catalog, since model keys contain slashes.
-fn model_picker(ui: &Ui, p: Paint, target: Target, field: El, layer: &mut Vec<El>) -> El {
+fn model_picker(ui: &Ui, p: Paint, field: El, layer: &mut Vec<El>) -> El {
     let catalog = ui.models.catalog();
     let mut keys = Vec::new();
     let mut options = Vec::new();
@@ -295,7 +290,7 @@ fn model_picker(ui: &Ui, p: Paint, target: Target, field: El, layer: &mut Vec<El
             keys.push(choice.key.clone());
         }
     }
-    let current = selected(&ui.settings, target);
+    let current = selected(&ui.settings);
     let current = keys
         .iter()
         .position(|key| Some(key.as_str()) == current)
@@ -315,7 +310,7 @@ fn model_picker(ui: &Ui, p: Paint, target: Target, field: El, layer: &mut Vec<El
     .empty_message(tr("No models match"))
     .on_choose(move |ui: &mut Ui, id: &str, _| {
         if let Some(key) = id.parse::<usize>().ok().and_then(|index| keys.get(index)) {
-            choose_model(ui, target, key.clone());
+            choose_model(ui, key.clone());
         }
     })
     .build(p.k, layer)

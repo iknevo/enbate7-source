@@ -8,6 +8,15 @@ use super::open::{InputTarget, current_route, default_input_of, input_devices_of
 use super::routes::watch_input_devices;
 use super::transport::{Transport, transport};
 
+/// Whether `name` is the virtual microphone Hex's Voice Filter installed, or
+/// its internal sink. Enbate7 makes neither, but hides one it finds and never
+/// captures from it.
+pub(super) fn is_hex_virtual_device_name(name: &str) -> bool {
+    name.trim()
+        .to_ascii_lowercase()
+        .starts_with("hex microphone")
+}
+
 /// The inputs Settings offers, without Hex Microphone, and what System
 /// default currently resolves to.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -43,9 +52,7 @@ pub fn input_devices() -> Result<InputDevices> {
     let host = cpal::default_host();
     let (devices, listed) = input_devices_of(&host)?;
     let default = default_input_of(&host).map(|(_, name)| name);
-    let default_is_hex_microphone = default
-        .as_deref()
-        .is_some_and(crate::audio::hex_microphone::is_hex_virtual_device_name);
+    let default_is_hex_microphone = default.as_deref().is_some_and(is_hex_virtual_device_name);
     let transports = devices.iter().map(transport).collect::<Vec<_>>();
     let route = current_route();
     let off_with_lid_closed = (0..devices.len())
@@ -104,12 +111,11 @@ pub fn input_devices() -> Result<InputDevices> {
     let (also_opens, default_bypasses_sound_server) = (Vec::new(), false);
     let mut names = listed
         .into_iter()
-        .filter(|name| !crate::audio::hex_microphone::is_hex_virtual_device_name(name))
+        .filter(|name| !is_hex_virtual_device_name(name))
         .collect::<Vec<_>>();
     names.sort_by_key(|name| name.to_lowercase());
     names.dedup();
-    #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
-    let mut devices = InputDevices {
+    Ok(InputDevices {
         names,
         system_default,
         default_is_hex_microphone,
@@ -118,13 +124,24 @@ pub fn input_devices() -> Result<InputDevices> {
         bluetooth_default_passed_over,
         also_opens,
         default_bypasses_sound_server,
-    };
-    #[cfg(target_os = "linux")]
-    crate::linux::airpods::augment_devices(&mut devices, default.as_deref());
-    Ok(devices)
+    })
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub fn input_device_names() -> Result<Vec<String>> {
     input_devices().map(|devices| devices.names)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn virtual_device_names_are_excluded_from_self_capture() {
+        assert!(is_hex_virtual_device_name("Hex Microphone"));
+        assert!(is_hex_virtual_device_name("Hex Microphone (Internal Sink)"));
+        assert!(is_hex_virtual_device_name("hex microphone"));
+        assert!(!is_hex_virtual_device_name("MacBook Pro Microphone"));
+        assert!(!is_hex_virtual_device_name("Shure MV7"));
+    }
 }

@@ -7,7 +7,6 @@ use std::time::{Duration, Instant};
 
 use color_eyre::eyre::{Result, eyre};
 
-use crate::audio::linger::MicrophoneLinger;
 use crate::audio::recording_environment::{CaptureMarker, RecordingEnvironmentController};
 use crate::audio::{CaptureInstant, RecoveringAudioInput, RecoveringAudioInputEvent};
 use crate::dictation::listener_wake::ListenerWake;
@@ -28,18 +27,6 @@ use first_audio::FirstAudio;
 pub use recognition_queue::RecognitionAudio;
 use recognition_queue::{RECOGNITION_QUEUE_CAPACITY, RingOnDrop};
 pub use tail::FinishTail;
-
-static POLICY_LISTENERS: Mutex<Vec<Sender<Command>>> = Mutex::new(Vec::new());
-
-/// Wakes any live `DictationAudio` owner when a runtime Labs policy (such as
-/// `KeepBluetoothMicWarm`, `VoiceIsolation`, or `KeepMicrophoneOpen`) changes.
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
-pub(crate) fn notify_policy_changed() {
-    POLICY_LISTENERS
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .retain(|commands| commands.send(Command::ReconcilePolicy).is_ok());
-}
 
 /// The capture's rate while no input is open: a placeholder, since opening
 /// one starts a capture at the device's own rate.
@@ -177,10 +164,9 @@ enum Command {
     SetReleaseWhileIdle(bool),
     /// The person demonstrably cannot dictate (the display asleep, the
     /// session locked, or the Mac asleep): a warm microphone released for
-    /// that reason closes at once instead of waiting out Labs › Keep mic
-    /// open after dictating's window.
+    /// that reason closes at once instead of waiting out a Bluetooth
+    /// microphone's burst window.
     SetAway(bool),
-    ReconcilePolicy,
     Shutdown,
     #[cfg(test)]
     InvalidateRecognition {
@@ -204,11 +190,8 @@ struct Owner {
     release_while_idle: bool,
     /// Whether the person is demonstrably away (the display asleep, the
     /// session locked, or the Mac asleep). Away releases the warm microphone
-    /// without the lab's linger window.
+    /// without a Bluetooth microphone's burst window.
     away: bool,
-    /// Labs › Keep mic open after dictating: how long a finished or
-    /// cancelled capture's microphone keeps open before it is released.
-    linger: MicrophoneLinger,
     bluetooth_policy: BluetoothPolicy,
     /// What capture, if any, currently occupies the timeline. Every change
     /// goes through `enter`/`leave`/`promote_pending`, which is the single
@@ -348,10 +331,6 @@ impl DictationAudio {
             engine,
             wake,
         );
-        POLICY_LISTENERS
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .push(audio.commands.clone());
         audio.worker = Some(
             thread::Builder::new()
                 .name("dictation-audio".into())
@@ -413,13 +392,10 @@ impl DictationAudio {
 
     /// Tells the owner whether the person is away (the display asleep, the
     /// session locked, or the Mac asleep): away closes the released warm
-    /// microphone at once rather than after the lab's linger window.
+    /// microphone at once rather than after a Bluetooth microphone's burst
+    /// window.
     pub fn set_away(&self, away: bool) {
         let _ = self.commands.send(Command::SetAway(away));
-    }
-
-    pub fn reconcile_policy(&self) {
-        let _ = self.commands.send(Command::ReconcilePolicy);
     }
 
     pub fn recognition_generation(&self) -> u64 {
@@ -721,7 +697,6 @@ impl Owner {
             input,
             release_while_idle,
             away: false,
-            linger: MicrophoneLinger::default(),
             bluetooth_policy: BluetoothPolicy::default(),
             slot: CaptureSlot::Idle,
             capture,
@@ -868,7 +843,7 @@ impl Owner {
             }
             #[cfg(hex_capture)]
             Command::CancelSpoken { at, reply } => {
-                let bluetooth = self.teardowns_bluetooth();
+                let bluetooth = self.is_bluetooth();
                 let environment = bluetooth
                     .then(|| self.capture.take_recording_environment())
                     .flatten();
@@ -898,7 +873,7 @@ impl Owner {
                 if !self.input.is_open() && !self.capture_sink_open() {
                     self.input.cancel_open();
                 }
-                let bluetooth = self.teardowns_bluetooth();
+                let bluetooth = self.is_bluetooth();
                 let environment = bluetooth
                     .then(|| self.capture.take_recording_environment())
                     .flatten();
@@ -938,23 +913,16 @@ impl Owner {
                 // A policy-driven reopen is a plain open, not a failed
                 // stream's recovery: a press during it becomes a pending
                 // capture and starts when the stream does (#1953). Bluetooth
-                // stays closed until a press unless Keep Bluetooth microphone
-                // warm is on.
-                if turning_warm
-                    && !self.closes_for_bluetooth()
-                    && !self.away
-                    && !self.capture_sink_open()
-                {
+                // stays closed until a press.
+                if turning_warm && !self.is_bluetooth() && !self.away && !self.capture_sink_open() {
                     self.input.request_open();
                 }
             }
             Command::SetAway(away) => {
                 self.away = away;
-                // The lab's window never outlives the person's absence.
-                self.linger.clear();
+                // The burst window never outlives the person's absence.
                 self.bluetooth_policy.clear();
             }
-            Command::ReconcilePolicy => {}
             #[cfg(test)]
             Command::InvalidateRecognition { reply } => {
                 let _ = reply.send(self.next_recognition_generation());
@@ -1025,7 +993,6 @@ impl Owner {
     fn leave(&mut self) {
         debug_assert!(!self.capture.is_recording());
         self.input.pin_capture_device(None);
-        crate::audio::airpods_stereo::note_dictation_finished();
         self.first_audio = FirstAudio::default();
         // Ends the client's text: its capture is over.
         self.client_partials = None;
@@ -1070,7 +1037,7 @@ impl Owner {
     }
 
     fn releases_while_idle(&self) -> bool {
-        self.release_while_idle || self.away || self.closes_for_bluetooth()
+        self.release_while_idle || self.away || self.is_bluetooth()
     }
 
     fn reconcile_input(&mut self) {
@@ -1349,8 +1316,6 @@ impl Owner {
     }
 
     fn start_capture_at(&mut self, kind: CaptureKind, at: CaptureInstant) {
-        crate::audio::airpods_stereo::note_dictation_started();
-        crate::audio::airpods_stereo::note_dictation_activity();
         let while_dictating = crate::app_settings::recording_audio_behavior();
         match kind {
             CaptureKind::Hotkey => self
@@ -1412,9 +1377,8 @@ impl Owner {
     /// stream failure, and renegotiate the device's sample rate as it opens:
     /// the device can stay on a stale clock that delivers only zeros (#1575).
     /// A cold microphone closes once idle and opens fresh for the next press
-    /// anyway; a lingering one (Labs › Keep mic open after dictating) closes
-    /// now for the same reason, since it would otherwise stay open on the
-    /// dead stream.
+    /// anyway; a Bluetooth one in its burst window closes now for the same
+    /// reason, since it would otherwise stay open on the dead stream.
     fn reopen_silent_stream(&mut self) {
         if !self.input.is_open() || self.input.is_recovering() {
             return;
@@ -1423,16 +1387,13 @@ impl Owner {
             // A capture sink is copying this microphone, so closing it would
             // leave a gap in the capture: leave the stream as always-open
             // mode does.
-            if self.capture_sink_open()
-                || (!self.closes_for_bluetooth() && crate::audio::linger::window().is_none())
-            {
+            if self.capture_sink_open() || !self.is_bluetooth() {
                 return;
             }
             tracing::warn!(
                 device = %self.input.device_name(),
-                "dictation audio was digital silence; closing the lingering microphone"
+                "dictation audio was digital silence; closing the Bluetooth microphone"
             );
-            self.linger.clear();
             self.bluetooth_policy.clear();
             self.close_input();
             return;
@@ -2664,28 +2625,20 @@ pub(crate) mod tests {
         assert!(owner.input.is_open(), "a warm microphone stays open");
     }
 
-    /// Away closes the released warm microphone at once, even while Labs ›
-    /// Keep mic open after dictating's window runs: that window can be half
-    /// an hour, and nobody can dictate until they come back (#1953).
+    /// Away closes the warm microphone at once, but never one a capture uses:
+    /// nobody can dictate until they come back (#1953).
     #[test]
-    fn an_away_release_bypasses_the_labs_linger_window() {
+    fn away_closes_a_warm_microphone_once_its_capture_ends() {
         let (mut owner, input, _samples) = owner_for_test(true);
-        owner.release_while_idle = true;
-        owner.linger.keep_open_for_test(Duration::from_secs(1_800));
         assert!(input.is_open());
 
-        // The lab's window holds an ordinary idle pass open.
-        owner.reconcile_input();
-        owner.reconcile_input();
-        assert!(owner.input.is_open(), "the lab's window keeps it open");
-
-        // Away never closes a capture's microphone, whatever the window says.
+        // Away never closes a capture's microphone.
         start(&mut owner, capture_time());
         assert!(owner.handle(Command::SetAway(true)));
         owner.reconcile_input();
         assert!(owner.input.is_open(), "a capture keeps its microphone");
 
-        // Its end closes at once, not after the lab's window.
+        // Its end closes at once.
         control(&mut owner, |reply| Command::Cancel { reply });
         owner.reconcile_input();
         assert!(!owner.input.is_open());

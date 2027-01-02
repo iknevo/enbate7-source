@@ -1,6 +1,5 @@
-//! Global, configurable shortcuts: the named shortcut slots, Labs › More
-//! dictation shortcuts, and Caps Lock dictation. Fixed local keys live in
-//! `contextual`.
+//! Global, configurable shortcuts: the named shortcut slots and Labs › More
+//! dictation shortcuts. Fixed local keys live in `contextual`.
 
 use super::super::shortcut_mode::Trigger;
 use super::{Entry, Ui};
@@ -98,17 +97,6 @@ pub(super) fn append(ui: &Ui, rows: &mut Vec<Entry>) {
         )),
     }
 
-    if enabled(ui, Feature::CapsLockDictation) {
-        rows.push(Entry::new(
-            "shortcuts-caps-lock-dictation",
-            DICTATION,
-            "Start or stop dictation",
-            "",
-            vec!["Caps Lock".to_owned()],
-            "caps lock toggle",
-        ));
-    }
-
     if let Some(keys) = cancel_keys(ui) {
         rows.push(Entry::new(
             "shortcuts-cancel-dictation",
@@ -193,36 +181,6 @@ pub(super) fn append(ui: &Ui, rows: &mut Vec<Entry>) {
                 settings.terminal_paste_hotkey.as_ref(),
             ),
             "terminal dictation ctrl shift v",
-        ));
-    }
-
-    if enabled(ui, Feature::TypedText) {
-        rows.push(Entry::new(
-            "shortcuts-transform-typed-text",
-            DICTATION,
-            "Transform typed text",
-            "",
-            keys_for(
-                ui,
-                Some("Transform typed text"),
-                settings.typed_text_hotkey.as_ref(),
-            ),
-            "typed text rewrite selection",
-        ));
-    }
-
-    if enabled(ui, Feature::Translate) {
-        rows.push(Entry::new(
-            "shortcuts-translate",
-            DICTATION,
-            "Translate",
-            "Hold",
-            settings
-                .translate_hotkey
-                .as_ref()
-                .map(HotkeyBinding::keycaps)
-                .unwrap_or_default(),
-            "translation translate dictation",
         ));
     }
 
@@ -352,9 +310,7 @@ fn enabled(ui: &Ui, feature: Feature) -> bool {
         && feature.on(&ui.settings)
         && feature.managed().is_none()
         && match feature {
-            Feature::MoreDictationShortcuts | Feature::CapsLockDictation => is_mac(ui),
-            Feature::Translate => is_mac(ui) && feature.on_this_os(),
-            Feature::TypedText => ui.platform.caps.os == Os::Linux,
+            Feature::MoreDictationShortcuts => is_mac(ui),
             Feature::TerminalPasteShortcut => {
                 matches!(ui.platform.caps.os, Os::Linux | Os::Windows)
             }

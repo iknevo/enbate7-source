@@ -2,32 +2,6 @@
 
 use super::*;
 
-/// How the Caps Lock light shows while a capture records (Labs › Caps Lock
-/// dictation, macOS).
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum CapsLockLight {
-    /// On for the whole recording.
-    #[default]
-    Steady,
-    /// On and off every 700 ms while recording, slower than the
-    /// transcribing blink.
-    SlowBlink,
-}
-
-impl CapsLockLight {
-    /// Every choice, in the order the window shows them.
-    pub const ALL: [Self; 2] = [Self::Steady, Self::SlowBlink];
-
-    /// The English label the window shows.
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Steady => "Steady",
-            Self::SlowBlink => "Slow blink",
-        }
-    }
-}
-
 /// Which rows lead with an icon under Labs › New settings window.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -137,9 +111,6 @@ pub struct LabsSettings {
     /// Live text with a shorter lookahead, so its words appear sooner at a
     /// little more GPU work (Parakeet buffered streaming).
     pub faster_live_text: bool,
-    /// Provisional words in the focused text field as a Wayland input-method
-    /// preedit, with the final text committed there (Linux Wayland).
-    pub live_typing: bool,
     /// On Wayland, shortcuts bind through the compositor's `xx-hotkey-v1`
     /// protocol where it offers it, else the shortcuts portal (Linux; Labs ›
     /// Compositor shortcuts).
@@ -156,39 +127,10 @@ pub struct LabsSettings {
     /// The engine unloads the speech model after `unload_idle_minutes` (1, 5, 15 default, 30, 60) unused (issue 442).
     pub unload_idle: bool,
     pub unload_idle_minutes: u32,
-    /// With Release microphone while idle on, the microphone stays open for
-    /// `keep_microphone_open_seconds` after a capture, so the next one starts
-    /// at once.
-    pub keep_microphone_open: bool,
-    /// One of [`KEEP_MICROPHONE_OPEN_SECONDS`]; another value loads the
-    /// default.
-    #[serde(deserialize_with = "deserialize_keep_microphone_open_seconds")]
-    pub keep_microphone_open_seconds: u32,
-    /// Keep a Bluetooth dictation microphone open between dictations on macOS
-    /// instead of closing it on media playback or after the 20 s burst window;
-    /// headset audio stays in call quality while the microphone is open.
-    pub keep_bluetooth_mic_warm: bool,
     /// `enbate7 dictation start|toggle --mic <name>` records that dictation from
     /// the microphone named, leaving the saved one as it is (macOS; Labs ›
     /// Pick the microphone from the CLI).
     pub dictation_mic: bool,
-    /// When the saved microphone opens but delivers only silence, such as a
-    /// wireless receiver whose transmitter is off, that dictation records
-    /// from `backup_microphone_device` instead (macOS; Labs › Backup
-    /// microphone).
-    pub backup_microphone: bool,
-    /// The backup by name, or System default while `None`. One that isn't
-    /// connected falls back to System default.
-    pub backup_microphone_device: Option<String>,
-    /// Capture dictation audio directly from connected AirPods over Bluetooth
-    /// L2CAP/DoAP on Linux, keeping stereo A2DP playback active without
-    /// switching into hands-free call audio (Linux; Labs › AirPods direct
-    /// microphone).
-    pub airpods_direct_capture: bool,
-    /// Keep supported AirPods in 48 kHz stereo with faster microphone startup
-    /// while Enbate7 uses them to dictate on macOS 26 or later, instead of
-    /// switching to call-quality mono (Labs › Keep AirPods in stereo).
-    pub airpods_stereo: bool,
     /// A pasted dictation stays on the clipboard, not the previous one (macOS and Windows, issue 200).
     pub keep_on_clipboard: bool,
     /// When dictating into the OpenCode desktop app, paste the dictation's
@@ -215,15 +157,6 @@ pub struct LabsSettings {
     /// Italian dictations lose hesitations such as "ehm" and get accent and
     /// apostrophe slips such as "perchè" respelled (Labs › Clean up Italian).
     pub italian_cleanup: bool,
-    pub clean_up_with_apple_intelligence: bool,
-    /// A dictation in a mode that opts in is rewritten into plain, neutral
-    /// wording on this Mac instead of the OpenCode rewrite and the cleanup
-    /// (macOS).
-    pub neutral_voice: bool,
-    /// A dictation in a mode that opts in is restructured into a short prompt
-    /// for a coding agent on this Mac instead of the OpenCode rewrite and the
-    /// cleanup (macOS).
-    pub prompt_rewrite: bool,
     /// A dictation shorter than its mode's word cutoff pastes without the
     /// OpenCode rewrite (Labs › Paste short dictations fast).
     pub skip_short_rewrites: bool,
@@ -266,8 +199,7 @@ pub struct LabsSettings {
     /// compact strip above its list; it needs `history_stats` too.
     pub history_stats_strip: bool,
     /// History's detail card compares a dictation's cleaned text with its
-    /// original transcript, and copies a mode's transformed version of it
-    /// without touching the stored entry (Labs › History actions).
+    /// original transcript (Labs › History actions).
     pub history_actions: bool,
     pub recent_dictations: bool,
     pub skip_pauses: bool,
@@ -303,16 +235,6 @@ pub struct LabsSettings {
     /// A manual launch leaves the window closed even with the Dock icon
     /// shown; the menu bar icon opens it (Labs > Start in the menu bar).
     pub start_in_menu_bar: bool,
-    /// A Caps Lock press starts and stops dictation, and its light follows
-    /// Enbate7's recording and processing (macOS).
-    pub caps_lock_dictation: bool,
-    /// Whether that light stays solid or blinks slowly while recording
-    /// (macOS).
-    pub caps_lock_light: CapsLockLight,
-    /// Holding the middle mouse button for half a second starts a hands-free
-    /// dictation and the next long press finishes it; clicks still reach the
-    /// app, and Escape cancels any hands-free dictation (macOS).
-    pub middle_mouse_dictation: bool,
     /// The main window is forced light or dark instead of following the OS
     /// (Labs › Appearance).
     pub appearance: bool,
@@ -320,9 +242,6 @@ pub struct LabsSettings {
     pub appearance_theme: AppearanceTheme,
     /// A paste restores the clipboard through a running XWayland on Wayland desktops without data-control, such as GNOME (Linux, issue 1111).
     pub gnome_clipboard_restore: bool,
-    /// A shortcut runs the focused app's Output steps on the text already
-    /// typed there and replaces it (`typed_text_hotkey`, unbound by default).
-    pub typed_text: bool,
     /// At either visible indicator position, the HUD grows out of the notch on a screen with one (macOS).
     pub notch_indicator: bool,
     /// With the HUD position Bottom, the plate sits `hud_bottom_gap` points
@@ -347,14 +266,6 @@ pub struct LabsSettings {
     /// General › Sounds lists Rise and fall, and a saved choice of it plays
     /// (Labs › Rise and fall sounds); off, it plays Classic keys.
     pub rise_and_fall_sounds: bool,
-    /// Dictation's microphone opens through Apple's voice processing, so
-    /// Control Center's Mic Mode can offer Voice Isolation (macOS, Labs ›
-    /// Voice isolation).
-    pub voice_isolation: bool,
-    /// Short standalone spoken commands scroll and switch OpenCode sessions
-    /// silently with a brief HUD echo instead of pasting (macOS developer
-    /// builds, Labs › Voice remote).
-    pub voice_remote: bool,
     /// Annotate's capsule and ink float on a running XWayland on Wayland desktops without layer-shell, such as GNOME (Linux).
     pub gnome_annotate: bool,
     /// On Wayland, a screen capture asks the desktop for the monitor under the
@@ -362,13 +273,9 @@ pub struct LabsSettings {
     pub annotate_pointer_screen: bool,
     /// Press Return after pasting a shortcut dictation.
     pub yolo_mode: bool,
-    /// The apps Labs › YOLO mode sends in, by the names
-    /// Modes match; empty means every app.
+    /// The apps Labs › YOLO mode sends in, by name;
+    /// empty means every app.
     pub yolo_mode_apps: Vec<String>,
-    /// A WAV, MP3, AAC, M4A, MP4, MOV, AIFF, CAF, FLAC, OGG, Opus, WebM, or
-    /// MKV file dropped on the window is transcribed and saved as a text file
-    /// beside it.
-    pub drop_transcribe: bool,
     /// A cancelled dictation keeps what was said in History, labeled
     /// Cancelled, instead of discarding it (macOS; Labs › Keep cancelled
     /// words).
@@ -401,12 +308,6 @@ pub struct LabsSettings {
     /// Labs › New settings window: which rows lead with an icon.
     #[serde(alias = "settings_rows_icons")]
     pub new_settings_window_icons: SettingsRowsIcons,
-    /// Labs › Translate: hold `translate_hotkey` to translate a dictation
-    /// into `translate_target` (macOS, with Translate available).
-    pub translate: bool,
-    /// A dictation reads text from the focused window screenshot with local
-    /// OCR and adds it as dictation context (every OS; Labs › Read text from screen).
-    pub local_ocr: bool,
     /// A read-only Shortcuts pane lists every available keyboard shortcut in
     /// one place (every OS, dev builds; Labs › Keyboard shortcuts).
     pub keyboard_shortcuts: bool,
@@ -431,9 +332,6 @@ pub struct LabsSettings {
     /// "While dictating" applies only while the default output is speakers;
     /// headphones are left alone.
     pub speakers_only: bool,
-    /// A dictation mode's speech model and language follow the foreground
-    /// application (macOS and Windows).
-    pub app_model_switching: bool,
     /// `model_switch_hotkey` swaps the dictation selection with the saved
     /// other model and language, and back.
     pub model_switch_shortcut: bool,
@@ -452,7 +350,7 @@ pub struct LabsSettings {
     #[serde(deserialize_with = "deserialize_phrase")]
     pub voice_prompt_phrase: String,
     /// Every normal dictation is written in `dictation_style_choice`'s
-    /// style, after corrections and any rewrite and before transformations.
+    /// style, after corrections and any rewrite.
     pub dictation_style: bool,
     /// Which of the four styles it is written as while `dictation_style` is
     /// on.
@@ -488,9 +386,6 @@ pub struct LabsSettings {
     /// after it went down reaches the app in front and leaves the dictation
     /// recording, which the release still finishes (macOS and Windows).
     pub hold_through_keys: bool,
-    /// The Modes editor joins the sidebar: every mode's apps, corrections,
-    /// OpenCode rewrite, and transformations.
-    pub modes_editor: bool,
     /// Settings › Labs' groups opened or closed by hand, by `labs::Group`
     /// id; a group not here is open while it holds a lab that's on.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
@@ -517,10 +412,6 @@ pub const HUD_BOTTOM_GAP_DEFAULT: u16 = 24;
 /// The highest gap Labs › HUD height offers, in points. Placement clamps it
 /// further so the plate stays inside the visible frame.
 pub const HUD_BOTTOM_GAP_MAX: u16 = 400;
-
-/// The times Labs › Keep mic open after dictating offers, in seconds:
-/// 30 s, 1, 3, 5, and 30 minutes.
-pub const KEEP_MICROPHONE_OPEN_SECONDS: [u32; 5] = [30, 60, 180, 300, 1_800];
 
 /// The retired Yearly stats lab merged into Dictation stats: its daily
 /// rollup and year heatmap are part of the one lab now.
@@ -551,41 +442,6 @@ impl AppSettings {
             self.migrations.push(YEARLY_STATS_MERGE_MIGRATION.into());
         }
         self.labs.yearly_stats = None;
-    }
-}
-
-impl LabsSettings {
-    /// The default [`KEEP_MICROPHONE_OPEN_SECONDS`] choice.
-    pub const DEFAULT_KEEP_MICROPHONE_OPEN_SECONDS: u32 = 60;
-
-    /// How long a capture's microphone keeps open once it ends, while Labs ›
-    /// Keep mic open after dictating is on. `None` turns it off, and
-    /// a choice outside [`KEEP_MICROPHONE_OPEN_SECONDS`] (a hand-edited file)
-    /// also reads as off rather than guessing.
-    pub fn keep_microphone_open_for(&self) -> Option<std::time::Duration> {
-        let seconds = self.keep_microphone_open_seconds;
-        (self.keep_microphone_open && KEEP_MICROPHONE_OPEN_SECONDS.contains(&seconds))
-            .then(|| std::time::Duration::from_secs(u64::from(seconds)))
-    }
-}
-
-/// A saved `keep_microphone_open_seconds` must name one of
-/// [`KEEP_MICROPHONE_OPEN_SECONDS`]; another value fails to load, so the
-/// field returns to its default with the usual launch note.
-fn deserialize_keep_microphone_open_seconds<'de, D>(deserializer: D) -> Result<u32, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let seconds = u32::deserialize(deserializer)?;
-    if KEEP_MICROPHONE_OPEN_SECONDS.contains(&seconds) {
-        Ok(seconds)
-    } else {
-        Err(serde::de::Error::custom(format!(
-            "expected one of {}",
-            KEEP_MICROPHONE_OPEN_SECONDS
-                .map(|seconds| seconds.to_string())
-                .join(", ")
-        )))
     }
 }
 
@@ -625,21 +481,13 @@ impl Default for LabsSettings {
         Self {
             live_text: false,
             faster_live_text: false,
-            live_typing: false,
             compositor_shortcuts: false,
             cursor_context: false,
             mouse_shortcuts: false,
             cancel_any_mode: false,
             unload_idle: false,
             unload_idle_minutes: 15,
-            keep_microphone_open: false,
-            keep_microphone_open_seconds: Self::DEFAULT_KEEP_MICROPHONE_OPEN_SECONDS,
-            keep_bluetooth_mic_warm: false,
             dictation_mic: false,
-            backup_microphone: false,
-            backup_microphone_device: None,
-            airpods_direct_capture: false,
-            airpods_stereo: false,
             keep_on_clipboard: false,
             paste_dictation_audio: false,
             copy_only: false,
@@ -649,9 +497,6 @@ impl Default for LabsSettings {
             filler_words: false,
             tech_words: false,
             italian_cleanup: false,
-            clean_up_with_apple_intelligence: false,
-            neutral_voice: false,
-            prompt_rewrite: false,
             skip_short_rewrites: false,
             second_dictation_shortcut: false,
             more_dictation_shortcuts: false,
@@ -684,13 +529,9 @@ impl Default for LabsSettings {
             copy_dictation_audio: false,
             hide_menu_bar_icon: false,
             start_in_menu_bar: false,
-            caps_lock_dictation: false,
-            caps_lock_light: CapsLockLight::Steady,
-            middle_mouse_dictation: false,
             appearance: false,
             appearance_theme: AppearanceTheme::System,
             gnome_clipboard_restore: false,
-            typed_text: false,
             notch_indicator: false,
             hud_height: false,
             hud_bottom_gap: HUD_BOTTOM_GAP_DEFAULT,
@@ -698,11 +539,8 @@ impl Default for LabsSettings {
             liquid_glass_hud: false,
             classic_indicator: false,
             rise_and_fall_sounds: false,
-            voice_isolation: false,
-            voice_remote: false,
             yolo_mode: false,
             yolo_mode_apps: Vec::new(),
-            drop_transcribe: false,
             keep_cancelled_words: false,
             vocabulary_files: false,
             vocabulary_menu: false,
@@ -711,8 +549,6 @@ impl Default for LabsSettings {
             only_my_languages: false,
             new_settings_window: false,
             new_settings_window_icons: SettingsRowsIcons::None,
-            translate: false,
-            local_ocr: false,
             keyboard_shortcuts: false,
             refined_navigation: false,
             auto_languages: Vec::new(),
@@ -720,7 +556,6 @@ impl Default for LabsSettings {
             api_processing: false,
             api_timestamps: false,
             speakers_only: false,
-            app_model_switching: false,
             model_switch_shortcut: false,
             pause_menu: false,
             dictation_menu: false,
@@ -736,7 +571,6 @@ impl Default for LabsSettings {
             clipboard_phrase: false,
             clipboard_phrase_text: crate::dictation::clipboard_phrase::DEFAULT_PHRASE.to_owned(),
             hold_through_keys: false,
-            modes_editor: false,
             gnome_annotate: false,
             annotate_pointer_screen: false,
             groups: std::collections::BTreeMap::new(),

@@ -109,9 +109,4 @@ pub(super) enum DevCommand {
         #[arg(value_enum)]
         pane: control::developer_control::DeveloperPane,
     },
-    /// Render offline audio through the Hex Microphone voice filter.
-    VoiceFilter {
-        #[command(subcommand)]
-        command: control::developer_control::VoiceFilterCommand,
-    },
 }

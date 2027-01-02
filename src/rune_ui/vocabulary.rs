@@ -517,7 +517,7 @@ fn on(ui: &Ui) -> bool {
 
 /// Redraws the window once a file dialog answers.
 fn wake(ui: &Ui) -> impl Fn() + Send + 'static {
-    let waker = ui.modes.waker.clone();
+    let waker = ui.waker.clone();
     move || {
         if let Some(waker) = &waker {
             waker();

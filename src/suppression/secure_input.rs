@@ -104,8 +104,6 @@ enum Target {
     PasteLast,
     /// Labs › Model switch shortcut.
     ModelSwitch,
-    /// Labs › Translate's hold shortcut.
-    Translate,
 }
 
 impl Target {
@@ -114,7 +112,6 @@ impl Target {
             Self::Capture => "annotate",
             Self::PasteLast => "paste-last",
             Self::ModelSwitch => "model-switch",
-            Self::Translate => "translate",
         }
     }
 }
@@ -159,7 +156,6 @@ fn chords(hotkeys: RuntimeHotkeys) -> Vec<Chord> {
         (Target::Capture, hotkeys.capture),
         (Target::PasteLast, hotkeys.paste_last),
         (Target::ModelSwitch, hotkeys.model_switch),
-        (Target::Translate, hotkeys.translate),
     ];
     let mut chords = Vec::<Chord>::new();
     for (target, binding) in candidates {
@@ -684,16 +680,6 @@ mod tests {
             chords(RuntimeHotkeys::default())
                 .iter()
                 .all(|chord| chord.target != Target::Capture)
-        );
-        let translating = RuntimeHotkeys {
-            translate: Some(option_shift_s()),
-            ..RuntimeHotkeys::default()
-        };
-        assert!(
-            chords(translating)
-                .iter()
-                .any(|chord| chord.target == Target::Translate),
-            "Translate's hold shortcut arrives through secure input too"
         );
     }
 

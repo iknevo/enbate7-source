@@ -36,7 +36,6 @@ pub struct ContextSnapshot {
     pub heard_language: Option<String>,
     pub application: Option<String>,
     pub browser_url: Option<Url>,
-    pub window_title: Option<String>,
     pub input_revision: Option<u64>,
     /// Labs › Words on screen: names and terms read from the focused window
     /// as this capture became real. Set only on the snapshot a capture
@@ -50,11 +49,6 @@ pub struct ContextSnapshot {
     /// what the app picker saves, when it differs from the name the running
     /// app reports (`Rex Beta.app` runs as `Rex`). Matching accepts either.
     pub bundle_name: Option<String>,
-    /// Labs › Each shortcut picks a mode: the dictation mode this capture uses
-    /// in place of the one matching the app in front. Set only on the
-    /// snapshot a shortcut's capture finishes with, so it never reaches
-    /// another dictation.
-    pub mode: Option<String>,
 }
 
 /// The page refresh one capture owes. A shortcut's press starts it
@@ -131,7 +125,6 @@ struct Frontmost {
     bundle_name: Option<String>,
     bundle_id: Option<String>,
     pid: i32,
-    window_title: Option<String>,
     /// The page an in-process Accessibility read found.
     page: Option<Url>,
     /// A scriptable browser whose page the monitor reads out of process,
@@ -139,41 +132,6 @@ struct Frontmost {
     /// capture asks for a refresh. False once `reads_browser` turns off, so
     /// the cached page is dropped.
     scripted: bool,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum ContextSelector {
-    BrowserHost(String),
-    Application(String),
-    ApplicationSubstring(String),
-}
-
-impl ContextSelector {
-    pub fn application(application: impl Into<String>) -> Self {
-        Self::Application(application.into())
-    }
-
-    pub fn browser_host(host: impl Into<String>) -> Self {
-        Self::BrowserHost(crate::dictation::modes::canonical_host(&host.into()).unwrap_or_default())
-    }
-
-    pub fn matches(&self, context: &ContextSnapshot) -> bool {
-        match self {
-            Self::BrowserHost(host) => context.browser_host_is(host),
-            Self::Application(application) => context.application_is(application),
-            Self::ApplicationSubstring(application) => {
-                !application.is_empty()
-                    && context
-                        .application
-                        .as_ref()
-                        .is_some_and(|current| current.to_lowercase().contains(application))
-            }
-        }
-    }
-
-    pub fn is_browser(&self) -> bool {
-        matches!(self, Self::BrowserHost(_))
-    }
 }
 
 impl ContextMonitor {
@@ -323,12 +281,10 @@ fn snapshot_of(front: &Frontmost, page: Option<Url>) -> ContextSnapshot {
         heard_language: None,
         application: front.application.clone(),
         browser_url: page.or_else(|| front.page.clone()),
-        window_title: front.window_title.clone(),
         input_revision: None,
         screen_terms: Vec::new(),
         caret_text: None,
         bundle_name: front.bundle_name.clone(),
-        mode: None,
     }
 }
 
@@ -371,12 +327,6 @@ impl ContextSnapshot {
         self.browser_url.as_ref().and_then(Url::host_str)
     }
 
-    /// Command semantics depend on the browser host, never the browser.
-    pub fn browser_host_is(&self, host: &str) -> bool {
-        self.browser_host()
-            .is_some_and(|current| browser_hosts_equal(current, host))
-    }
-
     pub fn application_is(&self, application: &str) -> bool {
         [&self.application, &self.bundle_name]
             .into_iter()
@@ -385,21 +335,9 @@ impl ContextSnapshot {
     }
 }
 
-/// What a frontmost read takes beyond the app itself. Asking a browser for
-/// its page can show an Automation prompt, and a window title can hold an
-/// email subject or a document name, so only callers that use them ask.
-#[cfg(target_os = "macos")]
-struct Reads {
-    page: bool,
-    window_title: bool,
-}
-
 #[cfg(target_os = "macos")]
 fn frontmost() -> Result<Frontmost> {
-    capture_frontmost(Reads {
-        page: crate::dictation::config::reads_browser(),
-        window_title: crate::dictation::config::reads_window_title(),
-    })
+    capture_frontmost(crate::dictation::config::reads_browser())
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -408,7 +346,9 @@ fn frontmost() -> Result<Frontmost> {
 }
 
 #[cfg(target_os = "macos")]
-fn capture_frontmost(reads: Reads) -> Result<Frontmost> {
+/// `reads_page` asks a browser for its page too, which can show an Automation
+/// prompt.
+fn capture_frontmost(reads_page: bool) -> Result<Frontmost> {
     let (application, bundle_name, bundle_id, pid) = autoreleasepool(|_| {
         let application = NSWorkspace::sharedWorkspace()
             .frontmostApplication()
@@ -425,24 +365,19 @@ fn capture_frontmost(reads: Reads) -> Result<Frontmost> {
     })?;
     // A scriptable browser's page is read out of process and cached, so its
     // Accessibility fallback runs with that read instead of every poll.
-    let scripted = reads.page
+    let scripted = reads_page
         && bundle_id
             .as_deref()
             .and_then(ScriptableBrowser::from_bundle_id)
             .is_some();
-    let page = (reads.page && !scripted)
+    let page = (reads_page && !scripted)
         .then(|| accessibility_web_url(pid))
-        .flatten();
-    let window_title = reads
-        .window_title
-        .then(|| crate::accessibility::focused_window_title(pid))
         .flatten();
     Ok(Frontmost {
         application: Some(application),
         bundle_name,
         bundle_id,
         pid,
-        window_title,
         page,
         scripted,
     })
@@ -521,22 +456,6 @@ pub fn frontmost_bundle_id() -> Option<String> {
             .frontmostApplication()?
             .bundleIdentifier()
             .map(|id| id.to_string())
-    })
-}
-
-/// The frontmost application's names, as [`application_names`] reads them,
-/// without reading a page or a window title: what a dictation mode's
-/// application matches (Labs › Switch model with app). `None` when Enbate7 itself
-/// owns the frontmost application, since its own window names no mode, or
-/// when macOS reports none.
-#[cfg(target_os = "macos")]
-pub fn frontmost_other_application() -> Option<(String, Option<String>)> {
-    autoreleasepool(|_| {
-        let application = NSWorkspace::sharedWorkspace().frontmostApplication()?;
-        if application.processIdentifier() == std::process::id() as i32 {
-            return None;
-        }
-        application_names(&application)
     })
 }
 
@@ -720,11 +639,6 @@ pub fn strip_bundle_extension(name: &str) -> &str {
     }
 }
 
-pub(crate) fn browser_hosts_equal(left: &str, right: &str) -> bool {
-    left.trim_end_matches('.')
-        .eq_ignore_ascii_case(right.trim_end_matches('.'))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -732,42 +646,19 @@ mod tests {
     use std::sync::atomic::{AtomicI32, AtomicUsize};
     use std::time::Instant;
 
-    #[test]
-    fn website_selectors_accept_saved_urls_ports_and_idn() {
-        for (entry, page) in [
-            ("https://X.com/home", "https://x.com/other"),
-            ("x.com:3000", "https://x.com/"),
-            (" X.com. ", "https://x.com/"),
-            ("bücher.example", "https://xn--bcher-kva.example/"),
-        ] {
-            let context = ContextSnapshot {
-                browser_url: Some(Url::parse(page).unwrap()),
-                ..Default::default()
-            };
-            assert!(
-                ContextSelector::browser_host(entry).matches(&context),
-                "{entry}"
-            );
-            assert!(!ContextSelector::browser_host("news.x.com").matches(&context));
-        }
-    }
-
-    /// A Mode picked as `Visual Studio Code` matches the app macOS reports
+    /// An app picked as `Visual Studio Code` matches the one macOS reports
     /// as `Code`, through the name Finder shows for its bundle.
     #[test]
-    fn an_application_selector_matches_the_bundles_finder_name_too() {
+    fn an_application_matches_by_its_bundles_finder_name_too() {
         let context = ContextSnapshot {
             application: Some("Code".into()),
             bundle_name: Some("Visual Studio Code".into()),
             ..Default::default()
         };
         for picked in ["Code", "Visual Studio Code", "visual studio code.app"] {
-            assert!(
-                ContextSelector::application(picked).matches(&context),
-                "{picked}"
-            );
+            assert!(context.application_is(picked), "{picked}");
         }
-        assert!(!ContextSelector::application("Visual Studio").matches(&context));
+        assert!(!context.application_is("Visual Studio"));
     }
 
     fn next(monitor: &ContextMonitor) -> ContextSnapshot {
@@ -841,7 +732,7 @@ mod tests {
             ..ContextSnapshot::default()
         };
 
-        assert!(ContextSelector::application("Zed").matches(&context));
+        assert!(context.application_is("Zed"));
     }
 
     #[test]
@@ -851,8 +742,8 @@ mod tests {
             ..ContextSnapshot::default()
         };
 
-        assert!(ContextSelector::application("Ghostty.app").matches(&context));
-        assert!(ContextSelector::application("ghostty.APP").matches(&context));
+        assert!(context.application_is("Ghostty.app"));
+        assert!(context.application_is("ghostty.APP"));
     }
 
     #[test]
@@ -1043,15 +934,5 @@ mod tests {
                 .windows(2)
                 .all(|pair| pair[0].bundle_id < pair[1].bundle_id)
         );
-    }
-
-    #[test]
-    fn browser_hosts_match_in_any_browser() {
-        let context = ContextSnapshot {
-            application: Some("Google Chrome".into()),
-            browser_url: Some(Url::parse("https://X.com./home").unwrap()),
-            ..ContextSnapshot::default()
-        };
-        assert!(ContextSelector::browser_host("x.com").matches(&context));
     }
 }

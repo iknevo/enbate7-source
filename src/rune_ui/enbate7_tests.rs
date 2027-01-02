@@ -263,7 +263,6 @@ fn dictated(store: &crate::history::History, heard: &str, written: &str) -> u64 
         kind: crate::history::HistoryKind::Dictation,
         raw_text: heard.into(),
         final_text: written.into(),
-        ocr_prompt: None,
         application: None,
         processing: None,
         audio_ms: 1_000,
@@ -493,7 +492,7 @@ fn enbate7_leaves_out_labs() {
         settle(&mut rt);
         let general = texts(&rt);
         let has = |shown: &[String], text: &str| shown.iter().any(|t| t == text);
-        for gone in ["Labs", "Voice Filter", "Keep recordings"] {
+        for gone in ["Labs", "Keep recordings"] {
             assert_eq!(has(&general, gone), !enbate7, "{gone}: {general:?}");
         }
         for kept in [

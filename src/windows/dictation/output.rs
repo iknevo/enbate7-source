@@ -129,7 +129,6 @@ pub(super) fn process_dictation_job(
     history: Option<&crate::history::History>,
     last_dictation: &Mutex<Option<LastDictation>>,
     mode_runtime: &std::sync::RwLock<crate::dictation::modes::ModeRuntime>,
-    transformations: &crate::personal_commands::TransformationClient,
 ) -> JobResult {
     let started = Instant::now();
     let target = match OutputTarget::from_flavour(job.flavour, job.print.is_some()) {
@@ -143,7 +142,6 @@ pub(super) fn process_dictation_job(
     let inference_started = Instant::now();
     let mut transcription_model = None;
     let mut heard_language = None;
-    let mut ocr_prompt = None;
     let transcription = job.transcript.wait().map(|transcribed| {
         tracing::info!(
             source = transcribed.source.label(),
@@ -153,7 +151,6 @@ pub(super) fn process_dictation_job(
         );
         transcription_model = transcribed.model;
         heard_language = transcribed.language;
-        ocr_prompt = transcribed.ocr_prompt;
         transcribed.text
     });
     let inference_ms = inference_started.elapsed().as_millis() as u64;
@@ -181,13 +178,7 @@ pub(super) fn process_dictation_job(
                 .read()
                 .unwrap_or_else(|error| error.into_inner())
                 .clone();
-            mode_runtime.process(
-                &raw_text,
-                &job.language,
-                &context,
-                transformations,
-                crate::dictation::processor::Source::Dictation,
-            )
+            mode_runtime.process(&raw_text, &job.language, &context)
         } else {
             crate::dictation::processor::Processed::unchanged(&raw_text)
         };
@@ -195,7 +186,6 @@ pub(super) fn process_dictation_job(
             target,
             raw_text,
             text: processed.text,
-            ocr_prompt,
             nothing: processed.nothing,
             application: context.application,
             bundle_name: None,

@@ -1,5 +1,5 @@
 //! What happens to a finished Linux dictation's transcript: processing,
-//! live typing or clipboard insertion, Paste last dictation, and History,
+//! clipboard insertion, Paste last dictation, and History,
 //! driven by the shared output policy in `crate::dictation::modes::output`.
 
 use std::sync::{Arc, RwLock};
@@ -26,7 +26,6 @@ pub(super) enum OutputKind {
     /// A dictation printed by `enbate7 dictation stop --print`.
     Printed,
     PasteLast,
-    TypedText,
 }
 
 /// One finished output job. An empty result is either a voice prompt that
@@ -42,14 +41,13 @@ pub(super) struct OutputResult {
     pub(super) latency_ms: u32,
 }
 
-/// What happens to a transcript before and after it is pasted: the modes
+/// What happens to a transcript before and after it is pasted: the steps
 /// that process it and the history that keeps it. The host shares it
 /// with the listener so saved settings apply without a restart.
 #[derive(Clone)]
 pub(crate) struct DictationOutput {
     pub(crate) history: Option<crate::history::History>,
     pub(crate) modes: Arc<RwLock<crate::dictation::modes::ModeRuntime>>,
-    pub(crate) transformations: Arc<crate::personal_commands::TransformationClient>,
 }
 
 /// How a finished dictation is inserted (copy-only or paste + optional Return).
@@ -88,7 +86,6 @@ pub(super) fn process_job(
         mut recording,
         print,
         flavour,
-        mut typing,
         by_shortcut,
         stop_phrase,
         salvaged,
@@ -116,19 +113,12 @@ pub(super) fn process_job(
             audio_ms,
             "transcribed Linux dictation"
         );
-        let ocr_prompt = transcribed.ocr_prompt;
         let text = match prepare_transcript(transcribed.text, stop_phrase.as_deref(), target) {
             PreparedTranscript::StopPhraseOnly => {
-                if let Some(session) = typing.take() {
-                    session.cancel();
-                }
                 stop_phrase_only = true;
                 return Ok(String::new());
             }
             PreparedTranscript::Empty => {
-                if let Some(session) = typing.take() {
-                    session.cancel();
-                }
                 return Err(eyre!(EMPTY_TRANSCRIPT_ERROR));
             }
             PreparedTranscript::Ready(text) => text,
@@ -161,7 +151,6 @@ pub(super) fn process_job(
         context.heard_language = transcribed.language;
         output_settings.deliver(
             text,
-            ocr_prompt,
             target,
             &language,
             (!target.is_print()).then_some(&mut insert as Insert<'_>),
@@ -171,7 +160,6 @@ pub(super) fn process_job(
             inference_ms,
             started,
             &mut recording,
-            typing,
             context,
             by_shortcut,
         )
@@ -199,7 +187,6 @@ pub(super) fn process_job(
 }
 
 struct LinuxOutputAdapter<'a, 'b> {
-    typing: Option<crate::linux::live_typing::Session>,
     insert: Option<Insert<'a>>,
     last_dictation: &'b mut Option<LastDictation>,
     /// The session's clipboard, read for Labs › Clipboard phrase; `None`
@@ -221,16 +208,9 @@ impl OutputAdapter for LinuxOutputAdapter<'_, '_> {
         }
     }
 
-    fn cancel_pending(&mut self) {
-        if let Some(session) = self.typing.take() {
-            session.cancel();
-        }
-    }
-
     fn insert(&mut self, text: &str, plan: InsertPlan) -> Result<InsertResult, String> {
         match plan {
             InsertPlan::CopyOnly => {
-                self.cancel_pending();
                 let Some(insert) = self.insert.as_mut() else {
                     return Ok(InsertResult {
                         sent: false,
@@ -240,13 +220,6 @@ impl OutputAdapter for LinuxOutputAdapter<'_, '_> {
                 insert(text, plan).map_err(|error| format!("{error:#}"))
             }
             InsertPlan::Paste { .. } => {
-                // Live typing inserts the final text through the input method;
-                // a failed or absent session falls back to the clipboard paste.
-                if let Some(session) = self.typing.take()
-                    && session.finish(text)
-                {
-                    return Ok(InsertResult::default());
-                }
                 let Some(insert) = self.insert.as_mut() else {
                     return Ok(InsertResult::default());
                 };
@@ -270,16 +243,13 @@ impl DictationOutput {
             modes: Arc::new(RwLock::new(
                 crate::dictation::modes::ModeRuntime::from_settings(settings),
             )),
-            transformations: Arc::new(crate::personal_commands::TransformationClient::default()),
         }
     }
 
-    /// Reuses the mode runtime and transformation client the local API's
-    /// `process=global` reads, so both see the same settings and personal
-    /// commands host.
-    pub(crate) fn sharing(mut self, processing: crate::dictation::modes::ProcessingState) -> Self {
-        self.modes = processing.modes;
-        self.transformations = processing.transformations;
+    /// Reuses the mode runtime the local API's `process=global` reads, so both
+    /// see the same settings.
+    pub(crate) fn sharing(mut self, modes: crate::dictation::modes::SharedRuntime) -> Self {
+        self.modes = modes;
         self
     }
 
@@ -290,7 +260,6 @@ impl DictationOutput {
     pub(super) fn deliver(
         &self,
         raw_text: String,
-        ocr_prompt: Option<String>,
         target: OutputTarget,
         language: &str,
         insert: Option<Insert<'_>>,
@@ -300,7 +269,6 @@ impl DictationOutput {
         inference_ms: u64,
         started: Instant,
         recording: &mut Option<crate::history::Recording>,
-        typing: Option<crate::linux::live_typing::Session>,
         context: crate::dictation::context::ContextSnapshot,
         by_shortcut: bool,
     ) -> Result<String> {
@@ -310,13 +278,7 @@ impl DictationOutput {
                 .read()
                 .unwrap_or_else(|error| error.into_inner())
                 .clone();
-            modes.process(
-                &raw_text,
-                language,
-                &context,
-                &self.transformations,
-                crate::dictation::processor::Source::Dictation,
-            )
+            modes.process(&raw_text, language, &context)
         } else {
             crate::dictation::processor::Processed::unchanged(raw_text.trim())
         };
@@ -324,7 +286,6 @@ impl DictationOutput {
             target,
             raw_text,
             text: processed.text,
-            ocr_prompt,
             nothing: processed.nothing,
             application: context.application,
             bundle_name: None,
@@ -336,7 +297,6 @@ impl DictationOutput {
             allow_yolo: by_shortcut,
         };
         let mut adapter = LinuxOutputAdapter {
-            typing,
             insert,
             last_dictation,
             clipboard,

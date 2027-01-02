@@ -78,8 +78,7 @@ own Enbate7:
   home the default (`AppData/Roaming/hex`, `.local/share/hex`) follows the
   redirection, so name another folder, as `hex-data` does.
 - `HEX_DISABLE_UPDATES=1`: no update checks and no network.
-- `USERPROFILE` (Windows) and `HOME` locate `~/.config/oolha`, so your
-  `hex.config.ts` stays out of the copy.
+- `USERPROFILE` (Windows) and `HOME` locate the copy's home.
 - Every folder Enbate7 and Annotate derive from yours follows the copy's
   environment on Windows too (`USERPROFILE`, `APPDATA`, `LOCALAPPDATA`;
   `app_paths` and `scrawl_router::user_dirs`), where `dirs` would ask the

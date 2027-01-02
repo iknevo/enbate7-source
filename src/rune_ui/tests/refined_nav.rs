@@ -63,22 +63,20 @@ fn labs_refined_empty_state_clears_filters() {
 }
 
 #[test]
-fn split_top_rule_applies_to_history_and_modes_only_when_refined() {
-    for scene in ["history", "modes"] {
-        let off = runtime(scene, true, PANE_SIZE);
-        assert!(
-            off.find("split-top-rule").is_none(),
-            "{scene} off should stay unchanged"
-        );
-        let mut on = runtime(scene, true, PANE_SIZE);
-        on.state.settings.labs.refined_navigation = true;
-        on.invalidate();
-        on.frame(1.0 / 60.0);
-        assert!(
-            on.find("split-top-rule").is_some(),
-            "{scene} on should draw split-top-rule"
-        );
-    }
+fn split_top_rule_applies_to_history_only_when_refined() {
+    let off = runtime("history", true, PANE_SIZE);
+    assert!(
+        off.find("split-top-rule").is_none(),
+        "off should stay unchanged"
+    );
+    let mut on = runtime("history", true, PANE_SIZE);
+    on.state.settings.labs.refined_navigation = true;
+    on.invalidate();
+    on.frame(1.0 / 60.0);
+    assert!(
+        on.find("split-top-rule").is_some(),
+        "on should draw split-top-rule"
+    );
 }
 
 #[test]

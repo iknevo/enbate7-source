@@ -8,9 +8,6 @@ impl Feature {
     /// its translated row.
     pub const fn description(self) -> &'static str {
         match self {
-            Self::VoiceFilter => {
-                "A Hex Microphone other apps can pick, with live voice filters (its own pane)"
-            }
             Self::LiveText => {
                 "Show your words next to the small recording indicator (Dictation HUD) as you dictate, before the text is pasted"
             }
@@ -20,9 +17,6 @@ impl Feature {
             Self::CompositorShortcuts => {
                 "On Wayland, shortcuts bind through the compositor's xx-hotkey-v1 protocol where it offers it (Hyprland 0.57 and newer), else the shortcuts portal"
             }
-            Self::LiveTyping => {
-                "On Wayland, show your words in the text box as you speak, then Enbate7 types the text there"
-            }
             Self::TerminalPaste => "Paste with Ctrl+Shift+V, for apps that ignore Ctrl+V",
             Self::KeyboardModelSwitching => {
                 "Changing the keyboard language switches to the speech model you picked for it"
@@ -31,13 +25,9 @@ impl Feature {
             Self::CancelAnyMode => {
                 "Cancel discards a dictation in every trigger mode (cancel_hotkey), including a double-tap lock, not only in Toggle"
             }
-            Self::PauseBrowser => "Also pause the browser while dictating, with Pause media",
             Self::ShareShortcut => "Let apps such as Discord see the dictation shortcut too",
             Self::UnloadIdle => {
                 "Free the speech model's memory after a while unused (labs.unload_idle_minutes); the next dictation reloads it"
-            }
-            Self::KeepMicrophoneOpen => {
-                "With Turn off the mic when not dictating on, keep the microphone open for a while after each dictation (labs.keep_microphone_open_seconds), so the next one starts at once"
             }
             Self::KeepOnClipboard => {
                 "Leave the dictation on the clipboard after pasting instead of restoring what was there"
@@ -60,15 +50,6 @@ impl Feature {
             }
             Self::ItalianCleanup => {
                 "Remove hesitations such as ehm and mmm from Italian dictations and fix accent and apostrophe slips such as perchè, pò, and qual'è, without an AI model"
-            }
-            Self::CleanUpWithAppleIntelligence => {
-                "Fix clearly misheard words and things you correct out loud in each dictation, using Apple Intelligence on this Mac"
-            }
-            Self::NeutralVoice => {
-                "Rewrite dictations in chosen modes into plain, neutral wording on this Mac, so your writing style doesn't show"
-            }
-            Self::PromptRewrite => {
-                "Turn dictations in chosen modes into a short prompt for coding agents on this Mac with Apple Intelligence: the goal first, then constraints, done when, and open questions as lists; short dictations and failed rewrites paste as heard (macOS)"
             }
             Self::ModelSwitchShortcut => {
                 "One shortcut that swaps dictation to another model and language (model_switch_other), and back"
@@ -153,9 +134,6 @@ impl Feature {
             Self::GnomeClipboardRestore => {
                 "Put the previous clipboard back after a paste on GNOME Wayland, through the XWayland clipboard while XWayland is running"
             }
-            Self::TypedText => {
-                "Run the focused app's Output steps on the text already typed in the focused field and replace it (typed_text_hotkey)"
-            }
             Self::NotchIndicator => {
                 "On a screen with a notch, the recording indicator grows out of the notch instead of sitting below the menu bar"
             }
@@ -165,17 +143,11 @@ impl Feature {
             Self::GnomeAnnotate => {
                 "On GNOME, show Annotate's recording controls and drawing over your screen, through XWayland while XWayland is running; Esc can't stop drawing there, so use the pen button or let go of a held Annotate key"
             }
-            Self::CapsLockDictation => {
-                "Press Caps Lock to start and stop dictation; its light shows when Enbate7 records and writes the text"
-            }
-            Self::DropTranscribe => {
-                "Drop a WAV, MP3, AAC, M4A, MP4, MOV, AIFF, CAF, FLAC, OGG, Opus, WebM, or MKV file on the Enbate7 window to save its transcript as a text file next to it"
-            }
             Self::KeepCancelledWords => {
                 "Keep what you said in History, labeled Cancelled, when you cancel a dictation instead of discarding it (macOS)"
             }
             Self::ApiProcessing => {
-                "Let apps using Enbate7's local API ask for text with Global mode's replacements, corrections, rewriting, and transformations applied"
+                "Let apps using Enbate7's local API ask for text with your replacements, corrections, and rewriting applied"
             }
             Self::ApiTimestamps => {
                 "Let apps using Enbate7's local API ask when each word or phrase starts and ends, as the speech model heard them"
@@ -207,11 +179,8 @@ impl Feature {
             Self::HoldThroughKeys => {
                 "If a shortcut is made only of Option, Command, Shift, Control, or Globe, with no letter or number key, pressing another key or clicking after the first second no longer ends the dictation; let go to finish. Before that first second a chord still ends it, and a shortcut with a key is unchanged"
             }
-            Self::ModesEditor => {
-                "Edit each mode's apps and websites, corrections, OpenCode rewrite (on or off, and its model), and transformations in a Modes pane; Output stays the read-only view"
-            }
             Self::SkipShortRewrites => {
-                "Paste dictations shorter than a word count you choose for each mode in the Modes pane right away, with your corrections but without the OpenCode rewrite; longer dictations rewrite as before, and a mode left at Off always rewrites"
+                "Paste dictations shorter than dictation_processing.default_mode.post_processing.skip_under_words right away, with your corrections but without the OpenCode rewrite; longer dictations rewrite as before, and 0 always rewrites"
             }
             Self::VocabularyFiles => {
                 "Import terms from a CSV file into the vocabulary sheet, merging them into the list, and export the list as a CSV file"
@@ -226,7 +195,7 @@ impl Feature {
                 "Each normal dictation pastes with your signature on its own line at the end, and Paste Last and History keep the same text; not added to raw, printed, or API output"
             }
             Self::DictationStyle => {
-                "Write each dictation as Polished, Casual, Notes, or Verbatim after the corrections and rewrite and before transformations; Dictate without processing, Voice Action, meetings, and the local API are left alone"
+                "Write each dictation as Polished, Casual, Notes, or Verbatim after the corrections and rewrite; Dictate without processing, Voice Action, meetings, and the local API are left alone"
             }
             Self::HudHeight => {
                 "Choose how high the dictation HUD sits above the Dock or the screen's bottom edge when its position is Bottom (labs.hud_bottom_gap, macOS)"
@@ -234,23 +203,14 @@ impl Feature {
             Self::IndicatorFollowsMouse => {
                 "While a dictation records and processes, the recording indicator follows the mouse pointer: just below it, above it near the screen's bottom, kept inside the screen's visible area, with live text beside it; Hidden still hides it, and turning it off restores the Top or Bottom position (macOS)"
             }
-            Self::VoiceIsolation => {
-                "Open dictation's microphone through Apple's voice processing, so Control Center's Mic Mode can offer Voice Isolation and background noise is reduced (macOS; falls back to normal capture when voice processing won't start, and may lower other audio)"
-            }
             Self::ClipboardPhrase => {
                 "Each time you say the phrase in a normal dictation (\"my clipboard\" by default, at least two words), Enbate7 puts the clipboard's text there in double quotes after processing and before it pastes, and Paste Last and History keep the same text. An empty clipboard leaves the words as spoken; raw and API output are left alone"
-            }
-            Self::MiddleMouseDictation => {
-                "Hold the middle mouse button for half a second to start a hands-free dictation and long-press again to finish; the dictation shortcut can finish it too, and a long press finishes a hands-free dictation the shortcut started. Clicks still reach the app, and Escape cancels a hands-free dictation and stays out of the app (macOS)"
             }
             Self::DictationMenu => {
                 "Add Start Dictation to the menu bar, which reads Stop Dictation while a dictation records. It does what the dictation shortcut and enbate7 dictation toggle do, into the app that was in front, with the same sounds and indicator (macOS)"
             }
             Self::LiquidGlassHud => {
-                "Give the dictation HUD and Enbate7's other floating panels (the meeting capsules, Annotate's capsule and session list, the Paste Last picker, the screenshot card, and the voice remote echo) one smoked Liquid Glass shell with a hairline edge. The HUD appears at once when recording starts, and a hover control locks a held dictation hands-free and finishes it once locked; processing stays stock (macOS)"
-            }
-            Self::VoiceRemote => {
-                "Run short standalone spoken commands such as \"scroll down\", \"scroll to bottom\", \"go to <session>\", and \"go back\" silently without touching the clipboard or moving the pointer, with a brief HUD echo (macOS, developer builds)"
+                "Give the dictation HUD and Enbate7's other floating panels (the meeting capsules, Annotate's capsule and session list, the Paste Last picker, and the screenshot card) one smoked Liquid Glass shell with a hairline edge. The HUD appears at once when recording starts, and a hover control locks a held dictation hands-free and finishes it once locked; processing stays stock (macOS)"
             }
             Self::RiseAndFallSounds => {
                 "General › Sounds lists Rise and fall: Soft tone's rising start, a stop falling from A4 to E4 an octave under Soft tone's, and Classic keys' cancel and error, with no done sound. Turning it on changes no sounds until you choose the set; off, a saved Rise and fall plays Classic keys and stays chosen for when it is back on"
@@ -258,27 +218,13 @@ impl Feature {
             Self::ClassicIndicator => {
                 "Draw the dictation indicator as Enbate7's classic slim red recording bar, morphing into a small blue or violet orb while transcribing and processing; off, the dot indicator draws as usual"
             }
-            Self::KeepBluetoothMicWarm => {
-                "Keep a Bluetooth headset's microphone open between dictations on macOS so recording starts right away without profile switching; headset audio quality stays active while the microphone is open"
-            }
-            Self::BackupMicrophone => {
-                "When the saved microphone opens but delivers only digital silence (a wireless receiver whose transmitter is off), that dictation records from the backup (labs.backup_microphone_device, System default by default) with no audio lost; every dictation checks the saved microphone again (macOS)"
-            }
             Self::DictationMic => {
                 "Let `enbate7 dictation start --mic <name>` and `toggle --mic <name>` record that one dictation from a connected microphone, for a foot pedal or a script, without changing the saved microphone (macOS)"
-            }
-            Self::AirPodsDirectCapture => {
-                "Capture dictation audio directly from connected AirPods over Bluetooth L2CAP/DoAP on Linux, keeping stereo A2DP playback active, preserving pre-press speech from AirPods hardware memory, and restoring stem media controls after release; off, zero background sockets or threads run (Linux)"
-            }
-            Self::AirpodsStereo => {
-                "On macOS 26 or later, with supported AirPods that expose Stereo HFP, keep them in 48 kHz stereo while Enbate7 uses their microphone to dictate instead of switching output to call-quality mono, and hold the microphone transport warm so recording starts sooner. Activation is capability-gated and also attempted while audio is playing. Enbate7 verifies a settled 48 kHz link before opening the microphone; if the headset cannot provide it, Enbate7 releases the upgrade and uses the default profile. macOS's orange microphone indicator shows while the warm transport is held. Output volume and balance carry across each switch, and Enbate7 returns the AirPods to standard playback when dictation goes idle, on sleep, or on quit. With \"avoid Bluetooth microphone\" on (the default) it activates only when AirPods are the chosen or resolved microphone, for example with the lid closed. Spatial Audio is off while the lab is active, and squeezing a single stem acts as mute. Off, Enbate7 behaves as before (macOS)"
             }
             Self::HorizonTyping => {
                 "In Omnissa Horizon's Mac client, type each dictation into the remote session one paced key at a time instead of pasting it, so it lands even where the deployment turns off clipboard redirection. Typing is slower than a paste, and a character your Mac's keyboard layout can't type may arrive differently in the session. Off, Horizon gets a clipboard paste as before (macOS)"
             }
-            Self::HistoryActions => {
-                "Compare a dictation with the transcript it started from, and copy an old dictation rewritten by one of your modes, without changing what History stored"
-            }
+            Self::HistoryActions => "Compare a dictation with the transcript it started from",
             Self::VocabularySpellings => {
                 "After a whole-clip run of a model that takes no vocabulary (Cohere Transcribe 2 and 2 Nano, GigaAM, SenseVoice, Granite CTC, or Apple Speech on a Mac), replace each Misheard as spelling in your Vocabulary with its term, matching whole words and ignoring case, as Whisper and Qwen3-ASR runs already do. These models take no prompt or term list, so a name without a Misheard as spelling still comes out as the model hears it, live text is left as heard, and Vocabulary boost Off turns the replacement off. Off, these models ignore the vocabulary as before"
             }
@@ -297,12 +243,8 @@ impl Feature {
             Self::ToggleStopImmediately => {
                 "In Toggle mode, the press that stops a dictation keeps the audio up to that press and starts transcribing at once, instead of listening a moment longer (up to 0.6 s while speech continues) for a last word. Text can appear sooner, but a press made while still speaking cuts off the end. Holding the shortcut under Tap or hold, Hold mode, the stop phrase, and meetings are unchanged (macOS)"
             }
-            Self::Translate => "Translate your speech into another language.",
             Self::WindowsProxySignIn => {
-                "When an HTTP proxy answers a model download, update check, or transformation fetch with 407 and offers Negotiate or NTLM, Enbate7 signs in to that proxy as the signed-in Windows user (Kerberos or NTLM, as Windows chooses) and retries the CONNECT, like a browser or PowerShell's -ProxyUseDefaultCredentials. Only the proxy receives the sign-in, never the destination; nothing is stored or logged, and certificate checks are unchanged. A proxy URL with its own user name, an HTTPS proxy, and a proxy that doesn't ask are handled as before (Windows)"
-            }
-            Self::LocalOcr => {
-                "Read text from the focused window screenshot with local OCR and add it as dictation context. On Linux this works on X11, Sway 1.12+ or compatible wlroots, and KDE; GNOME, Hyprland, Niri, and unknown desktops are unsupported. On macOS, this requires Screen Recording permission"
+                "When an HTTP proxy answers a model download or update check with 407 and offers Negotiate or NTLM, Enbate7 signs in to that proxy as the signed-in Windows user (Kerberos or NTLM, as Windows chooses) and retries the CONNECT, like a browser or PowerShell's -ProxyUseDefaultCredentials. Only the proxy receives the sign-in, never the destination; nothing is stored or logged, and certificate checks are unchanged. A proxy URL with its own user name, an HTTPS proxy, and a proxy that doesn't ask are handled as before (Windows)"
             }
             Self::KeyboardShortcuts => "List available shortcuts. Requires New settings window.",
             Self::RefinedNavigation => {

@@ -1,9 +1,7 @@
 //! Labs: features we're unsure about, especially ones people asked for,
 //! each behind its own switch, off by default. There is no master switch:
 //! Settings › Labs lists every feature as a card with a toggle, under its
-//! group's collapsible header (`Feature::group`). A feature
-//! with its own pane (Voice Filter, the Modes editor)
-//! joins the sidebar as a normal item while on and is hidden while off; a
+//! group's collapsible header (`Feature::group`). A
 //! behaviour-only feature is just its toggle.
 //!
 //! Each feature has an audience (`Feature::audience`): `Everyone` ships in
@@ -18,8 +16,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex, RwLock};
 
 use crate::app_settings::{
-    AppSettings, AppearanceTheme, CapsLockLight, DictationStyle, HUD_BOTTOM_GAP_DEFAULT,
-    HUD_BOTTOM_GAP_MAX, LabsSettings,
+    AppSettings, AppearanceTheme, DictationStyle, HUD_BOTTOM_GAP_DEFAULT, HUD_BOTTOM_GAP_MAX,
+    LabsSettings,
 };
 
 mod card;
@@ -161,10 +159,6 @@ static WRITE_LOCK: Mutex<()> = Mutex::new(());
 /// `Feature::UnloadIdle` in [`BANK`].
 static UNLOAD_IDLE_MINUTES: AtomicU64 = AtomicU64::new(15);
 
-/// The seconds a capture's microphone keeps open after it ends, paired with
-/// `Feature::KeepMicrophoneOpen` in [`BANK`]: 0 turns it off.
-static MICROPHONE_LINGER_SECONDS: AtomicU64 = AtomicU64::new(0);
-
 /// How many dictations keep their audio under Labs › Keep recordings,
 /// paired with `Feature::KeepRecordings` in [`BANK`]: 0 has no count limit.
 static DICTATION_AUDIO_MAX_COUNT: AtomicU64 = AtomicU64::new(0);
@@ -172,10 +166,6 @@ static DICTATION_AUDIO_MAX_COUNT: AtomicU64 = AtomicU64::new(0);
 /// Labs › HUD height's gap in points above the Dock, paired with
 /// `Feature::HudHeight` in [`BANK`].
 static HUD_BOTTOM_GAP: AtomicU64 = AtomicU64::new(HUD_BOTTOM_GAP_DEFAULT as u64);
-
-/// Whether Caps Lock dictation's recording light blinks slowly instead of
-/// staying solid.
-static CAPS_LOCK_SLOW_BLINK: AtomicBool = AtomicBool::new(false);
 
 /// None while YOLO mode is off; an empty app list sends everywhere.
 static YOLO_MODE_APPS: RwLock<Option<Vec<String>>> = RwLock::new(None);
@@ -211,10 +201,6 @@ static CLIPBOARD_PHRASE_TEXT: LazyLock<RwLock<String>> =
 /// `Feature::DictationStyle` is on.
 static DICTATION_STYLE_CHOICE: LazyLock<RwLock<DictationStyle>> =
     LazyLock::new(|| RwLock::new(DictationStyle::Polished));
-
-/// The microphone Labs › Backup microphone records from, or System default
-/// while `None`.
-static BACKUP_MICROPHONE_DEVICE: RwLock<Option<String>> = RwLock::new(None);
 
 pub(super) fn ensure_loaded() {
     if LOADED.load(Ordering::Acquire) {
@@ -254,13 +240,6 @@ fn unload_idle_minutes(settings: &LabsSettings) -> u64 {
 /// The HUD bottom gap a saved setting names, clamped to the offered range.
 fn hud_gap_points(settings: &LabsSettings) -> u64 {
     u64::from(settings.hud_bottom_gap.min(HUD_BOTTOM_GAP_MAX))
-}
-
-/// The window a saved setting holds, in seconds; 0 when it's off.
-fn linger_seconds(settings: &LabsSettings) -> u64 {
-    settings
-        .keep_microphone_open_for()
-        .map_or(0, |window| window.as_secs())
 }
 
 /// Records the trigger phrase matching reads; an invalid value never turns
@@ -327,14 +306,9 @@ fn store_all(settings: &LabsSettings) {
     // Publish payloads before bank bits so any reader observing a bit enabled
     // sees the matching companion value.
     UNLOAD_IDLE_MINUTES.store(unload_idle_minutes(settings), Ordering::Release);
-    MICROPHONE_LINGER_SECONDS.store(linger_seconds(settings), Ordering::Release);
     HUD_BOTTOM_GAP.store(hud_gap_points(settings), Ordering::Release);
     DICTATION_AUDIO_MAX_COUNT.store(
         settings.dictation_audio_max_count.map_or(0, u64::from),
-        Ordering::Release,
-    );
-    CAPS_LOCK_SLOW_BLINK.store(
-        settings.caps_lock_light == CapsLockLight::SlowBlink && reaches(Feature::CapsLockDictation),
         Ordering::Release,
     );
     *YOLO_MODE_APPS
@@ -352,9 +326,6 @@ fn store_all(settings: &LabsSettings) {
     SIGNATURE_SAME_LINE.store(settings.signature_same_line, Ordering::Release);
     store_clipboard_phrase_text(&settings.clipboard_phrase_text);
     store_dictation_style_choice(settings.dictation_style_choice);
-    *BACKUP_MICROPHONE_DEVICE
-        .write()
-        .unwrap_or_else(|error| error.into_inner()) = settings.backup_microphone_device.clone();
     for (slot, word) in BANK.iter().zip(bank.0) {
         slot.store(word, Ordering::Release);
     }
@@ -393,15 +364,6 @@ pub(crate) fn apply(settings: &LabsSettings) {
     // Labs › Pause from menu bar: turning it off resumes at once, without
     // waiting for the menu to refresh; the menu row hides itself there.
     crate::shortcut_pause::reconcile(pause_menu());
-    #[cfg(target_os = "macos")]
-    {
-        crate::dictation::audio::notify_policy_changed();
-        crate::audio::airpods_stereo::reconcile();
-    }
-    #[cfg(target_os = "linux")]
-    if !airpods_direct_capture() {
-        crate::linux::airpods::shutdown();
-    }
 }
 
 #[cfg(test)]
@@ -436,8 +398,6 @@ pub fn active_names(settings: &AppSettings) -> Vec<String> {
 pub fn log_launch() {
     tracing::info!(
         live_text = live_text(),
-        live_typing = live_typing(),
-        typed_text = typed_text(),
         clean_up_what_i_say = crate::app_settings::clean_up_what_i_say(),
         screen_vocabulary = crate::app_settings::screen_vocabulary(),
         learn_from_corrections = crate::app_settings::learn_from_corrections(),
@@ -493,13 +453,12 @@ mod tests {
     }
 
     #[test]
-    fn labs_lock_holds_every_feature_and_app_model_switching_off() {
+    fn labs_lock_holds_every_feature_off() {
         let mut settings = AppSettings::default();
         for feature in Feature::ALL {
             feature.set_field(&mut settings, true);
             assert!(feature.on(&settings), "{} has no switch", feature.name());
         }
-        settings.labs.app_model_switching = true;
         crate::policy::Policy::default()
             .with(crate::policy::Lock::Labs)
             .enforce(&mut settings);
@@ -510,7 +469,6 @@ mod tests {
                 feature.name()
             );
         }
-        assert!(!settings.labs.app_model_switching);
     }
 
     #[test]
@@ -570,37 +528,18 @@ mod tests {
 
     #[test]
     fn the_developer_tools_are_dev_only() {
-        for feature in [
-            Feature::VoiceFilter,
-            Feature::VoiceRemote,
-            Feature::Translate,
-        ] {
+        for feature in [Feature::KeyboardShortcuts, Feature::RefinedNavigation] {
             assert_eq!(feature.audience(), Audience::Dev, "{}", feature.name());
             assert!(resolve(feature.name(), |f| f.audience().reaches(false)).is_err());
         }
         let labs = LabsSettings {
-            voice_remote: true,
-            translate: true,
+            keyboard_shortcuts: true,
+            refined_navigation: true,
             ..LabsSettings::default()
         };
         let stable = encode_where(&labs, |f| f.audience().reaches(false));
-        assert!(!stable.is_on(Feature::VoiceRemote));
-        assert!(!stable.is_on(Feature::Translate));
-    }
-
-    #[test]
-    fn translate_is_a_dev_macos_lab_off_by_default() {
-        let feature = Feature::Translate;
-        assert_eq!(feature.name(), "translate");
-        assert_eq!(feature.settings_key(), "labs.translate");
-        assert_eq!(feature.group(), Group::Output);
-        assert_eq!(feature.audience(), Audience::Dev);
-        assert_eq!(feature.oses(), &[Os::Macos]);
-        assert_eq!(feature.added(), 20261214);
-        assert_eq!(feature.title(), "Translate");
-        assert!(!feature.on(&AppSettings::default()));
-        assert_eq!(Feature::from_name("translate"), Some(feature));
-        assert_eq!(Feature::for_settings_key("labs.translate"), Some(feature));
+        assert!(!stable.is_on(Feature::KeyboardShortcuts));
+        assert!(!stable.is_on(Feature::RefinedNavigation));
     }
 
     /// Stands in for a Dev feature in a stable build.
@@ -704,19 +643,6 @@ mod tests {
     }
 
     #[test]
-    fn the_middle_mouse_dictation_lab_is_a_macos_shortcuts_lab_off_by_default() {
-        let feature = Feature::MiddleMouseDictation;
-        assert_eq!(feature.name(), "middle-mouse-dictation");
-        assert_eq!(feature.group(), Group::Shortcuts);
-        assert_eq!(feature.audience(), Audience::Everyone);
-        assert_eq!(feature.oses(), &[Os::Macos]);
-        assert_eq!(feature.added(), 20261125);
-        assert!(!feature.on(&AppSettings::default()));
-        assert_eq!(feature.on_this_os(), cfg!(target_os = "macos"));
-        assert_eq!(Feature::from_name("middle-mouse-dictation"), Some(feature));
-    }
-
-    #[test]
     fn the_dictation_menu_is_a_macos_shortcuts_lab_off_by_default() {
         let feature = Feature::DictationMenu;
         assert_eq!(feature.name(), "dictation-menu");
@@ -747,22 +673,6 @@ mod tests {
     }
 
     #[test]
-    fn the_voice_remote_lab_is_a_dev_macos_dictation_lab_off_by_default() {
-        let feature = Feature::VoiceRemote;
-        assert_eq!(feature.name(), "voice-remote");
-        assert_eq!(feature.settings_key(), "labs.voice_remote");
-        assert_eq!(feature.title(), "Voice remote");
-        assert_eq!(feature.group(), Group::Dictation);
-        assert_eq!(feature.audience(), Audience::Dev);
-        assert_eq!(feature.oses(), &[Os::Macos]);
-        assert_eq!(feature.added(), 20261201);
-        assert!(!feature.on(&AppSettings::default()));
-        assert_eq!(feature.on_this_os(), cfg!(target_os = "macos"));
-        assert!(resolve(feature.name(), |f| f.audience().reaches(false)).is_err());
-        assert_eq!(Feature::from_name("voice-remote"), Some(feature));
-    }
-
-    #[test]
     fn the_dictation_mic_lab_is_a_macos_dictation_lab_off_by_default() {
         let feature = Feature::DictationMic;
         assert_eq!(feature.name(), "dictation-mic");
@@ -776,61 +686,6 @@ mod tests {
         assert_eq!(Feature::from_name("dictation-mic"), Some(feature));
         assert_eq!(
             Feature::for_settings_key("labs.dictation_mic"),
-            Some(feature)
-        );
-    }
-
-    #[test]
-    fn the_backup_microphone_lab_is_a_macos_dictation_lab_off_by_default() {
-        let feature = Feature::BackupMicrophone;
-        assert_eq!(feature.name(), "backup-microphone");
-        assert_eq!(feature.settings_key(), "labs.backup_microphone");
-        assert_eq!(feature.title(), "Backup microphone");
-        assert_eq!(feature.group(), Group::Dictation);
-        assert_eq!(feature.audience(), Audience::Everyone);
-        assert_eq!(feature.oses(), &[Os::Macos]);
-        assert!(!feature.on(&AppSettings::default()));
-        assert_eq!(AppSettings::default().labs.backup_microphone_device, None);
-        assert_eq!(
-            Feature::for_settings_key("labs.backup_microphone_device"),
-            Some(feature)
-        );
-    }
-
-    #[test]
-    fn the_keep_bluetooth_mic_warm_lab_is_a_macos_dictation_lab_off_by_default() {
-        let feature = Feature::KeepBluetoothMicWarm;
-        assert_eq!(feature.name(), "keep-bluetooth-mic-warm");
-        assert_eq!(feature.settings_key(), "labs.keep_bluetooth_mic_warm");
-        assert_eq!(feature.title(), "Keep Bluetooth microphone warm");
-        assert_eq!(feature.group(), Group::Dictation);
-        assert_eq!(feature.audience(), Audience::Everyone);
-        assert_eq!(feature.oses(), &[Os::Macos]);
-        assert_eq!(feature.added(), 20261203);
-        assert!(!feature.on(&AppSettings::default()));
-        assert_eq!(feature.on_this_os(), cfg!(target_os = "macos"));
-        assert_eq!(Feature::from_name("keep-bluetooth-mic-warm"), Some(feature));
-        assert_eq!(
-            Feature::for_settings_key("labs.keep_bluetooth_mic_warm"),
-            Some(feature)
-        );
-    }
-
-    #[test]
-    fn the_airpods_stereo_lab_is_a_macos_dictation_lab_off_by_default() {
-        let feature = Feature::AirpodsStereo;
-        assert_eq!(feature.name(), "airpods-stereo");
-        assert_eq!(feature.settings_key(), "labs.airpods_stereo");
-        assert_eq!(feature.title(), "Keep AirPods in stereo");
-        assert_eq!(feature.group(), Group::Dictation);
-        assert_eq!(feature.audience(), Audience::Everyone);
-        assert_eq!(feature.oses(), &[Os::Macos]);
-        assert_eq!(feature.added(), 20261204);
-        assert!(!feature.on(&AppSettings::default()));
-        assert_eq!(feature.on_this_os(), cfg!(target_os = "macos"));
-        assert_eq!(Feature::from_name("airpods-stereo"), Some(feature));
-        assert_eq!(
-            Feature::for_settings_key("labs.airpods_stereo"),
             Some(feature)
         );
     }
@@ -991,7 +846,6 @@ mod tests {
     fn encode_blocks_features_from_other_oses() {
         let labs = LabsSettings {
             notch_indicator: true,
-            typed_text: true,
             live_text: true,
             ..LabsSettings::default()
         };
@@ -1001,7 +855,6 @@ mod tests {
             bank.is_on(Feature::NotchIndicator),
             cfg!(target_os = "macos")
         );
-        assert_eq!(bank.is_on(Feature::TypedText), cfg!(target_os = "linux"));
     }
 
     #[test]
@@ -1015,29 +868,6 @@ mod tests {
         assert_eq!(unload_idle_minutes(&labs), 30);
         labs.unload_idle_minutes = 10_000;
         assert_eq!(unload_idle_minutes(&labs), 24 * 60);
-    }
-
-    #[test]
-    fn keep_microphone_open_carries_its_window_and_rejects_unknown_choices() {
-        let mut labs = LabsSettings::default();
-        assert_eq!(
-            labs.keep_microphone_open_seconds,
-            LabsSettings::DEFAULT_KEEP_MICROPHONE_OPEN_SECONDS
-        );
-        assert_eq!(labs.keep_microphone_open_for(), None);
-        assert_eq!(linger_seconds(&labs), 0);
-
-        labs.keep_microphone_open = true;
-        labs.keep_microphone_open_seconds = 180;
-        assert_eq!(
-            labs.keep_microphone_open_for(),
-            Some(std::time::Duration::from_secs(180))
-        );
-        assert_eq!(linger_seconds(&labs), 180);
-
-        labs.keep_microphone_open_seconds = 45;
-        assert_eq!(labs.keep_microphone_open_for(), None);
-        assert_eq!(linger_seconds(&labs), 0);
     }
 
     #[test]
@@ -1068,7 +898,6 @@ mod tests {
     #[test]
     fn companion_defaults_match_their_domains() {
         let labs = LabsSettings::default();
-        assert_eq!(labs.caps_lock_light, CapsLockLight::Steady);
         assert_eq!(labs.dictation_style_choice, DictationStyle::Polished);
         assert_eq!(
             labs.voice_prompt_phrase,
@@ -1086,23 +915,6 @@ mod tests {
             labs.clipboard_phrase_text,
             crate::dictation::clipboard_phrase::DEFAULT_PHRASE
         );
-    }
-
-    #[test]
-    fn local_ocr_is_a_dictation_lab_on_every_os_off_by_default() {
-        let feature = Feature::LocalOcr;
-        assert_eq!(feature.name(), "local-ocr");
-        assert_eq!(feature.settings_key(), "labs.local_ocr");
-        assert_eq!(feature.title(), "Read text from screen");
-        assert_eq!(feature.group(), Group::Dictation);
-        assert_eq!(feature.audience(), Audience::Everyone);
-        assert_eq!(feature.oses(), &[Os::Macos, Os::Windows, Os::Linux]);
-        assert_eq!(feature.added(), 20261218);
-        assert!(!feature.on(&AppSettings::default()));
-        assert!(feature.on_this_os());
-        assert_eq!(Feature::from_name("local-ocr"), Some(feature));
-        assert_eq!(Feature::for_settings_key("labs.local_ocr"), Some(feature));
-        assert!(!local_ocr());
     }
 
     #[test]

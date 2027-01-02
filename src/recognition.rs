@@ -1,5 +1,4 @@
 use std::collections::{BTreeMap, VecDeque};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError};
 use std::time::{Duration, Instant};
@@ -54,36 +53,24 @@ enum FinishResult {
     Rejected(String),
 }
 
-/// The HUD and the Caps Lock light see the same dictation events. The HUD
-/// channel has one consumer; the light's model is fed beside each send
-/// instead of taking that channel over.
+/// Where the listener's dictation events go: the HUD, when there is one.
 #[derive(Clone, Copy)]
 struct DictationSink<'a> {
     hud: Option<&'a DictationIndicatorSender>,
-    caps_lock: &'a crate::caps_lock_dictation::CapsLockDictation,
 }
 
 impl DictationSink<'_> {
     fn send(&self, event: DictationIndicatorEvent) {
         if let Some(hud) = self.hud {
-            hud.send(event.clone());
+            hud.send(event);
         }
-        self.caps_lock.observe(event);
     }
 
-    /// One chunk's loudness reaches both consumers: the light even when no
-    /// HUD listens, and the HUD exactly as it would have received it.
+    /// One chunk's loudness.
     fn meter(&self, samples: &[f32]) {
         if let Some(event) = DictationIndicatorEvent::meter(samples) {
             self.send(event);
         }
-    }
-
-    /// A non-dictation capture (Annotate) moves only the Caps Lock light, not
-    /// the dictation HUD.
-    #[cfg(hex_capture)]
-    fn caps_only(&self, event: DictationIndicatorEvent) {
-        self.caps_lock.observe(event);
     }
 }
 
@@ -193,7 +180,6 @@ pub fn listen(
     indicator: Option<DictationIndicatorSender>,
     history: Option<crate::history::History>,
     controls: Option<Receiver<RecognitionControl>>,
-    transformations: Arc<crate::personal_commands::TransformationClient>,
 ) -> Result<()> {
     shutdown.store(false, Ordering::Relaxed);
     // Feedback admission is advisory: a cold audio stack can exceed the
@@ -212,37 +198,22 @@ pub fn listen(
     let wake = crate::dictation::listener_wake::ListenerWake::default();
     let input_monitor = InputMonitor::start(wake.clone())?;
     let mut context = ContextWatch::start(input_monitor.activity.clone());
-    let mut hotkeys = Hotkeys::new(
-        DictationHotkey::new(
-            CaptureInstant::now(),
-            crate::app_settings::double_tap_lock(),
-            crate::app_settings::dictation_hotkey(),
-        ),
-        DictationHotkey::new(
-            CaptureInstant::now(),
-            false,
-            crate::app_settings::RuntimeHotkey::default(),
-        ),
-    );
+    let mut hotkeys = Hotkeys::new(DictationHotkey::new(
+        CaptureInstant::now(),
+        crate::app_settings::double_tap_lock(),
+        crate::app_settings::dictation_hotkey(),
+    ));
     hotkeys.configure(CaptureInstant::now());
     let hud = indicator;
-    let caps_lock = crate::caps_lock_dictation::CapsLockDictation::new();
-    let indicator = DictationSink {
-        hud: hud.as_ref(),
-        caps_lock: &caps_lock,
-    };
+    let indicator = DictationSink { hud: hud.as_ref() };
     let recording_environment = RecordingEnvironmentController::start();
     #[cfg(hex_capture)]
     let capture_environment = recording_environment.clone();
     let (mut microphone_revision, microphone) = crate::app_settings::microphone_selection();
     #[cfg(hex_capture)]
     let paste_history = history.clone();
-    let dictation_worker = DictationWorker::start(
-        input_monitor.activity.clone(),
-        transformations.clone(),
-        history,
-        wake.clone(),
-    );
+    let dictation_worker =
+        DictationWorker::start(input_monitor.activity.clone(), history, wake.clone());
     // The Paste Last picker; Labs › Keep cancelled words follows its switch
     // on every pass, so turning it on or off applies without a restart.
     #[cfg(hex_capture)]
@@ -266,13 +237,6 @@ pub fn listen(
     #[cfg(hex_capture)]
     let mut capture_shortcut = crate::capture_host::CaptureShortcut::default();
     let (mut transcription_revision, _) = crate::app_settings::transcription_selection();
-    let mut personal_host_enabled = crate::personal_commands::host_needed(
-        crate::app_settings::custom_transformations_selected(),
-    );
-    let mut next_personal_host_check = Instant::now();
-    let mut personal_commands = personal_host_enabled
-        .then(|| crate::personal_commands::PersonalCommands::start(transformations.clone()))
-        .flatten();
     let mut next_programmatic_id = 1_u64;
     let mut programmatic = None::<ProgrammaticDictation>;
     let mut programmatic_lost = None::<LostProgrammaticDictation>;
@@ -287,15 +251,12 @@ pub fn listen(
         hotkeys.suspend_all();
     }
     if hotkeys.dictation.is_recording() {
-        dictation_worker
-            .begin_hotkey(crate::dictation::ocr_capture::OcrCapture::start_for_capture());
         let accepted = input.start(capture_boundary(&input, release.press))?;
         if accepted {
             release.begin();
             events.dictation(DictationPhase::Started, "")?;
             indicator.send(DictationIndicatorEvent::Started);
         } else {
-            dictation_worker.cancel_hotkey();
             hotkeys.dictation.suspend();
         }
     }
@@ -307,8 +268,6 @@ pub fn listen(
     crate::dictation::cleanup::prepare();
     tracing::info!(device = %input.device_name(), "dictation listener started");
 
-    #[cfg(hex_capture)]
-    let mut capture_was_recording = false;
     let mut was_holding = crate::labs::liquid_glass_hud() && hotkeys.any_holding();
     if was_holding {
         indicator.send(DictationIndicatorEvent::Holding(true));
@@ -324,41 +283,7 @@ pub fn listen(
             &input,
         );
         #[cfg(hex_capture)]
-        {
-            let capture_recording = capture_host
-                .as_mut()
-                .is_some_and(|host| host.recording_since(&input).is_some());
-            if capture_recording != capture_was_recording {
-                capture_was_recording = capture_recording;
-                indicator.caps_only(if capture_recording {
-                    DictationIndicatorEvent::Started
-                } else {
-                    DictationIndicatorEvent::Cancelled
-                });
-            }
-        }
-        #[cfg(hex_capture)]
         paste_lab.sync(crate::labs::keep_cancelled_words());
-        let caps_lock_on = crate::labs::caps_lock_dictation();
-        caps_lock.set_enabled(caps_lock_on);
-        // Turning the lab off mid-capture cancels it, as unbinding the
-        // second shortcut does.
-        if !caps_lock_on && hotkeys.stop_caps_lock() {
-            handle_hotkey_action(
-                HotkeyAction::Cancel,
-                false,
-                None,
-                None,
-                input.captured_through(),
-                &input,
-                &dictation_worker,
-                &mut context,
-                &input.device_name(),
-                &mut events,
-                indicator,
-                &mut release,
-            )?;
-        }
         if let Some(controls) = &controls {
             while let Ok(control) = controls.try_recv() {
                 match control {
@@ -467,7 +392,6 @@ pub fn listen(
                         match input.start_programmatic(boundary, partials) {
                             Ok(()) => {
                                 hotkeys.disarm_pending_gestures();
-                                crate::translate::interrupt();
                                 tracing::info!(
                                     dictation_id = id,
                                     source,
@@ -740,25 +664,10 @@ pub fn listen(
             );
         }
         context.drain(&mut events)?;
-        if Instant::now() >= next_personal_host_check {
-            next_personal_host_check = Instant::now() + Duration::from_millis(250);
-            let next_personal_host_enabled = crate::personal_commands::host_needed(
-                crate::app_settings::custom_transformations_selected(),
-            );
-            if next_personal_host_enabled != personal_host_enabled {
-                personal_host_enabled = next_personal_host_enabled;
-                personal_commands = personal_host_enabled
-                    .then(|| {
-                        crate::personal_commands::PersonalCommands::start(transformations.clone())
-                    })
-                    .flatten();
-            }
-        }
         if hotkeys.configure(CaptureInstant::now()) {
             handle_hotkey_action(
                 HotkeyAction::Cancel,
                 false,
-                None,
                 None,
                 input.captured_through(),
                 &input,
@@ -785,7 +694,6 @@ pub fn listen(
                 HotkeyAction::Cancel,
                 false,
                 None,
-                None,
                 input.captured_through(),
                 &input,
                 &dictation_worker,
@@ -795,79 +703,6 @@ pub fn listen(
                 indicator,
                 &mut release,
             )?;
-        }
-        // Caps Lock presses arrive from the tap, off the audio and input
-        // threads, with the physical press's own timestamp. Never start one
-        // while a shortcut is recorded or a programmatic dictation owns the
-        // microphone.
-        while let Some(at) = caps_lock.try_recv_press() {
-            // An Annotate capture recording never holds a press back: the
-            // capture keeps recording beside the dictation.
-            if hotkey_capture_suspended || programmatic.is_some() {
-                continue;
-            }
-            let Some(action) = hotkeys.caps_lock_press() else {
-                continue;
-            };
-            let (raw, print) = if action == HotkeyAction::Start {
-                (false, None)
-            } else {
-                hotkeys.resolve_action(Shortcut::CapsLock, action)
-            };
-            let accepted = handle_hotkey_action(
-                action,
-                raw,
-                print,
-                None,
-                at,
-                &input,
-                &dictation_worker,
-                &mut context,
-                &input.device_name(),
-                &mut events,
-                indicator,
-                &mut release,
-            )?;
-            if !accepted {
-                hotkeys.suspend(Shortcut::CapsLock);
-            }
-        }
-        // Labs › Middle mouse dictation: the tap times the middle button, and
-        // a press held half a second toggles hands-free dictation here, at
-        // the moment it became long, under the same rules as Caps Lock.
-        let middle_mouse_on = crate::labs::middle_mouse_dictation();
-        if !middle_mouse_on {
-            crate::middle_mouse_dictation::reset();
-        } else if crate::middle_mouse_dictation::take_long_press(
-            CaptureInstant::now(),
-            crate::suppression::middle_button_down,
-        ) && !hotkey_capture_suspended
-            && programmatic.is_none()
-            && let Some((shortcut, action)) = hotkeys.middle_mouse_press()
-        {
-            tracing::info!(action = ?action, "middle mouse long press");
-            let (raw, print) = if action == HotkeyAction::Start {
-                (false, None)
-            } else {
-                hotkeys.resolve_action(shortcut, action)
-            };
-            let accepted = handle_hotkey_action(
-                action,
-                raw,
-                print,
-                None,
-                CaptureInstant::now(),
-                &input,
-                &dictation_worker,
-                &mut context,
-                &input.device_name(),
-                &mut events,
-                indicator,
-                &mut release,
-            )?;
-            if !accepted {
-                hotkeys.suspend(shortcut);
-            }
         }
         // The capture shortcut ignores keys while shortcuts are suspended, a
         // programmatic dictation holds them, or Annotate is off, so their
@@ -896,12 +731,6 @@ pub fn listen(
                 .edge(input_event, capture_at, &dictation_worker)
             {
                 events.dictation(DictationPhase::Failed(error.into()), "")?;
-            }
-            // Escape dismisses a released Translate result; recording uses normal cancel.
-            if hotkeys
-                .escape_dismisses_translation(input_event, crate::translate::dismiss_if_active)
-            {
-                continue;
             }
             // Labs › YOLO mode: Escape after a release skips that
             // dictation's Return.
@@ -949,7 +778,6 @@ pub fn listen(
                 // Control requests also use CancelShortcut, but never come here.
                 #[cfg(hex_capture)]
                 if action == HotkeyAction::CancelShortcut
-                    && shortcut != Shortcut::Translate
                     && dictation_worker.started_by_shortcut()
                     && let Some(writer) = paste_lab.writer()
                 {
@@ -986,15 +814,6 @@ pub fn listen(
                     action,
                     raw,
                     print,
-                    match shortcut {
-                        // Labs › Each shortcut picks a mode (macOS: the extra
-                        // shortcuts' own Lab).
-                        #[cfg(target_os = "macos")]
-                        Shortcut::Extra(index) if action == HotkeyAction::Start => {
-                            crate::app_settings::extra_dictation_picked_mode(index)
-                        }
-                        _ => None,
-                    },
                     capture_at,
                     &input,
                     &dictation_worker,
@@ -1106,7 +925,7 @@ pub fn listen(
         #[cfg(not(hex_capture))]
         let capture_escape = false;
         // A held Hold capture takes Escape once it is past the hold threshold;
-        // Toggle's cancel key (and Caps Lock / extra rows' cancel keys) is
+        // Toggle's cancel key (and extra rows' cancel keys) is
         // Enbate7's only while its recording runs. A YOLO Return waiting out its
         // window keeps the Escape meant to cancel it away from the app in
         // front, so that Escape never closes a modal or aborts a turn there.
@@ -1114,7 +933,7 @@ pub fn listen(
         // policy claims nothing.
         input_monitor.set_tap_policy(TapPolicy::for_listener(
             programmatic.is_some(),
-            capture_escape || (crate::labs::translate() && crate::translate::wants_escape()),
+            capture_escape,
             hotkeys.takes_escape(CaptureInstant::now()),
             crate::dictation::yolo_mode::return_pending(),
             hotkeys.recording_cancel(),
@@ -1159,19 +978,8 @@ pub fn listen(
                     )?;
                 }
                 DictationAudioEvent::Reopened => {
-                    let stand_in = crate::audio::take_backup_stand_in();
                     if !input.is_recording() {
                         emit_state(&mut events, false, &input.device_name())?;
-                    } else if let Some((saved, backup)) = stand_in {
-                        // Labs › Backup microphone: the saved microphone was
-                        // silent, so the backup records this dictation.
-                        crate::rune_ui::live_text::show_notice(
-                            crate::desktop::i18n::tr_named(
-                                "{saved} is silent. Using {backup} for this dictation.",
-                                &[("saved", &saved), ("backup", &backup)],
-                            ),
-                            Duration::from_secs(3),
-                        );
                     }
                 }
                 // Labs › Stop phrase: the capture heard its phrase twice and
@@ -1298,16 +1106,6 @@ pub fn listen(
             {
                 indicator.meter(&audio.samples);
             }
-            // Annotate's narration feeds only the Caps Lock light, never the
-            // dictation HUD; without this its recording light never leaves
-            // Waiting.
-            #[cfg(hex_capture)]
-            if capture_was_recording
-                && audio.is_current(input.recognition_generation())
-                && let Some(event) = DictationIndicatorEvent::meter(&audio.samples)
-            {
-                indicator.caps_only(event);
-            }
         }
     }
 
@@ -1315,7 +1113,6 @@ pub fn listen(
     if let Some(host) = &mut capture_host {
         host.shutdown(&input);
     }
-    drop(personal_commands);
     events.emit(&VoiceEvent::State {
         timestamp_ms: now_ms(),
         state: VoiceState::Stopping,
@@ -1431,10 +1228,7 @@ mod tests {
             dictation: DictationHotkey::new(base, true, option),
             second: Some(DictationHotkey::new(base, true, control)),
             raw: None,
-            translate: None,
             extra: std::array::from_fn(|_| None),
-            caps_lock: DictationHotkey::new(base, false, RuntimeHotkey::default()),
-            caps_lock_enabled: false,
             active: None,
             suspended: false,
         };
@@ -1482,10 +1276,7 @@ mod tests {
             dictation: DictationHotkey::new(base, true, dictation),
             second: None,
             raw: None,
-            translate: None,
             extra: std::array::from_fn(|_| None),
-            caps_lock: DictationHotkey::new(base, false, RuntimeHotkey::default()),
-            caps_lock_enabled: false,
             active: None,
             suspended: false,
         };
@@ -1730,29 +1521,6 @@ mod tests {
         assert!(!hotkeys.takes_escape(at(1_000)));
     }
 
-    fn caps_lock_hotkeys(
-        base: CaptureInstant,
-        dictation: crate::app_settings::RuntimeHotkey,
-    ) -> Hotkeys {
-        let mut caps_lock =
-            DictationHotkey::new(base, false, crate::app_settings::RuntimeHotkey::default());
-        caps_lock.set_toggle(true);
-        caps_lock.set_cancel(Some(
-            crate::app_settings::HotkeyBinding::cancel_default().runtime(),
-        ));
-        Hotkeys {
-            dictation: DictationHotkey::new(base, false, dictation),
-            second: None,
-            raw: None,
-            translate: None,
-            extra: std::array::from_fn(|_| None),
-            caps_lock,
-            caps_lock_enabled: true,
-            active: None,
-            suspended: false,
-        }
-    }
-
     fn option_binding() -> crate::app_settings::RuntimeHotkey {
         crate::app_settings::RuntimeHotkey {
             modifiers: crate::app_settings::HotkeyModifiers::option(),
@@ -1775,139 +1543,9 @@ mod tests {
         assert!(!release_for_press(false, false, false));
     }
 
+    /// Hold mode's lock has no cancel, so Escape stays with the app (#786).
     #[test]
-    fn escape_cancels_a_caps_lock_capture_in_hold_mode() {
-        let base = CaptureInstant::from_nanos(70_000_000_000);
-        let mut hotkeys = caps_lock_hotkeys(base, option_binding());
-        assert_eq!(hotkeys.caps_lock_press(), Some(HotkeyAction::Start));
-        assert!(hotkeys.caps_lock.is_recording());
-
-        let actions = hotkeys.process(
-            InputEvent::Key {
-                code: 53,
-                down: true,
-                flags: 0,
-            },
-            base + Duration::from_millis(500),
-        );
-        assert!(
-            actions.contains(&(Shortcut::CapsLock, HotkeyAction::CancelShortcut)),
-            "Hold mode still cancels a Caps Lock capture on Escape: {actions:?}"
-        );
-        assert!(!hotkeys.caps_lock.is_recording());
-    }
-
-    #[test]
-    fn the_dictation_shortcut_stands_down_while_caps_lock_records() {
-        let base = CaptureInstant::from_nanos(80_000_000_000);
-        let mut hotkeys = caps_lock_hotkeys(base, option_binding());
-        assert_eq!(hotkeys.caps_lock_press(), Some(HotkeyAction::Start));
-
-        assert!(
-            hotkeys
-                .process(
-                    InputEvent::Flags(crate::app_settings::OPTION_KEY_MASK),
-                    base + Duration::from_millis(100),
-                )
-                .is_empty(),
-            "the normal shortcut does not start or finish a Caps Lock capture"
-        );
-        assert!(hotkeys.caps_lock.is_recording());
-        assert!(!hotkeys.dictation.is_recording());
-    }
-
-    #[test]
-    fn turning_the_caps_lock_lab_off_stops_its_capture() {
-        let base = CaptureInstant::from_nanos(90_000_000_000);
-        let mut hotkeys = caps_lock_hotkeys(base, option_binding());
-        assert_eq!(hotkeys.caps_lock_press(), Some(HotkeyAction::Start));
-        assert!(hotkeys.stop_caps_lock());
-        assert!(!hotkeys.caps_lock.is_recording());
-        assert!(!hotkeys.stop_caps_lock(), "nothing is left to cancel");
-    }
-
-    /// Labs › Middle mouse dictation: a long press locks the dictation
-    /// machine, so the dictation shortcut's next press finishes it.
-    #[test]
-    fn a_middle_mouse_capture_finishes_with_the_dictation_shortcut() {
-        let base = CaptureInstant::from_nanos(95_000_000_000);
-        let at = |ms: u64| base + Duration::from_millis(ms);
-        let mut hotkeys = caps_lock_hotkeys(base, option_binding());
-        assert_eq!(
-            hotkeys.middle_mouse_press(),
-            Some((Shortcut::Dictation, HotkeyAction::Start))
-        );
-        assert!(hotkeys.dictation.is_locked());
-        assert_eq!(
-            hotkeys.process(InputEvent::Flags(OPTION_KEY_MASK), at(1_000)),
-            [(Shortcut::Dictation, HotkeyAction::Finish)]
-        );
-        let (raw, _) = hotkeys.resolve_action(Shortcut::Dictation, HotkeyAction::Finish);
-        assert!(!raw);
-        assert!(!hotkeys.any_recording());
-    }
-
-    /// And the reverse: a long press finishes the hands-free capture another
-    /// input locked, as that machine's own press would, keeping its output.
-    #[test]
-    fn a_middle_mouse_press_finishes_a_hands_free_capture_it_did_not_start() {
-        let base = CaptureInstant::from_nanos(96_000_000_000);
-        let mut hotkeys = caps_lock_hotkeys(base, option_binding());
-        hotkeys.raw = Some(DictationHotkey::new(base, false, option_binding()));
-        assert!(hotkeys.raw.as_mut().is_some_and(DictationHotkey::lock));
-        hotkeys.begin_capture(Shortcut::Raw, true);
-        assert_eq!(
-            hotkeys.middle_mouse_press(),
-            Some((Shortcut::Raw, HotkeyAction::Finish))
-        );
-        let (raw, _) = hotkeys.resolve_action(Shortcut::Raw, HotkeyAction::Finish);
-        assert!(raw, "the capture keeps Dictate without processing's output");
-        assert!(!hotkeys.any_recording());
-    }
-
-    /// A long press never takes over the dictation shortcut's own pending
-    /// double tap.
-    #[test]
-    fn a_middle_mouse_press_leaves_a_pending_double_tap_alone() {
-        let base = CaptureInstant::from_nanos(99_000_000_000);
-        let space = RuntimeHotkey {
-            modifiers: HotkeyModifiers::option(),
-            key_code: Some(49),
-        };
-        let mut hotkeys = caps_lock_hotkeys(base, space);
-        hotkeys.dictation.set_double_tap_enabled(true);
-        hotkeys.dictation.set_double_tap_only(true);
-        let press = InputEvent::Key {
-            code: 49,
-            down: true,
-            flags: OPTION_KEY_MASK,
-        };
-        assert!(hotkeys.process(press, base).is_empty());
-        assert!(hotkeys.dictation.has_pending_gesture());
-        assert_eq!(hotkeys.middle_mouse_press(), None);
-        assert!(!hotkeys.dictation.is_locked());
-    }
-
-    /// A long press never disturbs a press still held.
-    #[test]
-    fn a_middle_mouse_press_leaves_a_held_capture_alone() {
-        let base = CaptureInstant::from_nanos(97_000_000_000);
-        let at = |ms: u64| base + Duration::from_millis(ms);
-        let mut hotkeys = caps_lock_hotkeys(base, option_binding());
-        assert_eq!(
-            hotkeys.process(InputEvent::Flags(OPTION_KEY_MASK), at(0)),
-            [(Shortcut::Dictation, HotkeyAction::Start)]
-        );
-        assert_eq!(hotkeys.middle_mouse_press(), None);
-        assert!(hotkeys.dictation.is_recording());
-        assert!(!hotkeys.dictation.is_locked());
-    }
-
-    /// With the lab on, Escape cancels a hands-free capture even in Hold
-    /// mode, and the tap keeps it from the app; off, Hold mode's lock has no
-    /// cancel, as before.
-    #[test]
-    fn escape_cancels_a_hands_free_capture_only_with_middle_mouse_dictation() {
+    fn escape_leaves_a_hands_free_capture_in_hold_mode_alone() {
         let base = CaptureInstant::from_nanos(98_000_000_000);
         let at = |ms: u64| base + Duration::from_millis(ms);
         let escape = InputEvent::Key {
@@ -1915,8 +1553,8 @@ mod tests {
             down: true,
             flags: 0,
         };
-        let mut hotkeys = caps_lock_hotkeys(base, option_binding());
-        assert!(hotkeys.middle_mouse_press().is_some());
+        let mut hotkeys = Hotkeys::new(DictationHotkey::new(base, false, option_binding()));
+        assert!(hotkeys.dictation.lock());
         assert!(!hotkeys.takes_escape(at(500)));
         assert!(hotkeys.process(escape, at(500)).is_empty());
         assert!(
@@ -1932,46 +1570,6 @@ mod tests {
                 .is_empty()
         );
         assert!(hotkeys.dictation.is_locked());
-
-        hotkeys.dictation.set_escape_cancels_lock(true);
-        assert!(hotkeys.takes_escape(at(600)));
-        assert_eq!(
-            hotkeys.process(escape, at(600)),
-            [(Shortcut::Dictation, HotkeyAction::CancelShortcut)]
-        );
-        assert!(!hotkeys.any_recording());
-        assert!(!hotkeys.takes_escape(at(700)));
-    }
-
-    #[test]
-    fn caps_lock_never_starts_over_a_pending_double_tap() {
-        let base = CaptureInstant::from_nanos(100_000_000_000);
-        let space = RuntimeHotkey {
-            modifiers: HotkeyModifiers::option(),
-            key_code: Some(49),
-        };
-        let mut hotkeys = caps_lock_hotkeys(base, space);
-        hotkeys.dictation.set_double_tap_enabled(true);
-        hotkeys.dictation.set_double_tap_only(true);
-        assert!(
-            hotkeys
-                .process(
-                    InputEvent::Key {
-                        code: 49,
-                        down: true,
-                        flags: OPTION_KEY_MASK,
-                    },
-                    base,
-                )
-                .is_empty()
-        );
-        assert!(hotkeys.dictation.has_pending_gesture());
-        assert_eq!(
-            hotkeys.caps_lock_press(),
-            None,
-            "a Caps Lock start leaves the pending double tap alone"
-        );
-        assert!(!hotkeys.caps_lock.is_recording());
     }
 
     #[test]
@@ -2021,69 +1619,6 @@ mod tests {
         assert!(TapPolicy::for_listener(false, false, false, true, None, None).takes_escape());
         // A hands-free dictation never takes Escape from the app (#786).
         assert!(!TapPolicy::for_listener(false, false, false, false, None, None).takes_escape());
-    }
-
-    /// Escape dismisses a pending or visible translation only once its hold
-    /// capture has released; during the hold it stays the machine's normal
-    /// cancel, and a key-up never dismisses anything.
-    #[test]
-    fn escape_dismisses_translation_only_after_the_translate_capture_releases() {
-        let base = CaptureInstant::from_nanos(150_000_000_000);
-        let at = |ms: u64| base + Duration::from_millis(ms);
-        let option = modifier_hotkey(HotkeyModifiers::option());
-        let control = modifier_hotkey(HotkeyModifiers::control());
-        let mut hotkeys = Hotkeys {
-            dictation: DictationHotkey::new(base, true, option),
-            second: None,
-            raw: None,
-            translate: None,
-            extra: std::array::from_fn(|_| None),
-            caps_lock: DictationHotkey::new(base, false, RuntimeHotkey::default()),
-            caps_lock_enabled: false,
-            active: None,
-            suspended: false,
-        };
-        hotkeys.configure_with(
-            crate::app_settings::RuntimeHotkeys {
-                dictation: option,
-                translate: Some(control),
-                ..crate::app_settings::RuntimeHotkeys::default()
-            },
-            base,
-        );
-        assert_eq!(
-            hotkeys.process(InputEvent::Flags(CONTROL_KEY_MASK), at(0)),
-            [(Shortcut::Translate, HotkeyAction::Start)]
-        );
-        let _ = hotkeys.resolve_action(Shortcut::Translate, HotkeyAction::Start);
-        let escape_down = InputEvent::Key {
-            code: 53,
-            down: true,
-            flags: 0,
-        };
-        assert!(
-            !hotkeys.escape_dismisses_translation(escape_down, || -> bool {
-                panic!("recording Escape must use the machine's normal cancel")
-            }),
-            "no dismissal while the Translate capture still records"
-        );
-        assert_eq!(
-            hotkeys.process(InputEvent::Flags(0), at(100)),
-            [(Shortcut::Translate, HotkeyAction::Finish)]
-        );
-        let _ = hotkeys.resolve_action(Shortcut::Translate, HotkeyAction::Finish);
-        assert!(hotkeys.escape_dismisses_translation(escape_down, || true));
-        assert!(!hotkeys.escape_dismisses_translation(escape_down, || false));
-        let escape_up = InputEvent::Key {
-            code: 53,
-            down: false,
-            flags: 0,
-        };
-        assert!(
-            !hotkeys.escape_dismisses_translation(escape_up, || -> bool {
-                panic!("a release is never a dismissal")
-            })
-        );
     }
 
     #[test]
@@ -2157,45 +1692,10 @@ mod tests {
         assert_eq!(completions.len(), 2);
     }
 
-    /// The light follows the microphone even when no HUD listens: a chunk's
-    /// meter reaches the Caps Lock model through the sink, and a silent
-    /// chunk leaves it waiting.
-    #[test]
-    fn a_meter_reaches_the_light_without_a_hud() {
-        use crate::caps_lock_dictation::LedPattern;
-
-        let caps_lock = crate::caps_lock_dictation::CapsLockDictation::for_test();
-        let indicator = DictationSink {
-            hud: None,
-            caps_lock: &caps_lock,
-        };
-        indicator.send(DictationIndicatorEvent::Started);
-        assert_eq!(
-            caps_lock.pattern_for_test(),
-            LedPattern::Off,
-            "the light waits for the capture's first audio"
-        );
-
-        indicator.meter(&[0.5, -0.5]);
-        assert_ne!(
-            caps_lock.pattern_for_test(),
-            LedPattern::Off,
-            "the light takes the meter even with no HUD listening"
-        );
-
-        indicator.meter(&[]);
-        assert_ne!(
-            caps_lock.pattern_for_test(),
-            LedPattern::Off,
-            "a silent chunk turns nothing off"
-        );
-    }
-
     /// A refused Paste Last explains itself in the HUD, as a refused
     /// dictation paste does; another Paste Last failure only keeps its tone.
     #[test]
     fn a_refused_paste_last_reaches_the_hud_notice() {
-        let caps_lock = crate::caps_lock_dictation::CapsLockDictation::for_test();
         let (hud, notices) = crate::dictation::indicator::channel();
         let path = std::env::temp_dir().join(format!(
             "hex-paste-last-refusal-{}-{}.ndjson",
@@ -2210,10 +1710,7 @@ mod tests {
                 result: Err(refused.clone()),
             },
             &mut events,
-            DictationSink {
-                hud: Some(&hud),
-                caps_lock: &caps_lock,
-            },
+            DictationSink { hud: Some(&hud) },
         )
         .unwrap();
         assert!(matches!(
@@ -2226,10 +1723,7 @@ mod tests {
                 result: Err("nothing to paste".into()),
             },
             &mut events,
-            DictationSink {
-                hud: Some(&hud),
-                caps_lock: &caps_lock,
-            },
+            DictationSink { hud: Some(&hud) },
         )
         .unwrap();
         assert!(
@@ -2254,11 +1748,7 @@ mod tests {
             now_ms()
         ));
         let mut events = EventLog::create(&path).unwrap();
-        let caps_lock = crate::caps_lock_dictation::CapsLockDictation::for_test();
-        let indicator = DictationSink {
-            hud: None,
-            caps_lock: &caps_lock,
-        };
+        let indicator = DictationSink { hud: None };
         let released_at = pressed_at + Duration::from_millis(500);
         let next_press = released_at + Duration::from_millis(150);
         let mut submitted = Vec::new();
@@ -2269,7 +1759,6 @@ mod tests {
                 &input,
                 released_at,
                 FinishTail::After(Duration::ZERO),
-                true,
                 |clip, salvaged| {
                     submitted.push((clip.duration_ms(), salvaged));
                     Ok(crate::parakeet::DictationJobId::for_test(1))

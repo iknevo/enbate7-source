@@ -163,14 +163,11 @@ fn tap_option(rt: &mut Runtime<Ui>, index: usize) {
     tap(rt, &key);
 }
 
-/// A window tall enough for General with its Advanced fold open.
+/// A window tall enough for the whole of General.
 const TALL_SIZE: (f32, f32) = (980.0, 2800.0);
 
-/// Opens a pane's Advanced fold, as its toggle does.
-fn open_advanced(rt: &mut Runtime<Ui>, pane: Pane) {
-    if !rt.state.advanced.contains(&pane) {
-        rt.state.advanced.push(pane);
-    }
+/// Draws the window again after a test changed its state.
+fn redraw(rt: &mut Runtime<Ui>) {
     rt.invalidate();
     rt.settle_all();
     rt.frame(0.0);
@@ -185,7 +182,7 @@ fn key(rt: &mut Runtime<Ui>, key: Key, mods: Mods) {
 #[test]
 fn portal_desktops_show_what_they_granted_beside_each_recorder() {
     let mut rt = runtime("portal", true, TALL_SIZE);
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     let shown = texts(&rt);
     for expected in [
         "Dictation shortcut",
@@ -242,7 +239,7 @@ fn a_refused_portal_shortcut_says_how_to_free_it() {
     assert!(shown.iter().any(|text| text.contains("config.kdl")));
     assert!(rt.find("dictation-hotkey").is_some());
     assert!(rt.find("basics/refused").is_some());
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     assert!(rt.find("output/card/refused").is_none());
 }
 
@@ -347,7 +344,7 @@ fn a_refused_note_sits_with_the_shortcut_the_desktop_kept() {
     }
     rt.invalidate();
     rt.frame(0.0);
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     assert!(rt.find("output/card/refused").is_some());
     assert!(rt.find("basics/refused").is_none());
 }
@@ -375,7 +372,7 @@ fn desktops_without_a_portal_list_commands_instead_of_recording_rows() {
 fn toggles_save_through_the_host() {
     let mut rt = runtime("portal", true, TALL_SIZE);
     assert!(rt.state.settings.paste_with_shift);
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     tap(&mut rt, "terminal-paste");
     assert!(!rt.state.settings.paste_with_shift);
     assert_eq!(saved(&rt), 1);
@@ -385,7 +382,7 @@ fn toggles_save_through_the_host() {
 #[test]
 fn gnome_desktops_point_to_the_clipboard_lab_until_it_is_on() {
     let mut rt = runtime("portal", true, TALL_SIZE);
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     assert!(
         rt.find("clipboard-restore-note").is_none(),
         "only desktops without data-control"
@@ -407,7 +404,7 @@ fn reset_brings_back_paste_lasts_default() {
     use crate::app_settings::HotkeyBinding;
     let default = HotkeyBinding::paste_last_default();
     let mut rt = runtime("portal", true, TALL_SIZE);
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     rt.state.settings.paste_last_hotkey = None;
     rt.invalidate();
     settle(&mut rt);
@@ -447,7 +444,7 @@ fn reset_brings_back_paste_lasts_default() {
 fn backspace_in_an_optional_recorder_turns_the_shortcut_off() {
     let hint = "Press Backspace to turn it off";
     let mut rt = runtime("portal", true, TALL_SIZE);
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     assert!(rt.state.settings.paste_last_hotkey.is_some());
     assert!(!texts(&rt).iter().any(|text| text == hint));
     tap(&mut rt, "paste-last-hotkey");
@@ -479,7 +476,7 @@ fn the_new_layout_turns_a_shortcut_off_from_its_recorder_key() {
     let hint = "Press Backspace to turn it off";
     let mut rt = runtime("portal", true, TALL_SIZE);
     rt.state.settings.labs.new_settings_window = true;
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     assert!(rt.state.settings.paste_last_hotkey.is_some());
     tap(&mut rt, "paste-last-hotkey");
     assert!(!texts(&rt).iter().any(|text| text == hint));
@@ -781,12 +778,6 @@ fn settle(rt: &mut Runtime<Ui>) {
     }
 }
 
-/// Saves paused drafts now, as the next poll after [`DRAFT_DELAY`] would.
-fn flush(rt: &mut Runtime<Ui>) {
-    rt.state.flush_drafts();
-    settle(rt);
-}
-
 /// A shown window keeps drawing while its runtime animates, has input queued
 /// or has live values pending (Rune's `Host::redraw`). Five seconds after
 /// mounting, with nothing changing, the only motion left in any scene is the
@@ -923,181 +914,7 @@ fn the_sidebar_always_shows_output() {
             "{scene} shows Output in the main sidebar"
         );
         assert!(Pane::Output.shown(&rt.state));
-        assert!(rt.find("nav-modes").is_none(), "Output replaces Modes");
     }
-}
-
-/// Labs › Modes editor brings the old editor back as a main pane, right after
-/// Output, and the Modes destination (the menu bar, `enbate7 window show --pane
-/// modes`) opens it instead of Output. Off, nothing changes.
-#[test]
-fn the_modes_editor_lab_brings_modes_back_to_the_sidebar() {
-    let mut rt = runtime("mac-labs", true, (980.0, 2000.0));
-    unfold_labs(&mut rt);
-    assert!(rt.find("nav-modes").is_none(), "off, Output replaces Modes");
-    // Off, the Modes destination still lands on Output.
-    show(&mut rt.state, Destination::Modes, &mut rune::Tx::default());
-    rt.invalidate();
-    settle(&mut rt);
-    assert_eq!(rt.state.pane, Pane::Output);
-    // Its card turns the editor on.
-    tap(&mut rt, "nav-labs");
-    tap_lab(&mut rt, "lab-modes-editor");
-    assert!(rt.state.settings.labs.modes_editor);
-    // It joins the sidebar right after Output, and Command-3 opens it.
-    tap(&mut rt, "nav-output");
-    assert!(rt.find("nav-modes").is_some());
-    let order = labs::order(&rt.state);
-    let output = order
-        .iter()
-        .position(|pane| *pane == Pane::Output)
-        .expect("Output is a main pane");
-    assert_eq!(order.get(output + 1), Some(&Pane::Modes));
-    key(&mut rt, Key::Command('3'), Mods::default());
-    settle(&mut rt);
-    assert_eq!(rt.state.pane, Pane::Modes, "Command-3 is Modes now");
-    // The menu bar and `enbate7 window show --pane modes` open the editor too.
-    show(&mut rt.state, Destination::Modes, &mut rune::Tx::default());
-    rt.invalidate();
-    settle(&mut rt);
-    assert_eq!(rt.state.pane, Pane::Modes);
-    // Off while the editor shows, the adoption fallback leaves the hidden
-    // pane for Output, as a saved `enbate7 settings set labs.modes_editor off`
-    // does while the window shows it.
-    crate::labs::Feature::ModesEditor.set(&mut rt.state.settings, false);
-    assert!(!Pane::Modes.shown(&rt.state));
-    assert!(leave_hidden_pane(&mut rt.state));
-    rt.invalidate();
-    settle(&mut rt);
-    assert_eq!(rt.state.pane, Pane::Output);
-    assert!(rt.find("nav-modes").is_none());
-}
-
-#[test]
-fn translate_controls_change_only_translation_preferences() {
-    let mut rt = runtime("mac-labs-translate", false, PANE_SIZE);
-    assert!(
-        texts_under(&rt, "lab-card-translate")
-            .iter()
-            .any(|text| text == "Dev"),
-        "Translate is a Dev lab"
-    );
-    let dictation = rt.state.settings.dictation_hotkey.clone();
-    tap(&mut rt, "translate-speak");
-    assert!(!rt.state.settings.translate_speak);
-    tap(&mut rt, "translate-target-trigger");
-    tap(&mut rt, "option1");
-    assert_eq!(rt.state.settings.translate_target, "en");
-    assert_eq!(
-        a11y_value(&rt, "translate-target-trigger").as_deref(),
-        Some("English")
-    );
-    assert_eq!(rt.state.settings.dictation_hotkey, dictation);
-    assert!(rt.state.settings.labs.translate);
-}
-
-/// Labs › Neutral voice's Modes row follows the saved switch, not the
-/// process-wide gate, and toggles the selected mode.
-#[cfg(target_os = "macos")]
-#[test]
-fn neutral_voice_shows_in_modes_only_with_its_lab_and_toggles_the_mode() {
-    let mut rt = runtime("mac-labs", true, (980.0, 2000.0));
-    crate::labs::Feature::ModesEditor.set(&mut rt.state.settings, true);
-    rt.invalidate();
-    settle(&mut rt);
-    tap(&mut rt, "nav-modes");
-    settle(&mut rt);
-    assert_eq!(rt.state.pane, Pane::Modes);
-    assert!(rt.find("neutral-voice").is_none(), "off, no row");
-
-    crate::labs::Feature::NeutralVoice.set(&mut rt.state.settings, true);
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("neutral-voice").is_some(), "on, the row shows");
-    tap(&mut rt, "neutral-voice");
-    assert!(
-        rt.state
-            .settings
-            .dictation_processing
-            .default_mode
-            .neutral_voice
-    );
-    tap(&mut rt, "neutral-voice");
-    assert!(
-        !rt.state
-            .settings
-            .dictation_processing
-            .default_mode
-            .neutral_voice
-    );
-}
-
-/// Labs › Paste short dictations fast's Modes row shows only with
-/// its lab and the mode's rewrite on, and sets the mode's cutoff (#3206).
-#[test]
-fn short_dictation_cutoff_shows_in_modes_only_with_its_lab() {
-    let mut rt = runtime("mac-labs", true, (980.0, 2000.0));
-    crate::labs::Feature::ModesEditor.set(&mut rt.state.settings, true);
-    rt.state
-        .settings
-        .dictation_processing
-        .default_mode
-        .post_processing
-        .enabled = true;
-    rt.invalidate();
-    settle(&mut rt);
-    tap(&mut rt, "nav-modes");
-    settle(&mut rt);
-    assert!(rt.find("skip-short-rewrites").is_none(), "off, no row");
-
-    crate::labs::Feature::SkipShortRewrites.set(&mut rt.state.settings, true);
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(
-        rt.find("skip-short-rewrites").is_some(),
-        "on, the row shows"
-    );
-    tap(&mut rt, "skip-short-rewrites/cutoff/segment3");
-    let cutoff = |rt: &Runtime<Ui>| {
-        rt.state
-            .settings
-            .dictation_processing
-            .default_mode
-            .post_processing
-            .skip_under_words
-    };
-    assert_eq!(cutoff(&rt), 30);
-    tap(&mut rt, "skip-short-rewrites/cutoff/segment0");
-    assert_eq!(cutoff(&rt), 0, "Off always rewrites");
-}
-
-/// Labs › Rewrite as a prompt's Modes row shows only with its lab, toggles
-/// the selected mode, and turns that mode's Neutral voice off.
-#[cfg(target_os = "macos")]
-#[test]
-fn prompt_rewrite_shows_in_modes_only_with_its_lab_and_replaces_neutral_voice() {
-    let mut rt = runtime("mac-labs", true, (980.0, 2000.0));
-    crate::labs::Feature::ModesEditor.set(&mut rt.state.settings, true);
-    crate::labs::Feature::NeutralVoice.set(&mut rt.state.settings, true);
-    rt.invalidate();
-    settle(&mut rt);
-    tap(&mut rt, "nav-modes");
-    settle(&mut rt);
-    assert!(rt.find("prompt-rewrite").is_none(), "off, no row");
-
-    crate::labs::Feature::PromptRewrite.set(&mut rt.state.settings, true);
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("prompt-rewrite").is_some(), "on, the row shows");
-    tap(&mut rt, "neutral-voice");
-    tap(&mut rt, "prompt-rewrite");
-    let mode = &rt.state.settings.dictation_processing.default_mode;
-    assert!(mode.prompt_rewrite);
-    assert!(!mode.neutral_voice, "one on-device pass per mode");
-    tap(&mut rt, "neutral-voice");
-    let mode = &rt.state.settings.dictation_processing.default_mode;
-    assert!(mode.neutral_voice);
-    assert!(!mode.prompt_rewrite);
 }
 
 #[test]
@@ -1235,11 +1052,6 @@ fn grouped_sidebar() -> Runtime<Ui> {
     rt.state.labs_open = true;
     rt.invalidate();
     settle(&mut rt);
-    assert!(
-        nav_items(&rt)
-            .iter()
-            .any(|(pane, _)| *pane == Pane::VoiceFilter)
-    );
     rt
 }
 
@@ -1286,7 +1098,7 @@ fn a_press_in_a_sidebar_gap_selects_the_nearest_item() {
 #[test]
 fn a_settings_row_shows_no_hover_or_press_of_its_own() {
     let mut rt = runtime("portal", true, TALL_SIZE);
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     let before = rt.state.settings.avoid_bluetooth_microphone;
     let (x, y) = rt
         .find("avoid-bluetooth-microphone/lead/copy")
@@ -1336,7 +1148,7 @@ fn assert_hover_is_binary(rt: &Runtime<Ui>, what: &str) {
 #[test]
 fn segments_and_switch_tracks_hover_at_once() {
     let mut rt = runtime("portal", true, TALL_SIZE);
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     let targets = [
         rt.find("speech-engine-control-trigger"),
         rt.find("avoid-bluetooth-microphone/switch"),
@@ -1363,13 +1175,16 @@ fn segments_and_switch_tracks_hover_at_once() {
 
 #[test]
 fn choosing_a_model_saves_it() {
-    let mut rt = runtime("modes", true, PANE_SIZE);
+    let mut rt = runtime("output-english", true, PANE_SIZE);
     rt.state.models.open_picker();
     rt.invalidate();
     settle(&mut rt);
     tap(&mut rt, "model-picker-option-1");
     assert_eq!(
-        rt.state.settings.dictation_processing.modes[0]
+        rt.state
+            .settings
+            .dictation_processing
+            .default_mode
             .post_processing
             .model
             .as_deref(),
@@ -1380,7 +1195,10 @@ fn choosing_a_model_saves_it() {
     assert!(rt.state.models.picker.is_open() && rt.state.models.picker.search().focused);
     tap(&mut rt, "model-picker-option-0");
     assert_eq!(
-        rt.state.settings.dictation_processing.modes[0]
+        rt.state
+            .settings
+            .dictation_processing
+            .default_mode
             .post_processing
             .model
             .as_deref(),
@@ -1390,7 +1208,7 @@ fn choosing_a_model_saves_it() {
 
 #[test]
 fn a_long_model_list_fits_the_window_and_follows_the_highlight() {
-    let mut rt = runtime("modes", true, PANE_SIZE);
+    let mut rt = runtime("output-english", true, PANE_SIZE);
     rt.state.models = models::Models::fixture_long();
     rt.state.models.open_picker();
     rt.invalidate();
@@ -1415,7 +1233,7 @@ fn a_long_model_list_fits_the_window_and_follows_the_highlight() {
 
 #[test]
 fn arrow_keys_move_the_search_highlight_and_enter_picks_it() {
-    let mut rt = runtime("modes", true, PANE_SIZE);
+    let mut rt = runtime("output-english", true, PANE_SIZE);
     rt.state.models.open_picker();
     rt.invalidate();
     settle(&mut rt);
@@ -1424,7 +1242,10 @@ fn arrow_keys_move_the_search_highlight_and_enter_picks_it() {
     key(&mut rt, Key::Up, Mods::default());
     key(&mut rt, Key::Enter, Mods::default());
     assert_eq!(
-        rt.state.settings.dictation_processing.modes[0]
+        rt.state
+            .settings
+            .dictation_processing
+            .default_mode
             .post_processing
             .model
             .as_deref(),
@@ -1432,17 +1253,37 @@ fn arrow_keys_move_the_search_highlight_and_enter_picks_it() {
     );
     assert!(!rt.state.models.picker.is_open());
 
-    let mut rt = runtime("modes-picker", true, GOLDEN_SIZE);
+    let mut rt = runtime("mac-labs-yolo-mode-picker", true, GOLDEN_SIZE);
     tap(&mut rt, "application-search");
-    // Visual Studio Code, WezTerm (Terminal's), Zed.
+    // Visual Studio Code, WezTerm, Zed.
     for _ in 0..3 {
         key(&mut rt, Key::Down, Mods::default());
     }
     key(&mut rt, Key::Enter, Mods::default());
     assert!(
-        rt.state.settings.dictation_processing.modes[0]
-            .applications
+        rt.state
+            .settings
+            .labs
+            .yolo_mode_apps
             .contains(&"Zed".to_string())
+    );
+}
+
+#[test]
+fn older_revisions_cannot_undo_a_save_and_newer_reverts_are_adopted() {
+    let mut settings = AppSettings::default();
+    settings.source.revision = 1;
+    let mut ui = Ui::with(settings.clone(), Service::Fixture(Vec::new()));
+    ui.service_settings = Some(settings.clone());
+    ui.settings.sound_effect_volume = 0.37;
+    ui.settings.source.revision = 3;
+    assert!(!ui.adopt(settings.clone()));
+    assert_eq!(ui.settings.sound_effect_volume, 0.37);
+    settings.source.revision = 4;
+    assert!(ui.adopt(settings.clone()));
+    assert_eq!(
+        ui.settings.sound_effect_volume,
+        settings.sound_effect_volume
     );
 }
 
@@ -1553,7 +1394,6 @@ fn history_delete_confirmation_stops_when_the_pane_moves_on() {
                 kind: HistoryKind::Dictation,
                 raw_text: text.into(),
                 final_text: text.into(),
-                ocr_prompt: None,
                 application: None,
                 processing: None,
                 audio_ms: 900,
@@ -2333,30 +2173,20 @@ fn still_changing(rt: &mut Runtime<Ui>, within: &str) -> Vec<String> {
 /// and a press selects the row and swaps the detail in the same frame.
 #[test]
 fn list_rows_select_and_hover_at_once() {
-    for (scene, row, pane) in [
-        ("history", "history-entry3", "history-pane"),
-        ("modes", "mode-global", "/panel/"),
-    ] {
-        let mut rt = runtime(scene, true, PANE_SIZE);
-        settle(&mut rt);
-        let (x, y) = rt.find(row).expect("a row");
-        rt.pointer_move(x, y);
-        let hovered = still_changing(&mut rt, pane);
-        assert!(hovered.is_empty(), "{scene}: hover animates: {hovered:#?}");
-        assert!(element(&rt, row).hover > 0.999, "{scene}: no hover fill");
-        rt.pointer_down(x, y);
-        let pressed = still_changing(&mut rt, pane);
-        assert!(
-            pressed.is_empty(),
-            "{scene}: selection animates: {pressed:#?}"
-        );
-        rt.pointer_up(x, y);
-        let released = still_changing(&mut rt, pane);
-        assert!(
-            released.is_empty(),
-            "{scene}: release animates: {released:#?}"
-        );
-    }
+    let (row, pane) = ("history-entry3", "history-pane");
+    let mut rt = runtime("history", true, PANE_SIZE);
+    settle(&mut rt);
+    let (x, y) = rt.find(row).expect("a row");
+    rt.pointer_move(x, y);
+    let hovered = still_changing(&mut rt, pane);
+    assert!(hovered.is_empty(), "hover animates: {hovered:#?}");
+    assert!(element(&rt, row).hover > 0.999, "no hover fill");
+    rt.pointer_down(x, y);
+    let pressed = still_changing(&mut rt, pane);
+    assert!(pressed.is_empty(), "selection animates: {pressed:#?}");
+    rt.pointer_up(x, y);
+    let released = still_changing(&mut rt, pane);
+    assert!(released.is_empty(), "release animates: {released:#?}");
     let mut rt = runtime("history", true, PANE_SIZE);
     let (x, y) = rt.find("history-entry3").expect("a row");
     rt.pointer_down(x, y);
@@ -2461,24 +2291,6 @@ fn a_rows_copy_clears_the_scroll_bar() {
 }
 
 #[test]
-fn history_detail_shows_the_ocr_prompt() {
-    let mut rt = runtime("history", true, GOLDEN_SIZE);
-    let entry = rt
-        .state
-        .history
-        .entries
-        .iter_mut()
-        .find(|entry| entry.id == 2)
-        .expect("the fixture's selected entry");
-    entry.ocr_prompt = Some("HiveMind\nOK".into());
-    rt.invalidate();
-    settle(&mut rt);
-    let texts = texts(&rt);
-    assert!(texts.iter().any(|text| text == "OCR prompt"));
-    assert!(texts.iter().any(|text| text == "HiveMind\nOK"));
-}
-
-#[test]
 fn history_copy_writes_the_clipboard() {
     let mut rt = runtime("history", true, PANE_SIZE);
     tap(&mut rt, "history-copy");
@@ -2506,7 +2318,6 @@ fn history_search_without_matches_says_so() {
             kind: HistoryKind::Dictation,
             raw_text: "ship it".into(),
             final_text: "Ship it.".into(),
-            ocr_prompt: None,
             application: None,
             processing: None,
             audio_ms: 900,
@@ -2598,7 +2409,6 @@ fn transcribe_again_shows_only_with_its_lab_and_replace_updates_the_entry() {
         kind: HistoryKind::Dictation,
         raw_text: "ship it".into(),
         final_text: "Ship it.".into(),
-        ocr_prompt: None,
         application: None,
         processing: None,
         audio_ms: 900,
@@ -2709,7 +2519,6 @@ fn copy_audio_shows_only_with_its_lab_and_keep_recordings() {
             kind: HistoryKind::Dictation,
             raw_text: "ship it".into(),
             final_text: "Ship it.".into(),
-            ocr_prompt: None,
             application: None,
             processing: None,
             audio_ms: 900,
@@ -2868,191 +2677,49 @@ fn leaving_an_entry_or_turning_off_keep_recordings_stops_playback() {
 }
 
 #[test]
-fn modes_add_select_and_delete() {
-    let mut rt = runtime("modes", true, PANE_SIZE);
-    tap(&mut rt, "add-mode");
-    assert_eq!(rt.state.settings.dictation_processing.modes.len(), 3);
-    assert_eq!(rt.state.modes.selected, modes::Selection::Custom(2));
-    assert_eq!(
-        rt.state.settings.dictation_processing.modes[2].name,
-        "Mode 3"
-    );
-    tap(&mut rt, "delete-mode");
-    assert!(rt.state.modes.delete_armed.is_some());
-    tap(&mut rt, "confirm-delete-mode");
-    assert_eq!(rt.state.settings.dictation_processing.modes.len(), 2);
-    assert_eq!(rt.state.modes.selected, modes::Selection::Default);
-}
-
-#[test]
-fn mode_corrections_and_names_save_from_their_fields() {
-    let mut rt = runtime("modes", true, PANE_SIZE);
-    tap(&mut rt, "add-correction");
-    assert_eq!(
-        rt.state.settings.dictation_processing.modes[0]
-            .replacements
-            .len(),
-        3
-    );
-    rt.paste("dax");
-    settle(&mut rt);
-    flush(&mut rt);
-    assert_eq!(
-        rt.state.settings.dictation_processing.modes[0].replacements[2].matched_phrase,
-        "dax"
-    );
-    tap(&mut rt, "correction0/remove");
-    let phrases: Vec<String> = rt.state.settings.dictation_processing.modes[0]
-        .replacements
-        .iter()
-        .map(|r| r.matched_phrase.clone())
-        .collect();
-    assert_eq!(phrases, ["enbate7 app", "dax"]);
-}
-
-#[test]
-fn mode_transformations_add_reorder_and_remove() {
-    let mut rt = runtime("modes", true, GOLDEN_SIZE);
-    // The + opens a menu of only the transformations the mode lacks.
-    assert!(rt.find("transformation-option0").is_none());
-    tap(&mut rt, "add-transformation");
-    assert!(rt.find("transformation-option0").is_some());
-    assert!(rt.find("transformation-option1").is_none());
-    tap(&mut rt, "transformation-option0");
-    assert!(rt.find("transformation-option0").is_none());
-    let ids = |rt: &Runtime<Ui>| {
-        rt.state.settings.dictation_processing.modes[0]
-            .transformations
-            .clone()
-    };
-    assert_eq!(ids(&rt), ["smart-punctuation", "normalize-links"]);
-    let saves = saved(&rt);
-    // Drag the second row's handle up one row: the rows reorder while the
-    // pointer moves and the order is saved once, on release.
-    let (x, y) = rt.find("transformation1/handle").expect("a drag handle");
-    rt.pointer_move(x, y);
-    rt.pointer_down(x, y);
-    for step in 1..=8 {
-        rt.pointer_move(x, y - step as f32 * 5.0);
-        rt.frame(1.0 / 60.0);
-    }
-    assert_eq!(ids(&rt), ["smart-punctuation", "normalize-links"]);
-    let shown: Vec<String> = rt
-        .elements()
-        .into_iter()
-        .filter(|e| e.path.ends_with("/name") && e.path.contains("/transformation"))
-        .filter_map(|e| e.text)
-        .collect();
-    assert_eq!(shown, ["Normalize links", "Smart punctuation"]);
-    rt.pointer_up(x, y - 40.0);
-    rt.frame(1.0 / 60.0);
-    assert_eq!(ids(&rt), ["normalize-links", "smart-punctuation"]);
-    assert_eq!(saved(&rt), saves + 1);
-    tap(&mut rt, "transformation0/remove");
-    assert_eq!(ids(&rt), ["smart-punctuation"]);
-}
-
-#[test]
-fn the_transformation_menu_offers_what_the_mode_lacks_and_escape_closes_it() {
-    let mut rt = runtime("modes-transformation-menu", true, GOLDEN_SIZE);
-    let offered: Vec<String> = rt
-        .elements()
-        .into_iter()
-        .filter(|e| e.path.contains("transformation-option") && e.path.ends_with("/name"))
-        .filter_map(|e| e.text)
-        .collect();
-    assert_eq!(offered, ["Normalize links"]);
-    key(&mut rt, Key::Escape, Mods::default());
-    settle(&mut rt);
-    assert!(rt.state.open.is_none());
-    assert!(rt.find("transformation-option0").is_none());
-}
-
-#[test]
-fn escape_cancels_a_transformation_reorder_without_saving() {
-    let mut rt = runtime("modes", true, GOLDEN_SIZE);
-    tap(&mut rt, "add-transformation");
-    tap(&mut rt, "transformation-option0");
-    let order = |rt: &Runtime<Ui>| {
-        rt.state.settings.dictation_processing.modes[0]
-            .transformations
-            .clone()
-    };
-    let before = order(&rt);
-    let saves = saved(&rt);
-    let (x, y) = rt.find("transformation1/handle").expect("a drag handle");
-    rt.pointer_move(x, y);
-    rt.pointer_down(x, y);
-    for step in 1..=8 {
-        rt.pointer_move(x, y - step as f32 * 5.0);
-        rt.frame(1.0 / 60.0);
-    }
-    key(&mut rt, Key::Escape, Mods::default());
-    rt.pointer_up(x, y - 40.0);
-    rt.frame(1.0 / 60.0);
-    assert_eq!(order(&rt), before);
-    assert_eq!(saved(&rt), saves);
-}
-
-#[test]
 fn escape_restores_a_slider_dragged_from_its_press() {
-    let mut rt = runtime("mac-voice-filter", true, (980.0, 1300.0));
-    open_advanced(&mut rt, Pane::VoiceFilter);
-    let strength = |rt: &Runtime<Ui>| rt.state.platform.tuning.strength;
-    let before = strength(&rt);
+    let mut rt = runtime("sound-sets", true, (980.0, 1500.0));
+    let volume = |rt: &Runtime<Ui>| rt.state.settings.sound_effect_volume;
+    let before = volume(&rt);
     let saves = saved(&rt);
-    let (x, y) = rt.find("fun-slider-strength/track").expect("a slider");
+    let (x, y) = rt.find("sound-volume-slider/track").expect("a slider");
     rt.pointer_move(x, y);
     rt.pointer_down(x, y);
     rt.pointer_move(x + 60.0, y);
     rt.frame(1.0 / 60.0);
-    assert_ne!(strength(&rt), before);
+    assert_ne!(volume(&rt), before);
     key(&mut rt, Key::Escape, Mods::default());
     rt.frame(1.0 / 60.0);
-    assert_eq!(strength(&rt), before);
+    assert_eq!(volume(&rt), before);
     rt.pointer_up(x + 60.0, y);
     rt.frame(1.0 / 60.0);
-    assert_eq!(strength(&rt), before);
+    assert_eq!(volume(&rt), before);
     assert_eq!(saved(&rt), saves);
 }
 
 #[test]
-fn a_chosen_file_joins_the_catalog_and_the_mode() {
-    let mut rt = runtime("modes-picker", true, GOLDEN_SIZE);
+fn a_chosen_file_joins_the_catalog_and_the_list() {
+    let mut rt = runtime("mac-labs-yolo-mode-picker", true, GOLDEN_SIZE);
     let application = crate::application_catalog::InstalledApplication {
         name: "helix".into(),
         bundle_id: None,
         path: "/usr/bin/helix".into(),
     };
-    modes::chosen_application(&mut rt.state, Ok(Some(application)));
+    applications::chosen_application(&mut rt.state, Ok(Some(application)));
     assert!(
-        rt.state.settings.dictation_processing.modes[0]
-            .applications
+        rt.state
+            .settings
+            .labs
+            .yolo_mode_apps
             .contains(&"helix".to_string())
     );
-    modes::chosen_application(&mut rt.state, Ok(None));
-    assert!(rt.state.modes.application_error.is_none());
-    modes::chosen_application(&mut rt.state, Err("no file chooser portal".into()));
+    applications::chosen_application(&mut rt.state, Ok(None));
+    assert!(rt.state.applications.error.is_none());
+    applications::chosen_application(&mut rt.state, Err("no file chooser portal".into()));
     assert_eq!(
-        rt.state.modes.application_error.as_deref(),
+        rt.state.applications.error.as_deref(),
         Some("no file chooser portal")
     );
-}
-
-#[test]
-fn mode_applications_refuse_one_another_modes_use() {
-    // In Chat, WezTerm is offered but belongs to Terminal.
-    let mut rt = runtime("modes-picker", true, GOLDEN_SIZE);
-    let chat = |rt: &Runtime<Ui>| {
-        rt.state.settings.dictation_processing.modes[0]
-            .applications
-            .clone()
-    };
-    tap(&mut rt, "available1");
-    assert!(rt.state.modes.application_error.is_some());
-    assert!(!chat(&rt).contains(&"WezTerm".to_string()));
-    tap(&mut rt, "available2");
-    assert!(chat(&rt).contains(&"Zed".to_string()));
 }
 
 #[test]
@@ -3572,7 +3239,7 @@ fn the_sound_sets_sheet_plays_and_chooses_sets() {
     rt.state.settings.sound_effects = false;
     rt.state.settings.sound_effect_volume = 0.23;
     assert_eq!(rt.state.settings.sound_theme, SoundSet::Classic);
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     assert!(texts(&rt).iter().any(|text| text == "Off"));
     tap(&mut rt, "sound-set-control");
     assert!(rt.state.is_modal(Modal::SoundSets));
@@ -3680,7 +3347,7 @@ fn the_sidebar_moves_with_arrows_and_command_numbers() {
 fn toggle_rows_take_focus_and_flip_on_space() {
     let mut rt = runtime("portal", true, GOLDEN_SIZE);
     assert!(rt.state.settings.paste_with_shift);
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     tab_to(&mut rt, "terminal-paste");
     key(&mut rt, Key::Text(" ".into()), Mods::default());
     assert!(!rt.state.settings.paste_with_shift);
@@ -4436,18 +4103,10 @@ fn goldens() {
             "mac-labs",
             "mac-labs-link",
             "mac-labs-yolo-mode",
-            "mac-labs-translate",
-            "mac-translate-result",
             // Labs › Cancel in any mode: Hold's cancel row (issue 3399).
             "hold-cancel",
             "output",
-            "modes",
-            "modes-picker",
             "picker-downloading",
-            // Labs › Transcribe dropped audio: the hint a file drag shows and
-            // the toast of the file running with its progress.
-            "drop-hover",
-            "drop-running",
         ] {
             check_golden(scene, dark, PANE_SIZE);
         }
@@ -4458,7 +4117,6 @@ fn goldens() {
     check_golden("language-menu", false, GOLDEN_SIZE);
     // Labs › Only my languages: General's Your languages row and its menu.
     check_golden("auto-languages-menu", false, GOLDEN_SIZE);
-    check_golden("output-trust", false, PANE_SIZE);
     check_golden("picker-custom-models", false, PANE_SIZE);
     check_golden("picker-found", false, PANE_SIZE);
     check_golden("vocabulary-budget", false, PANE_SIZE);
@@ -4467,7 +4125,6 @@ fn goldens() {
 }
 
 mod application_picker;
-mod drop_transcribe;
 mod my_languages;
 mod onboarding_check;
 mod panes;
@@ -4498,54 +4155,6 @@ fn the_recorder_still_gets_space_and_enter_after_a_menu_closes() {
             );
         }
     }
-}
-
-/// The trust prompt shows what an unapproved config reaches, and Allow
-/// pins this config's hash and hides it.
-#[test]
-fn the_trust_prompt_lists_what_a_config_reaches_until_it_is_allowed() {
-    let mut rt = runtime("output-trust", false, PANE_SIZE);
-    let shown = texts(&rt);
-    assert!(
-        shown
-            .iter()
-            .any(|text| text == "Your transformations want to use the network and run programs")
-    );
-    assert!(shown.iter().any(|text| text == "Hosts: localhost"));
-    assert!(shown.iter().any(|text| text == "Programs: pandoc, say"));
-    tap(&mut rt, "allow-transformations");
-    settle(&mut rt);
-    assert_eq!(
-        rt.state.modes.approved.as_deref(),
-        Some("0".repeat(64).as_str())
-    );
-    assert!(rt.find("allow-transformations").is_none());
-}
-
-/// Labs › Transform typed text: Output's Typed text section and its
-/// recorder appear only with the lab on, and the recorder listens like the
-/// raw dictation shortcut's.
-#[cfg(target_os = "linux")]
-#[test]
-fn typed_text_shows_its_recorder_only_with_its_lab() {
-    let output = |on: bool| {
-        let mut state = Ui::with(AppSettings::default(), Service::Fixture(Vec::new()));
-        output::fixture(&mut state);
-        state.pane = Pane::Output;
-        state.settings.labs.typed_text = on;
-        runtime_for(state, false, TALL_SIZE)
-    };
-    let off = output(false);
-    assert!(off.find("typed-text-hotkey").is_none());
-    assert!(!texts(&off).iter().any(|text| text == "Typed text"));
-
-    let mut on = output(true);
-    assert!(on.find("typed-text-hotkey").is_some());
-    tap(&mut on, "typed-text-hotkey");
-    assert!(
-        texts(&on).iter().any(|text| text == "Press shortcut"),
-        "the recorder listens"
-    );
 }
 
 /// Labs › Fix results in Output: the Try row offers Vocabulary and Fix

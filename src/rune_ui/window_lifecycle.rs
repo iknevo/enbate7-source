@@ -182,18 +182,13 @@ pub(super) fn on_close(ui: &mut Ui, tx: &mut Tx) {
     let _ = tx;
 }
 
-/// Adopted settings may hide the pane on screen: the Hex Microphone turned off
-/// from `enbate7 settings` hides Voice Filter, and Labs › Modes editor turned off
-/// while the editor shows hides Modes. The window leaves, Output standing in
-/// for the editor it replaced. Returns whether the pane moved.
+/// Adopted settings may hide the pane on screen. The window leaves it for
+/// General. Returns whether the pane moved.
 pub(super) fn leave_hidden_pane(ui: &mut Ui) -> bool {
     if ui.pane.shown(ui) {
         return false;
     }
-    ui.pane = match ui.pane {
-        Pane::Modes => Pane::Output,
-        _ => Pane::General,
-    };
+    ui.pane = Pane::General;
     ui.close_modal();
     ui.open = None;
     true

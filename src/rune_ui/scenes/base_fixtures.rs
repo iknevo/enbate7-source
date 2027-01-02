@@ -8,7 +8,6 @@ pub(in crate::rune_ui) fn mac_fixture() -> Ui {
     ui.host = platform::PlatformHost::Fixture(Vec::new());
     ui.settings.dictation_hotkey = AppSettings::default().dictation_hotkey;
     ui.settings.paste_with_shift = false;
-    ui.settings.experimental.hex_microphone = true;
     ui.microphones = Ok(crate::audio::InputDevices {
         names: vec![
             "Alex Pods".into(),

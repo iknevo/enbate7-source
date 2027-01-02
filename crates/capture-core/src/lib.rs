@@ -20,7 +20,6 @@ mod manifest;
 mod native;
 mod plan;
 mod probe;
-mod screenshot;
 mod session;
 #[cfg(test)]
 mod test_dir;
@@ -34,6 +33,5 @@ pub use manifest::{
 };
 pub use native::Recorder;
 pub use plan::{CursorDrawing, Exclusions, MANIFEST_NAME, Names, Plan, Rect, Source, SourcePlan};
-pub use screenshot::{Image, screenshot_with};
 pub use session::{Finished, Finishing, Recording};
 pub use time::{HostTime, MediaTime, Timebase};

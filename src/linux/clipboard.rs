@@ -19,8 +19,7 @@ use color_eyre::eyre::{Result, WrapErr, eyre};
 /// The most clipboard data a paste preserves. Larger clipboards (big
 /// images) are left replaced by the transcript.
 pub(crate) const CAP: usize = 32 * 1024 * 1024;
-/// The most plain text a typed-text job reads from the clipboard: a larger
-/// selection is reported as unreadable rather than held on the output
+/// The most plain text Labs › Clipboard phrase reads: a larger clipboard is reported as unreadable rather than held on the output
 /// worker.
 const TEXT_CAP: usize = 1024 * 1024;
 /// How long a paste waits for the clipboard's owner to hand over its formats.

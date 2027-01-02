@@ -9,7 +9,6 @@ use color_eyre::Result;
 use color_eyre::eyre::eyre;
 
 use crate::app_settings::AppSettings;
-use crate::audio::linger::MicrophoneLinger;
 use crate::audio::silent_stream::reopen_silent_stream;
 use crate::audio::{CaptureInstant, RecoveringAudioInputEvent};
 use crate::control::{PrintReply, PrintedTranscript};
@@ -53,22 +52,20 @@ mod finish;
 mod gap;
 mod output;
 mod shortcuts;
-mod typing;
 
 #[cfg(test)]
 use super::dictation_helpers::begin_finishing;
 pub(crate) use super::dictation_helpers::initialize_feedback;
 use super::dictation_helpers::{
-    Finishing, OutputWorker, PendingRelease, active_state, emit_state, enter_finishing, fail,
-    microphone_input, readiness_message, reconcile_idle_microphone, released_label,
-    start_service_capture, start_service_capture_after_burst, stream_when_due,
+    Finishing, OutputWorker, active_state, emit_state, enter_finishing, fail, microphone_input,
+    readiness_message, reconcile_idle_microphone, released_label, start_service_capture,
+    stream_when_due,
 };
 use finish::{Salvaged, salvage_capture, submit_capture};
 use gap::{ChunkStep, StreamClock, chunk_step};
 pub(crate) use output::DictationOutput;
 use output::{OutputKind, OutputResult};
 use shortcuts::{reregister, shortcuts};
-use typing::CaptureTyping;
 
 struct Job {
     transcript: PendingTranscript,
@@ -83,10 +80,6 @@ struct Job {
     /// The shortcut that started this capture: dictation, Dictate without
     /// processing, or Labs › Terminal paste.
     flavour: crate::dictation::DictationFlavour,
-    /// Labs › Live typing: the capture's input-method session, so its final
-    /// text is committed instead of pasted. Dropping an unfinished job
-    /// cancels it.
-    typing: Option<crate::linux::live_typing::Session>,
     /// A physical dictation shortcut, not a control or API request.
     by_shortcut: bool,
     /// Labs › Stop phrase: the words its capture ended with, read when the
@@ -102,9 +95,6 @@ enum OutputJob {
     Dictation(Box<Job>),
     /// Pastes the newest completed dictation again.
     PasteLast,
-    /// Runs the focused field's text through its Output steps and replaces
-    /// it (Labs › Transform typed text).
-    TypedText,
 }
 
 /// What the host hands a running listener. Settings apply in place while no
@@ -170,7 +160,6 @@ pub(crate) fn run(
         stop: Arc::new(AtomicBool::new(false)),
         worker: None,
     };
-    crate::linux::airpods::reconcile_lab(crate::labs::Feature::AirPodsDirectCapture.on(&settings));
     // A missing microphone falls back to the default one. A released
     // microphone opens only while a dictation records.
     let mut input = microphone_input(&settings, device);
@@ -182,9 +171,6 @@ pub(crate) fn run(
     } else {
         UPDATE_INTERVAL
     };
-    // Labs › Keep mic open after dictating: a finished capture's
-    // microphone stays open for its window before release.
-    let mut linger = MicrophoneLinger::default();
     let mut running = shortcuts(&settings);
     let hotkey_label = running.0.label();
     let mut toggle = running.1.toggle;
@@ -230,27 +216,6 @@ pub(crate) fn run(
                         latency_ms: 0,
                     }
                 }
-                OutputJob::TypedText => {
-                    let result = paster
-                        .as_mut()
-                        .map_err(|error| eyre!("{error:#}"))
-                        .and_then(|paster| {
-                            crate::linux::typed_text::run_job(
-                                paster,
-                                &output_settings.modes,
-                                &output_settings.transformations,
-                                &worker_stop,
-                            )
-                        })
-                        .map(|()| String::new())
-                        .map_err(|error| format!("{error:#}"));
-                    OutputResult {
-                        kind: OutputKind::TypedText,
-                        result,
-                        stop_phrase_only: false,
-                        latency_ms: 0,
-                    }
-                }
             };
             if result_sender.send(result).is_err() {
                 break;
@@ -280,12 +245,6 @@ pub(crate) fn run(
     } else {
         released_label(&settings, device)
     };
-    // Labs › Live typing: one owner, started at the first hotkey capture on
-    // Wayland, and one session per capture.
-    let wayland = crate::linux::session::LinuxSession::detect().is_wayland();
-    let mut live_typing: Option<Arc<crate::linux::live_typing::LiveTyping>> = None;
-    let mut active_typing: Option<CaptureTyping> = None;
-    let mut next_capture_id = 0_u64;
     // Updates wait for a moment without a recording.
     let mut next_settings: Option<AppSettings> = None;
     let mut model =
@@ -295,8 +254,6 @@ pub(crate) fn run(
     // stream's first chunk; recording starts at that chunk.
     let mut start_pending = false;
     let mut pending_pressed: Option<CaptureInstant> = None;
-    let mut pending_release: Option<PendingRelease> = None;
-    let mut service_started_at: Option<CaptureInstant> = None;
     let mut clock = StreamClock::default();
     // The end of the last chunk on this stream's timeline; reset whenever
     // the stream is closed, replaced, or reopened.
@@ -310,7 +267,6 @@ pub(crate) fn run(
     // without processing, or Labs › Terminal paste).
     let mut recording_flavour = crate::dictation::DictationFlavour::Normal;
     let mut recording_by_shortcut = false;
-    let mut recording_ocr: Option<crate::dictation::ocr_capture::OcrCapture> = None;
     // Labs › Stop phrase: this capture's detector, fresh for every capture.
     let mut stop_phrase = crate::dictation::stop_phrase::Detector::new();
     let mut pending = 0_usize;
@@ -335,16 +291,12 @@ pub(crate) fn run(
         )
     );
 
-    // Labs › Keep mic open after dictating: the one release check the pass and
-    // its event sites share, so a press handled in the same pass still sees a
-    // closed microphone at once when the lab is off.
+    // The one release check the pass and its event sites share, so a press
+    // handled in the same pass still sees a closed microphone at once.
     macro_rules! release_microphone {
         () => {
             reconcile_idle_microphone(
                 &mut input,
-                &mut linger,
-                &settings,
-                device,
                 release_while_idle,
                 capture.is_recording()
                     || start_pending
@@ -353,10 +305,7 @@ pub(crate) fn run(
                     || timeline.wants_audio(),
                 &mut last_captured_through,
                 &mut audio_ready,
-                &mut device_label,
-                &mut events,
-                pending,
-            )?;
+            );
         };
     }
     let _listening = dictations.listening();
@@ -403,15 +352,8 @@ pub(crate) fn run(
                         next.recording_audio_behavior,
                     );
                 }
-                let airpods_lab = crate::labs::Feature::AirPodsDirectCapture.on(&next);
-                let airpods_changed =
-                    airpods_lab != crate::labs::Feature::AirPodsDirectCapture.on(&settings);
-                if airpods_changed {
-                    crate::linux::airpods::reconcile_lab(airpods_lab);
-                }
                 if device.is_none() && next.microphone != settings.microphone
                     || next.release_microphone_while_idle != release_while_idle
-                    || airpods_changed
                 {
                     drop(input);
                     clock.reset();
@@ -497,23 +439,6 @@ pub(crate) fn run(
         {
             return Err(eyre!("Linux hotkey monitor stopped: {error}"));
         }
-        if pending_release
-            .as_ref()
-            .is_some_and(|rel| Instant::now() >= rel.deadline)
-        {
-            let expired = pending_release.take().expect("pending release exists");
-            start_pending = false;
-            pending_pressed = None;
-            recording_ocr = None;
-            typing::cancel(&mut active_typing);
-            if let Some(print) = expired.print {
-                print.send(PrintedTranscript::NoSpeech);
-            }
-            suppressor.restore();
-            release_microphone!();
-            events.dictation(DictationPhase::Discarded, "")?;
-            emit_state(&mut events, active_state(false, pending), &device_label)?;
-        }
         // A release keeps recording through its tail; shortcut events wait,
         // so a press inside the tail starts after this clip is submitted.
         if let Some(finish) = &finishing
@@ -527,7 +452,6 @@ pub(crate) fn run(
             let Finishing {
                 release,
                 context,
-                ocr,
                 print,
                 flavour,
                 by_shortcut,
@@ -545,22 +469,12 @@ pub(crate) fn run(
                 print,
                 flavour,
                 by_shortcut,
-                &mut active_typing,
                 context,
-                ocr,
                 stop_phrase,
             )?;
-            if silent
-                && reopen_silent_stream(
-                    &mut input,
-                    release_while_idle,
-                    &mut linger,
-                    crate::audio::linger::window(),
-                )
-            {
+            if silent && reopen_silent_stream(&mut input, release_while_idle) {
                 // Recovery blocks audio until a reopened stream arrives, so
                 // a press must wait for it rather than start a dead capture.
-                // A lingering microphone closed instead, and opens fresh.
                 timeline.restart();
                 clock.reset();
                 last_captured_through = None;
@@ -570,8 +484,7 @@ pub(crate) fn run(
                 capture = DictationCapture::new(sample_rate);
             }
             suppressor.restore();
-            // The capture's end releases the microphone here, as before, when
-            // the lab is off.
+            // The capture's end releases the microphone here.
             release_microphone!();
             emit_state(
                 &mut events,
@@ -606,7 +519,6 @@ pub(crate) fn run(
                 // Recording starts at the first chunk. A failed stream keeps
                 // its backoff, but the client's start asks for it now.
                 Effect::Start => {
-                    service_started_at = Some(CaptureInstant::now());
                     input.retry_now();
                     if !input.is_active() {
                         input.request_open();
@@ -641,7 +553,6 @@ pub(crate) fn run(
             }
         }
         if service_ended && !service.is_active() {
-            service_started_at = None;
             capture.cancel();
             suppressor.restore();
             // A client's dictation ended here before too.
@@ -651,7 +562,6 @@ pub(crate) fn run(
             service.complete(id, result);
         }
         while finishing.is_none()
-            && pending_release.is_none()
             && let Some(action) = hotkey
                 .as_ref()
                 .and_then(|hotkey| hotkey.events.try_recv().ok())
@@ -688,15 +598,9 @@ pub(crate) fn run(
                     crate::dictation::cleanup::prepare();
                     recording_flavour = flavour;
                     recording_by_shortcut = !command;
-                    recording_ocr =
-                        Some(crate::dictation::ocr_capture::OcrCapture::start_for_capture());
                     // Labs › Stop phrase: a new capture listens for the phrase
                     // from its own words.
                     stop_phrase = crate::dictation::stop_phrase::Detector::new();
-                    // A short tap or chord must never create an input method;
-                    // Live typing starts at the hold threshold (or the Toggle
-                    // press), before the stream opens so it can demand text.
-                    typing::cancel(&mut active_typing);
                     // The sound answers the press, as the HUD does, even
                     // while a closed microphone is still opening.
                     feedback::play_provisional_start();
@@ -707,14 +611,6 @@ pub(crate) fn run(
                         let pre_roll =
                             crate::dictation::hotkey_pre_roll(settings.recording_audio_behavior);
                         capture.start_at_press(pressed_at, pre_roll);
-                        typing::begin(
-                            &capture,
-                            toggle,
-                            wayland,
-                            &mut live_typing,
-                            &mut next_capture_id,
-                            &mut active_typing,
-                        );
                         stream_when_due(&mut capture, &engine, toggle);
                     } else {
                         // The microphone cannot capture yet: recording begins
@@ -729,30 +625,8 @@ pub(crate) fn run(
                     emit_state(&mut events, VoiceState::Dictating, &device_label)?;
                 }
                 HotkeyEvent::Finish | HotkeyEvent::Cancel if start_pending => {
-                    let expects_pre_roll = input.has_hardware_pre_roll()
-                        || (input.is_opening()
-                            && crate::linux::airpods::idle_target(&settings, device).is_some());
-                    if action == HotkeyEvent::Finish {
-                        match PendingRelease::try_hold(
-                            pending_pressed,
-                            CaptureInstant::now(),
-                            Instant::now(),
-                            expects_pre_roll,
-                            print.take(),
-                            finish_phrase,
-                        ) {
-                            Ok(held) => {
-                                pending_release = Some(held);
-                                continue;
-                            }
-                            Err(returned_print) => print = returned_print,
-                        }
-                    }
                     start_pending = false;
-                    pending_release = None;
                     pending_pressed = None;
-                    recording_ocr = None;
-                    typing::cancel(&mut active_typing);
                     if action == HotkeyEvent::Cancel {
                         feedback::retract_start();
                     }
@@ -773,7 +647,7 @@ pub(crate) fn run(
                 }
                 HotkeyEvent::Finish if capture.is_recording() => {
                     let released_at = clock.at(Instant::now()).unwrap_or(CaptureInstant::ZERO);
-                    let mut finished = enter_finishing(
+                    finishing = Some(enter_finishing(
                         &mut capture,
                         &settings,
                         &suppressor,
@@ -782,9 +656,7 @@ pub(crate) fn run(
                         recording_by_shortcut,
                         print.take(),
                         finish_phrase,
-                    );
-                    finished.ocr = recording_ocr.take().unwrap_or_default();
-                    finishing = Some(finished);
+                    ));
                 }
                 // One key: a tap starts and stops; held while recording, it
                 // draws until it comes up.
@@ -806,19 +678,6 @@ pub(crate) fn run(
                         }
                     }
                 }
-                HotkeyEvent::TypedText
-                    if !capture.is_recording()
-                        && !start_pending
-                        && finishing.is_none()
-                        && !service.is_active() =>
-                {
-                    match jobs.try_send(OutputJob::TypedText) {
-                        Ok(()) | Err(TrySendError::Full(_)) => {}
-                        Err(TrySendError::Disconnected(_)) => {
-                            return Err(eyre!("dictation worker is unavailable"));
-                        }
-                    }
-                }
                 // Labs › Model switch shortcut: ask the host that owns model
                 // preparation to swap, installed only. A capture, an accepted
                 // job, or a client's dictation keeps the model it started with.
@@ -831,9 +690,7 @@ pub(crate) fn run(
                     crate::transcription::other_model::request();
                 }
                 HotkeyEvent::Cancel if capture.is_recording() => {
-                    recording_ocr = None;
                     capture.cancel();
-                    typing::cancel(&mut active_typing);
                     feedback::retract_start();
                     feedback::play(Tone::Cancel);
                     suppressor.restore();
@@ -862,13 +719,6 @@ pub(crate) fn run(
             };
             // A repeated paste has no transcript and is not pending work.
             if kind == OutputKind::PasteLast {
-                if let Err(error) = result {
-                    fail(&events, error)?;
-                }
-                continue;
-            }
-            // Typed text never touches History, Paste Last, or pending work.
-            if kind == OutputKind::TypedText {
                 if let Err(error) = result {
                     fail(&events, error)?;
                 }
@@ -975,9 +825,7 @@ pub(crate) fn run(
                         suppressor.restore();
                         service.lost(MICROPHONE_LOST);
                     } else if capture.is_recording() && finishing.is_none() {
-                        recording_ocr = None;
                         capture.cancel();
-                        typing::cancel(&mut active_typing);
                         feedback::retract_start();
                         suppressor.restore();
                         events.dictation(DictationPhase::Cancelled, "")?;
@@ -1010,8 +858,6 @@ pub(crate) fn run(
                     audio_ready = true;
                     device_label = input.device_name().to_string();
                 }
-                let has_hw_pre_roll = input.has_hardware_pre_roll();
-                let pre_roll_burst = start_pending && has_hw_pre_roll;
                 if start_pending && let Some(pressed) = pending_pressed {
                     tracing::info!(
                         waited_ms =
@@ -1019,28 +865,14 @@ pub(crate) fn run(
                         "the microphone opened for a press"
                     );
                 }
-                let service_burst =
-                    service.is_starting() && !capture.is_recording() && has_hw_pre_roll;
-                if start_pending && !pre_roll_burst {
+                if start_pending {
                     start_pending = false;
                     pending_pressed = None;
-                    if let Some(rel) = pending_release.take() {
-                        recording_ocr = None;
-                        typing::cancel(&mut active_typing);
-                        if let Some(print) = rel.print {
-                            print.send(PrintedTranscript::NoSpeech);
-                        }
-                        suppressor.restore();
-                        events.dictation(DictationPhase::Discarded, "")?;
-                        emit_state(&mut events, active_state(false, pending), &device_label)?;
-                    } else {
-                        // The stream's first chunk arrived while the shortcut is
-                        // held: recording starts here, without pre-roll.
-                        capture.start_at_press(captured_through, Duration::ZERO);
-                    }
+                    // The stream's first chunk arrived while the shortcut is
+                    // held: recording starts here, without pre-roll.
+                    capture.start_at_press(captured_through, Duration::ZERO);
                 }
-                if service.is_starting() && !capture.is_recording() && !service_burst {
-                    service_started_at = None;
+                if service.is_starting() && !capture.is_recording() {
                     start_service_capture(
                         &mut capture,
                         &mut service,
@@ -1067,37 +899,6 @@ pub(crate) fn run(
                 // it gets the real chunk rather than the padded one.
                 timeline.feed(&samples, sample_rate, captured_through);
                 capture.ingest(captured, captured_through);
-                if service_burst {
-                    let started_at = service_started_at.take().unwrap_or(captured_through);
-                    start_service_capture_after_burst(
-                        &mut capture,
-                        &mut service,
-                        &suppressor,
-                        started_at,
-                        sample_rate,
-                    );
-                }
-                if pre_roll_burst {
-                    start_pending = false;
-                    let pressed = pending_pressed.take().unwrap_or(captured_through);
-                    let pre_roll =
-                        crate::dictation::hotkey_pre_roll(settings.recording_audio_behavior);
-                    capture.start_at_press(pressed, pre_roll);
-                    if let Some(rel) = pending_release.take() {
-                        let mut finished = enter_finishing(
-                            &mut capture,
-                            &settings,
-                            &suppressor,
-                            rel.released_at,
-                            recording_flavour,
-                            recording_by_shortcut,
-                            rel.print,
-                            rel.stop_phrase,
-                        );
-                        finished.ocr = recording_ocr.take().unwrap_or_default();
-                        finishing = Some(finished);
-                    }
-                }
                 last_captured_through = Some(captured_through);
                 if capture.is_recording() {
                     indicator.meter(captured);
@@ -1109,24 +910,8 @@ pub(crate) fn run(
                     suppressor.suppress();
                     capture.start_writer();
                 }
-                // A release in its tail never starts an input method: a
-                // short tap must stay inert even while its last audio lands.
-                // A client's dictation returns its text and types nothing.
-                if finishing.is_none() && !service.is_active() {
-                    typing::begin(
-                        &capture,
-                        toggle,
-                        wayland,
-                        &mut live_typing,
-                        &mut next_capture_id,
-                        &mut active_typing,
-                    );
-                }
                 stream_when_due(&mut capture, &engine, toggle);
                 if let Some(partial) = capture.report_live_text() {
-                    if let Some(typing) = &active_typing {
-                        typing.session.preedit(&partial.stable, &partial.tentative);
-                    }
                     // A client's dictation is the only capture while it records.
                     service.partial(&partial);
                     // Labs › Stop phrase: a phrase the model committed, or
@@ -1158,19 +943,10 @@ pub(crate) fn run(
                 // A press that was already waiting meets a stream that still
                 // delivered nothing: the microphone is not coming back for
                 // it, so it is discarded and reported as lost.
-                let discard_pending = start_pending && (!audio_ready || pending_release.is_some());
+                let discard_pending = start_pending && !audio_ready;
                 if discard_pending {
                     start_pending = false;
                     pending_pressed = None;
-                    recording_ocr = None;
-                    if let Some(rel) = pending_release.take()
-                        && let Some(print) = rel.print
-                    {
-                        print.send(PrintedTranscript::NoSpeech);
-                    }
-                }
-                if service.is_active() {
-                    service_started_at = None;
                 }
                 audio_ready = false;
                 // An idle, tail-only, or annotate-only interruption is the
@@ -1184,7 +960,6 @@ pub(crate) fn run(
                     lost = true;
                 } else if capture.is_recording() && finishing.is_none() {
                     let tentative = capture.tentative_start().is_some();
-                    typing::cancel(&mut active_typing);
                     suppressor.restore();
                     if tentative {
                         // A capture that has not passed the hold threshold
@@ -1201,7 +976,6 @@ pub(crate) fn run(
                         let reads_page =
                             crate::dictation::modes::uses_page(&settings.dictation_processing)
                                 || settings.labs.voice_prompt;
-                        recording_ocr = None;
                         let salvaged = match captured_through {
                             Some(through) => salvage_capture(
                                 &mut capture,
@@ -1214,10 +988,7 @@ pub(crate) fn run(
                                 recording_by_shortcut,
                                 reads_page,
                             )?,
-                            None => {
-                                recording_ocr = None;
-                                Salvaged::Nothing
-                            }
+                            None => Salvaged::Nothing,
                         };
                         if salvaged == Salvaged::Nothing {
                             capture.cancel();
@@ -1266,9 +1037,7 @@ pub(crate) fn run(
                 )?;
             }
             RecoveringAudioInputEvent::OpenFailed(error) => {
-                if !release_while_idle
-                    && crate::linux::airpods::idle_target(&settings, device).is_none()
-                {
+                if !release_while_idle {
                     return Err(eyre!("could not open the microphone: {error}"));
                 }
                 // An on-demand open failed (device busy or unplugged): report
@@ -1278,14 +1047,6 @@ pub(crate) fn run(
                 }
                 start_pending = false;
                 pending_pressed = None;
-                service_started_at = None;
-                recording_ocr = None;
-                if let Some(rel) = pending_release.take()
-                    && let Some(print) = rel.print
-                {
-                    print.send(PrintedTranscript::NoSpeech);
-                }
-                typing::cancel(&mut active_typing);
                 service.lost(MICROPHONE_LOST);
                 suppressor.restore();
                 fail(&events, format!("could not open microphone: {error}"))?;
@@ -1298,7 +1059,6 @@ pub(crate) fn run(
         capture.cancel();
         events.dictation(DictationPhase::Cancelled, "")?;
     }
-    typing::cancel(&mut active_typing);
     if let Some(mut host) = capture_host.take() {
         host.shutdown(&timeline);
     }
@@ -1308,7 +1068,6 @@ pub(crate) fn run(
     output.stop.store(true, Ordering::Release);
     drop(hotkey);
     drop(input);
-    crate::linux::airpods::shutdown();
     drop(jobs);
     output.shutdown()?;
     println!("Stopped.");
@@ -1477,8 +1236,6 @@ mod tests {
             None,
             crate::dictation::DictationFlavour::Normal,
             false,
-            &mut None,
-            Default::default(),
             Default::default(),
             None,
         )
@@ -1626,8 +1383,6 @@ mod tests {
             None,
             crate::dictation::DictationFlavour::Normal,
             false,
-            &mut None,
-            Default::default(),
             Default::default(),
             None,
         )
@@ -1694,7 +1449,6 @@ mod tests {
         };
         assert_eq!(job.audio_ms, 2_000);
         assert!(job.salvaged && job.by_shortcut && job.print.is_none());
-        assert!(job.typing.is_none());
 
         // A silent capture has nothing worth keeping.
         let mut silent = DictationCapture::new(16_000);
@@ -1746,8 +1500,6 @@ mod tests {
             finishing.print,
             crate::dictation::DictationFlavour::Normal,
             false,
-            &mut None,
-            Default::default(),
             Default::default(),
             None,
         )
@@ -1785,8 +1537,6 @@ mod tests {
             None,
             crate::dictation::DictationFlavour::Normal,
             false,
-            &mut None,
-            Default::default(),
             Default::default(),
             None,
         )
@@ -1798,33 +1548,6 @@ mod tests {
         ));
         drop(events);
         let _ = std::fs::remove_file(path);
-    }
-
-    #[test]
-    fn typed_text_is_registered_only_while_its_lab_is_on() {
-        use crate::app_settings::{HotkeyBinding, HotkeyKey, HotkeyModifiers};
-        let binding = HotkeyBinding {
-            modifiers: HotkeyModifiers::default(),
-            key: Some(HotkeyKey::named("f8")),
-        };
-        let mut settings = AppSettings {
-            typed_text_hotkey: Some(binding.clone()),
-            ..AppSettings::default()
-        };
-        let (_, options) = shortcuts(&settings);
-        assert!(
-            options.typed_text.is_none(),
-            "the lab off registers nothing"
-        );
-
-        settings.labs.typed_text = true;
-        assert_eq!(
-            shortcuts(&settings).1.typed_text,
-            Some(LinuxHotkey::from(&binding))
-        );
-
-        settings.typed_text_hotkey = None;
-        assert!(shortcuts(&settings).1.typed_text.is_none());
     }
 
     #[test]
@@ -1885,7 +1608,6 @@ mod tests {
 
         let result = output.deliver(
             text.to_string(),
-            None,
             OutputTarget::Paste,
             "en",
             Some(&mut paste),
@@ -1895,7 +1617,6 @@ mod tests {
             0,
             Instant::now(),
             &mut None,
-            None,
             Default::default(),
             true,
         );

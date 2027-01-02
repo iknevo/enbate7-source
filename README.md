@@ -120,8 +120,7 @@ You need [Rust](https://rustup.rs), CMake, and Apple's Command Line Tools
 (`xcode-select --install`). Xcode isn't needed.
 
 ```sh
-HEX_NO_APPLE_INTELLIGENCE=1 ENBATE7_LOCAL_SIGNING=1 \
-  scripts/build-app.sh
+ENBATE7_LOCAL_SIGNING=1 scripts/build-app.sh
 ```
 
 The app is then at `target/app/Enbate7.app`. `ENBATE7_LOCAL_SIGNING=1` signs it with a certificate made for your

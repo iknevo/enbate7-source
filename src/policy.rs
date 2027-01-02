@@ -1,7 +1,5 @@
 //! Feature locks an organization sets: `DisableAnnotate`,
-//! `DisableOpenCodeProcessing`, `DisableTransforms`, and `DisableLabs`, plus
-//! `RestrictTransformsToLoopback`, which keeps transformations on but holds
-//! their `fetch` to this computer and runs no programs.
+//! `DisableOpenCodeProcessing`, and `DisableLabs`.
 //!
 //! On macOS they are managed preferences (configuration profiles) in the
 //! `io.github.iknevo.oolha` domain, and only a value the profile forces counts, so a key
@@ -14,8 +12,7 @@
 //! everywhere without its saved setting changing: `AppSettings` turns its
 //! switches off as they load and writes the saved values back on save
 //! ([`Policy::enforce`], [`Policy::keep_saved`]); work that follows a list
-//! rather than a switch (mode rewrites, transformations, Annotate's sends,
-//! the transformation host) checks [`Policy::locks`] where it starts.
+//! rather than a switch (the rewrite) checks [`Policy::locks`] where it starts.
 
 use std::sync::OnceLock;
 
@@ -25,27 +22,14 @@ use crate::app_settings::AppSettings;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Lock {
     Annotate,
-    /// No OpenCode generation: mode rewrites and Annotate's sends to OpenCode
-    /// sessions.
+    /// No AI rewrite.
     OpenCodeProcessing,
-    /// No transformations at all, built in or from `hex.config.ts`.
-    Transforms,
     /// Every Labs feature off.
     Labs,
-    /// Transformations stay on, but `fetch` reaches only loopback addresses
-    /// (after DNS, on every redirect) and no program runs
-    /// (`personal_commands::script`).
-    LoopbackTransforms,
 }
 
 impl Lock {
-    pub const ALL: [Self; 5] = [
-        Self::Annotate,
-        Self::OpenCodeProcessing,
-        Self::Transforms,
-        Self::Labs,
-        Self::LoopbackTransforms,
-    ];
+    pub const ALL: [Self; 3] = [Self::Annotate, Self::OpenCodeProcessing, Self::Labs];
 
     /// Its key in the `io.github.iknevo.oolha` managed preferences (macOS) and its
     /// value name under the machine-wide policy key (Windows).
@@ -53,9 +37,7 @@ impl Lock {
         match self {
             Self::Annotate => "DisableAnnotate",
             Self::OpenCodeProcessing => "DisableOpenCodeProcessing",
-            Self::Transforms => "DisableTransforms",
             Self::Labs => "DisableLabs",
-            Self::LoopbackTransforms => "RestrictTransformsToLoopback",
         }
     }
 
@@ -68,11 +50,7 @@ impl Lock {
         match self {
             Self::Annotate => "Annotate is managed by your organization",
             Self::OpenCodeProcessing => "OpenCode processing is managed by your organization",
-            Self::Transforms => "Transformations are managed by your organization",
             Self::Labs => "Labs features are managed by your organization",
-            Self::LoopbackTransforms => {
-                "Transformations may only reach this computer, by your organization's policy"
-            }
         }
     }
 }
@@ -154,7 +132,6 @@ impl Policy {
         }
         let lock = match name {
             "capture.enabled" => Lock::Annotate,
-            "labs.app_model_switching" => Lock::Labs,
             _ => return None,
         };
         self.locks(lock).then_some(lock)
@@ -166,9 +143,6 @@ impl Policy {
             if self.labs_lock(feature).is_some() {
                 feature.set_field(settings, false);
             }
-        }
-        if self.locks(Lock::Labs) {
-            settings.labs.app_model_switching = false;
         }
         #[cfg(hex_capture)]
         if self.locks(Lock::Annotate) {
@@ -183,9 +157,6 @@ impl Policy {
             if self.labs_lock(feature).is_some() {
                 feature.set_field(settings, feature.on(saved));
             }
-        }
-        if self.locks(Lock::Labs) {
-            settings.labs.app_model_switching = saved.labs.app_model_switching;
         }
         #[cfg(hex_capture)]
         if self.locks(Lock::Annotate) {
@@ -269,7 +240,6 @@ mod tests {
         assert!(policy.locks(Lock::Annotate));
         assert!(policy.locks(Lock::Labs));
         assert!(!policy.locks(Lock::OpenCodeProcessing));
-        assert!(!policy.locks(Lock::Transforms));
         assert!(!Policy::from_forced(|_| false).any());
         let keys: Vec<_> = Lock::ALL.map(Lock::key).into();
         assert_eq!(
@@ -277,9 +247,7 @@ mod tests {
             [
                 "DisableAnnotate",
                 "DisableOpenCodeProcessing",
-                "DisableTransforms",
-                "DisableLabs",
-                "RestrictTransformsToLoopback"
+                "DisableLabs"
             ]
         );
     }
@@ -395,7 +363,7 @@ mod tests {
         saved.capture.enabled = true;
         saved.labs.live_text = true;
         saved.labs.voice_prompt = true;
-        saved.pause_browser_media = true;
+        saved.keyboard_model_switching.enabled = true;
         let policy = Policy::default()
             .with(Lock::Annotate)
             .with(Lock::OpenCodeProcessing)
@@ -405,7 +373,7 @@ mod tests {
         assert!(!loaded.capture.enabled);
         assert!(!loaded.labs.live_text);
         assert!(!loaded.labs.voice_prompt);
-        assert!(!loaded.pause_browser_media);
+        assert!(!loaded.keyboard_model_switching.enabled);
         for feature in crate::labs::Feature::ALL {
             assert!(!feature.on(&loaded), "{} reads on", feature.name());
         }
@@ -417,7 +385,7 @@ mod tests {
         assert!(written.capture.enabled);
         assert!(written.labs.live_text);
         assert!(written.labs.voice_prompt);
-        assert!(written.pause_browser_media);
+        assert!(written.keyboard_model_switching.enabled);
         assert_eq!(written.sound_effects, loaded.sound_effects);
     }
 
@@ -437,7 +405,10 @@ mod tests {
         let labs = Policy::default().with(Lock::Labs);
         assert_eq!(labs.setting_lock("labs.live_text"), Some(Lock::Labs));
         assert_eq!(labs.setting_lock("capture.enabled"), None);
-        assert_eq!(labs.setting_lock("pause_browser_media"), Some(Lock::Labs));
+        assert_eq!(
+            labs.setting_lock("keyboard_model_switching.enabled"),
+            Some(Lock::Labs)
+        );
         assert_eq!(labs.setting_lock("sound_effects"), None);
         let annotate = Policy::default().with(Lock::Annotate);
         assert_eq!(

@@ -1,18 +1,13 @@
 //! What the current OS's runtime can do, the OS-only state the panes show,
 //! and the requests they make of it.
 //!
-//! The panes never call macOS or Windows APIs. Permissions, the login item,
-//! and the Hex Microphone driver reach them as plain data in
+//! The panes never call macOS or Windows APIs. Permissions and the login item
+//! reach them as plain data in
 //! [`PlatformState`], and every action they take goes out as a
 //! [`PlatformRequest`] through [`PlatformHost`]. Linux scenes and tests feed
 //! preview data and record the requests, so macOS and Windows surfaces render
 //! and are tested on Linux; a native host fills the same data on its own OS.
 
-use std::path::PathBuf;
-
-use crate::audio::hex_microphone::{
-    DemoPlaybackTrack, DemoSnapshot, DemoSourceKind, HexMicrophoneStatus, TunedFilterConfig,
-};
 use crate::desktop::login_item::{LoginItemResult, LoginItemStatus};
 use crate::desktop::onboarding::{
     Input, PermissionAction, PermissionKind, PermissionState, SetupStatus,
@@ -40,37 +35,21 @@ pub(super) struct Capabilities {
     pub(super) terminal_paste: bool,
     /// The dictation shortcut can pass through to other apps (Windows).
     pub(super) share_shortcut: bool,
-    /// Hex Microphone is a driver to install (macOS). Elsewhere with the
-    /// Voice Filter, Enbate7 creates it while the filter is on (a PipeWire
-    /// virtual source on Linux).
-    pub(super) hex_microphone: bool,
     /// The window sees dictation events, so the tour can end with a
     /// practice dictation into its own field.
     pub(super) practice_dictation: bool,
-    /// The Voice Filter pane: Hex Microphone, its tuning, and the try-it
-    /// demo (macOS and Linux, in Labs).
-    pub(super) fun: bool,
     /// Modifier-only shortcuts can require the left or right key (macOS,
     /// Windows; X11 grabs and the Wayland portal see no sides).
     pub(super) modifier_sides: bool,
     /// Input-source changes can operate the installed-model picker (macOS,
     /// Windows, and Linux on X11; Wayland has no general layout protocol).
     pub(super) keyboard_model_switching: bool,
-    /// A mode's speech model and language follow the frontmost application
-    /// (macOS and Windows; Labs › Switch model with app).
-    pub(super) app_model_switching: bool,
-    /// Labs › Transform typed text: run Output steps on text already typed in
-    /// the focused field and replace it (Linux).
-    pub(super) typed_text: bool,
     /// Words on screen: read names and terms visible in the focused window
     /// through Accessibility as temporary vocabulary (macOS).
     pub(super) screen_vocabulary: bool,
     /// Learn from corrections: watch the pasted field through Accessibility
     /// and add corrected names to Vocabulary (macOS).
     pub(super) learn_from_corrections: bool,
-    /// Labs › AirPods direct microphone: direct Linux Bluetooth L2CAP/DoAP
-    /// dictation capture without switching A2DP into hands-free call audio.
-    pub(super) airpods_direct_capture: bool,
     /// Enbate7 links its own `hex` onto PATH: General's Control with an agent
     /// installs the link and its sheet has a Command-line tool row (macOS).
     pub(super) cli_link: bool,
@@ -85,16 +64,11 @@ impl Capabilities {
         listener_control: true,
         terminal_paste: true,
         share_shortcut: false,
-        hex_microphone: false,
         practice_dictation: true,
-        fun: true,
         modifier_sides: false,
         keyboard_model_switching: true,
-        app_model_switching: false,
-        typed_text: true,
         screen_vocabulary: false,
         learn_from_corrections: false,
-        airpods_direct_capture: true,
         cli_link: false,
     };
 
@@ -106,16 +80,11 @@ impl Capabilities {
         listener_control: false,
         terminal_paste: false,
         share_shortcut: false,
-        hex_microphone: true,
         practice_dictation: true,
-        fun: true,
         modifier_sides: true,
         keyboard_model_switching: true,
-        app_model_switching: true,
-        typed_text: false,
         screen_vocabulary: true,
         learn_from_corrections: true,
-        airpods_direct_capture: false,
         cli_link: true,
     };
 
@@ -127,16 +96,11 @@ impl Capabilities {
         listener_control: true,
         terminal_paste: false,
         share_shortcut: true,
-        hex_microphone: false,
         practice_dictation: true,
-        fun: false,
         modifier_sides: true,
         keyboard_model_switching: true,
-        app_model_switching: true,
-        typed_text: false,
         screen_vocabulary: false,
         learn_from_corrections: false,
-        airpods_direct_capture: false,
         cli_link: false,
     };
 
@@ -155,27 +119,6 @@ impl Capabilities {
                 && crate::keyboard_input_sources::available(),
             ..os
         }
-    }
-}
-
-/// Whether Apple Intelligence can run on this Mac, as
-/// `apple_intelligence::Availability` reports it.
-// Only the macOS host reports the states fixtures do not show.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) enum NotesAvailability {
-    #[default]
-    Available,
-    DeviceNotEligible,
-    NotEnabled,
-    ModelNotReady,
-    UnsupportedSystem,
-    Unknown,
-}
-
-impl NotesAvailability {
-    pub(super) fn is_available(self) -> bool {
-        self == Self::Available
     }
 }
 
@@ -246,8 +189,6 @@ pub(super) struct PlatformState {
     /// host clears retired Enbate7 bundle IDs' stale TCC rows once in the
     /// background.
     pub(super) permissions_shown: Vec<PermissionKind>,
-    /// Screen & System Audio Recording.
-    pub(super) system_audio: bool,
     /// `None` while the login item worker checks, or when it is unavailable.
     pub(super) login_item: Option<LoginItemStatus>,
     pub(super) login_item_checking: bool,
@@ -256,8 +197,6 @@ pub(super) struct PlatformState {
     /// the login item, so the switch moves at once. Memory only: macOS's
     /// answer replaces it.
     pub(super) login_item_requested: Option<bool>,
-    pub(super) hex_microphone: Option<HexMicrophoneStatus>,
-    pub(super) notes: NotesAvailability,
     /// The tour's relaunch failed; the person must reopen Enbate7.
     pub(super) relaunch_failed: bool,
     /// The desktop's paste permission where Enbate7 pastes through the
@@ -266,10 +205,6 @@ pub(super) struct PlatformState {
     /// A Wayland desktop without data-control (GNOME): a paste can't put
     /// the clipboard back unless Labs › Restore clipboard on GNOME is on.
     pub(super) clipboard_unrestorable: bool,
-    /// This Wayland desktop offers no input-method protocol, so Labs › Live
-    /// typing can't work here (GNOME, KDE): its card says so. Fixtures keep
-    /// it false.
-    pub(super) live_typing_unsupported: bool,
     /// This Wayland compositor offers `xx-hotkey-v1`, so Labs › Compositor
     /// shortcuts can bind there (Hyprland 0.57+). Fixtures keep it false.
     pub(super) compositor_hotkeys: bool,
@@ -294,27 +229,9 @@ pub(super) struct PlatformState {
     /// post_event_restart_recorded`). A row that still reads stale then takes
     /// the reset flow, so a grant that never lands cannot restart forever.
     pub(super) accessibility_restart_done: bool,
-    /// The Hex Microphone's live filter tuning
-    /// (`hex_microphone::current_tuned_config`).
-    pub(super) tuning: TunedFilterConfig,
-    /// The Voice Filter pane's try-it demo (`hex_microphone::demo_snapshot`); `None`
-    /// until the host has one. Refresh it every frame while it records or
-    /// plays (`DemoSnapshot::is_recording`, `playing`).
-    pub(super) demo: Option<DemoSnapshot>,
     /// The Annotate and Capture panes' host state; `None` hides them.
     #[cfg(hex_capture)]
     pub(super) scrawl: Option<ScrawlView>,
-}
-
-/// The Voice Filter pane's demo controls (`hex_microphone`'s demo functions).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum DemoRequest {
-    /// `start_demo_recording` (five seconds of the microphone).
-    Record,
-    StopRecording,
-    SelectSource(DemoSourceKind),
-    Play(DemoPlaybackTrack),
-    StopPlayback,
 }
 
 /// Whether this real Linux session is Wayland; other OSes have no row that
@@ -340,25 +257,19 @@ impl PlatformState {
             permissions_asked: Vec::new(),
             permissions_stale: Vec::new(),
             permissions_shown: Vec::new(),
-            system_audio: false,
             login_item: None,
             login_item_checking: false,
             login_item_error: None,
             login_item_requested: None,
-            hex_microphone: None,
-            notes: NotesAvailability::Available,
             relaunch_failed: false,
             paste: None,
             clipboard_unrestorable: false,
-            live_typing_unsupported: false,
             compositor_hotkeys: false,
             preview: false,
             accessibility_renamed: false,
             accessibility_drag_supported: true,
             accessibility_split: false,
             accessibility_restart_done: false,
-            tuning: TunedFilterConfig::default(),
-            demo: None,
             #[cfg(hex_capture)]
             scrawl: None,
         }
@@ -469,15 +380,9 @@ impl PlatformState {
             && kind == PermissionKind::Accessibility
     }
 
-    pub(super) fn control_for(
-        &self,
-        kind: PermissionKind,
-        permitted: bool,
-    ) -> super::lists::PermissionControl {
+    pub(super) fn control_for(&self, kind: PermissionKind) -> super::lists::PermissionControl {
         use super::lists::PermissionControl;
-        if permitted {
-            PermissionControl::Allowed
-        } else if self.stale(kind) && self.restart_on_stale(kind) {
+        if self.stale(kind) && self.restart_on_stale(kind) {
             // macOS 27.3: the post-event preflight reads stale until Enbate7
             // restarts, so resetting TCC would drop a grant that is already on.
             PermissionControl::Restart
@@ -491,7 +396,7 @@ impl PlatformState {
     }
 
     /// Deterministic macOS state for scenes: every permission granted, the
-    /// login item off, and the driver installed.
+    /// login item off.
     pub(super) fn preview(caps: Capabilities) -> Self {
         let mut state = Self::new(caps);
         state.preview = true;
@@ -502,28 +407,7 @@ impl PlatformState {
             accessibility: ready,
             transcription_model: true,
         };
-        state.system_audio = true;
         state.login_item = caps.launch_at_login.then_some(LoginItemStatus::Disabled);
-        if caps.fun {
-            // Fixed, so the scenes' goldens don't change with the crate version.
-            let version = "0.0.0".to_string();
-            let driver = caps.hex_microphone;
-            state.hex_microphone = Some(HexMicrophoneStatus {
-                driver_bundle_installed: driver,
-                driver_loaded: true,
-                installed_version: driver.then(|| version.clone()),
-                bundled_version: version,
-                sink_streaming: true,
-                mic_in_use: driver,
-                active_apps: if driver {
-                    vec!["Slack".into()]
-                } else {
-                    Vec::new()
-                },
-                action_state: crate::audio::hex_microphone::DriverActionState::Idle,
-            });
-            state.demo = Some(super::fun::preview_demo(false, None));
-        }
         state
     }
 }
@@ -532,81 +416,13 @@ impl PlatformState {
 pub(super) enum PlatformRequest {
     /// Request the microphone or open the System Settings guide.
     Permission(PermissionAction),
-    /// Screen & System Audio Recording.
-    SystemAudio,
     SetLaunchAtLogin(bool),
     OpenLoginItemSettings,
     RefreshLoginItem,
-    InstallHexMicrophone,
-    UninstallHexMicrophone,
     /// Quit and reopen Enbate7 so macOS applies new permissions.
     Relaunch,
-    /// Apply this tuning to the live Hex Microphone filter
-    /// (`hex_microphone::update_tuned_config`). The pane has already saved
-    /// the mode, comfort noise, and strength in `settings.json`.
-    SetTuning(TunedFilterConfig),
-    HexMicrophoneDemo(DemoRequest),
-    /// Show a file selected in the system's file manager.
-    RevealFile(PathBuf),
     #[cfg(hex_capture)]
     Scrawl(ScrawlRequest),
-}
-
-/// Performs a Voice Filter request on the Hex Microphone in this process.
-#[cfg(any(target_os = "macos", target_os = "linux"))]
-pub(super) fn voice_filter_request(request: PlatformRequest) {
-    use crate::audio::hex_microphone as mic;
-    match request {
-        PlatformRequest::InstallHexMicrophone => mic::install_driver_async(),
-        PlatformRequest::UninstallHexMicrophone => mic::uninstall_driver_async(),
-        PlatformRequest::SetTuning(tuning) => mic::update_tuned_config(|current| *current = tuning),
-        PlatformRequest::HexMicrophoneDemo(request) => match request {
-            DemoRequest::Record => mic::start_demo_recording(),
-            DemoRequest::StopRecording => mic::stop_demo_recording(),
-            DemoRequest::SelectSource(source) => mic::select_demo_source(source),
-            DemoRequest::Play(track) => mic::play_demo_track(track),
-            DemoRequest::StopPlayback => mic::stop_demo_playback(),
-        },
-        _ => {}
-    }
-}
-
-/// The Voice Filter pane's state from the Hex Microphone in this process:
-/// the demo every frame while it records or plays, and, when `refresh`, the
-/// tuning and Hex Microphone's status. Nothing decodes or renders while the
-/// Voice Filter is off.
-#[cfg(any(target_os = "macos", target_os = "linux"))]
-pub(super) fn poll_voice_filter(state: &mut PlatformState, refresh: bool) -> bool {
-    use crate::audio::hex_microphone as mic;
-    let mut changed = false;
-    let on = crate::app_settings::hex_microphone_enabled();
-    if on
-        && (state.demo.is_none()
-            || mic::demo_is_busy()
-            || mic::demo_recompute_is_running()
-            || state
-                .demo
-                .as_ref()
-                .is_some_and(|demo| demo.is_recording || demo.playing.is_some()))
-    {
-        state.demo = Some(mic::demo_snapshot());
-        changed = true;
-    }
-    if refresh {
-        let tuning = mic::current_tuned_config();
-        if state.tuning != tuning {
-            state.tuning = tuning;
-            changed = true;
-        }
-        // A stable build has no filter, but an installed driver still needs
-        // its Uninstall.
-        let status = (on || mic::driver_bundle_installed()).then(mic::status);
-        if state.hex_microphone != status {
-            state.hex_microphone = status;
-            changed = true;
-        }
-    }
-    changed
 }
 
 /// The host that performs [`PlatformRequest`]s and refreshes
@@ -625,8 +441,8 @@ pub(super) trait NativeHost {
 pub(super) enum PlatformHost {
     /// Linux and Windows: their runtimes own everything but the practice
     /// dictation, which the window reads from the listener's event log. On
-    /// Linux the dictation host runs in this process, so Annotate and the
-    /// Voice Filter are asked of it directly.
+    /// Linux the dictation host runs in this process, so Annotate is asked of
+    /// it directly.
     Local(super::practice::LocalPractice),
     /// Scenes and tests: requests are recorded, never performed.
     Fixture(Vec<PlatformRequest>),
@@ -636,16 +452,11 @@ pub(super) enum PlatformHost {
 
 impl PlatformHost {
     pub(super) fn send(&mut self, request: PlatformRequest) -> Result<(), String> {
-        if let (Self::Local(_), PlatformRequest::RevealFile(path)) = (&self, &request) {
-            crate::desktop::files::reveal(path);
-            return Ok(());
-        }
         match self {
             #[cfg(target_os = "linux")]
             Self::Local(_) => {
-                match request {
-                    PlatformRequest::Scrawl(request) => scrawl_request(request),
-                    request => voice_filter_request(request),
+                if let PlatformRequest::Scrawl(request) = request {
+                    scrawl_request(request);
                 }
                 Ok(())
             }
@@ -684,11 +495,7 @@ impl PlatformHost {
     pub(super) fn poll(&mut self, state: &mut PlatformState) -> bool {
         match self {
             Self::Native(host) => host.poll(state),
-            // Hex Microphone's status is a few atomics on Linux, so it
-            // refreshes every frame.
-            #[cfg(target_os = "linux")]
-            Self::Local(_) => scrawl_poll(state) | poll_voice_filter(state, true),
-            #[cfg(target_os = "windows")]
+            #[cfg(not(target_os = "macos"))]
             Self::Local(_) => scrawl_poll(state),
             _ => false,
         }
@@ -797,32 +604,8 @@ const DIFFERENCES: &[(&str, Difference)] = &[
         Difference::Pending("a macOS event tap could pass the shortcut through too"),
     ),
     (
-        "hex_microphone",
-        Difference::OsPattern(
-            "only macOS installs a driver; Linux creates a PipeWire source while the filter is on",
-        ),
-    ),
-    (
-        "fun",
-        Difference::Impossible("a Windows virtual microphone needs a signed kernel driver"),
-    ),
-    (
         "modifier_sides",
         Difference::Impossible("X11 grabs and the Wayland portal see no sides"),
-    ),
-    (
-        "app_model_switching",
-        Difference::Pending(
-            "the Linux service has no foreground-mode model switch; X11 could watch the \
-             focused app the way mode matching already does",
-        ),
-    ),
-    (
-        "typed_text",
-        Difference::OsPattern(
-            "the feature reads and replaces text in the focused Linux app; macOS and Windows \
-             would need their own adapters",
-        ),
     ),
     (
         "screen_vocabulary",
@@ -837,12 +620,6 @@ const DIFFERENCES: &[(&str, Difference)] = &[
         ),
     ),
     (
-        "airpods_direct_capture",
-        Difference::OsPattern(
-            "direct userspace Bluetooth L2CAP/DoAP capture uses Linux AF_BLUETOOTH sockets and BlueZ; macOS negotiates high-quality AirPods capture in CoreAudio",
-        ),
-    ),
-    (
         "cli_link",
         Difference::OsPattern(
             "hex stays inside Enbate7.app on macOS; the Linux and Windows installers put it on PATH",
@@ -853,7 +630,7 @@ const DIFFERENCES: &[(&str, Difference)] = &[
 impl Capabilities {
     /// Every capability by name. Destructuring makes a new capability a
     /// compile error here until it is named.
-    pub(super) fn fields(self) -> [(&'static str, bool); 17] {
+    pub(super) fn fields(self) -> [(&'static str, bool); 12] {
         let Self {
             os: _,
             permissions,
@@ -862,16 +639,11 @@ impl Capabilities {
             listener_control,
             terminal_paste,
             share_shortcut,
-            hex_microphone,
             practice_dictation,
-            fun,
             modifier_sides,
             keyboard_model_switching,
-            app_model_switching,
-            typed_text,
             screen_vocabulary,
             learn_from_corrections,
-            airpods_direct_capture,
             cli_link,
         } = self;
         [
@@ -881,16 +653,11 @@ impl Capabilities {
             ("listener_control", listener_control),
             ("terminal_paste", terminal_paste),
             ("share_shortcut", share_shortcut),
-            ("hex_microphone", hex_microphone),
             ("practice_dictation", practice_dictation),
-            ("fun", fun),
             ("modifier_sides", modifier_sides),
             ("keyboard_model_switching", keyboard_model_switching),
-            ("app_model_switching", app_model_switching),
-            ("typed_text", typed_text),
             ("screen_vocabulary", screen_vocabulary),
             ("learn_from_corrections", learn_from_corrections),
-            ("airpods_direct_capture", airpods_direct_capture),
             ("cli_link", cli_link),
         ]
     }

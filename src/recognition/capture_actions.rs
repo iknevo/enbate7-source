@@ -2,11 +2,10 @@
 use super::*;
 use crate::dictation::context::ContextSnapshot;
 
-/// Brings the HUD and the Caps Lock light up with the press, then starts the
-/// capture. `start` waits until the microphone delivers audio through the
+/// Brings the HUD up with the press, then starts the capture. `start` waits until the microphone delivers audio through the
 /// press, which is its input latency plus up to a buffer (about 30 to 60 ms
-/// on common microphones, up to its 100 ms bound), and nothing they show
-/// depends on that. A start the microphone refuses takes them back down.
+/// on common microphones, up to its 100 ms bound), and nothing it shows
+/// depends on that. A start the microphone refuses takes it back down.
 fn start_with_hud(
     indicator: DictationSink<'_>,
     start: impl FnOnce() -> Result<bool>,
@@ -24,9 +23,6 @@ pub(super) fn handle_hotkey_action(
     action: HotkeyAction,
     raw: bool,
     print: Option<PrintReply>,
-    // Labs › Each shortcut picks a mode: the mode the shortcut that started
-    // this capture names, if any.
-    picked_mode: Option<String>,
     action_at: CaptureInstant,
     dictation: &DictationAudio,
     worker: &DictationWorker,
@@ -38,12 +34,10 @@ pub(super) fn handle_hotkey_action(
 ) -> Result<bool> {
     match action {
         HotkeyAction::Start => {
-            let ocr = crate::dictation::ocr_capture::OcrCapture::start_for_capture();
             let accepted = start_with_hud(indicator, || dictation.start(action_at));
             if !matches!(accepted, Ok(true)) {
                 return accepted;
             }
-            worker.begin_hotkey(ocr);
             // This capture remembers the press it started from. The latch
             // clears once the stream is back, but this capture still owes
             // the tone its cold press deferred.
@@ -59,7 +53,7 @@ pub(super) fn handle_hotkey_action(
             worker.set_started_by_shortcut(true);
             // The press started a capture, but it may still be provisional:
             // no page is read until the capture is held past its threshold.
-            context.begin(picked_mode);
+            context.begin();
             // The tone confirms the press at once; a chord or short tap
             // retracts it. A released microphone confirms only once it
             // delivers audio, and its output opens only then: opening a slow
@@ -99,7 +93,6 @@ pub(super) fn handle_hotkey_action(
             .map(drop)
         }
         HotkeyAction::Discard(_) | HotkeyAction::Cancel | HotkeyAction::CancelShortcut => {
-            worker.cancel_hotkey();
             context.cancel();
             feedback::retract_start();
             if action == HotkeyAction::CancelShortcut {
@@ -125,7 +118,6 @@ pub(super) fn handle_hotkey_action(
             if crate::audio::recording_environment::intentional_recording_active() {
                 tracing::info!("the model switch shortcut was ignored while a capture records");
             } else {
-                worker.cancel_hotkey();
                 context.cancel();
                 feedback::retract_start();
                 dictation.cancel()?;
@@ -136,7 +128,6 @@ pub(super) fn handle_hotkey_action(
             emit_engine_state(events, false, worker, device)
         }
         HotkeyAction::PasteLast => {
-            worker.cancel_hotkey();
             // The paste chord's modifier press started a provisional capture.
             context.cancel();
             feedback::retract_start();
@@ -190,24 +181,16 @@ pub(super) fn finish_hotkey_dictation(
             indicator,
             stop_phrase,
         )?,
-        Some(print) => {
-            let retain_diagnostics = !print.is_translation();
-            finish_dictation_with(
-                dictation,
-                action_at,
-                tail,
-                retain_diagnostics,
-                |clip, _| worker.transcribe_printed(clip, print, raw, context.clone(), stop_phrase),
-                device,
-                events,
-                indicator,
-            )?
-        }
+        Some(print) => finish_dictation_with(
+            dictation,
+            action_at,
+            tail,
+            |clip, _| worker.transcribe_printed(clip, print, raw, context.clone(), stop_phrase),
+            device,
+            events,
+            indicator,
+        )?,
     };
-    if !matches!(finished, FinishResult::Submitted) {
-        // No job took this capture's OCR pin: drop it now.
-        worker.cancel_hotkey();
-    }
     if matches!(finished, FinishResult::Discarded) {
         feedback::retract_start();
     }
@@ -288,7 +271,6 @@ pub(super) fn control_dictation(
                 HotkeyAction::CancelShortcut,
                 false,
                 None,
-                None,
                 input.captured_through(),
                 input,
                 worker,
@@ -343,7 +325,6 @@ pub(super) fn control_dictation(
             let accepted = handle_hotkey_action(
                 HotkeyAction::Start,
                 raw,
-                None,
                 None,
                 capture_boundary(input, release.press),
                 input,
@@ -400,7 +381,6 @@ pub(super) fn control_dictation(
             let raw = active.as_ref().is_some_and(|capture| capture.raw);
             let start_print = active.and_then(|capture| capture.print);
             let start_printed = start_print.is_some();
-            let translating = start_print.as_ref().is_some_and(PrintReply::is_translation);
             // A print-only recording answers its start command too: both it
             // and a printing stop hear the one transcript.
             let print = match (start_print, print) {
@@ -427,13 +407,9 @@ pub(super) fn control_dictation(
                 FinishTail::After(POST_RELEASE_TAIL),
             )?;
             match finished {
-                FinishResult::Discarded | FinishResult::Silent if printing && !translating => {
+                FinishResult::Discarded | FinishResult::Silent if printing => {
                     ControlReply::error("no-speech", "no speech was recorded; nothing to print")
                 }
-                finished if translating => finish_reply(
-                    Some(finished),
-                    "Finished recording; translating the transcript",
-                ),
                 finished if printing => finish_reply(
                     Some(finished),
                     "Finished recording; printing the transcript",
@@ -480,12 +456,8 @@ mod tests {
     /// through the press, so its first frame never waits on input latency.
     #[test]
     fn the_hud_hears_the_press_before_the_start_waits_on_audio() {
-        let caps_lock = crate::caps_lock_dictation::CapsLockDictation::for_test();
         let (hud, events) = crate::dictation::indicator::channel();
-        let indicator = DictationSink {
-            hud: Some(&hud),
-            caps_lock: &caps_lock,
-        };
+        let indicator = DictationSink { hud: Some(&hud) };
         let accepted = start_with_hud(indicator, || {
             assert!(
                 matches!(events.try_recv(), Ok(DictationIndicatorEvent::Started)),
@@ -501,15 +473,11 @@ mod tests {
         );
     }
 
-    /// A start the microphone refuses takes the HUD and the light back down.
+    /// A start the microphone refuses takes the HUD back down.
     #[test]
     fn a_refused_start_takes_the_hud_back_down() {
-        let caps_lock = crate::caps_lock_dictation::CapsLockDictation::for_test();
         let (hud, events) = crate::dictation::indicator::channel();
-        let indicator = DictationSink {
-            hud: Some(&hud),
-            caps_lock: &caps_lock,
-        };
+        let indicator = DictationSink { hud: Some(&hud) };
         assert!(!start_with_hud(indicator, || Ok(false)).unwrap());
         assert!(matches!(
             events.try_recv(),
@@ -519,9 +487,5 @@ mod tests {
             events.try_recv(),
             Ok(DictationIndicatorEvent::Discarded)
         ));
-        assert_eq!(
-            caps_lock.pattern_for_test(),
-            crate::caps_lock_dictation::LedPattern::Off
-        );
     }
 }

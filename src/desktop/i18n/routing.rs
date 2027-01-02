@@ -8,7 +8,6 @@
 #[rustfmt::skip]
 pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("App", ["Aplikacja", "应用", "アプリ", "App", "App", "Програма"]),
-    ("Address", ["Adres", "地址", "アドレス", "Adresse", "Dirección", "Адреса"]),
     ("queued", ["w kolejce", "已排队", "送信待ち", "in Warteschlange", "en cola", "у черзі"]),
     ("No annotations yet.", ["Brak adnotacji.", "暂无标注。", "まだ注釈はありません。", "Noch keine Annotationen.", "Aún no hay anotaciones.", "Анотацій ще немає."]),
     ("Annotations from the last 30 days show here.", ["Tutaj pojawiają się adnotacje z ostatnich 30 dni.", "最近 30 天的标注会显示在这里。", "過去 30 日間の注釈がここに表示されます。", "Annotationen der letzten 30 Tage werden hier angezeigt.", "Las anotaciones de los últimos 30 días aparecen aquí.", "Тут відображаються анотації за останні 30 днів."]),
@@ -20,7 +19,6 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
 #[rustfmt::skip]
 pub(super) const FRENCH: &[(&str, &str)] = &[
     ("App", "App"),
-    ("Address", "Adresse"),
     ("queued", "en file"),
     ("No annotations yet.", "Aucune annotation pour le moment."),
     ("Annotations from the last 30 days show here.", "Les annotations des 30 derniers jours apparaissent ici."),
@@ -32,7 +30,6 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
 #[rustfmt::skip]
 pub(super) const PORTUGUESE: &[(&str, &str)] = &[
     ("App", "App"),
-    ("Address", "Endereço"),
     ("queued", "na fila"),
     ("No annotations yet.", "Nenhuma anotação ainda."),
     ("Annotations from the last 30 days show here.", "Anotações dos últimos 30 dias aparecem aqui."),
@@ -44,7 +41,6 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
 #[rustfmt::skip]
 pub(super) const RUSSIAN: &[(&str, &str)] = &[
     ("App", "Приложение"),
-    ("Address", "Адрес"),
     ("queued", "в очереди"),
     ("No annotations yet.", "Аннотаций пока нет."),
     ("Annotations from the last 30 days show here.", "Здесь отображаются аннотации за последние 30 дней."),
@@ -57,7 +53,6 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
 #[rustfmt::skip]
 pub(super) const HUNGARIAN: &[(&str, &str)] = &[
     ("App", "Alkalmazás"),
-    ("Address", "Cím"),
     ("queued", "sorban"),
     ("No annotations yet.", "Még nincsenek jegyzetek."),
     ("Annotations from the last 30 days show here.", "Az elmúlt 30 nap jegyzetei itt jelennek meg."),
@@ -69,7 +64,6 @@ pub(super) const HUNGARIAN: &[(&str, &str)] = &[
 #[rustfmt::skip]
 pub(super) const TURKISH: &[(&str, &str)] = &[
     ("App", "Uygulama"),
-    ("Address", "Adres"),
     ("queued", "sırada"),
     ("No annotations yet.", "Henüz not yok."),
     ("Annotations from the last 30 days show here.", "Son 30 günün notları burada görünür."),

@@ -51,7 +51,7 @@ pub(super) fn ask(ui: &mut Ui) {
     ui.platform.paste = Some(PasteAccess::Asking);
     #[cfg(target_os = "linux")]
     if !ui.is_fixture() {
-        let waker = ui.modes.waker.clone();
+        let waker = ui.waker.clone();
         std::thread::spawn(move || {
             let allowed = crate::linux::remote_desktop::RemoteDesktop::ask()
                 .inspect_err(|error| {

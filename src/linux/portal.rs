@@ -645,7 +645,7 @@ impl DesktopEntries {
         } else if let Entry::File(current) = &current
             && managed(current)
         {
-            let updated = with_kwin_screenshot(&with_name(&with_icon(current)));
+            let updated = with_name(&with_icon(current));
             if updated != *current {
                 write_entry(&self.applications, &entry, &updated)
                     .wrap_err_with(|| format!("could not write {}", entry.display()))?;
@@ -669,12 +669,6 @@ impl DesktopEntries {
         };
         if !managed(&current) {
             return Ok(());
-        }
-        let updated = with_kwin_screenshot(&current);
-        if updated != current {
-            write_entry(&self.applications, &entry, &updated)
-                .wrap_err_with(|| format!("could not write {}", entry.display()))?;
-            tracing::info!(entry = %entry.display(), "allowed KWin window screenshots in Enbate7's desktop entry");
         }
         if !crate::linux::login_item::superseded(&program, Path::new(executable)) {
             return Ok(());
@@ -775,36 +769,10 @@ pub(crate) fn with_name(entry: &str) -> String {
     named
 }
 
-const KWIN_SCREENSHOT_FIELD: &str = "X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2";
-
-/// Adds KWin's declaration without rebuilding a managed entry. Existing
-/// commands, icons, window classes, actions, and interface lists stay as they
-/// are; an entry that already declares restricted interfaces is not rewritten.
-fn with_kwin_screenshot(entry: &str) -> String {
-    if entry.lines().any(|line| {
-        line.trim_start()
-            .starts_with("X-KDE-DBUS-Restricted-Interfaces=")
-    }) {
-        return entry.to_owned();
-    }
-    let mut updated = String::with_capacity(entry.len() + KWIN_SCREENSHOT_FIELD.len() + 1);
-    let mut inserted = false;
-    for line in entry.lines() {
-        updated.push_str(line);
-        updated.push('\n');
-        if !inserted && line.trim() == "[Desktop Entry]" {
-            updated.push_str(KWIN_SCREENSHOT_FIELD);
-            updated.push('\n');
-            inserted = true;
-        }
-    }
-    if inserted { updated } else { entry.to_owned() }
-}
-
 /// `NoDisplay`, not `Hidden`: the portal refuses an app whose entry is Hidden.
 fn desktop_entry(executable: &str, hidden: bool) -> String {
     format!(
-        "[Desktop Entry]\nType=Application\nName=Enbate7\nComment=Local voice dictation\nExec={}\nIcon={APP_ID}\nTerminal=false\nCategories=Utility;Accessibility;\nStartupWMClass={APP_ID}\nX-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2\n{}{MANAGED_MARK}\n",
+        "[Desktop Entry]\nType=Application\nName=Enbate7\nComment=Local voice dictation\nExec={}\nIcon={APP_ID}\nTerminal=false\nCategories=Utility;Accessibility;\nStartupWMClass={APP_ID}\n{}{MANAGED_MARK}\n",
         exec_argument(executable),
         if hidden { "NoDisplay=true\n" } else { "" }
     )
@@ -1281,10 +1249,6 @@ mod tests {
         assert!(
             desktop_entry("/opt/hex", false).contains("\nStartupWMClass=io.github.iknevo.oolha\n")
         );
-        assert!(
-            desktop_entry("/opt/hex", false)
-                .contains("\nX-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2\n")
-        );
     }
 
     fn entries(name: &str) -> (PathBuf, DesktopEntries) {
@@ -1328,8 +1292,8 @@ mod tests {
     }
 
     #[test]
-    fn a_current_managed_entry_gains_only_the_kwin_screenshot_declaration() {
-        let (root, entries) = entries("kwin-upgrade");
+    fn a_current_managed_entry_is_left_as_it_is() {
+        let (root, entries) = entries("managed-current");
         let program = root.join("hex");
         std::fs::write(&program, "").unwrap();
         let program = program.to_str().unwrap();
@@ -1338,29 +1302,8 @@ mod tests {
             "[Desktop Entry]\nName=Custom Enbate7\nExec={exec}\nIcon=io.github.iknevo.oolha\nStartupWMClass=custom.hex\nX-Keep=unchanged\nX-Oolha-Managed=true\n\n[Desktop Action quit]\nExec={exec} quit\n"
         );
         std::fs::write(entries.entry(), &original).unwrap();
-        let expected = original.replacen(
-            "[Desktop Entry]\n",
-            "[Desktop Entry]\nX-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2\n",
-            1,
-        );
-
-        // Exercise repoint directly: its old early return skipped upgrades
-        // whenever the existing executable was still present.
         entries.repoint(program).unwrap();
-        assert_eq!(std::fs::read_to_string(entries.entry()).unwrap(), expected);
-        let upgraded = std::fs::metadata(entries.entry())
-            .unwrap()
-            .modified()
-            .unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(20));
-        entries.repoint(program).unwrap();
-        assert_eq!(
-            std::fs::metadata(entries.entry())
-                .unwrap()
-                .modified()
-                .unwrap(),
-            upgraded
-        );
+        assert_eq!(std::fs::read_to_string(entries.entry()).unwrap(), original);
         std::fs::remove_dir_all(root).unwrap();
     }
 

@@ -47,8 +47,6 @@ pub(in crate::rune_ui) fn portal_grant(
         ShortcutTarget::Dictation => "Dictation",
         ShortcutTarget::PasteLast => "Paste last dictation",
         ShortcutTarget::RawDictation => "Dictate without processing",
-        #[cfg(target_os = "linux")]
-        ShortcutTarget::TypedText => "Transform typed text",
         #[cfg(any(target_os = "windows", target_os = "linux"))]
         ShortcutTarget::TerminalPaste => "Terminal paste shortcut",
         // The portal never holds the cancel key.
@@ -68,7 +66,7 @@ pub(in crate::rune_ui) fn portal_grant(
         #[cfg(not(target_os = "linux"))]
         ShortcutTarget::ModelSwitch => return None,
         #[cfg(target_os = "macos")]
-        ShortcutTarget::Translate | ShortcutTarget::ExtraDictation(_) => return None,
+        ShortcutTarget::ExtraDictation(_) => return None,
     };
     granted.iter().find(|shortcut| shortcut.name == name)
 }

@@ -7,7 +7,6 @@ use std::time::{Duration, Instant};
 
 use color_eyre::eyre::{Result, eyre};
 
-use crate::audio::linger::MicrophoneLinger;
 use crate::audio::silent_stream::reopen_silent_stream;
 use crate::audio::{CaptureInstant, RecoveringAudioInput, RecoveringAudioInputEvent};
 use crate::continuation::InputActivity;
@@ -134,7 +133,6 @@ pub struct WindowsDictationConfig {
     pub last_dictation: Arc<Mutex<Option<crate::dictation::paste_last::LastDictation>>>,
     pub indicator: Option<crate::rune_hud::HudSender>,
     pub mode_runtime: Arc<RwLock<crate::dictation::modes::ModeRuntime>>,
-    pub transformations: Arc<crate::personal_commands::TransformationClient>,
     pub fallback_to_default_device: bool,
     /// Terminal paste: Ctrl+Shift+V instead of Ctrl+V.
     pub paste_with_shift: bool,
@@ -205,7 +203,6 @@ impl WindowsDictationConfig {
             mode_runtime: Arc::new(RwLock::new(
                 crate::dictation::modes::ModeRuntime::from_settings(settings),
             )),
-            transformations: Arc::new(crate::personal_commands::TransformationClient::default()),
             fallback_to_default_device: true,
             paste_with_shift: settings.paste_with_shift,
             swap_failures: None,
@@ -245,7 +242,6 @@ pub fn run(
         last_dictation,
         indicator,
         mode_runtime,
-        transformations,
         fallback_to_default_device,
         paste_with_shift,
         swap_failures,
@@ -266,9 +262,6 @@ pub fn run(
         tracing::warn!(%error, "Windows recording feedback is unavailable");
     }
     let mut release_while_idle = release_microphone_while_idle;
-    // Labs › Keep mic open after dictating: a finished capture's
-    // microphone stays open for its window before release.
-    let mut linger = MicrophoneLinger::default();
     let mut device = device;
     let mut input = create_input(
         device.as_deref(),
@@ -303,7 +296,6 @@ pub fn run(
         device.clone().unwrap_or_else(|| "System default".into())
     };
     let mut phase = CapturePhase::default();
-    let mut recording_ocr: Option<crate::dictation::ocr_capture::OcrCapture> = None;
     if shutdown.load(Ordering::Relaxed) {
         return Ok(());
     }
@@ -340,7 +332,6 @@ pub fn run(
                         history.as_ref(),
                         &last_dictation,
                         &mode_runtime,
-                        transformations.as_ref(),
                     ),
                     OutputJob::PasteLast => {
                         process_paste_last(&mut paster, history.as_ref(), &last_dictation)
@@ -376,17 +367,15 @@ pub fn run(
         device_label, hotkey_label
     );
 
-    // Labs › Keep mic open after dictating: the one release check the pass and
-    // its event sites share, so a press handled in the same pass still sees a
-    // closed microphone at once when the lab is off.
+    // The one release check the pass and its event sites share, so a press
+    // handled in the same pass still sees a closed microphone at once.
     macro_rules! release_microphone {
         () => {
             if release_while_idle
                 && input.is_active()
-                && linger.may_close(
-                    Instant::now(),
-                    phase.is_active() || service.is_active() || timeline.wants_audio(),
-                )
+                && !phase.is_active()
+                && !service.is_active()
+                && !timeline.wants_audio()
             {
                 input.close();
                 audio_ready = false;
@@ -529,7 +518,6 @@ pub fn run(
             let Some(Finishing {
                 release,
                 context,
-                ocr,
                 print,
                 flavour,
                 by_shortcut,
@@ -552,18 +540,10 @@ pub fn run(
                 flavour,
                 by_shortcut,
                 context,
-                ocr,
                 stop_phrase,
                 return_to,
             )?;
-            if submitted.digital_silence
-                && reopen_silent_stream(
-                    &mut input,
-                    release_while_idle,
-                    &mut linger,
-                    crate::audio::linger::window(),
-                )
-            {
+            if submitted.digital_silence && reopen_silent_stream(&mut input, release_while_idle) {
                 // Recovery blocks audio until a reopened stream arrives, so a
                 // press waits for it rather than start on the dead stream.
                 timeline.restart();
@@ -701,8 +681,6 @@ pub fn run(
                     if deliberate {
                         hotkey.command_capture(Some(flavour));
                     }
-                    recording_ocr =
-                        Some(crate::dictation::ocr_capture::OcrCapture::start_for_capture());
                     if audio_ready && !input.is_recovering() && !input.is_stalled() {
                         capture.start_hotkey_at(
                             occurred_at,
@@ -748,7 +726,6 @@ pub fn run(
                     // Released before the opening microphone produced audio:
                     // nothing was captured, so treat it as a discard.
                     phase.take_pending();
-                    recording_ocr = None;
                     audio_suppressor.restore();
                     release_microphone!();
                     if let Some(print) = print.take() {
@@ -799,7 +776,6 @@ pub fn run(
                         flavour: active.flavour,
                         by_shortcut: active.by_shortcut,
                         print: print.take(),
-                        ocr: recording_ocr.take().unwrap_or_default(),
                         // Labs › Stop phrase: the phrase's own finish carries
                         // its words, which the job removes.
                         stop_phrase: finish_phrase,
@@ -834,7 +810,6 @@ pub fn run(
                         crate::feedback::play(crate::feedback::Tone::Cancel);
                     }
                     capture.cancel();
-                    recording_ocr = None;
                     if let Some(indicator) = &indicator {
                         indicator.send(crate::rune_hud::HudEvent::Cancelled);
                     }
@@ -1115,7 +1090,6 @@ pub fn run(
                         // transcribed, kept in History, and copied instead of
                         // pasted. Only a capture with nothing worth keeping
                         // fails.
-                        recording_ocr = None;
                         let reads_page = capture_modes
                             .read()
                             .unwrap_or_else(|error| error.into_inner())
@@ -1157,7 +1131,6 @@ pub fn run(
                 }
                 if discard_pending {
                     hotkey.command_capture(None);
-                    recording_ocr = None;
                     events.dictation(DictationPhase::Discarded, "")?;
                     if let Some(indicator) = &indicator {
                         indicator.send(crate::rune_hud::HudEvent::Discarded);
@@ -1203,7 +1176,6 @@ pub fn run(
                 // and stay released rather than killing the listener.
                 if phase.take_pending() {
                     hotkey.command_capture(None);
-                    recording_ocr = None;
                 }
                 if service.is_active() {
                     end_service_capture(

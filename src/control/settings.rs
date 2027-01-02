@@ -367,20 +367,6 @@ pub fn apply(
                     .map_err(|error| invalid(name, &error.to_string()))?;
             }
         }
-        "dictation_processing.default_mode" => {
-            candidate.dictation_processing.default_mode.name = "Global".into();
-            validate_mode_speech(name, &candidate.dictation_processing.default_mode)?;
-        }
-        "dictation_processing.modes" => {
-            let mut names = std::collections::HashSet::new();
-            for mode in &candidate.dictation_processing.modes {
-                let mode_name = mode.name.trim();
-                if mode_name.is_empty() || !names.insert(mode_name.to_lowercase()) {
-                    return Err(invalid(name, "every mode needs a unique, non-empty name"));
-                }
-                validate_mode_speech(name, mode)?;
-            }
-        }
         #[cfg(hex_capture)]
         "capture.enabled"
             if candidate.capture.enabled
@@ -542,28 +528,13 @@ fn invalid(name: &str, why: &str) -> ControlError {
     )
 }
 
-/// A mode's speech choice must name a model and a language it supports.
-fn validate_mode_speech(
-    name: &str,
-    mode: &crate::app_settings::DictationMode,
-) -> Result<(), ControlError> {
-    if let Some(choice) = &mode.speech {
-        choice
-            .validate()
-            .map_err(|error| invalid(name, &error.to_string()))?;
-    }
-    Ok(())
-}
-
 fn parse(key: &Key, raw: &str, shortcuts: &ShortcutRules) -> Result<Value, ControlError> {
     let name = key.key;
     let trimmed = raw.trim();
     if key.optional && matches!(trimmed.to_ascii_lowercase().as_str(), "none" | "null" | "") {
         return Ok(Value::Null);
     }
-    if matches!(name, "microphone" | "labs.backup_microphone_device")
-        && trimmed.eq_ignore_ascii_case("system-default")
-    {
+    if name == "microphone" && trimmed.eq_ignore_ascii_case("system-default") {
         return Ok(Value::Null);
     }
     match key.kind {
@@ -896,48 +867,6 @@ mod tests {
     }
 
     #[test]
-    fn a_microphone_linger_window_is_seconds_in_settings_json() {
-        let settings = apply(
-            &AppSettings::default(),
-            "labs.keep_microphone_open",
-            "on",
-            &rules(),
-        )
-        .unwrap()
-        .settings;
-        assert!(settings.labs.keep_microphone_open);
-        assert_eq!(
-            settings.labs.keep_microphone_open_for(),
-            Some(std::time::Duration::from_secs(60)),
-            "the default window"
-        );
-        let change = apply(
-            &settings,
-            "labs.keep_microphone_open_seconds",
-            "180",
-            &rules(),
-        )
-        .unwrap();
-        assert_eq!(change.settings.labs.keep_microphone_open_seconds, 180);
-        assert_eq!(
-            get(&change.settings, "labs.keep_microphone_open_seconds").unwrap()[0].value,
-            Value::String("180".into()),
-            "shown as its choice"
-        );
-        assert_eq!(
-            apply(
-                &settings,
-                "labs.keep_microphone_open_seconds",
-                "45",
-                &rules()
-            )
-            .unwrap_err()
-            .code,
-            "invalid-value"
-        );
-    }
-
-    #[test]
     fn a_voice_prompt_phrase_needs_two_words_and_six_letters() {
         let change = apply(&AppSettings::default(), "labs.voice_prompt", "on", &rules()).unwrap();
         assert!(change.settings.labs.voice_prompt);
@@ -1116,34 +1045,6 @@ mod tests {
     }
 
     #[test]
-    fn app_model_switching_is_named_and_modes_validate_their_speech_choice() {
-        let settings = apply(
-            &AppSettings::default(),
-            "labs.app_model_switching",
-            "on",
-            &rules(),
-        )
-        .unwrap()
-        .settings;
-        assert!(settings.labs.app_model_switching);
-        let modes = r#"[{"name":"Spanish","applications":["Notes"],"speech":{"model":"parakeet_v3","language":"es"}}]"#;
-        let change = apply(&settings, "dictation_processing.modes", modes, &rules()).unwrap();
-        assert_eq!(
-            change.settings.dictation_processing.modes[0].speech,
-            Some(crate::app_settings::KeyboardModelChoice {
-                model: crate::transcription::models::TranscriptionModelId::ParakeetV3,
-                language: "es".into(),
-            })
-        );
-        let invalid =
-            r#"[{"name":"Japanese","speech":{"model":"parakeet_unified_en","language":"ja"}}]"#;
-        assert!(
-            apply(&settings, "dictation_processing.modes", invalid, &rules()).is_err(),
-            "a language the model lacks was accepted"
-        );
-    }
-
-    #[test]
     fn keyboard_model_switching_settings_map_sources_to_a_model_and_its_language() {
         let settings = apply(
             &AppSettings::default(),
@@ -1243,11 +1144,11 @@ mod tests {
             ("sound_effects", "maybe"),
             ("sound_effect_volume", "2"),
             ("shortcut_mode", "tap"),
-            ("labs.keep_microphone_open_seconds", "3"),
+            ("labs.unload_idle_minutes", "3"),
             ("capture.folder", "relative/path"),
-            ("labs.caps_lock_light", "fast"),
+            ("labs.dictation_style_choice", "loud"),
             ("labs.appearance_theme", "sepia"),
-            ("dictation_processing.modes", "[{"),
+            ("dictation_processing.default_mode", "{["),
         ] {
             assert_eq!(
                 apply(&settings, key, value, &rules()).unwrap_err().code,
@@ -1272,15 +1173,6 @@ mod tests {
         );
         let change = apply(&settings, "labs.unload_idle_minutes", "30", &rules()).unwrap();
         assert_eq!(change.settings.labs.unload_idle_minutes, 30);
-        let change = apply(&settings, "labs.caps_lock_light", "slow_blink", &rules()).unwrap();
-        assert_eq!(
-            change.settings.labs.caps_lock_light,
-            crate::app_settings::CapsLockLight::SlowBlink
-        );
-        assert_eq!(
-            get(&change.settings, "labs.caps_lock_light").unwrap()[0].value,
-            Value::String("slow_blink".into())
-        );
         let change = apply(&settings, "labs.appearance_theme", "dark", &rules()).unwrap();
         assert_eq!(
             change.settings.labs.appearance_theme,
@@ -1530,10 +1422,6 @@ mod tests {
         assert_eq!(
             choices("labs.unload_idle_minutes"),
             crate::app_settings::UNLOAD_IDLE_MINUTES
-        );
-        assert_eq!(
-            choices("labs.keep_microphone_open_seconds"),
-            crate::app_settings::KEEP_MICROPHONE_OPEN_SECONDS
         );
     }
 

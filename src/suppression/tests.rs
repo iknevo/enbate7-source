@@ -660,27 +660,6 @@ fn mouse_events_reach_the_filtering_tap_only_while_a_mouse_shortcut_is_bound() {
             flags: 0,
         }) if code == mouse_code
     ));
-
-    // Labs › Translate's hold shortcut can be a mouse button too.
-    let translate_mouse = RuntimeHotkeys {
-        translate: Some(
-            HotkeyBinding {
-                modifiers: Default::default(),
-                key: crate::app_settings::HotkeyKey::mouse(3),
-            }
-            .runtime(),
-        ),
-        ..RuntimeHotkeys::default()
-    };
-    assert!(filters_mouse(translate_mouse));
-    assert!(matches!(
-        mouse_input(3, true, 0, translate_mouse),
-        Some(InputEvent::Key {
-            code,
-            down: true,
-            flags: 0,
-        }) if code == mouse_code
-    ));
 }
 
 #[test]
@@ -996,17 +975,6 @@ fn globe_key_events_are_not_a_chord_with_the_function_shortcut() {
     };
     assert!(!is_chord_evidence(GLOBE_KEY_CODE, FUNCTION_KEY_MASK, extra));
     assert!(is_chord_evidence(0, FUNCTION_KEY_MASK, extra));
-    // Translate's hold shortcut owns Globe when it holds Fn too.
-    let translate = RuntimeHotkeys {
-        translate: Some(function_binding()),
-        ..RuntimeHotkeys::default()
-    };
-    assert!(!is_chord_evidence(
-        GLOBE_KEY_CODE,
-        FUNCTION_KEY_MASK,
-        translate
-    ));
-    assert!(is_chord_evidence(0, FUNCTION_KEY_MASK, translate));
     // Only the dictation shortcuts own Globe: any other shortcut holding Fn
     // leaves it as chord evidence.
     let paste_last = RuntimeHotkeys {
@@ -1018,47 +986,6 @@ fn globe_key_events_are_not_a_chord_with_the_function_shortcut() {
         FUNCTION_KEY_MASK,
         paste_last
     ));
-}
-
-/// Translate suppresses both edges only when Enbate7 received the press.
-#[test]
-fn the_translate_shortcut_is_consumed_until_its_release() {
-    let binding = RuntimeHotkey {
-        modifiers: crate::app_settings::modifiers_from_flags(OPTION_KEY_MASK | CONTROL_KEY_MASK),
-        key_code: Some(46),
-    };
-    let hotkeys = RuntimeHotkeys {
-        translate: Some(binding),
-        ..RuntimeHotkeys::default()
-    };
-    let flags = OPTION_KEY_MASK | CONTROL_KEY_MASK;
-    let down = InputEvent::Key {
-        code: 46,
-        down: true,
-        flags,
-    };
-    let up = InputEvent::Key {
-        code: 46,
-        down: false,
-        flags,
-    };
-    let mut suppression = ShortcutSuppression::default();
-    assert!(suppression.process_all(down, hotkeys, true, false));
-    assert!(suppression.process_all(up, hotkeys, true, false));
-    // If the press reached the app, it must receive the release too.
-    let mut suppression = ShortcutSuppression::default();
-    assert!(!suppression.process_all(down, hotkeys, false, false));
-    assert!(!suppression.process_all(up, hotkeys, false, false));
-    // With Translate unbound the key may still be suppressed by another
-    // shortcut, but never because of a phantom translate binding.
-    let absent = RuntimeHotkeys {
-        translate: None,
-        paste_last: None,
-        ..RuntimeHotkeys::default()
-    };
-    let mut suppression = ShortcutSuppression::default();
-    assert!(!suppression.process_all(down, absent, true, false));
-    assert!(!suppression.process_all(up, absent, true, false));
 }
 
 #[test]
@@ -5602,17 +5529,6 @@ fn one_sided_options_never_start_with_both_held_but_either_side_does() {
     );
 }
 
-#[test]
-fn caps_lock_press_starts_and_finishes_its_own_hands_free_capture() {
-    let now = capture_time();
-    let mut hotkey =
-        DictationHotkey::new(now, false, crate::app_settings::RuntimeHotkey::default());
-    assert_eq!(hotkey.caps_lock_toggle(), Some(HotkeyAction::Start));
-    assert!(hotkey.is_locked());
-    assert_eq!(hotkey.caps_lock_toggle(), Some(HotkeyAction::Finish));
-    assert!(!hotkey.is_recording());
-}
-
 // Labs › Pause from menu bar's resume waits on `neutral_with`, which runs on
 // the real keyboard only in macOS builds; these pin its rules.
 #[test]
@@ -5620,7 +5536,7 @@ fn a_toggled_caps_lock_still_reads_neutral() {
     // CoreGraphics reports Caps Lock as a held key, and sets alpha shift,
     // for as long as it is toggled on.
     assert!(neutral_with(
-        || crate::caps_lock_dictation::ALPHA_SHIFT_MASK,
+        || ALPHA_SHIFT_MASK,
         |code| code == CAPS_LOCK_KEY_CODE
     ));
     assert_eq!(held_key_with(|code| code == CAPS_LOCK_KEY_CODE), None);
@@ -5646,26 +5562,7 @@ fn a_stuck_function_flag_still_reads_neutral() {
 }
 
 #[test]
-fn caps_lock_leaves_a_hold_capture_alone() {
-    let now = capture_time();
-    let mut hotkey = DictationHotkey::new(
-        now,
-        false,
-        RuntimeHotkey {
-            modifiers: crate::app_settings::HotkeyModifiers::option(),
-            key_code: None,
-        },
-    );
-    assert_eq!(
-        hotkey.process(InputEvent::Flags(OPTION_KEY_MASK), now),
-        Some(HotkeyAction::Start)
-    );
-    assert_eq!(hotkey.caps_lock_toggle(), None);
-    assert!(hotkey.is_recording());
-}
-
-#[test]
-fn lock_and_caps_lock_finish_clear_modifier_side_down_times() {
+fn lock_clears_modifier_side_down_times() {
     use crate::app_settings::{HotkeyModifiers, ModifierSide};
 
     let now = capture_time();
@@ -5684,17 +5581,6 @@ fn lock_and_caps_lock_finish_clear_modifier_side_down_times() {
     assert!(
         hotkey.held.side_down_at(LEFT_OPTION_MASK).is_none(),
         "lock() must clear tracked modifier sides alongside pressed keys"
-    );
-
-    // While locked, track Left Option again, then finish via Caps Lock:
-    // side_down_at must be cleared so a later Right Option cannot pair with it.
-    let later = now + Duration::from_millis(20);
-    let _ = hotkey.track_key_state(InputEvent::Flags(OPTION_KEY_MASK | LEFT_OPTION_MASK), later);
-    assert!(hotkey.held.side_down_at(LEFT_OPTION_MASK).is_some());
-    assert_eq!(hotkey.caps_lock_toggle(), Some(HotkeyAction::Finish));
-    assert!(
-        hotkey.held.side_down_at(LEFT_OPTION_MASK).is_none(),
-        "Caps Lock finish must clear tracked modifier sides"
     );
 }
 
@@ -5836,9 +5722,8 @@ fn a_switch_press_never_strands_a_capture() {
     );
 }
 
-/// Labs › Middle mouse dictation's Escape on a hands-free capture follows
-/// Confirm long cancels like every other cancel: on a capture past the
-/// long-recording threshold, the first Escape asks and the second cancels.
+/// Confirm long cancels: on a hands-free capture past the long-recording
+/// threshold, the first Escape asks and the second cancels.
 #[test]
 fn escape_on_a_long_hands_free_capture_asks_first() {
     let now = capture_time();
@@ -5849,7 +5734,10 @@ fn escape_on_a_long_hands_free_capture_asks_first() {
     };
     let mut hotkey =
         DictationHotkey::new(now, false, crate::app_settings::RuntimeHotkey::default());
-    hotkey.set_escape_cancels_lock(true);
+    hotkey.set_toggle(true);
+    hotkey.set_cancel(Some(
+        crate::app_settings::HotkeyBinding::cancel_default().runtime(),
+    ));
     assert!(hotkey.lock());
     let Some(started) = std::time::Instant::now()
         .checked_sub(crate::dictation::cancel_confirm::LONG_RECORDING + Duration::from_secs(1))
@@ -5857,7 +5745,6 @@ fn escape_on_a_long_hands_free_capture_asks_first() {
         return;
     };
     hotkey.cancel_confirm.started(started);
-    assert!(hotkey.takes_escape(now));
     assert_eq!(hotkey.process(escape, now), None, "the first Escape asks");
     assert!(hotkey.is_locked());
     let release = InputEvent::Key {

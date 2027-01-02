@@ -277,11 +277,6 @@ pub(super) fn history(
     }
 }
 
-/// UI Automation reports the foreground application.
-pub(super) fn focused_application_known() -> bool {
-    true
-}
-
 /// The current-user Run key and StartupApproved override are the source of
 /// truth, never `settings.json`.
 pub(super) fn launch_at_login() -> Option<Result<LoginItemStatus, String>> {

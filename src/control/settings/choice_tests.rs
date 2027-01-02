@@ -7,9 +7,8 @@ use serde_json::Value;
 
 use super::{Kind, ShortcutRules, apply, get, keys};
 use crate::app_settings::{
-    AppSettings, AppearanceTheme, CapsLockLight, ChineseScript, DictationStyle, HotkeyKey,
-    HotkeySlot, IndicatorPosition, KEEP_MICROPHONE_OPEN_SECONDS, RecordingAudioBehavior,
-    TranscriptionDevice, UNLOAD_IDLE_MINUTES,
+    AppSettings, AppearanceTheme, ChineseScript, DictationStyle, HotkeyKey, HotkeySlot,
+    IndicatorPosition, RecordingAudioBehavior, TranscriptionDevice, UNLOAD_IDLE_MINUTES,
 };
 
 fn test_rules() -> ShortcutRules {
@@ -110,19 +109,11 @@ fn every_choice_key_matches_its_enum_serde_names() {
             "shortcut_mode" => serde_names(&crate::dictation::ShortcutMode::ALL),
             "vocabulary_boost" => serde_names(&crate::dictation::vocabulary::VocabularyBoost::ALL),
             "history_retention" => serde_names(&crate::history::HistoryRetention::ALL),
-            "labs.caps_lock_light" => serde_names(&CapsLockLight::ALL),
             "labs.new_settings_window_icons" => {
                 serde_names(&crate::app_settings::SettingsRowsIcons::ALL)
             }
             "labs.appearance_theme" => serde_names(&AppearanceTheme::ALL),
             "labs.dictation_style_choice" => serde_names(&DictationStyle::ALL),
-            "translate_target" => crate::app_settings::TRANSLATE_TARGETS
-                .iter()
-                .map(|target| (*target).to_owned())
-                .collect(),
-            "experimental.hex_microphone_mode" => {
-                serde_names(&crate::audio::voice_filter::VoiceFilterMode::ALL)
-            }
             "ui_language" => crate::desktop::i18n::LANGUAGE_CHOICES
                 .iter()
                 .filter_map(|(code, _)| code.map(str::to_owned))
@@ -159,7 +150,6 @@ fn every_number_choice_key_matches_its_backing_constant() {
             .collect();
         let expected: Vec<u32> = match key.key {
             "labs.unload_idle_minutes" => UNLOAD_IDLE_MINUTES.to_vec(),
-            "labs.keep_microphone_open_seconds" => KEEP_MICROPHONE_OPEN_SECONDS.to_vec(),
             other => panic!(
                 "Kind::NumberChoice key `{other}` is missing from every_number_choice_key_matches_its_backing_constant"
             ),

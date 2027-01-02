@@ -22,8 +22,6 @@ pub(super) fn shortcuts(settings: &AppSettings) -> (LinuxHotkey, HotkeyOptions) 
             .raw_dictation_hotkey
             .as_ref()
             .map(LinuxHotkey::from),
-        // Only while Labs › Transform typed text is on: off registers nothing.
-        typed_text: settings.active_typed_text_hotkey().map(LinuxHotkey::from),
         terminal_paste: settings
             .active_terminal_paste_hotkey()
             .map(LinuxHotkey::from),

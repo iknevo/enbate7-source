@@ -77,7 +77,6 @@ fn keyboard_model_switching_maps_enabled_sources_to_an_installed_model_and_langu
         },
     ];
     rt.state.picker.installed = Some(vec![TranscriptionModelId::ParakeetV3]);
-    rt.state.advanced = vec![Pane::General];
     rt.state.settings.keyboard_model_switching.enabled = true;
     rt.invalidate();
     rt.settle_all();

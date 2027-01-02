@@ -2,8 +2,8 @@
 //!
 //! - The main thread runs Rune's event loop and the window; the Rune tray
 //!   runs on its own thread.
-//! - The runtime thread owns `WindowsDesktopHost` (the listener,
-//!   transformations, updates) and model preparation, and keeps running while
+//! - The runtime thread owns `WindowsDesktopHost` (the listener and
+//!   updates) and model preparation, and keeps running while
 //!   the window is hidden. The window reaches it through [`RuntimeHandle`].
 //! - The named event from `windows_app` keeps one app per session: a later
 //!   launch signals it and the running app shows its window.
@@ -282,13 +282,13 @@ pub fn open(event_path: PathBuf, shutdown: &'static AtomicBool, start_hidden: bo
         .map_err(|_| eyre!("the Enbate7 runtime already started"))?;
     let (control_calls, control_receiver) = mpsc::sync_channel(8);
     let (dictation_controls, dictations) = mpsc::sync_channel(8);
-    let processing = crate::dictation::modes::ProcessingState::from_settings(&settings);
+    let mode_runtime = crate::dictation::modes::ModeRuntime::shared(&settings);
     let local_api = crate::local_api::LocalApi::start_for_app(
         &event_path,
         control_calls,
         Some(dictation_controls),
         Some(crate::local_api::Processing::installed(
-            crate::local_api::processing::dictation_processor(processing.clone()),
+            crate::local_api::processing::dictation_processor(mode_runtime.clone()),
         )),
     );
     let quit = window.clone();
@@ -311,7 +311,7 @@ pub fn open(event_path: PathBuf, shutdown: &'static AtomicBool, start_hidden: bo
                 capture_overlays,
                 runtime_tray.as_deref(),
                 dictations,
-                processing,
+                mode_runtime,
             );
             quit.quit();
         })?;
@@ -393,7 +393,7 @@ fn run_runtime(
     mut capture_overlays: crate::rune_ui::capture_capsule::feed::CaptureOverlays,
     tray: Option<&rune::Tray>,
     dictations: crate::dictation::service::DictationQueue,
-    processing: crate::dictation::modes::ProcessingState,
+    mode_runtime: crate::dictation::modes::SharedRuntime,
 ) {
     let mut tray_view = None;
     let mut tray_dictation_audio = None;
@@ -405,7 +405,7 @@ fn run_runtime(
         history,
         indicator,
         dictations,
-        processing,
+        mode_runtime,
     );
     // Publish the initial state immediately before waiting so the tray and
     // window never wait a full idle tick to see the first snapshot.

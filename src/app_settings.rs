@@ -59,22 +59,6 @@ pub use typing_speed::{
 
 const DEFAULT_RECORDING_DUCK_VOLUME: f32 = 0.2;
 const DEFAULT_DOUBLE_TAP_LOCK: bool = true;
-/// The languages Labs › Translate offers as targets, in settings order.
-pub const TRANSLATE_TARGETS: &[&str] = &[
-    "ja", "en", "es", "fr", "de", "pl", "it", "pt", "ko", "zh-Hans",
-];
-/// The target language Labs › Translate starts with.
-pub const DEFAULT_TRANSLATE_TARGET: &str = "ja";
-
-fn translate_target<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
-    let code = String::deserialize(d)?;
-    if TRANSLATE_TARGETS.contains(&code.as_str()) {
-        Ok(code)
-    } else {
-        Err(serde::de::Error::unknown_variant(&code, TRANSLATE_TARGETS))
-    }
-}
-
 static RECORDING_DUCK_VOLUME: AtomicU32 = AtomicU32::new(DEFAULT_RECORDING_DUCK_VOLUME.to_bits());
 // Until settings load, "While dictating" is its default, not Mute: the
 // hotkey pre-roll depends on it.
@@ -83,10 +67,7 @@ static RECORDING_AUDIO_BEHAVIOR: AtomicU8 =
 static DOUBLE_TAP_LOCK: AtomicBool = AtomicBool::new(DEFAULT_DOUBLE_TAP_LOCK);
 static DOUBLE_TAP_ONLY: AtomicBool = AtomicBool::new(false);
 static SHORTCUT_TOGGLE: AtomicBool = AtomicBool::new(false);
-static PAUSE_BROWSER_MEDIA: AtomicBool = AtomicBool::new(false);
-static HEX_MICROPHONE_ENABLED: AtomicBool = AtomicBool::new(false);
 static MICROPHONE_POLICY: AtomicU8 = AtomicU8::new(0);
-static CUSTOM_TRANSFORMATIONS_SELECTED: AtomicBool = AtomicBool::new(false);
 static INDICATOR_POSITION: AtomicU8 = AtomicU8::new(0);
 #[cfg(test)]
 /// Distinct names for the tests' settings folders.
@@ -110,41 +91,6 @@ struct RuntimeTranscriptionSelection {
 struct RuntimeMicrophoneSelection {
     revision: u64,
     device: Option<String>,
-}
-
-/// Experimental opt-in features hidden by default.
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
-#[serde(default)]
-pub struct ExperimentalSettings {
-    pub hex_microphone: bool,
-    pub hex_microphone_mode: crate::audio::voice_filter::VoiceFilterMode,
-    pub hex_microphone_comfort_noise: bool,
-    pub hex_microphone_strength: f32,
-}
-
-impl Default for ExperimentalSettings {
-    fn default() -> Self {
-        Self {
-            hex_microphone: false,
-            hex_microphone_mode: crate::audio::voice_filter::VoiceFilterMode::Muffled,
-            hex_microphone_comfort_noise: true,
-            hex_microphone_strength: 1.0,
-        }
-    }
-}
-
-/// Whether the Voice Filter runs: the listener streams the Hex Microphone
-/// and Enbate7 watches its driver. Its Labs toggle (`experimental.hex_microphone`,
-/// or `HEX_EXPERIMENTAL_MIC`) or an installed driver turns it on, so a driver
-/// apps already use keeps receiving audio.
-pub fn voice_filter_enabled(setting: bool, driver_installed: bool) -> bool {
-    setting || env_hex_experimental_mic() || driver_installed
-}
-
-pub fn env_hex_experimental_mic() -> bool {
-    std::env::var("HEX_EXPERIMENTAL_MIC")
-        .ok()
-        .is_some_and(|v| matches!(v.trim(), "1" | "true" | "TRUE" | "yes"))
 }
 
 /// Where Linux and Windows run the speech model (#856): Auto picks a GPU
@@ -247,8 +193,6 @@ pub struct AppSettings {
     pub recording_audio_behavior: RecordingAudioBehavior,
     /// Fraction of the original output volume while ducking.
     pub recording_duck_volume: f32,
-    /// With Pause media on macOS, also pause a browser that is audibly playing.
-    pub pause_browser_media: bool,
     pub double_tap_lock: bool,
     pub double_tap_only: bool,
     pub shortcut_mode: crate::dictation::ShortcutMode,
@@ -268,20 +212,6 @@ pub struct AppSettings {
     /// Dictate without processing: records like the dictation shortcut and
     /// pastes the transcript as heard. Unbound by default.
     pub raw_dictation_hotkey: Option<HotkeyBinding>,
-    /// Labs › Transform typed text (Linux): runs the focused app's Output
-    /// steps on the text already typed in the focused field and replaces it.
-    /// Unbound by default and ignored while its Labs toggle is off.
-    pub typed_text_hotkey: Option<HotkeyBinding>,
-    /// Labs › Translate: the hold shortcut that translates one dictation into
-    /// `translate_target`. Unbound by default and ignored while its Labs
-    /// toggle is off.
-    pub translate_hotkey: Option<HotkeyBinding>,
-    /// Labs › Translate: the language a translation is written and spoken in;
-    /// one of [`TRANSLATE_TARGETS`].
-    #[serde(deserialize_with = "translate_target")]
-    pub translate_target: String,
-    /// Labs › Translate: speak each finished translation aloud.
-    pub translate_speak: bool,
     /// Labs › Second dictation shortcut: another shortcut that dictates
     /// exactly as `dictation_hotkey` does. Unbound by default and ignored
     /// while its Labs toggle is off.
@@ -342,8 +272,6 @@ pub struct AppSettings {
     #[cfg(not(hex_capture))]
     #[serde(rename = "capture", skip_serializing_if = "Option::is_none")]
     pub capture_from_other_build: Option<serde_json::Value>,
-    #[serde(default)]
-    pub experimental: ExperimentalSettings,
     /// The Labs features' own switches (`crate::labs`).
     pub labs: LabsSettings,
     /// Start listening when Enbate7 opens (Windows and Linux, where the
@@ -431,7 +359,6 @@ impl Default for AppSettings {
             avoid_bluetooth_microphone: true,
             recording_audio_behavior: RecordingAudioBehavior::DoNothing,
             recording_duck_volume: DEFAULT_RECORDING_DUCK_VOLUME,
-            pause_browser_media: false,
             double_tap_lock: DEFAULT_DOUBLE_TAP_LOCK,
             double_tap_only: false,
             shortcut_mode: crate::dictation::ShortcutMode::Hold,
@@ -440,10 +367,6 @@ impl Default for AppSettings {
             paste_last_hotkey: Some(HotkeyBinding::paste_last_default()),
             cancel_hotkey: HotkeyBinding::cancel_default(),
             raw_dictation_hotkey: None,
-            typed_text_hotkey: None,
-            translate_hotkey: None,
-            translate_target: DEFAULT_TRANSLATE_TARGET.to_owned(),
-            translate_speak: true,
             second_dictation_hotkey: None,
             model_switch_other: None,
             model_switch_hotkey: None,
@@ -469,7 +392,6 @@ impl Default for AppSettings {
             capture: CaptureSettings::default(),
             #[cfg(not(hex_capture))]
             capture_from_other_build: None,
-            experimental: ExperimentalSettings::default(),
             labs: LabsSettings::default(),
             enable_on_launch: true,
             paste_with_shift: false,
@@ -662,10 +584,6 @@ impl AppSettings {
             Ordering::Release,
         );
         crate::audio::set_avoid_bluetooth_microphone(self.avoid_bluetooth_microphone);
-        CUSTOM_TRANSFORMATIONS_SELECTED.store(
-            crate::personal_commands::custom_transformations_selected(&self.dictation_processing),
-            Ordering::Release,
-        );
         crate::feedback::set_enabled(self.sound_effects);
         crate::feedback::set_volume(self.sound_effect_volume.clamp(0.0, 1.0));
         crate::feedback::set_sound_set(self.sound_theme);
@@ -675,7 +593,6 @@ impl AppSettings {
         crate::transcription::local_transcriber::set_device(self.transcription_device);
         RECORDING_DUCK_VOLUME.store(self.recording_duck_volume.to_bits(), Ordering::Relaxed);
         RECORDING_AUDIO_BEHAVIOR.store(self.recording_audio_behavior.encoded(), Ordering::Relaxed);
-        PAUSE_BROWSER_MEDIA.store(self.pause_browser_media, Ordering::Relaxed);
         DOUBLE_TAP_LOCK.store(self.double_tap_lock, Ordering::Relaxed);
         DOUBLE_TAP_ONLY.store(
             self.double_tap_lock
@@ -688,8 +605,6 @@ impl AppSettings {
             Ordering::Relaxed,
         );
         crate::labs::apply(&self.labs);
-        #[cfg(target_os = "macos")]
-        crate::translate::configure(self);
         #[cfg(hex_capture)]
         {
             *CAPTURE_SETTINGS
@@ -699,12 +614,6 @@ impl AppSettings {
             CAPTURE_ON.store(self.capture_on(), Ordering::Release);
             crate::capture_host::record_own_windows(self.capture.show_overlays_in_recordings);
         }
-        HEX_MICROPHONE_ENABLED.store(self.experimental.hex_microphone, Ordering::Release);
-        crate::audio::hex_microphone::sync_from_settings(
-            self.experimental.hex_microphone_mode,
-            self.experimental.hex_microphone_comfort_noise,
-            self.experimental.hex_microphone_strength,
-        );
         *HOTKEYS
             .get_or_init(Default::default)
             .write()
@@ -735,32 +644,6 @@ impl AppSettings {
         );
     }
 
-    /// Mode activations saved while Finder showed filename extensions carry a
-    /// `.app` suffix that never matched the foreground application name.
-    #[cfg(not(target_os = "macos"))]
-    fn normalize_mode_application_names(&mut self) {}
-
-    #[cfg(target_os = "macos")]
-    fn normalize_mode_application_names(&mut self) {
-        let modes = std::iter::once(&mut self.dictation_processing.default_mode)
-            .chain(self.dictation_processing.modes.iter_mut());
-        for mode in modes {
-            let mut mode_migrated = false;
-            for application in &mut mode.applications {
-                let normalized =
-                    crate::dictation::context::strip_bundle_extension(application).to_owned();
-                if normalized != *application {
-                    *application = normalized;
-                    mode_migrated = true;
-                }
-            }
-            if mode_migrated {
-                mode.applications.sort_by_key(|name| name.to_lowercase());
-                mode.applications.dedup();
-            }
-        }
-    }
-
     fn migrate_legacy_replacements(&mut self) {
         if self.text_replacements.is_empty() {
             return;
@@ -772,11 +655,6 @@ impl AppSettings {
             .is_empty()
         {
             self.dictation_processing.default_mode.replacements = self.text_replacements.clone();
-        }
-        for mode in &mut self.dictation_processing.modes {
-            if mode.replacements.is_empty() {
-                mode.replacements = self.text_replacements.clone();
-            }
         }
         self.text_replacements.clear();
     }
@@ -925,18 +803,6 @@ impl AppSettings {
             .filter(|binding| !self.hotkey_in_use(HotkeySlot::ModelSwitch, binding))
     }
 
-    /// Labs › Transform typed text's binding while it takes effect: Linux,
-    /// its toggle on, bound, and sharing no key with another active
-    /// shortcut. Otherwise the listener registers nothing for it.
-    pub fn active_typed_text_hotkey(&self) -> Option<&HotkeyBinding> {
-        if !cfg!(target_os = "linux") || !self.labs.typed_text {
-            return None;
-        }
-        self.typed_text_hotkey
-            .as_ref()
-            .filter(|binding| !self.hotkey_in_use(HotkeySlot::TypedText, binding))
-    }
-
     /// Labs › Terminal paste shortcut's binding while it takes effect:
     /// Windows or Linux, its toggle on, bound, and sharing no key with
     /// another active shortcut. Otherwise Enbate7 registers, matches, and
@@ -1002,10 +868,6 @@ pub fn recording_audio_behavior() -> RecordingAudioBehavior {
     RecordingAudioBehavior::decode(RECORDING_AUDIO_BEHAVIOR.load(Ordering::Relaxed))
 }
 
-pub fn pause_browser_media() -> bool {
-    PAUSE_BROWSER_MEDIA.load(Ordering::Relaxed)
-}
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct MicrophonePolicy {
     pub release_while_idle: bool,
@@ -1028,10 +890,6 @@ pub fn indicator_position() -> IndicatorPosition {
     }
 }
 
-pub fn custom_transformations_selected() -> bool {
-    CUSTOM_TRANSFORMATIONS_SELECTED.load(Ordering::Acquire)
-}
-
 pub fn double_tap_lock() -> bool {
     DOUBLE_TAP_LOCK.load(Ordering::Relaxed)
 }
@@ -1042,16 +900,6 @@ pub fn double_tap_only() -> bool {
 
 pub fn shortcut_toggle() -> bool {
     SHORTCUT_TOGGLE.load(Ordering::Relaxed)
-}
-
-/// [`voice_filter_enabled`] for the running listener.
-pub fn hex_microphone_enabled() -> bool {
-    crate::labs::Feature::VoiceFilter.shipped()
-        && crate::labs::Feature::VoiceFilter.managed().is_none()
-        && voice_filter_enabled(
-            HEX_MICROPHONE_ENABLED.load(Ordering::Acquire),
-            crate::audio::hex_microphone::driver_bundle_installed(),
-        )
 }
 
 /// The Dock policy while no Settings window is open. An open window always
@@ -1258,65 +1106,6 @@ mod tests {
     }
 
     #[test]
-    fn app_model_switching_is_opt_in_and_mode_speech_choices_round_trip() {
-        let mut settings: AppSettings = serde_json::from_str("{}").unwrap();
-        assert!(!settings.labs.app_model_switching);
-        assert!(settings.dictation_processing.default_mode.speech.is_none());
-        let speech = KeyboardModelChoice {
-            model: TranscriptionModelId::ParakeetV3,
-            language: "es".into(),
-        };
-        settings.labs.app_model_switching = true;
-        settings.dictation_processing.default_mode.speech = Some(speech.clone());
-        let saved = serde_json::to_value(&settings).unwrap();
-        assert_eq!(saved["labs"]["app_model_switching"], true);
-        let restored: AppSettings = serde_json::from_value(saved).unwrap();
-        assert!(restored.labs.app_model_switching);
-        assert_eq!(
-            restored.dictation_processing.default_mode.speech,
-            Some(speech)
-        );
-        // A mode without a choice writes no `speech` at all.
-        let bare: AppSettings = serde_json::from_str("{}").unwrap();
-        let saved = serde_json::to_value(&bare).unwrap();
-        assert!(
-            saved["dictation_processing"]["default_mode"]
-                .get("speech")
-                .is_none()
-        );
-    }
-
-    #[test]
-    fn loading_drops_mode_speech_choices_that_no_longer_validate() {
-        let dir = TestSettingsDir::new("mode-speech");
-        let mut settings = AppSettings::default();
-        let russian = KeyboardModelChoice {
-            model: TranscriptionModelId::ParakeetV3,
-            language: "ru".into(),
-        };
-        settings.dictation_processing.modes = vec![
-            DictationMode {
-                name: "Russian".into(),
-                speech: Some(russian.clone()),
-                ..DictationMode::default()
-            },
-            DictationMode {
-                name: "Japanese".into(),
-                speech: Some(KeyboardModelChoice {
-                    model: TranscriptionModelId::ParakeetUnifiedEnglish,
-                    language: "ja".into(),
-                }),
-                ..DictationMode::default()
-            },
-        ];
-        settings.write_to(&dir.path).unwrap();
-        let loaded = AppSettings::load_from(&dir.path).unwrap();
-        assert_eq!(loaded.dictation_processing.modes[0].speech, Some(russian));
-        assert_eq!(loaded.dictation_processing.modes[1].speech, None);
-        assert_eq!(loaded.dictation_processing.modes[1].name, "Japanese");
-    }
-
-    #[test]
     fn loading_folds_saved_recognition_hints_into_the_vocabulary_once() {
         let dir = TestSettingsDir::new("folded-hints");
         let mut file = serde_json::to_value(AppSettings {
@@ -1354,27 +1143,6 @@ mod tests {
             AppSettings::load_from(&dir.path).unwrap().vocabulary,
             loaded.vocabulary
         );
-    }
-
-    #[test]
-    fn translate_only_claims_a_free_shortcut_while_enabled_and_supported() {
-        let mut settings = AppSettings::default();
-        let binding = HotkeyBinding {
-            modifiers: HotkeyModifiers::option(),
-            key: Some(HotkeyKey::named("t")),
-        };
-        settings.translate_hotkey = Some(binding.clone());
-        assert_eq!(settings.runtime_hotkeys().translate, None);
-        settings.labs.translate = true;
-        let live = crate::labs::Feature::Translate.saved_on(&settings);
-        assert_eq!(
-            settings.runtime_hotkeys().translate,
-            live.then(|| binding.runtime())
-        );
-        settings.dictation_hotkey = binding;
-        assert_eq!(settings.runtime_hotkeys().translate, None);
-        settings.repair_translate_hotkey();
-        assert_eq!(settings.translate_hotkey.is_none(), live);
     }
 
     /// Labs › Second dictation shortcut (issue 627): its binding takes
@@ -1431,44 +1199,6 @@ mod tests {
         assert!(settings.hotkey_in_use(HotkeySlot::SecondDictation, &dictation));
         settings.second_dictation_hotkey = Some(dictation);
         assert_eq!(settings.runtime_hotkeys().second_dictation, None);
-    }
-
-    /// Labs › Transform typed text: its binding takes effect only on Linux
-    /// with its toggle on, never sharing a key with another shortcut, and
-    /// the other shortcuts' checks count it while it is active.
-    #[test]
-    fn the_typed_text_shortcut_needs_its_lab_and_its_own_keys() {
-        let function = HotkeyBinding {
-            modifiers: HotkeyModifiers {
-                function: true,
-                ..HotkeyModifiers::default()
-            },
-            key: None,
-        };
-        let mut settings = AppSettings {
-            typed_text_hotkey: Some(function.clone()),
-            ..AppSettings::default()
-        };
-        assert!(!settings.labs.typed_text);
-        assert_eq!(settings.runtime_hotkeys().typed_text, None);
-        assert!(!settings.hotkey_in_use(HotkeySlot::RawDictation, &function));
-
-        settings.labs.typed_text = true;
-        let active = settings.runtime_hotkeys().typed_text;
-        if cfg!(target_os = "linux") {
-            assert_eq!(active, Some(function.runtime()));
-            assert!(settings.hotkey_in_use(HotkeySlot::RawDictation, &function));
-            assert!(settings.hotkey_in_use(HotkeySlot::Dictation, &function));
-        } else {
-            assert_eq!(active, None);
-        }
-
-        // The dictation shortcut's own keys are refused, and a saved overlap
-        // is dropped rather than matched twice.
-        let dictation = settings.dictation_hotkey.clone();
-        assert!(settings.hotkey_in_use(HotkeySlot::TypedText, &dictation));
-        settings.typed_text_hotkey = Some(dictation);
-        assert_eq!(settings.runtime_hotkeys().typed_text, None);
     }
 
     /// Labs › Terminal paste shortcut: its binding takes effect only on
@@ -1599,16 +1329,6 @@ mod tests {
     }
 
     #[test]
-    fn the_setting_or_an_installed_driver_turns_the_voice_filter_on_and_labs_never_does() {
-        if env_hex_experimental_mic() {
-            return;
-        }
-        assert!(!voice_filter_enabled(false, false));
-        assert!(voice_filter_enabled(true, false));
-        assert!(voice_filter_enabled(false, true));
-    }
-
-    #[test]
     fn mouse_shortcuts_go_back_to_their_default_while_their_labs_toggle_is_off() {
         let mouse = HotkeyBinding {
             modifiers: HotkeyModifiers::default(),
@@ -1640,7 +1360,6 @@ mod tests {
             settings.recording_audio_behavior,
             RecordingAudioBehavior::DoNothing
         );
-        assert!(!settings.pause_browser_media);
         assert!(settings.double_tap_lock);
         assert!(!settings.double_tap_only);
         assert_eq!(settings.dictation_hotkey, HotkeyBinding::default());
@@ -1904,28 +1623,6 @@ mod tests {
         assert!(completion_recorded_at(&dir.directory));
     }
 
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn loading_strips_finder_bundle_extensions_from_mode_applications() {
-        let dir = TestSettingsDir::new("mode-applications");
-        fs::write(
-            &dir.path,
-            br#"{"dictation_processing":{"modes":[{"name":"Code","applications":["Zed.app","Ghostty.app","Zed"]}]}}"#,
-        )
-        .unwrap();
-
-        let settings = AppSettings::load_from(&dir.path).unwrap();
-        assert_eq!(
-            settings.dictation_processing.modes[0].applications,
-            vec!["Ghostty".to_string(), "Zed".to_string()]
-        );
-        let persisted: AppSettings = serde_json::from_slice(&fs::read(&dir.path).unwrap()).unwrap();
-        assert_eq!(
-            persisted.dictation_processing.modes[0].applications,
-            vec!["Ghostty".to_string(), "Zed".to_string()]
-        );
-    }
-
     #[test]
     fn loading_persists_normalizations_only_when_they_change_settings() {
         let dir = TestSettingsDir::new("normalized-settings");
@@ -2167,8 +1864,10 @@ mod tests {
 
     #[test]
     fn failed_model_selection_save_preserves_selection_recents_and_unsaved_edits() {
-        let mut settings = AppSettings::default();
-        settings.dictation_processing.default_mode.name = "Unsaved mode".into();
+        let mut settings = AppSettings {
+            ui_language: Some("fr".into()),
+            ..AppSettings::default()
+        };
         let before = serde_json::to_value(&settings).unwrap();
         let candidate = TranscriptionSelection {
             model: TranscriptionModelId::WhisperLargeV3Turbo,
@@ -2177,7 +1876,7 @@ mod tests {
         let error = settings
             .save_transcription_with(candidate.clone(), |next| {
                 assert_eq!(next.transcription, candidate);
-                assert_eq!(next.dictation_processing.default_mode.name, "Unsaved mode");
+                assert_eq!(next.ui_language.as_deref(), Some("fr"));
                 Err(eyre!("fixture save failed"))
             })
             .unwrap_err();
@@ -2187,10 +1886,7 @@ mod tests {
             .save_transcription_with(candidate.clone(), |_| Ok(()))
             .unwrap();
         assert_eq!(settings.transcription, candidate);
-        assert_eq!(
-            settings.dictation_processing.default_mode.name,
-            "Unsaved mode"
-        );
+        assert_eq!(settings.ui_language.as_deref(), Some("fr"));
     }
 
     #[test]
@@ -2267,15 +1963,11 @@ mod tests {
     }
 
     #[test]
-    fn legacy_global_replacements_migrate_into_every_mode() {
+    fn legacy_global_replacements_migrate_into_the_mode() {
         let mut settings: AppSettings = serde_json::from_str(
             r#"{"text_replacements":[{"matched_phrase":"open code","output":"OpenCode"}]}"#,
         )
         .unwrap();
-        settings.dictation_processing.modes.push(DictationMode {
-            name: "Messages".into(),
-            ..DictationMode::default()
-        });
         settings.migrate_legacy_replacements();
 
         assert_eq!(
@@ -2284,10 +1976,6 @@ mod tests {
                 matched_phrase: "open code".into(),
                 output: "OpenCode".into(),
             }]
-        );
-        assert_eq!(
-            settings.dictation_processing.modes[0].replacements,
-            settings.dictation_processing.default_mode.replacements
         );
         assert!(settings.text_replacements.is_empty());
         assert!(

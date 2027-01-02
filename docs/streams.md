@@ -136,9 +136,7 @@ Transcribes what's left and answers with the final, as the `final` event:
 ```
 
 `?process=global` (Labs › Process API transcripts) adds the text after Enbate7's
-Global-mode output processing, exactly as a paste with no matching app or
-website mode gets it: global replacements, Global mode corrections, the
-optional rewrite, and Global's selected transformations. `true` and
+output processing, exactly as a paste gets it: replacements and the optional rewrite. `true` and
 `1` are aliases for `global`; any other value, or a repeated parameter,
 answers `400 invalid-request`. Without the parameter the response is exactly
 as above.

@@ -111,8 +111,8 @@ pub struct DictationProcessing {
     pub profile: String,
     pub latency_ms: u64,
     /// The model this processing ran against, as `provider/id`: the one that
-    /// answered, or on failure the last one asked. Absent for the on-device Apple Intelligence cleanup pass, and in events
-    /// written before the model was recorded.
+    /// answered, or on failure the last one asked. Absent when no model was
+    /// asked, and in events written before the model was recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

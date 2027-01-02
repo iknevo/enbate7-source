@@ -35,8 +35,6 @@ pub enum PermissionState {
 pub enum PermissionKind {
     Microphone,
     Accessibility,
-    /// System Audio Recording, asked only by the features that need it.
-    SystemAudio,
     /// Screen Recording, asked only from the Scrawl pane or at a first
     /// capture, never in the tour.
     ScreenRecording,
@@ -655,11 +653,10 @@ pub enum TccResetOutcome {
 
 /// TCC services reset for the running Enbate7 bundle on `"Still grey? Fix it"`.
 /// Resets only the stuck service so a working Screen Recording grant is never
-/// cleared while fixing System Audio, or vice versa.
+/// cleared while fixing Accessibility, or vice versa.
 pub const fn own_tcc_services(kind: PermissionKind) -> &'static [&'static str] {
     match kind {
         PermissionKind::Accessibility => &["Accessibility"],
-        PermissionKind::SystemAudio => &["AudioCapture"],
         PermissionKind::ScreenRecording => &["ScreenCapture"],
         PermissionKind::Microphone => &[],
     }
@@ -1364,7 +1361,7 @@ fn relaunch_arguments(
 }
 
 /// `open --env` arguments for every `HEX_*` variable in `vars`
-/// (HEX_RETAIN_DICTATION_AUDIO, HEX_DISABLE_UPDATES, HEX_EXPERIMENTAL_MIC, …), sorted.
+/// (HEX_RETAIN_DICTATION_AUDIO, HEX_DISABLE_UPDATES, …), sorted.
 /// LaunchServices starts apps without the caller's environment, so a
 /// relaunch or `enbate7 start` passes these explicitly. Values go only to
 /// `open`'s arguments; never log them.
@@ -1535,7 +1532,7 @@ mod tests {
             ("PATH", "/usr/bin"),
             ("HEX_RETAIN_DICTATION_AUDIO", "1"),
             ("HEX_DISABLE_UPDATES", "1"),
-            ("HEX_EXPERIMENTAL_MIC", "a=b,c"),
+            ("HEX_NO_AUDIO", "a=b,c"),
             ("HEXAGON", "no"),
         ]
         .map(|(key, value)| (key.into(), value.into()));
@@ -1554,7 +1551,7 @@ mod tests {
                 "--env",
                 "HEX_DISABLE_UPDATES=1",
                 "--env",
-                "HEX_EXPERIMENTAL_MIC=a=b,c",
+                "HEX_NO_AUDIO=a=b,c",
                 "--env",
                 "HEX_RETAIN_DICTATION_AUDIO=1",
                 "/Applications/Enbate7.app",
@@ -2565,10 +2562,6 @@ mod tests {
         assert_eq!(
             own_tcc_services(PermissionKind::Accessibility),
             ["Accessibility"]
-        );
-        assert_eq!(
-            own_tcc_services(PermissionKind::SystemAudio),
-            ["AudioCapture"]
         );
         assert_eq!(
             own_tcc_services(PermissionKind::ScreenRecording),

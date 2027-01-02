@@ -15,14 +15,6 @@ pub fn faster_live_text() -> bool {
     feature_on(Feature::FasterLiveText)
 }
 
-/// Live typing: provisional words in the focused text field as an
-/// input-method preedit on Wayland, and the final text typed there instead of
-/// pasted (Linux; read as each hotkey capture starts).
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-pub fn live_typing() -> bool {
-    feature_on(Feature::LiveTyping)
-}
-
 /// Mouse buttons may be recorded as shortcuts (macOS).
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn mouse_shortcuts() -> bool {
@@ -145,30 +137,6 @@ pub fn tech_words() -> bool {
 /// processing starts).
 pub fn italian_cleanup() -> bool {
     feature_on(Feature::ItalianCleanup)
-}
-
-/// Labs › Clean up with Apple Intelligence: one on-device pass over each
-/// macOS dictation (read as each dictation's processing starts, and for the
-/// HUD's processing stage).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn clean_up() -> bool {
-    feature_on(Feature::CleanUpWithAppleIntelligence)
-}
-
-/// Labs › Neutral voice: a dictation in a mode that opts in is rewritten into
-/// plain, neutral wording on this Mac, instead of the OpenCode rewrite and
-/// the cleanup (read as each dictation's processing starts, and for the HUD's
-/// processing stage).
-pub fn neutral_voice() -> bool {
-    feature_on(Feature::NeutralVoice)
-}
-
-/// Labs › Rewrite as a prompt: a dictation in a mode that opts in is
-/// restructured into a short prompt for a coding agent on this Mac, instead
-/// of the OpenCode rewrite and the cleanup (read as each dictation's
-/// processing starts, and for the HUD's processing stage).
-pub fn prompt_rewrite() -> bool {
-    feature_on(Feature::PromptRewrite)
 }
 
 /// Labs › Paste short dictations fast: a dictation under its
@@ -383,31 +351,6 @@ pub fn rise_and_fall_sounds() -> bool {
     feature_on(Feature::RiseAndFallSounds)
 }
 
-/// Labs › Voice remote: short standalone spoken commands scroll the
-/// OpenCode or frontmost window and switch OpenCode sessions silently, with
-/// a brief HUD echo and no paste (macOS developer builds; read only when a
-/// shortcut capture starts or finishes, so nothing runs while the lab is off).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn voice_remote() -> bool {
-    feature_on(Feature::VoiceRemote)
-}
-
-/// Dictation's microphone opens through Apple's voice processing, so Control
-/// Center's Mic Mode can offer Voice Isolation (macOS; read as each dictation
-/// stream opens, and when an idle one may be replaced).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn voice_isolation() -> bool {
-    feature_on(Feature::VoiceIsolation)
-}
-
-/// Keep a Bluetooth dictation microphone warm across dictations on macOS
-/// instead of closing it on media playback or after the 20 s burst window
-/// (macOS; read at startup and on every owner reconcile pass).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn keep_bluetooth_mic_warm() -> bool {
-    feature_on(Feature::KeepBluetoothMicWarm)
-}
-
 /// Labs › Pick the microphone from the CLI: `enbate7 dictation --mic` records
 /// one dictation from the microphone named (macOS; read by each control
 /// request that names one).
@@ -416,55 +359,12 @@ pub fn dictation_mic() -> bool {
     feature_on(Feature::DictationMic)
 }
 
-/// Labs › Backup microphone: a saved microphone that opens but delivers only
-/// silence hands that dictation to [`backup_microphone_device`] (macOS; read
-/// as each dictation stream opens).
-pub fn backup_microphone() -> bool {
-    feature_on(Feature::BackupMicrophone)
-}
-
-/// The backup by name, or System default while `None` (read with
-/// [`backup_microphone`]).
-pub fn backup_microphone_device() -> Option<String> {
-    ensure_loaded();
-    BACKUP_MICROPHONE_DEVICE
-        .read()
-        .unwrap_or_else(|error| error.into_inner())
-        .clone()
-}
-
-/// Capture dictation audio directly from connected AirPods over Bluetooth
-/// L2CAP/DoAP on Linux without switching stereo A2DP output into hands-free
-/// call audio (Linux; read where `AirPodsService` starts and on each audio
-/// open and device list).
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-pub fn airpods_direct_capture() -> bool {
-    feature_on(Feature::AirPodsDirectCapture)
-}
-
-/// Keep supported AirPods in 48 kHz stereo with faster microphone startup
-/// while Enbate7 uses them to dictate on macOS 26 or later, instead of switching
-/// to call-quality mono (macOS; read where the AirPods audio session opens
-/// and on each owner reconcile pass).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn airpods_stereo() -> bool {
-    feature_on(Feature::AirpodsStereo)
-}
-
 /// A paste on a Wayland desktop without data-control (GNOME) snapshots and
 /// restores the clipboard through an already running XWayland (Linux; read
 /// as each paste starts).
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn gnome_clipboard_restore() -> bool {
     feature_on(Feature::GnomeClipboardRestore)
-}
-
-/// A shortcut runs the focused app's Output steps on the text already typed
-/// there and replaces it (Linux; read as each shortcut press starts and by
-/// the Output pane's row).
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-pub fn typed_text() -> bool {
-    feature_on(Feature::TypedText)
 }
 
 /// On a Wayland desktop without layer-shell (GNOME), Annotate's capsule and
@@ -508,22 +408,6 @@ pub fn dictation_menu() -> bool {
     feature_on(Feature::DictationMenu)
 }
 
-/// A physical Caps Lock press starts and stops dictation, and its light
-/// follows Enbate7's recording and processing (macOS; read by the listener on
-/// every pass and by the event tap and HID tracker through their own flag).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn caps_lock_dictation() -> bool {
-    feature_on(Feature::CapsLockDictation)
-}
-
-/// Each extra dictation shortcut dictates with the mode it names, in place
-/// of the mode matching the app in front (macOS; read as each capture starts
-/// and when the row's picker shows).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn shortcut_picks_mode() -> bool {
-    feature_on(Feature::ShortcutPicksMode)
-}
-
 /// History's detail card compares the cleaned text with the original
 /// transcript and copies a mode's transformed version of an entry without
 /// touching what History stored (read as the card draws).
@@ -540,14 +424,6 @@ pub fn auto_languages() -> Option<Vec<String>> {
         .read()
         .unwrap_or_else(|error| error.into_inner())
         .clone()
-}
-
-/// A half-second middle-button press starts or finishes a hands-free
-/// dictation, and Escape cancels any hands-free dictation (macOS; read by the
-/// event tap at each middle-button edge and by the listener on every pass).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn middle_mouse_dictation() -> bool {
-    feature_on(Feature::MiddleMouseDictation)
 }
 
 /// A spoken trigger phrase inside a dictation turns what follows it into a
@@ -619,14 +495,6 @@ pub fn signature_same_line() -> bool {
     SIGNATURE_SAME_LINE.load(Ordering::Acquire)
 }
 
-/// Labs › Translate: whether the translate gate is on for this process
-/// (macOS, where Translate is available; read by the translation runtime and
-/// shortcut capture).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn translate() -> bool {
-    feature_on(Feature::Translate)
-}
-
 /// Labs › Clipboard phrase: a spoken phrase inside a normal dictation becomes
 /// the clipboard's text in double quotes before it is pasted, kept in
 /// History, and remembered for Paste Last (every OS; read as each output
@@ -654,21 +522,6 @@ pub fn dictation_style() -> Option<crate::app_settings::DictationStyle> {
             .read()
             .unwrap_or_else(|error| error.into_inner())
     })
-}
-
-/// Whether the Caps Lock light blinks slowly while recording instead of
-/// staying solid (macOS; read by the light model for each pattern).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn caps_lock_slow_blink() -> bool {
-    ensure_loaded();
-    CAPS_LOCK_SLOW_BLINK.load(Ordering::Acquire)
-}
-
-/// Labs › Read text from screen: read text from the focused window
-/// screenshot locally and add it as dictation context (every OS; read as each
-/// dictation capture starts).
-pub fn local_ocr() -> bool {
-    feature_on(Feature::LocalOcr)
 }
 
 /// A proxy that answers 407 with Negotiate or NTLM gets the signed-in
@@ -743,31 +596,9 @@ pub fn keep_cancelled_words() -> bool {
     feature_on(Feature::KeepCancelledWords)
 }
 
-/// Labs › Transcribe dropped audio: a file with one of this build's
-/// extensions, dropped on the window, is transcribed in this process and saved
-/// as a text file beside it (read as each drop starts, and by the window's
-/// drop target).
-pub fn drop_transcribe() -> bool {
-    feature_on(Feature::DropTranscribe)
-}
-
 /// How long the speech model may sit unused before the engine unloads it,
 /// while Labs › Free memory when idle is on.
 pub fn unload_idle() -> Option<std::time::Duration> {
     feature_on(Feature::UnloadIdle)
         .then(|| std::time::Duration::from_secs(UNLOAD_IDLE_MINUTES.load(Ordering::Acquire) * 60))
-}
-
-/// How long a capture's microphone keeps open after it ends, while Labs ›
-/// Keep mic open after dictating is on: read as each capture ends and
-/// on every pass that would release the microphone, so turning the lab off
-/// releases it. `None` leaves Release microphone while idle exactly as it was.
-pub fn microphone_linger() -> Option<std::time::Duration> {
-    if !feature_on(Feature::KeepMicrophoneOpen) {
-        return None;
-    }
-    match MICROPHONE_LINGER_SECONDS.load(Ordering::Acquire) {
-        0 => None,
-        seconds => Some(std::time::Duration::from_secs(seconds)),
-    }
 }

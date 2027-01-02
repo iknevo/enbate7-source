@@ -109,7 +109,7 @@ impl Switcher {
     /// `take_due` for the hosts: while a dictation holds the model, a
     /// due choice stays due and applies once it is idle (#3201).
     pub(crate) fn take_due_when_idle(&mut self, now: Instant) -> Option<KeyboardModelChoice> {
-        if crate::transcription::app_model_switching::automatic_switch_held() {
+        if crate::transcription::engine::dictation_busy() {
             return None;
         }
         self.take_due(now)

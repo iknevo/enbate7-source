@@ -10,14 +10,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::Duration;
 
-use scrawl_capture::win::media_once::{ShotError, WindowImage, capture_window_once};
 use url::Url;
 use windows::Win32::UI::Accessibility::{IUIAutomation, IUIAutomationElement};
 use windows_sys::Win32::Foundation::{HWND, LPARAM};
 
-use crate::dictation::attachment::{
-    ContextPart, ImageAttachment, SCREENSHOT_LONG_EDGE, encode_jpeg,
-};
 use crate::dictation::context::ContextSnapshot;
 use crate::dictation::modes::normalize_host;
 
@@ -39,52 +35,6 @@ const BROWSER_STEMS: &[&str] = &[
 ];
 
 const URL_READ_DEADLINE: Duration = Duration::from_millis(300);
-
-/// One image of the window in front, taken on the helper thread that
-/// `dictation::attachment` starts at the dictation shortcut's press, so this is
-/// the window the person was looking at when they began dictating.
-///
-/// Windows.Graphics.Capture reads a window's composed frames without a picker
-/// or a permission prompt; Scrawl's Windows media module owns the one-shot
-/// session (first frame, readback, teardown). Enbate7 does not substitute
-/// PrintWindow (blank or stale for protected and GPU-drawn windows) or a whole
-/// display's frame, and this never asks Windows for the foreground window
-/// again, so a capture started at one press cannot drift to another window.
-pub(crate) fn automatic_window_screenshot() -> ContextPart<ImageAttachment> {
-    let started = std::time::Instant::now();
-    let part = match scrawl_capture::win::foreground_window() {
-        Some(window) => screenshot_part(capture_window_once(window.hwnd, SCREENSHOT_LONG_EDGE)),
-        // The desktop, a taskbar, or nothing at all: no application to show.
-        None => ContextPart::Empty,
-    };
-    // The request's own line already names the attachment's state and size;
-    // only this capture's time is unique. Neither a window handle nor a title
-    // is logged, and the image never leaves memory.
-    tracing::debug!(
-        elapsed_ms = started.elapsed().as_millis() as u64,
-        "focused-window screenshot"
-    );
-    part
-}
-
-/// The attachment status for one capture attempt: only a real JPEG is
-/// `Captured`, so no failure is mistaken for an image.
-fn screenshot_part(captured: Result<WindowImage, ShotError>) -> ContextPart<ImageAttachment> {
-    let image = match captured {
-        Ok(image) => image,
-        Err(ShotError::Empty) => return ContextPart::Empty,
-        Err(ShotError::Unsupported) => return ContextPart::Unsupported,
-        Err(ShotError::TimedOut) => return ContextPart::TimedOut,
-        Err(ShotError::Failed(why)) => {
-            tracing::warn!(why, "the focused-window capture failed");
-            return ContextPart::Failed;
-        }
-    };
-    match encode_jpeg(image.width, image.height, &image.rgba) {
-        Ok(image) => ContextPart::Captured(image),
-        Err(_) => ContextPart::Failed,
-    }
-}
 
 /// A context read in flight: the application stem is immediate, the UIA
 /// URL read proceeds on a helper thread while the caller transcribes.
@@ -132,12 +82,10 @@ impl PendingContext {
             heard_language: None,
             application: self.application,
             browser_url,
-            window_title: None,
             input_revision: None,
             screen_terms: Vec::new(),
             caret_text: None,
             bundle_name: None,
-            mode: None,
         }
     }
 }
@@ -369,7 +317,6 @@ fn spawn_url_read(window: isize) -> Option<mpsc::Receiver<Option<String>>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dictation::modes::canonical_host;
 
     #[test]
     fn queued_context_keeps_the_stopped_application_and_page() {
@@ -394,44 +341,6 @@ mod tests {
     fn hosts_normalize_case_and_trailing_dots() {
         assert_eq!(normalize_host("X.com."), "x.com");
         assert_eq!(normalize_host("GitHub.COM"), "github.com");
-    }
-
-    /// A capture that produced no JPEG is never `Captured`: each reason keeps
-    /// the attachment status the screenshot reader reports.
-    #[test]
-    fn a_capture_failure_keeps_its_attachment_status() {
-        use crate::dictation::attachment::ContextStatus;
-
-        let status = |error| screenshot_part(Err(error)).status();
-        assert_eq!(status(ShotError::Empty), ContextStatus::Empty);
-        assert_eq!(status(ShotError::Unsupported), ContextStatus::Unsupported);
-        assert_eq!(status(ShotError::TimedOut), ContextStatus::TimedOut);
-        assert_eq!(
-            status(ShotError::Failed("the frame pool".into())),
-            ContextStatus::Failed
-        );
-    }
-
-    #[test]
-    fn website_entries_accept_pasted_urls_ports_and_idn() {
-        assert_eq!(canonical_host("x.com").as_deref(), Some("x.com"));
-        assert_eq!(
-            canonical_host("https://x.com/home").as_deref(),
-            Some("x.com")
-        );
-        assert_eq!(
-            canonical_host("github.com/hex/pull/1").as_deref(),
-            Some("github.com")
-        );
-        assert_eq!(
-            canonical_host("localhost:3000").as_deref(),
-            Some("localhost")
-        );
-        assert_eq!(
-            canonical_host("bücher.de").as_deref(),
-            Some("xn--bcher-kva.de")
-        );
-        assert_eq!(canonical_host("   "), None);
     }
 
     #[test]

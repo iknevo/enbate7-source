@@ -9,8 +9,7 @@
 typedef NS_ENUM(NSInteger, HexPermission) {
     HexPermissionAccessibility = 1,
     HexPermissionMicrophone = 2,
-    HexPermissionSystemAudio = 3,
-    HexPermissionScreenRecording = 4,
+    HexPermissionScreenRecording = 3,
 };
 
 static NSPanel *guidePanel;
@@ -86,8 +85,6 @@ const char *hex_permission_list_name(int permission) {
             return accessibilityRenamed() ? "Device Control and Data Access" : "Accessibility";
         case HexPermissionMicrophone:
             return "Microphone";
-        case HexPermissionSystemAudio:
-            return "System Audio Recording Only";
         case HexPermissionScreenRecording:
             return "Screen & System Audio Recording";
     }
@@ -106,7 +103,6 @@ bool hex_permission_drag_supported(int permission) {
             return !accessibilityProtected();
         case HexPermissionMicrophone:
             return NO;
-        case HexPermissionSystemAudio:
         case HexPermissionScreenRecording:
             return YES;
     }
@@ -416,12 +412,6 @@ static int tccPreflight(CFStringRef service) {
     return preflight != NULL ? preflight(service, NULL) : -1;
 }
 
-/// System Audio Recording has no public query; TCC's preflight answers it.
-/// Without it, the guide waits for System Settings to close.
-static BOOL systemAudioGranted(void) {
-    return tccPreflight(CFSTR("kTCCServiceAudioCapture")) == 0;
-}
-
 /// Screen Recording, read from TCC: `CGPreflightScreenCaptureAccess` keeps
 /// the answer it read first for the life of the process, so a grant made in
 /// System Settings while Hex runs never reached the guide and it hung there
@@ -449,8 +439,6 @@ static BOOL permissionGranted(void) {
             return [AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeAudio] ==
                        AVAuthorizationStatusAuthorized ||
                    hex_microphone_preflight() == 0;
-        case HexPermissionSystemAudio:
-            return systemAudioGranted();
         case HexPermissionScreenRecording:
             return screenRecordingGranted();
     }
@@ -723,9 +711,6 @@ void hex_show_permission_guide(int permission) {
             break;
         case HexPermissionMicrophone:
             pane = @"Privacy_Microphone";
-            break;
-        case HexPermissionSystemAudio:
-            pane = @"Privacy_AudioCapture";
             break;
         case HexPermissionScreenRecording:
             pane = @"Privacy_ScreenCapture";

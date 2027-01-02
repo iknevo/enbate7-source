@@ -15,7 +15,6 @@ use crate::dictation::{DictationCapture, DictationClip, Finish};
 use crate::feedback;
 use crate::transcription::engine::TranscriptionEngine;
 
-use super::typing::CaptureTyping;
 use super::{Job, OutputJob, fail};
 
 /// The job fields besides its audio.
@@ -23,9 +22,7 @@ struct ClipJob {
     print: Option<PrintReply>,
     flavour: crate::dictation::DictationFlavour,
     by_shortcut: bool,
-    typing: Option<CaptureTyping>,
     context: crate::linux::context::PendingContext,
-    ocr: crate::dictation::ocr_capture::OcrCapture,
     stop_phrase: Option<String>,
     salvaged: bool,
 }
@@ -49,14 +46,9 @@ pub(super) fn submit_capture(
     print: Option<PrintReply>,
     flavour: crate::dictation::DictationFlavour,
     by_shortcut: bool,
-    typing: &mut Option<CaptureTyping>,
     context: crate::linux::context::PendingContext,
-    ocr: crate::dictation::ocr_capture::OcrCapture,
     stop_phrase: Option<String>,
 ) -> Result<bool> {
-    // A discarded capture drops this guard without starting or ending a
-    // session; a transcribed one moves it into the job.
-    let typing = typing.take();
     let no_speech = |print: Option<PrintReply>| {
         if let Some(print) = print {
             print.send(PrintedTranscript::NoSpeech);
@@ -80,15 +72,12 @@ pub(super) fn submit_capture(
                 print,
                 flavour,
                 by_shortcut,
-                typing,
                 context,
-                ocr,
                 stop_phrase,
                 salvaged: false,
             };
             match queue_clip(clip, job, engine, jobs, pending)? {
                 Queued::Job => events.dictation(DictationPhase::Transcribing, "")?,
-                // The dropped job's session guard cancels its preedit.
                 Queued::Full => fail_full_queue(events)?,
             }
         }
@@ -115,7 +104,6 @@ pub(super) enum Salvaged {
 /// before the loss, as on macOS and Windows: it is transcribed like any
 /// dictation, kept in History and for Paste last dictation, and copied instead
 /// of pasted, because whatever disrupted the microphone may have taken focus.
-/// Live typing is never used for it.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn salvage_capture(
     capture: &mut DictationCapture,
@@ -136,9 +124,7 @@ pub(super) fn salvage_capture(
         print: None,
         flavour,
         by_shortcut,
-        typing: None,
         context: crate::linux::context::begin_capture(!flavour.raw() && reads_page),
-        ocr: Default::default(),
         stop_phrase: None,
         salvaged: true,
     };
@@ -176,7 +162,7 @@ fn queue_clip(
         ));
     }
     let recording = crate::history::Recording::keep(&samples);
-    let transcript = engine.finish_with_ocr(stream, pause_chunks, samples, job.ocr)?;
+    let transcript = engine.finish(stream, pause_chunks, samples)?;
     let job = OutputJob::Dictation(Box::new(Job {
         transcript,
         context: job.context,
@@ -185,7 +171,6 @@ fn queue_clip(
         recording,
         print: job.print,
         flavour: job.flavour,
-        typing: job.typing.map(|CaptureTyping { session, .. }| session),
         by_shortcut: job.by_shortcut,
         stop_phrase: job.stop_phrase,
         salvaged: job.salvaged,

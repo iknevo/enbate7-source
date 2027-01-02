@@ -2,10 +2,6 @@
 //! stream it keeps open and reopens, and the routes that say when the OS's
 //! devices changed.
 
-pub(crate) mod airpods_stereo;
-mod backup;
-#[cfg(target_os = "macos")]
-pub(crate) mod browser_media;
 pub(crate) mod capture_marker;
 #[cfg(target_os = "windows")]
 mod default_endpoint;
@@ -15,8 +11,6 @@ pub(crate) mod direct_capture;
 mod downmix;
 pub(crate) mod effect_holds;
 mod fixture;
-#[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
-pub(crate) mod hex_microphone;
 pub(crate) mod idle_sleep;
 mod input_format;
 pub(crate) mod input_level;
@@ -24,10 +18,11 @@ pub(crate) mod instant;
 mod interruption;
 #[cfg(target_os = "macos")]
 mod lid;
-pub(crate) mod linger;
 #[cfg(any(target_os = "windows", test))]
 mod mix_format;
 mod open;
+#[cfg(target_os = "macos")]
+pub(crate) mod other_output;
 pub(crate) mod output_ducking;
 pub(crate) mod output_route;
 mod overloads;
@@ -42,21 +37,14 @@ mod stream;
 #[cfg(any(target_os = "macos", test))]
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod stream_clock;
-#[cfg(target_os = "macos")]
-pub(crate) mod system_audio;
 pub(crate) mod system_idle;
 mod transport;
-#[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
-pub(crate) mod voice_filter;
-#[cfg(target_os = "macos")]
-mod voice_processing;
 #[cfg(target_os = "windows")]
 mod wasapi_capture;
+mod wav;
 
 use std::time::Duration;
 
-#[cfg(target_os = "macos")]
-pub(crate) use backup::take_stand_in as take_backup_stand_in;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub use devices::input_device_names;
 pub use devices::{InputDevices, input_devices};
@@ -68,14 +56,10 @@ pub(crate) use interruption::capture_idle;
 pub(crate) use open::bluetooth_idle_device;
 pub(crate) use open::{LID_CLOSED_ERROR, NO_MICROPHONE_ERROR};
 pub use recovering::{RecoveringAudioInput, RecoveringAudioInputEvent};
-#[cfg_attr(not(target_os = "linux"), allow(unused_imports))]
+#[cfg(all(test, target_os = "linux"))]
 pub(crate) use routes::input_route_generation;
-#[cfg(target_os = "macos")]
-pub use routes::notify_audio_service_restarted;
 #[cfg_attr(not(target_os = "linux"), allow(unused_imports))]
 pub(crate) use routes::notify_input_listing_changed;
-#[cfg_attr(not(target_os = "linux"), allow(unused_imports))]
-pub(crate) use routes::notify_input_route_changed;
 pub use routes::{
     audio_service_restart_generation, input_listing_generation, output_route_generation,
     set_avoid_bluetooth_microphone,
@@ -88,13 +72,12 @@ pub(crate) fn watching_endpoints() -> bool {
 #[cfg(target_os = "windows")]
 pub use stream::AudioInputEvent;
 pub(crate) use stream::STREAM_STALL_TIMEOUT;
-#[cfg(target_os = "linux")]
-pub(crate) use stream::StreamError;
 pub use stream::{AudioInput, Opened, Selection};
 #[cfg(all(test, target_os = "macos"))]
 pub(crate) use transport::Transport;
 
 pub use instant::{CaptureInstant, duration_for_frames};
+pub(crate) use wav::read_wav_mono_f32;
 
 /// The outputs the tone and playback paths try on Windows, best first: the
 /// default endpoint's listed device, then every other listed output. Never

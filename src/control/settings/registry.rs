@@ -100,11 +100,6 @@ pub(super) const KEYS: &[Key] = &[
         "Input-source IDs mapped to a model and language; absent sources don't switch (macOS, Windows, X11)",
     ),
     key(
-        "labs.app_model_switching",
-        Kind::Bool,
-        "Saved opt-in: switch the speech model and language with the foreground application (macOS, Windows)",
-    ),
-    key(
         "release_microphone_while_idle",
         Kind::Bool,
         "Release the microphone between dictations",
@@ -152,11 +147,6 @@ pub(super) const KEYS: &[Key] = &[
         "recording_duck_volume",
         UNIT,
         "Fraction of original output volume while lowering audio, from 0 to 1",
-    ),
-    key(
-        "pause_browser_media",
-        Kind::Bool,
-        "Labs: also pause a playing browser tab while dictating (macOS, with Pause media)",
     ),
     key(
         "double_tap_lock",
@@ -222,29 +212,6 @@ pub(super) const KEYS: &[Key] = &[
         "Labs: up to four more dictation shortcuts as a JSON array of \
          {\"binding\": ..., \"mode\": ...} rows, each with its own activation mode \
          (macOS, with labs.more_dictation_shortcuts); an empty array (the default) has none",
-    ),
-    optional(
-        "typed_text_hotkey",
-        Kind::Shortcut(HotkeySlot::TypedText),
-        "Labs: the shortcut that runs the focused app's Output steps on the text already \
-         typed in the focused field and replaces it (Linux, with labs.typed_text); none \
-         (the default) turns it off",
-    ),
-    optional(
-        "translate_hotkey",
-        Kind::Shortcut(HotkeySlot::Translate),
-        "Labs: hold to speak and translate into translate_target (macOS, with labs.translate); \
-         none (the default) turns it off",
-    ),
-    key(
-        "translate_target",
-        Kind::Choice(crate::app_settings::TRANSLATE_TARGETS),
-        "Labs: the language Translate writes and speaks in; ja by default",
-    ),
-    key(
-        "translate_speak",
-        Kind::Bool,
-        "Labs: speak each finished translation aloud; on by default",
     ),
     optional(
         "terminal_paste_hotkey",
@@ -330,12 +297,7 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "dictation_processing.default_mode",
         Kind::Json,
-        "The Global mode: replacements, transformations, and rewriting",
-    ),
-    key(
-        "dictation_processing.modes",
-        Kind::Json,
-        "Modes for specific apps and websites, as a JSON array",
+        "What happens to every dictation: replacements, vocabulary, and rewriting",
     ),
     key(
         "history_retention",
@@ -361,11 +323,6 @@ pub(super) const KEYS: &[Key] = &[
         "labs.compositor_shortcuts",
         Kind::Bool,
         "Labs: on Wayland, shortcuts bind through the compositor's xx-hotkey-v1 protocol where it offers it (Hyprland 0.57 and newer), else the shortcuts portal (Linux)",
-    ),
-    key(
-        "labs.live_typing",
-        Kind::Bool,
-        "Labs: provisional words in the focused text field as an underlined input-method preedit, and the final text typed there instead of pasted (Linux Wayland)",
     ),
     key(
         "labs.vocabulary_files",
@@ -436,47 +393,10 @@ pub(super) const KEYS: &[Key] = &[
         "Minutes unused before Labs › Free memory when idle unloads the model",
     ),
     key(
-        "labs.keep_microphone_open",
-        Kind::Bool,
-        "Labs: with Release microphone while idle on, keep the microphone open for a while after each dictation so the next one starts at once",
-    ),
-    key(
-        "labs.keep_microphone_open_seconds",
-        Kind::NumberChoice(&["30", "60", "180", "300", "1800"]),
-        "Seconds the microphone stays open after a dictation with Labs › Keep mic open after dictating on: 30 s, 1, 3, 5, or 30 minutes",
-    ),
-    key(
-        "labs.keep_bluetooth_mic_warm",
-        Kind::Bool,
-        "Labs: keep a Bluetooth headset's microphone open between dictations so recording starts right away without Bluetooth profile switching; headset audio quality stays active while open (macOS)",
-    ),
-    key(
         "labs.dictation_mic",
         Kind::Bool,
         "Labs: `enbate7 dictation start|toggle --mic <name>` records that dictation from the microphone \
          named, without changing the saved microphone (macOS)",
-    ),
-    key(
-        "labs.backup_microphone",
-        Kind::Bool,
-        "Labs: when the saved microphone opens but delivers only silence, that dictation records \
-         from labs.backup_microphone_device; the next dictation checks the saved one again (macOS)",
-    ),
-    optional(
-        "labs.backup_microphone_device",
-        Kind::Text,
-        "Labs: the backup microphone by name; system-default (or none) uses the system's default \
-         input, as does a backup that isn't connected",
-    ),
-    key(
-        "labs.airpods_direct_capture",
-        Kind::Bool,
-        "Labs: capture dictation audio directly from connected AirPods over Bluetooth L2CAP/DoAP without switching stereo A2DP playback into hands-free call audio (Linux)",
-    ),
-    key(
-        "labs.airpods_stereo",
-        Kind::Bool,
-        "Labs: keep supported AirPods in 48 kHz stereo with faster microphone startup while Enbate7 uses them to dictate, instead of switching to call-quality mono (macOS)",
     ),
     key(
         "labs.keep_on_clipboard",
@@ -531,24 +451,9 @@ pub(super) const KEYS: &[Key] = &[
          apostrophe slips such as perchè and pò, without an AI model",
     ),
     key(
-        "labs.clean_up_with_apple_intelligence",
-        Kind::Bool,
-        "Labs: fix clearly misheard words and spoken self-corrections in each dictation, on this Mac with Apple Intelligence",
-    ),
-    key(
-        "labs.neutral_voice",
-        Kind::Bool,
-        "Labs: rewrite dictations in chosen modes into plain, neutral wording on this Mac, so your writing style doesn't show (macOS)",
-    ),
-    key(
-        "labs.prompt_rewrite",
-        Kind::Bool,
-        "Labs: turn dictations in chosen modes into a short prompt for coding agents on this Mac: the goal, then constraints, done when, and open questions (macOS)",
-    ),
-    key(
         "labs.skip_short_rewrites",
         Kind::Bool,
-        "Labs: paste dictations shorter than a mode's word cutoff without the OpenCode rewrite; set the cutoff for each mode in Modes",
+        "Labs: paste dictations shorter than a mode's word cutoff without the OpenCode rewrite; the cutoff is dictation_processing.default_mode's skip_under_words",
     ),
     key(
         "labs.second_dictation_shortcut",
@@ -575,8 +480,7 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "labs.history_actions",
         Kind::Bool,
-        "Labs: History's detail compares a dictation with its original transcript and copies a \
-         mode's transformed version of it without changing the stored entry",
+        "Labs: History's detail compares a dictation with its original transcript",
     ),
     key(
         "labs.terminal_paste_shortcut",
@@ -621,13 +525,6 @@ pub(super) const KEYS: &[Key] = &[
         "Labs: a key or click joining a held shortcut with no key a second or more after it \
          went down reaches the app in front and leaves the dictation recording, which the \
          release still finishes (macOS and Windows)",
-    ),
-    key(
-        "labs.modes_editor",
-        Kind::Bool,
-        "Labs: a Modes pane in the main sidebar edits each mode's apps and websites, \
-         corrections, OpenCode rewrite (on or off, and its model), and transformations; \
-         Output stays the read-only view",
     ),
     key(
         "labs.benchmark_details",
@@ -700,24 +597,9 @@ pub(super) const KEYS: &[Key] = &[
         "Labs: Enbate7 starts with its window closed and opens it only from the menu bar icon, even          with the Dock icon shown (macOS)",
     ),
     key(
-        "labs.caps_lock_dictation",
-        Kind::Bool,
-        "Labs: a Caps Lock press starts and stops dictation hands-free, and its light shows when Enbate7 records and transcribes; Caps Lock stays off so typing is unchanged (macOS)",
-    ),
-    key(
-        "labs.middle_mouse_dictation",
-        Kind::Bool,
-        "Labs: holding the middle mouse button for half a second starts a hands-free dictation and the next long press finishes it; clicks still reach the app, and Escape cancels a hands-free dictation and stays out of the app (macOS)",
-    ),
-    key(
         "labs.cancel_any_mode",
         Kind::Bool,
         "Labs: the cancel shortcut (cancel_hotkey) discards a recording in every trigger mode, including a held Hold capture and a double-tap lock, not only in Toggle",
-    ),
-    key(
-        "labs.caps_lock_light",
-        Kind::Choice(&["steady", "slow_blink"]),
-        "Labs: whether the Caps Lock light stays solid or blinks slowly while recording (macOS)",
     ),
     key(
         "labs.appearance",
@@ -773,11 +655,6 @@ pub(super) const KEYS: &[Key] = &[
         "Labs: a dictation transcribed as a whole clip hears only the start and end of each long pause, so slow computers paste sooner (Linux and Windows)",
     ),
     key(
-        "labs.voice_isolation",
-        Kind::Bool,
-        "Labs: dictation's microphone opens through Apple's voice processing, so Control Center's Mic Mode can offer Voice Isolation and background noise is reduced; captures and the level meter stay on normal capture (macOS)",
-    ),
-    key(
         "labs.annotate_shortcut_pastes",
         Kind::Bool,
         "Labs: pressing the Annotate shortcut while a finished capture's capsule shows Paste, with no list open, pastes it into the app in front as clicking Paste does; the next press records, and a capsule with a suggestion still opens the search (macOS and Windows)",
@@ -786,11 +663,6 @@ pub(super) const KEYS: &[Key] = &[
         "labs.gnome_clipboard_restore",
         Kind::Bool,
         "Labs: on Wayland desktops without data-control, such as GNOME, a paste restores the previous clipboard through XWayland while it is already running (Linux)",
-    ),
-    key(
-        "labs.typed_text",
-        Kind::Bool,
-        "Labs: Output shows a Typed text section whose shortcut runs the focused app's Output steps on the text already typed in the focused field and replaces it (Linux)",
     ),
     key(
         "labs.gnome_annotate",
@@ -836,14 +708,7 @@ pub(super) const KEYS: &[Key] = &[
         "labs.yolo_mode_apps",
         Kind::Json,
         "Labs: the apps YOLO mode presses Return in, as a JSON list of \
-         application names as Modes match them; an empty list means every app",
-    ),
-    key(
-        "labs.drop_transcribe",
-        Kind::Bool,
-        "Labs: a WAV, MP3, AAC, M4A, MP4, MOV, AIFF, CAF, FLAC, OGG, Opus, WebM, or MKV file \
-         dropped on the Enbate7 window is transcribed with the selected dictation model and saved \
-         as a text file next to it",
+         application names; an empty list means every app",
     ),
     key(
         "labs.keep_cancelled_words",
@@ -854,8 +719,8 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "labs.api_processing",
         Kind::Bool,
-        "Labs: apps using Enbate7's local API can ask for transcripts with Global mode's corrections, \
-         rewrite, and transformations applied (process=global)",
+        "Labs: apps using Enbate7's local API can ask for transcripts with your corrections \
+         and rewrite applied (process=global)",
     ),
     key(
         "labs.api_timestamps",
@@ -880,12 +745,6 @@ pub(super) const KEYS: &[Key] = &[
         Kind::Bool,
         "Labs: the menu bar offers Start Dictation, or Stop Dictation while one records, which \
          does what the dictation shortcut and `enbate7 dictation toggle` do (macOS)",
-    ),
-    key(
-        "labs.voice_remote",
-        Kind::Bool,
-        "Labs: short standalone spoken commands scroll and switch OpenCode sessions silently \
-         with a brief HUD echo instead of pasting (macOS, developer builds)",
     ),
     key(
         "labs.voice_prompt",
@@ -955,16 +814,6 @@ pub(super) const KEYS: &[Key] = &[
          is on; polished by default",
     ),
     key(
-        "labs.translate",
-        Kind::Bool,
-        "Labs: hold translate_hotkey to speak and translate into translate_target, then show and speak the result (macOS 26+)",
-    ),
-    key(
-        "labs.local_ocr",
-        Kind::Bool,
-        "Labs: read text from the focused window screenshot locally and add it as dictation context",
-    ),
-    key(
         "labs.keyboard_shortcuts",
         Kind::Bool,
         "Labs: a read-only Shortcuts pane lists every available keyboard shortcut in one place (dev builds)",
@@ -973,36 +822,6 @@ pub(super) const KEYS: &[Key] = &[
         "labs.refined_navigation",
         Kind::Bool,
         "Labs: refined navigation and view switching (dev builds)",
-    ),
-    key(
-        "experimental.hex_microphone",
-        Kind::Bool,
-        "Labs: the Voice Filter and its Hex Microphone virtual input",
-    ),
-    key(
-        "experimental.hex_microphone_mode",
-        Kind::Choice(&[
-            "normal",
-            "muffled",
-            "quiet",
-            "muted",
-            "chipmunk",
-            "robot",
-            "walkie",
-            "underwater",
-            "far",
-        ]),
-        "What Hex Microphone does to your voice while you dictate",
-    ),
-    key(
-        "experimental.hex_microphone_comfort_noise",
-        Kind::Bool,
-        "Hex Microphone fills silence with soft noise",
-    ),
-    key(
-        "experimental.hex_microphone_strength",
-        UNIT,
-        "How strongly Hex Microphone applies its filter, from 0 to 1",
     ),
     key(
         "enable_on_launch",

@@ -122,10 +122,6 @@ impl Pump {
             ControlCommand::Dictation { .. } | ControlCommand::PasteLast => {
                 unreachable!("listener_command answers it")
             }
-            ControlCommand::TypedText => Some(ControlReply::error(
-                "unsupported",
-                "Transform typed text is Linux only",
-            )),
             ControlCommand::SettingsGet { key } => Some(reply_with(load().and_then(|settings| {
                 Ok(ControlReply::Settings {
                     settings: match key {
@@ -376,7 +372,6 @@ impl Pump {
         let destination = match pane {
             None | Some(Pane::Settings) => Destination::Settings,
             Some(Pane::Models) => Destination::Models,
-            Some(Pane::Modes) => Destination::Modes,
             Some(Pane::History) => Destination::History,
         };
         show(&self.window, destination);
@@ -850,7 +845,6 @@ mod tests {
                 Default::default(),
                 None,
             ),
-            app_switcher: crate::transcription::app_model_switching::Switcher::new(false, None),
             automatic_preparation: None,
             pending_swap: None,
             hud: crate::dictation::indicator::channel().0,

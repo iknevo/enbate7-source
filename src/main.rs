@@ -11,17 +11,11 @@ mod accessibility;
 mod app_paths;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
 mod app_settings;
-#[cfg(target_os = "macos")]
-mod apple_intelligence;
 mod application_catalog;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
 mod audio;
-#[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
-mod caps_lock_dictation;
 #[cfg(hex_capture)]
 mod capture_host;
-#[cfg(target_os = "macos")]
-mod codesign;
 mod continuation;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
 mod control;
@@ -47,16 +41,10 @@ mod local_api;
 mod local_time;
 #[cfg(target_os = "macos")]
 mod macos_rune;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-mod microphone_activity;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-mod middle_mouse_dictation;
 mod net;
 #[cfg(target_os = "macos")]
 mod parakeet;
 mod paste;
-#[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
-mod personal_commands;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
 mod policy;
 #[cfg(target_os = "macos")]
@@ -68,10 +56,7 @@ mod shortcut_pause;
 #[cfg(target_os = "macos")]
 mod suppression;
 mod transcription;
-mod translate;
 mod updater;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-mod voice_remote;
 #[cfg(target_os = "windows")]
 mod windows;
 
@@ -136,12 +121,6 @@ fn main() -> Result<()> {
     }
     // `enbate7 dev` commands that run here: no data folder, log, lock, or
     // settings .
-    if let Some(Command::Dev {
-        command: DevCommand::VoiceFilter { command },
-    }) = &cli.command
-    {
-        return command.run();
-    }
     // A headless render (`enbate7 app -- --snap …`) or a live scene preview draws
     // fixtures: no data folder, log, lock, or settings, so it never touches the
     // user's Enbate7. An interactive preview can start workers that resolve keyboard
@@ -180,7 +159,6 @@ fn main() -> Result<()> {
             let _instance = desktop::instance::acquire("listener")?;
             labs::log_launch();
             let settings = app_settings::AppSettings::load()?;
-            audio::hex_microphone::host_service();
             let events = desktop::events::EventLog::create(&event_path)?;
             let history = match history::History::open_default(settings.history_retention) {
                 Ok(history) => Some(history),
@@ -189,15 +167,7 @@ fn main() -> Result<()> {
                     None
                 }
             };
-            recognition::listen(
-                events,
-                device.as_deref(),
-                &SHUTDOWN,
-                None,
-                history,
-                None,
-                std::sync::Arc::new(personal_commands::TransformationClient::default()),
-            )
+            recognition::listen(events, device.as_deref(), &SHUTDOWN, None, history, None)
         }
         Command::Service { embedded } => {
             if !embedded {
@@ -214,7 +184,7 @@ fn main() -> Result<()> {
                     DevCommand::Status => DeveloperCommand::Status,
                     DevCommand::Hud { state } => DeveloperCommand::Hud { state },
                     DevCommand::Show { pane } => DeveloperCommand::ShowPane { pane },
-                    DevCommand::CleanupEval(_) | DevCommand::VoiceFilter { .. } => {
+                    DevCommand::CleanupEval(_) => {
                         unreachable!("handled before startup")
                     }
                 };
@@ -228,7 +198,7 @@ fn main() -> Result<()> {
             #[cfg(not(debug_assertions))]
             {
                 match command {
-                    DevCommand::CleanupEval(_) | DevCommand::VoiceFilter { .. } => {
+                    DevCommand::CleanupEval(_) => {
                         unreachable!("handled before startup")
                     }
                 }
@@ -262,7 +232,6 @@ fn main() -> Result<()> {
 fn open_app(event_path: PathBuf, device: Option<String>, hidden: bool) -> Result<()> {
     let _instance = desktop::instance::acquire("listener")?;
     labs::log_launch();
-    audio::hex_microphone::host_service();
     macos_rune::run(
         &SHUTDOWN,
         macos_rune::ListenerConfig { event_path, device },
@@ -308,7 +277,7 @@ mod tests {
 
         for (pane, expected) in [
             ("history", DeveloperPane::History),
-            ("replacements", DeveloperPane::Modes),
+            ("settings", DeveloperPane::Settings),
         ] {
             let cli = Cli::try_parse_from(["hex", "dev", "show", pane]).unwrap();
             let Some(Command::Dev {
@@ -345,7 +314,6 @@ mod tests {
 
     #[test]
     fn control_commands_parse_beside_the_read_commands() {
-        use crate::control::cli::CommandsCommand;
         use crate::control::transcript_cli;
         use clap::CommandFactory;
 
@@ -402,12 +370,6 @@ mod tests {
             ))))
         ));
         assert!(parse(&["hex", "history", "--limit", "5", "clear", "--yes"]).is_err());
-        assert!(matches!(
-            parse(&["hex", "commands", "check"]),
-            Ok(Some(Command::Control(ControlCli::Commands {
-                command: CommandsCommand::Check
-            })))
-        ));
         assert!(matches!(
             parse(&[
                 "hex",

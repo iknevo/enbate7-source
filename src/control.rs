@@ -64,8 +64,6 @@ pub enum Pane {
     Settings,
     /// Settings with the transcription model picker open.
     Models,
-    #[value(alias = "replacements")]
-    Modes,
     History,
 }
 
@@ -98,9 +96,6 @@ pub enum ControlCommand {
         mic: Option<String>,
     },
     PasteLast,
-    /// Labs › Transform typed text (Linux): runs the focused field's text
-    /// through its Output steps and replaces it, as its shortcut does.
-    TypedText,
     /// Labs › Model switch shortcut: swaps the dictation model with the saved
     /// other one, as its shortcut does.
     ModelSwitch,
@@ -410,50 +405,24 @@ pub enum PrintedTranscript {
 /// One transcript can answer more than one command: a `stop --print` of a
 /// print-only dictation joins the start's reply.
 #[derive(Clone, Debug)]
-pub enum PrintReply {
-    Commands(Vec<SyncSender<PrintedTranscript>>),
-    /// A private capture. A concurrent `stop --print` must not receive it.
-    #[cfg(target_os = "macos")]
-    Translation(u64),
-}
+pub struct PrintReply(Vec<SyncSender<PrintedTranscript>>);
 
 impl PrintReply {
     pub fn channel() -> (Self, Receiver<PrintedTranscript>) {
         let (sender, receiver) = std::sync::mpsc::sync_channel(1);
-        (Self::Commands(vec![sender]), receiver)
-    }
-
-    #[cfg(target_os = "macos")]
-    pub fn is_translation(&self) -> bool {
-        matches!(self, Self::Translation(_))
+        (Self(vec![sender]), receiver)
     }
 
     /// Answers both this reply's command and `other`'s with one transcript.
-    pub fn join(self, other: Self) -> Self {
-        match (self, other) {
-            (Self::Commands(mut replies), Self::Commands(extra)) => {
-                replies.extend(extra);
-                Self::Commands(replies)
-            }
-            #[cfg(target_os = "macos")]
-            (private @ Self::Translation(_), command)
-            | (command, private @ Self::Translation(_)) => {
-                command.send(PrintedTranscript::NotRecording);
-                private
-            }
-        }
+    pub fn join(mut self, other: Self) -> Self {
+        self.0.extend(other.0);
+        self
     }
 
     /// Answers every waiting command; one that gave up is not told.
     pub fn send(self, transcript: PrintedTranscript) {
-        match self {
-            Self::Commands(replies) => {
-                for reply in replies {
-                    let _ = reply.send(transcript.clone());
-                }
-            }
-            #[cfg(target_os = "macos")]
-            Self::Translation(id) => crate::translate::transcript(id, transcript),
+        for reply in self.0 {
+            let _ = reply.send(transcript.clone());
         }
     }
 }
@@ -1404,15 +1373,6 @@ mod tests {
         std::fs::remove_dir_all(models).unwrap();
     }
 
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn a_printing_stop_cannot_read_a_translation() {
-        let (stop, receiver) = PrintReply::channel();
-        let destination = PrintReply::Translation(17).join(stop);
-        assert!(matches!(destination, PrintReply::Translation(17)));
-        assert_eq!(receiver.try_recv(), Ok(PrintedTranscript::NotRecording));
-    }
-
     #[test]
     fn a_printing_stop_answers_through_its_reply_channel() {
         let wait = Duration::from_millis(50);
@@ -1617,7 +1577,6 @@ mod tests {
                 mic: None,
             },
             ControlCommand::PasteLast,
-            ControlCommand::TypedText,
             ControlCommand::ModelSwitch,
             ControlCommand::SettingsGet { key: None },
             ControlCommand::SettingsSet {

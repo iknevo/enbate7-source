@@ -40,6 +40,7 @@ macro_rules! pickable {
     }};
 }
 
+mod applications;
 #[cfg(hex_capture)]
 mod capture;
 #[cfg(hex_capture)]
@@ -50,12 +51,10 @@ mod compositor;
 mod controls;
 #[cfg(target_os = "macos")]
 pub(crate) mod deep_link;
-mod drop_transcribe;
 mod explainer;
 mod find_popover;
 mod found;
 mod found_choice;
-mod fun;
 mod general;
 pub(crate) mod glass;
 mod history;
@@ -75,7 +74,6 @@ pub(crate) mod live_text;
 mod model_details;
 mod model_import;
 mod models;
-mod modes;
 mod onboarding;
 mod onboarding_kit;
 mod output;
@@ -90,8 +88,6 @@ mod practice;
 mod scenes;
 #[cfg(hex_capture)]
 mod scrawl;
-#[cfg(all(target_os = "macos", hex_capture))]
-mod screen_recording;
 mod settings;
 mod shortcut_mode;
 mod shortcut_rule;
@@ -102,7 +98,6 @@ mod sidebar_v2;
 mod sound_sets;
 mod speech_model;
 pub(crate) mod theme;
-pub(crate) mod translate;
 pub(crate) mod vocabulary;
 mod window_lifecycle;
 
@@ -319,7 +314,6 @@ pub(crate) enum Destination {
     Settings,
     /// Settings with the transcription picker open.
     Models,
-    Modes,
     History,
 }
 
@@ -330,7 +324,6 @@ pub(crate) fn destination(pane: Option<crate::control::Pane>) -> Destination {
     match pane {
         None | Some(Named::Settings) => Destination::Settings,
         Some(Named::Models) => Destination::Models,
-        Some(Named::Modes) => Destination::Modes,
         Some(Named::History) => Destination::History,
     }
 }
@@ -339,13 +332,6 @@ pub(crate) fn destination(pane: Option<crate::control::Pane>) -> Destination {
 pub(crate) fn show(ui: &mut Ui, destination: Destination, tx: &mut Tx) {
     let pane = match &destination {
         Destination::Settings | Destination::Models => Pane::General,
-        Destination::Modes => {
-            if crate::labs::Feature::ModesEditor.on(&ui.settings) {
-                Pane::Modes
-            } else {
-                Pane::Output
-            }
-        }
         Destination::History => Pane::History,
     };
     ui.close_dialogs();
@@ -502,8 +488,6 @@ pub(crate) struct Ui {
     /// Settings search in the sidebar and command palette.
     find: find_popover::Find,
     shortcuts: TextEdit,
-    /// The panes whose Advanced fold is open.
-    advanced: Vec<Pane>,
     /// Enbate7's shorter window: no Labs, agent card,
     /// updates, or credit line.
     pared_down: bool,
@@ -519,7 +503,6 @@ pub(crate) struct Ui {
     /// A scene showing the Paste Last picker over the window.
     #[cfg(all(target_os = "macos", hex_capture))]
     paste_preview: paste_picker::Preview,
-    translation_preview: Option<crate::translate::ResultView>,
     capture: Capture,
     vocabulary: vocabulary::VocabularyEditor,
     /// The model the service was last seen preparing, and since when.
@@ -529,14 +512,13 @@ pub(crate) struct Ui {
     duck_volume_drag: Option<f32>,
     models: models::Models,
     history: history::HistoryPane,
-    /// Labs › Transcribe dropped audio: the drop target, its queue, and the
-    /// toast of the file running or the last one's outcome.
-    drop: drop_transcribe::DropTranscribe,
     #[cfg(hex_capture)]
     captures: captures::CapturesPane,
     #[cfg(all(hex_capture, not(target_os = "macos")))]
     capture_folder: Option<crate::desktop::file_dialog::Pending>,
-    modes: modes::ModesPane,
+    applications: applications::Applications,
+    /// Wakes the window from another thread; set in `setup`.
+    waker: Option<Waker>,
     output: output::OutputPane,
     picker: picker::Picker,
     /// Speech models already on this computer, and choosing one.
@@ -561,7 +543,6 @@ pub(crate) struct Ui {
 /// Which of the window's text editors hold unsaved typing.
 #[derive(Clone, Copy, Debug)]
 struct Drafts {
-    modes: bool,
     vocabulary: bool,
     labs: labs::LabDrafts,
 }
@@ -587,10 +568,6 @@ impl Ui {
         let clipboard_unrestorable =
             connect.is_some() && crate::linux::clipboard::wayland_without_data_control();
         #[cfg(target_os = "linux")]
-        let live_typing_unsupported = connect.is_some()
-            && crate::linux::session::LinuxSession::detect().is_wayland()
-            && !crate::linux::paste::wayland_offers("zwp_input_method_manager_v2");
-        #[cfg(target_os = "linux")]
         let compositor_hotkeys = connect.is_some()
             && crate::linux::session::LinuxSession::detect().is_wayland()
             && crate::linux::paste::wayland_offers("xx_hotkey_manager_v1");
@@ -600,7 +577,6 @@ impl Ui {
         {
             ui.platform.paste = paste;
             ui.platform.clipboard_unrestorable = clipboard_unrestorable;
-            ui.platform.live_typing_unsupported = live_typing_unsupported;
             ui.platform.compositor_hotkeys = compositor_hotkeys;
         }
         // A mouse-button shortcut went back to its default: say so once.
@@ -616,7 +592,6 @@ impl Ui {
         }
         ui.history = history::HistoryPane::shared(store);
         ui.output = output::OutputPane::live();
-        ui.modes.load_personal_commands();
         ui.tour = onboarding::Tour::start(&ui.settings, &ui.platform);
         onboarding_kit::live::open(&mut ui);
         ui.platform.set_login_item(host::launch_at_login());
@@ -624,7 +599,6 @@ impl Ui {
     }
 
     fn with(settings: AppSettings, service: Service) -> Self {
-        let modes = modes::ModesPane::new(&settings);
         let vocabulary = vocabulary::VocabularyEditor::new(&settings.vocabulary);
         Self {
             #[cfg(hex_live_knobs)]
@@ -650,7 +624,6 @@ impl Ui {
             mic_level: general::MicLevel::default(),
             find: Default::default(),
             shortcuts: Default::default(),
-            advanced: Vec::new(),
             pared_down: crate::app_paths::is_enbate7(),
             labs_open: false,
             #[cfg(hex_capture)]
@@ -659,7 +632,6 @@ impl Ui {
             build_preview: None,
             #[cfg(all(target_os = "macos", hex_capture))]
             paste_preview: paste_picker::Preview::default(),
-            translation_preview: None,
             capture: Capture::Idle,
             vocabulary,
             preparing: None,
@@ -667,12 +639,12 @@ impl Ui {
             duck_volume_drag: None,
             models: models::Models::default(),
             history: history::HistoryPane::default(),
-            drop: drop_transcribe::DropTranscribe::default(),
             #[cfg(hex_capture)]
             captures: captures::CapturesPane::default(),
             #[cfg(all(hex_capture, not(target_os = "macos")))]
             capture_folder: None,
-            modes,
+            applications: applications::Applications::default(),
+            waker: None,
             output: output::OutputPane::default(),
             picker: picker::Picker::default(),
             found: found::FoundState::default(),
@@ -706,7 +678,7 @@ impl Ui {
     /// live-updating pane that benefits from the 250 ms tick. At rest on static
     /// panes like General, the window falls back to `IDLE_WINDOW_TICK`.
     fn needs_fast_tick(&self) -> bool {
-        let live_pane = matches!(self.pane, Pane::History | Pane::Modes | Pane::Output);
+        let live_pane = matches!(self.pane, Pane::History | Pane::Output);
         #[cfg(hex_capture)]
         let live_pane = live_pane || self.pane == Pane::Annotate;
         self.preparing.is_some()
@@ -775,7 +747,6 @@ impl Ui {
         }
         self.lab_store.rebase_labs(&submitted.labs, &candidate.labs);
         self.settings = candidate;
-        self.modes.committed(&self.settings);
         self.vocabulary.committed();
         self.draft_since = None;
         self.settings_changed();
@@ -796,7 +767,6 @@ impl Ui {
 
     fn drafted_inner(&self, check_all: bool) -> AppSettings {
         let mut candidate = self.settings.clone();
-        self.modes.project(&mut candidate);
         if (check_all || self.vocabulary.drafts_dirty)
             && !self.vocabulary.matches_saved(&self.settings.vocabulary)
         {
@@ -809,10 +779,7 @@ impl Ui {
     /// Which editors hold typing the saved settings don't have yet.
     fn drafts(&self) -> Drafts {
         let settings = &self.settings;
-        let mut modes = settings.clone();
-        self.modes.project(&mut modes);
         Drafts {
-            modes: modes.dictation_processing != settings.dictation_processing,
             vocabulary: self.vocabulary.drafts_dirty
                 && !self.vocabulary.matches_saved(&settings.vocabulary),
             labs: self.lab_store.drafts(settings),
@@ -851,8 +818,7 @@ impl Ui {
             platform::PlatformRequest::Permission(
                 crate::desktop::onboarding::PermissionAction::ShowGuide(kind),
             ) => {
-                // Previews grant Screen Recording on the second ask, as for
-                // system audio.
+                // Previews grant Screen Recording on the second ask.
                 #[cfg(hex_capture)]
                 if *kind == crate::desktop::onboarding::PermissionKind::ScreenRecording
                     && self.host.is_fixture()
@@ -869,16 +835,6 @@ impl Ui {
             ) => {
                 self.platform.clear_stale(*kind);
                 self.platform.note_asked(*kind);
-            }
-            platform::PlatformRequest::SystemAudio => {
-                let kind = crate::desktop::onboarding::PermissionKind::SystemAudio;
-                // Previews grant on the second ask, so a scene can play
-                // Allow, waiting, and Allowed in turn.
-                if self.host.is_fixture() && self.platform.asked(kind) {
-                    self.platform.system_audio = true;
-                }
-                self.platform.clear_stale(kind);
-                self.platform.note_asked(kind);
             }
             #[cfg(hex_capture)]
             platform::PlatformRequest::Scrawl(platform::ScrawlRequest::QuitScrawl) => {
@@ -972,7 +928,6 @@ impl Ui {
         let changed = service != self.settings;
         if changed {
             let drafts = self.drafts();
-            self.modes.adopt(&service, drafts.modes);
             if service.dictation_processing != self.settings.dictation_processing {
                 self.open = None;
             }
@@ -1059,7 +1014,6 @@ impl Ui {
         self.history.delete_armed = None;
         history::words::leave(self);
         self.history.selection.delete_armed = false;
-        self.modes.delete_armed = None;
         #[cfg(hex_capture)]
         {
             self.captures.confirm_trash = None;
@@ -1154,15 +1108,14 @@ fn on_key(ui: &mut Ui, event: &rune::KeyEvent, tx: &mut Tx) -> bool {
         match ui.pane {
             Pane::General => ui.history.cancel_clear(tx),
             Pane::History => ui.history.cancel_delete(tx),
-            Pane::Modes => modes::cancel_delete(ui, tx),
             _ => false,
         }
     }
 }
 
 fn setup(ui: &mut Ui, waker: Waker) {
-    ui.modes.waker = Some(waker.clone());
-    ui.modes.icon_cache = Some(rune::ImageCache::new(waker.clone()));
+    ui.waker = Some(waker.clone());
+    ui.applications.icon_cache = Some(rune::ImageCache::new(waker.clone()));
     #[cfg(hex_capture)]
     ui.captures.set_cache(rune::ImageCache::new(waker.clone()));
     if let Service::Pending(connect) = &mut ui.service {
@@ -1200,13 +1153,10 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
     let now = Instant::now();
     let mut changed = ui.save_drafts(now);
     changed |= paste_access::poll(ui);
-    // The list of models is read only while a pane that uses it shows:
-    // Modes, or Output.
-    changed |= ui.models.poll(
-        ui.live()
-            && (ui.pane == Pane::Modes || (ui.pane == Pane::Output && output::english::shown(ui)))
-            && on_screen,
-    );
+    // The list of models is read only while Output shows.
+    changed |= ui
+        .models
+        .poll(ui.live() && ui.pane == Pane::Output && output::english::shown(ui) && on_screen);
     changed |= history::poll(ui);
     #[cfg(hex_capture)]
     let mut changed = capture::poll(ui) | changed;
@@ -1214,22 +1164,10 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
     {
         changed |= history::unified::poll(ui);
     }
-    // Mode rows show their applications' icons, which the catalog locates.
-    if matches!(ui.pane, Pane::Modes | Pane::Output)
-        && ui
-            .settings
-            .dictation_processing
-            .modes
-            .iter()
-            .any(|mode| !mode.applications.is_empty())
-    {
-        ui.modes.ensure_applications();
-    }
-    changed |= ui.modes.poll(ui.live());
-    changed |= modes::poll_chooser(ui);
+    changed |= ui.applications.poll();
+    changed |= applications::poll_chooser(ui);
     changed |= model_import::poll(ui);
     changed |= vocabulary::poll(ui);
-    changed |= drop_transcribe::poll(ui);
     changed |= found::poll(ui);
     let login_unknown = ui.platform.login_item.is_none();
     changed |= settings::poll_microphones(ui);
@@ -1241,10 +1179,7 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
         !crate::audio::watching_endpoints() && clock >= ui.microphones_listed_at + 3.0;
     #[cfg(not(target_os = "windows"))]
     let windows_fallback = false;
-    // Labs › Backup microphone's menu names the inputs too.
-    let lists_microphones =
-        ui.pane == Pane::General || (ui.labs_open && ui.settings.labs.backup_microphone);
-    if lists_microphones
+    if ui.pane == Pane::General
         && ui.live()
         && on_screen
         && (settings::microphones_outdated(ui) || windows_fallback)
@@ -1337,11 +1272,9 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
         Pane::General => (Vec::new(), general::pane(ui, p, &mut layer)),
         Pane::Shortcuts => shortcuts::pane(ui, p),
         Pane::Output => (Vec::new(), output::pane(ui, p, &mut layer)),
-        Pane::Modes => modes::pane(ui, p, &mut layer),
         Pane::History => history::pane(ui, p, &mut layer),
         #[cfg(hex_capture)]
         Pane::Annotate => (Vec::new(), capture::annotate_pane(ui, p, &mut layer)),
-        Pane::VoiceFilter => (Vec::new(), fun::pane(ui, p)),
     };
     // A feature that is off names itself on its setup screen: no pane
     // header sits above it.
@@ -1403,25 +1336,15 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     }
     #[cfg(all(target_os = "macos", hex_capture))]
     layer.extend(paste_picker::preview(ui, p));
-    layer.extend(translate::preview(ui, p));
     if let Some(first_run) = onboarding_kit::live::overlay(ui, p, cx.is_reduced_motion()) {
         layer.push(first_run);
     }
     find_popover::layer(ui, p, window_lifecycle::viewport_size(cx), &mut layer);
-    // A file drag shows over everything else in the window, the first run
-    // included.
-    layer.extend(drop_transcribe::overlay(ui, p));
     #[cfg(hex_live_knobs)]
     let root = knobs::root(ui, p, cx.window_size().0, window, layer);
     #[cfg(not(hex_live_knobs))]
     let root = rune_kit::root(window, layer);
-    let root = root.on_window_focus(window_focused);
-    // The lab off leaves the window with no drop target at all.
-    if drop_transcribe::on(ui) {
-        drop_transcribe::drop_target(root)
-    } else {
-        root
-    }
+    root.on_window_focus(window_focused)
 }
 
 fn window_focused(ui: &mut Ui, focused: bool, tx: &mut Tx) {

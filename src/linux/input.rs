@@ -263,9 +263,6 @@ pub(crate) enum HotkeyEvent {
     FinishPhrase(String),
     Cancel,
     PasteLast,
-    /// Labs › Transform typed text: the focused field's text is processed
-    /// and replaced, while nothing records.
-    TypedText,
     /// Labs › Model switch shortcut: swap the dictation model with the saved
     /// other one, while nothing records.
     ModelSwitch,
@@ -286,8 +283,6 @@ pub(crate) enum ShortcutCommand {
     /// `enbate7 dictation cancel`: discards whatever records, in any mode.
     DictationCancel,
     PasteLast,
-    /// `enbate7 typed-text`: the typed-text shortcut's one job.
-    TypedText,
     /// `enbate7 dictation start --raw` and `toggle --raw`.
     DictationStartRaw,
     DictationToggleRaw,
@@ -329,8 +324,6 @@ pub(crate) struct HotkeyOptions {
     pub(crate) paste_last: Option<LinuxHotkey>,
     /// Dictate without processing, while it is bound.
     pub(crate) raw_dictation: Option<LinuxHotkey>,
-    /// Labs › Transform typed text, while its lab is on and it is bound.
-    pub(crate) typed_text: Option<LinuxHotkey>,
     /// Labs › Terminal paste shortcut, while the lab is on and it is bound.
     pub(crate) terminal_paste: Option<LinuxHotkey>,
     /// Labs › Second dictation shortcut, while the lab is on and it is bound:
@@ -900,13 +893,6 @@ impl ShortcutState {
                 self.idle().then_some(HotkeyEvent::PasteLast)
             }
             Input::Released(Shortcut::PasteLast) => None,
-            // The typed-text job owns no capture state: pressing its shortcut
-            // or sending `enbate7 typed-text` while idle asks for one job, and
-            // while recording it does nothing at all.
-            Input::Pressed(Shortcut::TypedText) | Input::Command(ShortcutCommand::TypedText) => {
-                self.idle().then_some(HotkeyEvent::TypedText)
-            }
-            Input::Released(Shortcut::TypedText) => None,
             // The model switch owns no capture state: pressing its shortcut
             // while idle asks for one swap, and while recording it does
             // nothing at all. `enbate7 model switch` writes the settings instead,
@@ -928,7 +914,7 @@ impl ShortcutState {
                     .stop_dictation()
                     .or_else(|| self.start_dictation(DictationFlavour::Raw)),
                 ShortcutCommand::DictationCancel => self.cancel(),
-                ShortcutCommand::PasteLast | ShortcutCommand::TypedText => {
+                ShortcutCommand::PasteLast => {
                     unreachable!("handled above")
                 }
             },
@@ -2728,32 +2714,6 @@ mod tests {
         test.press(Shortcut::PasteLast);
         test.command(Command::PasteLast);
         assert_eq!(test.events, [PasteLast, PasteLast, START]);
-    }
-
-    #[test]
-    fn typed_text_fires_only_while_idle_and_changes_no_capture_state() {
-        let mut test = Test::new(true);
-        test.press(Shortcut::TypedText);
-        test.release(Shortcut::TypedText);
-        test.command(Command::TypedText);
-        assert_eq!(
-            test.events,
-            [HotkeyEvent::TypedText, HotkeyEvent::TypedText]
-        );
-        assert_eq!(test.state.capture, Capture::Idle);
-        // Recording owns the shortcut and `enbate7 typed-text`: no job and no
-        // state change.
-        test.press(Shortcut::Dictation);
-        test.events.clear();
-        test.press(Shortcut::TypedText);
-        test.release(Shortcut::TypedText);
-        test.command(Command::TypedText);
-        assert!(test.events.is_empty());
-        assert!(matches!(test.state.capture, Capture::Held { .. }));
-        assert_eq!(
-            Shortcut::TypedText.portal_id(),
-            ("typed-text", "Transform typed text")
-        );
     }
 
     #[test]

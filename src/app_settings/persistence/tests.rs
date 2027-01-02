@@ -277,50 +277,41 @@ fn a_delayed_read_cannot_republish_runtime_values_from_before_a_save() {
     assert!(crate::app_settings::microphone_policy().release_while_idle);
 }
 
-/// Removing the per-app editor must not erase or enable a saved choice. An
-/// unrelated edit must also keep the separate second and four extra bindings.
+/// An unrelated edit keeps the second and the four extra bindings.
 #[test]
-fn saved_mode_choices_and_five_shortcuts_survive_an_unrelated_edit() {
-    for enabled in [false, true] {
-        let binding = |key| HotkeyBinding {
-            modifiers: HotkeyModifiers::control_option(),
-            key: Some(HotkeyKey::named(key)),
-        };
-        let rows: Vec<_> = [
-            ("f1", "tap"),
-            ("f2", "hold"),
-            ("f3", "double_tap"),
-            ("f4", "hold_or_double_tap"),
-        ]
-        .into_iter()
-        .map(|(key, mode)| json!({"binding": binding(key), "mode": mode}))
-        .collect();
-        let speech = json!({"model":"parakeet_v3", "language":"es"});
-        let file = SettingsFile::new(&serde_json::to_vec(&json!({
-            "labs": {"app_model_switching": enabled, "second_dictation_shortcut":true, "more_dictation_shortcuts":true},
-            "dictation_processing": {"default_mode":{"speech":speech}, "modes":[{"name":"Work", "speech":speech}]},
+fn five_shortcuts_survive_an_unrelated_edit() {
+    let binding = |key| HotkeyBinding {
+        modifiers: HotkeyModifiers::control_option(),
+        key: Some(HotkeyKey::named(key)),
+    };
+    let rows: Vec<_> = [
+        ("f1", "tap"),
+        ("f2", "hold"),
+        ("f3", "double_tap"),
+        ("f4", "hold_or_double_tap"),
+    ]
+    .into_iter()
+    .map(|(key, mode)| json!({"binding": binding(key), "mode": mode}))
+    .collect();
+    let file = SettingsFile::new(
+        &serde_json::to_vec(&json!({
+            "labs": {"second_dictation_shortcut":true, "more_dictation_shortcuts":true},
             "second_dictation_hotkey":binding("f5"), "extra_dictation_hotkeys":rows,
-        })).unwrap());
-        let before = AppSettings::load_from(&file.path).unwrap();
-        let mut edit = before.clone();
-        edit.sound_effects = !before.sound_effects;
-        before
-            .update_at(&edit, &file.path, Policy::default())
-            .unwrap();
-        let after = AppSettings::load_from(&file.path).unwrap();
-        assert_eq!(after.labs.app_model_switching, enabled);
-        for mode in [
-            &after.dictation_processing.default_mode,
-            &after.dictation_processing.modes[0],
-        ] {
-            assert_eq!(serde_json::to_value(&mode.speech).unwrap(), speech);
-        }
-        assert_eq!(after.second_dictation_hotkey, Some(binding("f5")));
-        assert_eq!(
-            serde_json::to_value(after.extra_dictation_hotkeys).unwrap(),
-            json!(rows)
-        );
-    }
+        }))
+        .unwrap(),
+    );
+    let before = AppSettings::load_from(&file.path).unwrap();
+    let mut edit = before.clone();
+    edit.sound_effects = !before.sound_effects;
+    before
+        .update_at(&edit, &file.path, Policy::default())
+        .unwrap();
+    let after = AppSettings::load_from(&file.path).unwrap();
+    assert_eq!(after.second_dictation_hotkey, Some(binding("f5")));
+    assert_eq!(
+        serde_json::to_value(after.extra_dictation_hotkeys).unwrap(),
+        json!(rows)
+    );
 }
 
 /// The embedded service `enbate7 transcribe` and the TypeScript SDK start reads
@@ -494,7 +485,6 @@ fn saved_keys_are_sorted_at_every_level() {
     for (key, value) in [
         ("sound_effect_volume", "0.37"),
         ("recording_duck_volume", "0.2"),
-        ("hex_microphone_strength", "1.0"),
     ] {
         let line = format!("\"{key}\": {value}");
         assert!(
@@ -592,39 +582,6 @@ fn an_invalid_dictation_style_choice_resets_only_that_field() {
     assert!(settings.labs.live_text);
     assert_eq!(fs::read(&file.path).unwrap(), original);
     assert!(file.backups().is_empty());
-}
-
-#[test]
-fn a_microphone_linger_window_outside_the_choices_loads_the_default() {
-    let original = br#"{"labs":{"keep_microphone_open":true,"keep_microphone_open_seconds":45,"live_text":true}}"#;
-    let file = SettingsFile::new(original);
-    let settings = AppSettings::load_from(&file.path).unwrap();
-    assert!(
-        settings.labs.keep_microphone_open,
-        "the switch stays as saved"
-    );
-    assert_eq!(
-        settings.labs.keep_microphone_open_seconds,
-        crate::app_settings::LabsSettings::DEFAULT_KEEP_MICROPHONE_OPEN_SECONDS
-    );
-    assert_eq!(
-        settings.labs.keep_microphone_open_for(),
-        Some(std::time::Duration::from_secs(60))
-    );
-    assert!(settings.labs.live_text);
-    assert_eq!(fs::read(&file.path).unwrap(), original);
-    assert!(file.backups().is_empty());
-}
-
-#[test]
-fn a_microphone_linger_window_from_the_choices_keeps_its_seconds() {
-    let original = br#"{"labs":{"keep_microphone_open":true,"keep_microphone_open_seconds":180}}"#;
-    let file = SettingsFile::new(original);
-    let settings = AppSettings::load_from(&file.path).unwrap();
-    assert_eq!(
-        settings.labs.keep_microphone_open_for(),
-        Some(std::time::Duration::from_secs(180))
-    );
 }
 
 #[test]
@@ -755,7 +712,6 @@ fn unbound_optional_shortcuts_stay_unbound_after_saving() {
     let settings = AppSettings {
         paste_last_hotkey: None,
         raw_dictation_hotkey: None,
-        typed_text_hotkey: None,
         second_dictation_hotkey: None,
         terminal_paste_hotkey: None,
         ..Default::default()
@@ -766,7 +722,6 @@ fn unbound_optional_shortcuts_stay_unbound_after_saving() {
     let loaded: AppSettings = serde_json::from_value(value).unwrap();
     assert!(loaded.paste_last_hotkey.is_none());
     assert!(loaded.raw_dictation_hotkey.is_none());
-    assert!(loaded.typed_text_hotkey.is_none());
     assert!(loaded.second_dictation_hotkey.is_none());
     assert!(loaded.terminal_paste_hotkey.is_none());
 }
@@ -931,18 +886,18 @@ fn wrong_nested_type_and_multiple_bad_fields_keep_siblings() {
 #[test]
 fn bad_list_entries_do_not_discard_good_entries() {
     let (settings, repaired) = decode(
-        br#"{"dictation_processing":{"modes":[
-        {"name":"Good","applications":["Notes"]},
+        br#"{"dictation_processing":{"default_mode":{"replacements":[
+        {"matched_phrase":"good","output":"Good"},
         42,
-        {"name":"Kept","applications":"unknown"}
-    ]}}"#,
+        {"matched_phrase":"kept","output":7}
+    ]}}}"#,
     );
     assert!(repaired);
-    let modes = &settings.dictation_processing.modes;
-    assert_eq!(modes.len(), 2);
-    assert_eq!(modes[0].name, "Good");
-    assert_eq!(modes[0].applications, ["Notes"]);
-    assert_eq!(modes[1].name, "Kept");
+    let replacements = &settings.dictation_processing.default_mode.replacements;
+    assert_eq!(replacements.len(), 2);
+    assert_eq!(replacements[0].matched_phrase, "good");
+    assert_eq!(replacements[0].output, "Good");
+    assert_eq!(replacements[1].matched_phrase, "kept");
 }
 
 #[test]

@@ -10,11 +10,6 @@ static SETTINGS_ICON: Icon = Icon {
     view: 24.0,
     body: include_str!("../../assets/icons/settings.svg"),
 };
-static MODES_ICON: Icon = Icon {
-    name: "hex-modes",
-    view: 24.0,
-    body: include_str!("../../assets/icons/modes.svg"),
-};
 static OUTPUT_ICON: Icon = Icon {
     name: "hex-output",
     view: 24.0,
@@ -24,11 +19,6 @@ static HISTORY_ICON: Icon = Icon {
     name: "hex-history",
     view: 24.0,
     body: include_str!("../../assets/icons/history.svg"),
-};
-pub(super) static VOICE_FILTER_ICON: Icon = Icon {
-    name: "hex-voice-filter",
-    view: 24.0,
-    body: include_str!("../../assets/icons/voice-filter.svg"),
 };
 #[cfg(hex_capture)]
 pub(super) static SCRAWL_ICON: Icon = Icon {
@@ -46,20 +36,14 @@ pub(super) enum Pane {
     General,
     /// Read-only reference for the current settings and platform.
     Shortcuts,
-    /// What Enbate7 does to every dictation and in some apps, read-only: the
+    /// What Enbate7 does to every dictation, read-only: the
     /// person's agent edits it.
     Output,
-    /// The old per-app editor, in the sidebar while Labs › Modes editor is on
-    /// (the `--snap` scenes render it directly).
-    Modes,
     History,
     /// Annotate's switch, shortcut, retention, folder, transcriber, and
     /// optional agent setup.
     #[cfg(hex_capture)]
     Annotate,
-    /// The Hex Microphone's driver, tuning, and try-it demo (macOS, while
-    /// its Labs toggle is on).
-    VoiceFilter,
 }
 
 impl Pane {
@@ -68,23 +52,14 @@ impl Pane {
         Pane::General,
         Pane::Shortcuts,
         Pane::Output,
-        Pane::Modes,
         Pane::History,
         #[cfg(hex_capture)]
         Pane::Annotate,
-        Pane::VoiceFilter,
     ];
 
     pub(super) fn shown(self, ui: &Ui) -> bool {
-        let caps = ui.platform.caps;
         match self {
             Pane::Shortcuts => shortcuts::available(ui),
-            // Voice Filter's only way in is Labs.
-            Pane::VoiceFilter if ui.pared_down => false,
-            // Labs › Modes editor; scenes render the pane without the lab.
-            Pane::Modes => ui.settings.labs.modes_editor,
-            // On from Labs (dev builds), or while its driver is installed.
-            Pane::VoiceFilter => caps.fun && fun::running(ui),
             #[cfg(hex_capture)]
             Pane::Annotate => ui.platform.scrawl.is_some(),
             _ => true,
@@ -101,11 +76,9 @@ impl Pane {
             Pane::General => tr("General"),
             Pane::Shortcuts => tr("Shortcuts"),
             Pane::Output => tr("Output"),
-            Pane::Modes => tr("Modes"),
             Pane::History => tr("History"),
             #[cfg(hex_capture)]
             Pane::Annotate => tr("Annotate"),
-            Pane::VoiceFilter => tr("Voice Filter"),
         }
     }
 
@@ -116,11 +89,9 @@ impl Pane {
             Pane::General => "General",
             Pane::Shortcuts => "Shortcuts",
             Pane::Output => "Output",
-            Pane::Modes => "Modes",
             Pane::History => "History",
             #[cfg(hex_capture)]
             Pane::Annotate => "Annotate",
-            Pane::VoiceFilter => "Voice Filter",
         }
     }
 
@@ -129,11 +100,9 @@ impl Pane {
             Pane::General => "nav-general",
             Pane::Shortcuts => "nav-shortcuts",
             Pane::Output => "nav-output",
-            Pane::Modes => "nav-modes",
             Pane::History => "nav-history",
             #[cfg(hex_capture)]
             Pane::Annotate => "nav-annotate",
-            Pane::VoiceFilter => "nav-voice-filter",
         }
     }
 
@@ -142,11 +111,9 @@ impl Pane {
             Pane::General => &SETTINGS_ICON,
             Pane::Shortcuts => &icons::KEYBOARD,
             Pane::Output => &OUTPUT_ICON,
-            Pane::Modes => &MODES_ICON,
             Pane::History => &HISTORY_ICON,
             #[cfg(hex_capture)]
             Pane::Annotate => &SCRAWL_ICON,
-            Pane::VoiceFilter => &VOICE_FILTER_ICON,
         }
     }
 }

@@ -1,5 +1,4 @@
-//! Enbate7's own HTTPS: model downloads, update checks, and transformation
-//! scripts' `fetch`, through one blocking client (ureq) that works on managed
+//! Enbate7's own HTTPS: model downloads and update checks, through one blocking client (ureq) that works on managed
 //! networks (#894).
 //!
 //! - TLS through the platform (`native-tls`: SChannel, Security.framework,

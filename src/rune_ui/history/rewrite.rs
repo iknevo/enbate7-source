@@ -10,7 +10,7 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use rune::{El, TextEdit, col, row, text};
 
 use crate::dictation::context::ContextSnapshot;
-use crate::dictation::processor::{Profiles, Source};
+use crate::dictation::processor::Profiles;
 use crate::history::HistoryKind;
 use crate::rune_ui::Ui;
 use crate::rune_ui::controls::Paint;
@@ -68,7 +68,7 @@ pub(super) fn start(ui: &mut Ui, id: u64) {
         return;
     };
     let (sender, receiver) = channel();
-    let waker = ui.modes.waker.clone();
+    let waker = ui.waker.clone();
     let started = std::thread::Builder::new()
         .name("enbate7-rewrite".into())
         .spawn(move || {
@@ -123,7 +123,6 @@ fn job(ui: &Ui, id: u64, cancelled: Arc<AtomicBool>) -> Option<Box<dyn FnOnce() 
                 entry.language.as_deref().unwrap_or("auto"),
                 &context,
                 &cancelled,
-                Source::Dictation,
             );
             if let Some(reason) = written.observation.and_then(|one| one.fallback) {
                 return Err(reason);

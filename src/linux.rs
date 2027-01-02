@@ -1,4 +1,3 @@
-pub(crate) mod airpods;
 pub(crate) mod annotate_overlays;
 pub(crate) mod app;
 pub(crate) mod atspi;
@@ -15,11 +14,9 @@ pub(crate) mod icons;
 #[path = "linux/input.rs"]
 pub(crate) mod linux_input;
 pub(crate) use linux_input as input;
-pub(crate) mod live_typing;
 pub(crate) mod login_item;
 pub(crate) mod output;
 pub(crate) mod paste;
-pub(crate) mod pipewire;
 pub(crate) mod pointer_output;
 pub(crate) mod portal;
 pub(crate) mod remote_desktop;
@@ -27,8 +24,6 @@ pub(crate) mod rune_hud;
 pub(crate) mod service;
 pub(crate) mod session;
 pub(crate) mod tray;
-pub(crate) mod typed_text;
-pub(crate) mod window_capture;
 
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
@@ -311,7 +306,6 @@ mod tests {
             &["hex", "status", "--json"][..],
             &["hex", "dictation", "stop", "--print"],
             &["hex", "paste-last"],
-            &["hex", "typed-text"],
             &["hex", "settings", "set", "sound_effects", "off"],
             &["hex", "model", "use", "parakeet_v3", "--language", "pl"],
             &["hex", "model", "install"],

@@ -5,8 +5,6 @@
 use std::borrow::Cow;
 
 use crate::dictation::caret_text::CaretText;
-use crate::dictation::context::ContextSnapshot;
-use crate::dictation::processor::Source;
 
 /// The tag names [`section`] writes, with and without their closing slash.
 /// Text from the field must not be able to open or close one of them.
@@ -43,15 +41,6 @@ fn neutralized(text: &str) -> Cow<'_, str> {
     }
     inert.push_str(rest);
     Cow::Owned(inert)
-}
-
-/// The caret text one processing run may carry: a dictation's own, never a
-/// typed-text transformation's. Labs off leaves the snapshot's field unset.
-pub(crate) fn for_source(context: &ContextSnapshot, source: Source) -> Option<&CaretText> {
-    match source {
-        Source::Dictation => context.caret_text.as_ref(),
-        Source::TypedText => None,
-    }
 }
 
 /// The section a rewrite carries ahead of its raw transcript, ending in a

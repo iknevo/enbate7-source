@@ -55,13 +55,12 @@ impl RunningListener {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum AutomaticSwitch {
     Keyboard,
-    App,
     /// Labs › Model switch shortcut: the preparation swaps both selections.
     Swap,
 }
 
-/// The Windows runtime: owns the listener, model preparation, personal
-/// transformations, and self-updater.
+/// The Windows runtime: owns the listener, model preparation, and
+/// self-updater.
 pub(crate) struct WindowsDesktopHost {
     event_path: PathBuf,
     event_reader: EventReader,
@@ -83,16 +82,12 @@ pub(crate) struct WindowsDesktopHost {
     last_dictation: Arc<Mutex<Option<crate::dictation::paste_last::LastDictation>>>,
     indicator: crate::rune_hud::HudSender,
     mode_runtime: Arc<RwLock<crate::dictation::modes::ModeRuntime>>,
-    transformations: Arc<crate::personal_commands::TransformationClient>,
-    personal_commands: Option<crate::personal_commands::PersonalCommands>,
-    personal_commands_checked_at: Instant,
+    settings_checked_at: Instant,
     preparation: TranscriptionPreparation,
     /// The preparation Enable started to check the selected model. Only this
     /// one is canceled by Disable; a model download is left running.
     checking: bool,
     keyboard_switcher: crate::transcription::keyboard_model_switching::Switcher,
-    /// Labs › Switch model with app: the foreground app's mode choice.
-    app_switcher: crate::transcription::app_model_switching::Switcher,
     /// Present only while keyboard model switching is on.
     input_sources: Option<crate::keyboard_input_sources::Watcher>,
     /// Which automatic switcher owns the in-flight preparation, if any.
@@ -231,7 +226,7 @@ impl WindowsDesktopHost {
         history: Option<History>,
         indicator: crate::rune_hud::HudSender,
         dictations: crate::dictation::service::DictationQueue,
-        processing: crate::dictation::modes::ProcessingState,
+        mode_runtime: crate::dictation::modes::SharedRuntime,
     ) -> Self {
         crate::desktop::i18n::apply(settings.ui_language.as_deref());
         // The Sounds sheet also plays with the listener stopped and volume Off.
@@ -257,16 +252,6 @@ impl WindowsDesktopHost {
                 .then(crate::keyboard_input_sources::current)
                 .flatten(),
         );
-        // Known before the first poll, so launching keeps the saved model
-        // instead of applying the frontmost app's mode choice.
-        let app_switcher = crate::transcription::app_model_switching::Switcher::new(
-            settings.labs.app_model_switching,
-            settings
-                .labs
-                .app_model_switching
-                .then(|| crate::transcription::app_model_switching::startup_choice(&settings))
-                .flatten(),
-        );
         let mut host = Self {
             event_path,
             event_reader,
@@ -284,14 +269,11 @@ impl WindowsDesktopHost {
             history,
             last_dictation: Arc::new(Mutex::new(None)),
             indicator,
-            mode_runtime: processing.modes,
-            transformations: processing.transformations,
-            personal_commands: None,
-            personal_commands_checked_at: Instant::now(),
+            mode_runtime,
+            settings_checked_at: Instant::now(),
             preparation: TranscriptionPreparation::default(),
             checking: false,
             keyboard_switcher,
-            app_switcher,
             input_sources: None,
             automatic_preparation: None,
             pending_swap: None,
@@ -300,7 +282,6 @@ impl WindowsDesktopHost {
             dictations,
         };
         crate::transcription::models::delete_set_aside();
-        host.refresh_personal_commands_host();
         // The microphone stays cold until first-run setup is ready.
         if host.settings.enable_on_launch {
             if host.setup_done() {
@@ -484,7 +465,6 @@ impl WindowsDesktopHost {
                 .source_changed(source, Instant::now());
         }
         self.keyboard_switcher.manual_choice();
-        self.app_switcher.manual_choice();
         self.supersede_automatic();
     }
 
@@ -495,7 +475,6 @@ impl WindowsDesktopHost {
             self.preparation.cancel();
             match source {
                 AutomaticSwitch::Keyboard => self.keyboard_switcher.cancel_applying(),
-                AutomaticSwitch::App => self.app_switcher.cancel_applying(),
                 AutomaticSwitch::Swap => self.pending_swap = None,
             }
         }
@@ -534,9 +513,6 @@ impl WindowsDesktopHost {
         if selection.model != self.settings.transcription.model
             || selection.language != self.settings.transcription.language
         {
-            if self.automatic_preparation == Some(AutomaticSwitch::App) {
-                self.app_switcher.cancel_applying();
-            }
             self.checking = false;
             self.start_preparation(selection, true);
             self.automatic_preparation = Some(AutomaticSwitch::Keyboard);
@@ -545,61 +521,10 @@ impl WindowsDesktopHost {
             // not replace it.
             self.keyboard_switcher.commit();
             self.checking = false;
-            if self.automatic_preparation.take() == Some(AutomaticSwitch::App) {
-                self.app_switcher.cancel_applying();
-            }
+            self.automatic_preparation = None;
             self.pending_swap = None;
             self.preparation.cancel();
         }
-    }
-
-    /// Follows the foreground app while switching is on, and starts the
-    /// installed-only preparation of a mode's speech choice once it is due.
-    /// Enbate7's own window and a moment with no window in front name no mode,
-    /// so they leave the last match and any switch it scheduled alone. The
-    /// host cannot see a listener recording, so a due switch is held only
-    /// while the shared engine's dictation streams or finishes run.
-    fn switch_with_app(&mut self) {
-        if !self.settings.labs.app_model_switching {
-            return;
-        }
-        let application = foreground_other_process_stem();
-        let now = Instant::now();
-        if self.app_switcher.observe(
-            crate::transcription::app_model_switching::Observation::frontmost(
-                application.as_deref(),
-                None,
-            ),
-            |application, _| {
-                crate::transcription::app_model_switching::mode_choice(
-                    &self.settings,
-                    application,
-                    None,
-                )
-            },
-            now,
-        ) {
-            self.supersede_automatic();
-        }
-        if crate::transcription::app_model_switching::automatic_switch_held() {
-            return;
-        }
-        let Some(choice) = self
-            .app_switcher
-            .take_due(now, &self.settings.transcription)
-        else {
-            return;
-        };
-        let selection = crate::transcription::models::TranscriptionSelection {
-            language: choice.language,
-            ..self.settings.transcription_for_model(choice.model)
-        };
-        if self.automatic_preparation == Some(AutomaticSwitch::Keyboard) {
-            self.keyboard_switcher.cancel_applying();
-        }
-        self.checking = false;
-        self.start_preparation(selection, true);
-        self.automatic_preparation = Some(AutomaticSwitch::App);
     }
 
     fn model_ready(&self) -> bool {
@@ -664,7 +589,6 @@ impl WindowsDesktopHost {
             last_dictation: self.last_dictation.clone(),
             indicator: Some(self.indicator.clone()),
             mode_runtime: self.mode_runtime.clone(),
-            transformations: self.transformations.clone(),
             ..crate::windows::dictation::WindowsDictationConfig::from_settings(&self.settings)
         };
         let worker = std::thread::Builder::new()
@@ -760,12 +684,6 @@ impl WindowsDesktopHost {
             self.supersede_automatic();
         }
         let previous = std::mem::replace(&mut self.settings, settings.clone());
-        if self
-            .app_switcher
-            .configure(settings.labs.app_model_switching)
-        {
-            self.supersede_automatic();
-        }
         let current = settings;
         crate::feedback::set_enabled(current.sound_effects);
         crate::feedback::set_volume(current.sound_effect_volume.clamp(0.0, 1.0));
@@ -779,8 +697,7 @@ impl WindowsDesktopHost {
         {
             tracing::warn!(%error, "could not update history retention");
         }
-        let modes_changed = previous.dictation_processing != current.dictation_processing;
-        if modes_changed {
+        if previous.dictation_processing != current.dictation_processing {
             *self
                 .mode_runtime
                 .write()
@@ -789,9 +706,6 @@ impl WindowsDesktopHost {
         }
         if previous.ui_language != current.ui_language {
             crate::desktop::i18n::apply(current.ui_language.as_deref());
-        }
-        if modes_changed {
-            self.refresh_personal_commands_host();
         }
         let model_changed = previous.transcription.model != current.transcription.model
             || previous.transcription.language != current.transcription.language;
@@ -828,23 +742,6 @@ impl WindowsDesktopHost {
         self.preparation.set_error(Some(failed.error));
     }
 
-    /// Hosts the personal transformations workspace under the shared policy.
-    fn refresh_personal_commands_host(&mut self) {
-        let enabled = crate::personal_commands::host_needed(
-            crate::personal_commands::custom_transformations_selected(
-                &self.settings.dictation_processing,
-            ),
-        );
-        match (enabled, self.personal_commands.is_some()) {
-            (true, false) => {
-                self.personal_commands =
-                    crate::personal_commands::PersonalCommands::start(self.transformations.clone());
-            }
-            (false, true) => self.personal_commands = None,
-            _ => {}
-        }
-    }
-
     /// True once Restart to update has handed off to the new version, after
     /// the updater's final check; Enbate7 then quits so it can take the named
     /// event.
@@ -870,7 +767,6 @@ impl WindowsDesktopHost {
             self.swap_model();
         }
         self.switch_with_keyboard();
-        self.switch_with_app();
         let mut checked = false;
         if let Some(result) = self.preparation.poll() {
             let automatic = self.automatic_preparation.take();
@@ -904,7 +800,6 @@ impl WindowsDesktopHost {
                 Ok(()) => {
                     match automatic {
                         Some(AutomaticSwitch::Keyboard) => self.keyboard_switcher.commit(),
-                        Some(AutomaticSwitch::App) => self.app_switcher.commit(),
                         Some(AutomaticSwitch::Swap) | None => {}
                     }
                     checked = true;
@@ -919,7 +814,6 @@ impl WindowsDesktopHost {
                         Some(AutomaticSwitch::Keyboard) => {
                             self.keyboard_switcher.fail(Instant::now())
                         }
-                        Some(AutomaticSwitch::App) => self.app_switcher.fail(Instant::now()),
                         Some(AutomaticSwitch::Swap) | None => {}
                     }
                     if automatic == Some(AutomaticSwitch::Swap) {
@@ -965,13 +859,12 @@ impl WindowsDesktopHost {
             self.listen_after_setup = false;
             self.start();
         }
-        // Settings may set up the workspace at any time.
-        if self.personal_commands_checked_at.elapsed() >= Duration::from_secs(2) {
-            self.personal_commands_checked_at = Instant::now();
+        // Settings may change outside Enbate7 at any time.
+        if self.settings_checked_at.elapsed() >= Duration::from_secs(2) {
+            self.settings_checked_at = Instant::now();
             if !cfg!(test) {
                 self.reload_settings();
             }
-            self.refresh_personal_commands_host();
         }
         let mut start_listener = false;
         if let Some(listener) = &self.listener {
@@ -1075,30 +968,6 @@ impl Drop for WindowsDesktopHost {
         if let Some(listener) = self.listener.take() {
             listener.stop_and_join();
         }
-    }
-}
-
-/// The foreground application's executable stem, or `None` when Enbate7 owns the
-/// foreground window or none is focused: Labs › Switch model with app matches
-/// applications only, never Enbate7's own window.
-pub(crate) fn foreground_other_process_stem() -> Option<String> {
-    use windows_sys::Win32::System::Threading::GetCurrentProcessId;
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetForegroundWindow, GetWindowThreadProcessId,
-    };
-    // SAFETY: plain queries; a null window owns no process.
-    unsafe {
-        let window = GetForegroundWindow();
-        if window.is_null() {
-            return None;
-        }
-        let mut process_id = 0;
-        GetWindowThreadProcessId(window, &mut process_id);
-        if process_id == GetCurrentProcessId() {
-            return None;
-        }
-        let path = crate::windows::input::window_process_path(window)?;
-        Some(path.file_stem()?.to_string_lossy().to_lowercase())
     }
 }
 

@@ -9,6 +9,7 @@ use color_eyre::eyre::{Result, WrapErr, eyre};
 use cpal::Device;
 use cpal::traits::{DeviceTrait, HostTrait};
 
+use super::devices::is_hex_virtual_device_name;
 use super::fixture;
 use super::routes::avoid_bluetooth_microphone;
 use super::transport::{Transport, transport};
@@ -19,9 +20,6 @@ pub(super) type InputOpenResult = (u64, Result<Opened, String>);
 /// What an open resolves: `--device`, the saved microphone, and the open
 /// device's name, which is kept rather than reopened when it resolves again.
 pub(super) struct OpenRequest {
-    /// Only dictation may ask the stereo worker to upgrade before opening.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub(super) stereo_hfp: bool,
     pub(super) device_override: Option<String>,
     pub(super) selected_device: Option<String>,
     pub(super) fallback: SelectedFallback,
@@ -32,18 +30,6 @@ pub(super) struct OpenRequest {
     /// Whether the open makes the device renegotiate its sample rate first: a
     /// silence recovery's device can stay on a stale clock (#1575).
     pub(super) renegotiate_rate: bool,
-    /// Whether the open goes through Apple's voice processing (Labs › Voice
-    /// isolation): dictation's listener alone asks, and only while the lab is
-    /// on. Captures, the level meter, and other OSes keep the raw
-    /// stream.
-    pub(super) voice_processing: bool,
-    /// A remembered voice-processing failure for this microphone: open the
-    /// raw stream even though the lab is on (Labs › Voice isolation).
-    pub(super) voice_processing_fallback: bool,
-    /// Whether the open may route to Linux AirPods direct DoAP capture
-    /// (dictation listener only).
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-    pub(super) allow_direct_airpods: bool,
 }
 
 impl OpenRequest {
@@ -125,7 +111,7 @@ pub(super) fn resolve_input(
     transport: impl Fn(usize) -> Transport,
     route: Route,
 ) -> std::result::Result<InputPlan, String> {
-    let is_hex = crate::audio::hex_microphone::is_hex_virtual_device_name;
+    let is_hex = is_hex_virtual_device_name;
     let position = |name: &str| names.iter().position(|listed| listed == name);
     let is_built_in = |index: usize| transport(index) == Transport::BuiltIn;
     let avoided = |index: usize| route.avoid_bluetooth && transport(index) == Transport::Bluetooth;
@@ -269,29 +255,11 @@ pub(super) fn open_configured_input(request: &OpenRequest) -> Result<Opened> {
                 selection: Selection::InUse,
             });
         }
-        let mut input = Box::new(fixture::open(path)?);
-        // The fixture stands in for whichever capture path was asked for, so
-        // the listener does not keep reopening it looking for the other one.
-        input.voice_path = super::stream::VoicePath::from_request(
-            request.voice_processing,
-            request.voice_processing_fallback,
-        );
-        return Ok(Opened::Input(input));
+        return Ok(Opened::Input(Box::new(fixture::open(path)?)));
     }
     let host = cpal::default_host();
     let (devices, names) = input_devices_of(&host)?;
     let (default, default_name) = default_input_of(&host).unzip();
-    #[cfg(target_os = "linux")]
-    if let Some(opened) = crate::linux::airpods::open_if_wanted(
-        request.allow_direct_airpods,
-        request.device_override.as_deref(),
-        request.selected_device.as_deref(),
-        request.keep.as_deref(),
-        &names,
-        default_name.as_deref(),
-    ) {
-        return opened;
-    }
     #[cfg(target_os = "linux")]
     if let Some(opened) = open_pinned_source(request, default.as_ref(), default_name.as_deref()) {
         return opened;
@@ -337,7 +305,7 @@ pub(super) fn open_configured_input(request: &OpenRequest) -> Result<Opened> {
             );
         }
         match plan.selection {
-            Selection::InUse | Selection::Silent => {}
+            Selection::InUse => {}
             Selection::Unlisted => tracing::info!(
                 selected = request.selected_device.as_deref(),
                 "the saved microphone is not connected; using the system default"
@@ -355,23 +323,8 @@ pub(super) fn open_configured_input(request: &OpenRequest) -> Result<Opened> {
         // handle's default-change report. Windows resolves System default to
         // a listed device, never that handle.
         let on_default_handle = follows_default && !cfg!(target_os = "windows");
-        #[cfg(target_os = "macos")]
-        let stereo_lease = if transport(&device) == Transport::Bluetooth {
-            match device.id().ok() {
-                Some(uid) => super::airpods_stereo::before_open(uid.id(), request.stereo_hfp)?,
-                None => None,
-            }
-        } else {
-            None
-        };
-        let input = AudioInput::open_device(
-            device,
-            name,
-            on_default_handle,
-            request.renegotiate_rate,
-            request.voice_processing,
-            request.voice_processing_fallback,
-        );
+        let input =
+            AudioInput::open_device(device, name, on_default_handle, request.renegotiate_rate);
         // ALSA's default may be a sound card with no microphone when it
         // skips the sound server, so it fails before any route check.
         #[cfg(target_os = "linux")]
@@ -383,13 +336,6 @@ pub(super) fn open_configured_input(request: &OpenRequest) -> Result<Opened> {
             }
         });
         let mut input = input?;
-        #[cfg(target_os = "macos")]
-        {
-            input.stereo_lease = stereo_lease;
-            if let Some(lease) = &mut input.stereo_lease {
-                lease.opened();
-            }
-        }
         input.selection = plan.selection;
         // The ALSA default cannot name another PipeWire source, so Linux
         // moves the opened stream off a Bluetooth default instead.
@@ -447,7 +393,7 @@ fn open_pinned_source(
     let selected = request
         .selected_device
         .as_deref()
-        .filter(|name| !crate::audio::hex_microphone::is_hex_virtual_device_name(name))?;
+        .filter(|name| !is_hex_virtual_device_name(name))?;
     let device = default?.clone();
     // The ALSA default itself is never a sound server source.
     if default_name == Some(selected) {
@@ -477,8 +423,6 @@ fn open_pinned_source(
         pinned.description.clone(),
         false,
         request.renegotiate_rate,
-        request.voice_processing,
-        request.voice_processing_fallback,
     );
     Some(
         input

@@ -14,10 +14,8 @@ pub(super) fn settings_window(ui: &mut Ui) {
 pub(super) fn shortcuts(ui: &mut Ui, query: &str) {
     *ui = mac_fixture();
     let settings = &mut ui.settings;
-    settings.experimental.hex_microphone = false;
     settings.labs.new_settings_window = true;
     settings.labs.keyboard_shortcuts = true;
-    settings.labs.caps_lock_dictation = true;
     settings.labs.cancel_any_mode = true;
     settings.labs.model_switch_shortcut = true;
     settings.raw_dictation_hotkey = None;
@@ -67,25 +65,6 @@ pub(super) fn settings_ready(ui: &mut Ui) {
     if let Some(view) = &mut ui.view {
         view.update_status = DesktopUpdateStatus::ReadyToRestart;
     }
-}
-
-/// Labs with a few labs on: every store scene's fixture, so a lab reads
-/// the same in each.
-pub(super) fn backup_microphone_lab(ui: &mut Ui) {
-    labs_with_some_on(ui);
-    ui.settings.labs.backup_microphone = true;
-    ui.settings.labs.backup_microphone_device = Some("RODE NT-USB".into());
-    ui.settings.microphone = Some("Wireless Mic Rx".into());
-    ui.microphones = Ok(crate::audio::InputDevices {
-        names: vec![
-            "MacBook Pro Microphone".into(),
-            "RODE NT-USB".into(),
-            "Wireless Mic Rx".into(),
-        ],
-        system_default: Some("MacBook Pro Microphone".into()),
-        ..Default::default()
-    });
-    ui.lab_store.search = rune::TextEdit::new("Backup".to_owned());
 }
 
 pub(super) fn labs_with_some_on(ui: &mut Ui) {

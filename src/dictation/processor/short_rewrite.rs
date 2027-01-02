@@ -2,13 +2,10 @@
 //! word cutoff pastes its corrected text without waiting on the
 //! rewrite, which seldom changes a sentence or two (#3206).
 
-use super::Source;
-
-/// Whether this text skips the mode's rewrite: the lab is on, and a dictation
-/// (never typed text, which Labs › Transform typed text sends to be
-/// rewritten) is under the mode's cutoff.
-pub(super) fn chosen(lab: bool, under_words: u32, text: &str, source: Source) -> bool {
-    lab && source == Source::Dictation && skips(text, under_words)
+/// Whether this text skips the mode's rewrite: the lab is on, and the text is
+/// under the mode's cutoff.
+pub(super) fn chosen(lab: bool, under_words: u32, text: &str) -> bool {
+    lab && skips(text, under_words)
 }
 
 /// Whether `text` skips the rewrite under a cutoff of `under_words`. A
@@ -47,7 +44,7 @@ fn unspaced_script(c: char) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Source, chosen, skips, words};
+    use super::{chosen, skips, words};
 
     #[test]
     fn words_count_spaced_and_unspaced_scripts() {
@@ -70,11 +67,7 @@ mod tests {
     #[test]
     fn only_a_dictation_with_the_lab_on_skips() {
         let short = "Sounds good.";
-        assert!(chosen(true, 10, short, Source::Dictation));
-        assert!(!chosen(false, 10, short, Source::Dictation), "lab off");
-        assert!(
-            !chosen(true, 10, short, Source::TypedText),
-            "typed text is sent to be rewritten"
-        );
+        assert!(chosen(true, 10, short));
+        assert!(!chosen(false, 10, short), "lab off");
     }
 }

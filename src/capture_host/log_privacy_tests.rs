@@ -23,11 +23,9 @@ const FORBIDDEN: [&str; 9] = [
 const LEVELS: [&str; 5] = ["trace", "debug", "info", "warn", "error"];
 
 /// The capture code whose logs reach `process.log`.
-const ROOTS: [&str; 7] = [
+const ROOTS: [&str; 5] = [
     "src/capture_host.rs",
     "src/capture_host",
-    "src/dictation/ocr_capture.rs",
-    "src/dictation/window_capture.rs",
     "crates/capture/src",
     "crates/capture-core/src",
     "crates/router/src",

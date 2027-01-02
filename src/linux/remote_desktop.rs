@@ -40,8 +40,6 @@ const PERSIST_UNTIL_REVOKED: u32 = 2;
 /// Keysyms, for a chord the keymap can't confirm keycode by keycode.
 const XK_CONTROL_L: i32 = 0xffe3;
 const XK_SHIFT_L: i32 = 0xffe1;
-const XK_A: i32 = 0x61;
-const XK_C: i32 = 0x63;
 const XK_V: i32 = 0x76;
 const XK_RETURN: i32 = 0xff0d;
 /// Evdev codes of the keys a chord holds; the keymap says whether they still
@@ -49,9 +47,6 @@ const XK_RETURN: i32 = 0xff0d;
 const EVDEV_KEY_LEFTCTRL: i32 = 29;
 const EVDEV_KEY_LEFTSHIFT: i32 = 42;
 const EVDEV_KEY_ENTER: i32 = 28;
-/// The pc105 keys the chord's Latin letters sit on, for a keymap that has none.
-const EVDEV_KEY_A: i32 = 30;
-const EVDEV_KEY_C: i32 = 46;
 const EVDEV_KEY_V: i32 = 47;
 const PRESSED: u32 = 1;
 const RELEASED: u32 = 0;
@@ -313,8 +308,6 @@ fn chord_keys(
         };
     }
     let (letter, physical, shift) = match chord {
-        Chord::SelectAll => (XK_A, EVDEV_KEY_A, false),
-        Chord::Copy => (XK_C, EVDEV_KEY_C, false),
         Chord::Paste => (XK_V, EVDEV_KEY_V, with_shift),
         Chord::Return => unreachable!("returned above"),
     };
@@ -416,8 +409,8 @@ mod tests {
             (29, u32::try_from(XK_CONTROL_L).unwrap()),
             (42, u32::try_from(XK_SHIFT_L).unwrap()),
             (28, u32::try_from(XK_RETURN).unwrap()),
-            (30, u32::try_from(XK_A).unwrap()),
-            (46, u32::try_from(XK_C).unwrap()),
+            (30, 0x61), // a
+            (46, 0x63), // c
             (47, u32::try_from(XK_V).unwrap()),
         ]]
     }
@@ -544,22 +537,6 @@ mod tests {
                 ]
             )
         );
-        for (chord, code) in [(Chord::SelectAll, EVDEV_KEY_A), (Chord::Copy, EVDEV_KEY_C)] {
-            for with_shift in [false, true] {
-                assert_eq!(
-                    chord_keys(chord, with_shift, Some(&keymap)),
-                    (
-                        Encoding::Keycode,
-                        vec![
-                            (EVDEV_KEY_LEFTCTRL, PRESSED),
-                            (code, PRESSED),
-                            (code, RELEASED),
-                            (EVDEV_KEY_LEFTCTRL, RELEASED)
-                        ]
-                    )
-                );
-            }
-        }
     }
 
     /// `us,us(dvorak)` disagrees about `v`, so the chord stays keysyms rather
@@ -582,40 +559,6 @@ mod tests {
                 ]
             )
         );
-    }
-
-    /// Select-all and copy never take the terminal paste's Shift.
-    #[test]
-    fn select_all_and_copy_ignore_the_terminal_paste_preference() {
-        let keymap = qwerty();
-        for (chord, keysym, code) in [(Chord::SelectAll, XK_A, 30), (Chord::Copy, XK_C, 46)] {
-            for with_shift in [false, true] {
-                assert_eq!(
-                    chord_keys(chord, with_shift, None),
-                    (
-                        Encoding::Keysym,
-                        vec![
-                            (XK_CONTROL_L, PRESSED),
-                            (keysym, PRESSED),
-                            (keysym, RELEASED),
-                            (XK_CONTROL_L, RELEASED)
-                        ]
-                    )
-                );
-                assert_eq!(
-                    chord_keys(chord, with_shift, Some(&keymap)),
-                    (
-                        Encoding::Keycode,
-                        vec![
-                            (EVDEV_KEY_LEFTCTRL, PRESSED),
-                            (code, PRESSED),
-                            (code, RELEASED),
-                            (EVDEV_KEY_LEFTCTRL, RELEASED)
-                        ]
-                    )
-                );
-            }
-        }
     }
 
     /// Return goes out as a keycode only where the keymap still types Return
@@ -713,7 +656,7 @@ mod tests {
     #[test]
     fn a_successful_paste_sends_each_key_once() {
         for keymap in ways() {
-            for chord in [Chord::Paste, Chord::SelectAll, Chord::Copy] {
+            for chord in [Chord::Paste, Chord::Return] {
                 for with_shift in [false, true] {
                     let (encoding, keys) = chord_keys(chord, with_shift, keymap.as_ref());
                     let mut sent = Vec::new();
@@ -731,7 +674,7 @@ mod tests {
     #[test]
     fn a_failed_paste_releases_the_keys_it_still_holds() {
         for keymap in ways() {
-            for chord in [Chord::Paste, Chord::SelectAll, Chord::Copy] {
+            for chord in [Chord::Paste, Chord::Return] {
                 for with_shift in [false, true] {
                     let (encoding, keys) = chord_keys(chord, with_shift, keymap.as_ref());
                     for fail_at in 0..keys.len() {
