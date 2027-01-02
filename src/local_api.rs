@@ -19,10 +19,7 @@ mod dictation;
 mod discovery;
 mod http;
 mod model_prepare;
-pub(crate) mod processing;
 mod streams;
-mod text_processing;
-pub(crate) mod timestamps;
 mod transcriptions;
 mod validation;
 
@@ -36,8 +33,6 @@ pub use discovery::{ExitWatch, watch_running};
 pub use discovery::{call_control, running_pid};
 use http::*;
 use model_prepare::*;
-pub use processing::Processing;
-pub use timestamps::Timestamps;
 use transcriptions::transcribe_audio;
 use validation::{constant_time_eq, loopback_host};
 const API_VERSION: &str = "2";
@@ -119,8 +114,6 @@ struct HttpContext {
     /// Whether this process can run `/streams`: only the running app holds a
     /// dictation engine to stream on.
     serves_streams: bool,
-    processing: processing::Processing,
-    timestamps: timestamps::Timestamps,
     /// Admitted long-lived responses, each on its own thread; `serve` joins
     /// them at shutdown.
     stream_threads: Mutex<Vec<JoinHandle<()>>>,
@@ -185,9 +178,6 @@ struct CapabilitiesResponse {
     dictation_partials: bool,
     /// `/streams` (`docs/streams.md`).
     streams: bool,
-    /// `process=global` on `/transcriptions` and `/streams/{id}/finish`
-    /// (Labs › Process API transcripts).
-    output_processing: bool,
     developer_control: bool,
     control: bool,
 }
@@ -201,14 +191,6 @@ pub struct LocalApiOptions {
     /// Running-app dictation (`/dictations`): the macOS recognition loop or
     /// the Linux or Windows listener.
     pub dictation_control: Option<dictation::Control>,
-    /// The running app's Global-mode output processor for `process=global`.
-    /// Uninstalled, `/transcriptions` and `/streams/{id}/finish` answer
-    /// `409 processing-unavailable` when asked to process.
-    pub processing: Processing,
-    /// Native timings on `/transcriptions` (Labs › Timestamps in API
-    /// transcripts). Off, a timed request answers
-    /// `403 timestamps-disabled`.
-    pub timestamps: Timestamps,
     /// Where `/streams` finds its engine; the running app's shared engine
     /// when unset.
     pub(crate) stream_engine: Option<crate::transcription::stream::EngineSource>,
@@ -237,7 +219,6 @@ impl LocalApi {
         event_path: &Path,
         control: SyncSender<crate::control::ControlCall>,
         dictation_control: Option<dictation::Control>,
-        processing: Option<Processing>,
     ) -> Option<Self> {
         let started = EventLog::create(event_path)
             .map_err(Into::into)
@@ -247,7 +228,6 @@ impl LocalApi {
                     LocalApiOptions {
                         control: Some(control),
                         dictation_control,
-                        processing: processing.unwrap_or_default(),
                         ..Default::default()
                     },
                 )
@@ -334,8 +314,6 @@ impl LocalApi {
             streams: Arc::default(),
             stream_engine,
             serves_streams: !options.without_streams,
-            processing: options.processing,
-            timestamps: options.timestamps,
             stream_threads: Mutex::default(),
         };
         #[cfg(windows)]
@@ -835,16 +813,12 @@ fn http_worker(pending: Arc<Mutex<Receiver<TcpStream>>>, context: Arc<HttpContex
                 content_length,
                 body_prefix,
                 admission,
-                processing,
-                timestamps,
             } => {
                 let response = transcribe_audio(
                     &mut stream,
                     transcriptions::Admitted {
                         selection,
                         admission,
-                        guard: processing,
-                        timings: timestamps,
                     },
                     content_length,
                     body_prefix,
@@ -860,13 +834,6 @@ fn http_worker(pending: Arc<Mutex<Receiver<TcpStream>>>, context: Arc<HttpContex
                 let response = developer::handle(&mut stream, action, &context);
                 if let Err(error) = write_response(&mut stream, response) {
                     tracing::debug!(%error, "developer control client disconnected");
-                }
-            }
-            RequestAction::ProcessText(admitted) => {
-                if let Some(response) = text_processing::respond(&mut stream, admitted, &context)
-                    && let Err(error) = write_response(&mut stream, response)
-                {
-                    tracing::debug!(%error, "processing client disconnected");
                 }
             }
             RequestAction::Control {
@@ -934,15 +901,7 @@ fn handle_request(request: HttpRequest, context: &HttpContext) -> RequestAction 
         return RequestAction::Respond(HttpResponse::empty(401));
     }
     if request.method == "POST" && path == "/transcriptions" {
-        return transcription_action(
-            request,
-            &context.transcription,
-            &context.processing,
-            &context.timestamps,
-        );
-    }
-    if request.method == "POST" && path == text_processing::PATH {
-        return text_processing::action(request, &context.processing);
+        return transcription_action(request, &context.transcription);
     }
     if request.method == "POST" && developer::routes(path) {
         return developer::action(request, context);
@@ -1003,7 +962,6 @@ fn handle_request(request: HttpRequest, context: &HttpContext) -> RequestAction 
                 service_capture: context.dictations.available(),
                 dictation_partials: context.dictations.partials_available(),
                 streams: context.serves_streams,
-                output_processing: context.processing.available(),
                 developer_control: context.developer_control.is_some(),
                 control: context.control.is_some(),
             },
@@ -1052,23 +1010,7 @@ fn handle_request(request: HttpRequest, context: &HttpContext) -> RequestAction 
 fn transcription_action(
     request: HttpRequest,
     transcription: &crate::transcription::service::TranscriptionServiceHandle,
-    processing: &processing::Processing,
-    timestamps: &timestamps::Timestamps,
 ) -> RequestAction {
-    let guard = match processing::wanted(&request.path) {
-        Ok(wanted) => match processing::gate(wanted, processing) {
-            Ok(guard) => guard,
-            Err(response) => return RequestAction::Respond(response),
-        },
-        Err(code) => return RequestAction::Respond(HttpResponse::code(400, code)),
-    };
-    let requested = match timestamps::requested(&request.path) {
-        Ok(requested) => requested,
-        Err(code) => return RequestAction::Respond(HttpResponse::code(400, code)),
-    };
-    if let Err(response) = timestamps::gate(requested, timestamps) {
-        return RequestAction::Respond(response);
-    }
     if !request.has_content_type("audio/wav") {
         return RequestAction::Respond(HttpResponse::code(415, "unsupported-audio"));
     }
@@ -1096,8 +1038,6 @@ fn transcription_action(
         content_length,
         body_prefix: request.body_prefix,
         admission,
-        processing: guard,
-        timestamps: requested,
     }
 }
 
@@ -1367,13 +1307,7 @@ enum RequestAction {
         content_length: usize,
         body_prefix: Vec<u8>,
         admission: crate::transcription::service::AudioAdmission,
-        /// `process=global` was asked for; the guard holds its one slot.
-        processing: Option<processing::Guard>,
-        /// `timestamps=segment|word` was asked for, and the lab allows it.
-        timestamps: crate::transcription::transcript::TimestampLevel,
     },
-    /// `POST /processing`: a text for Global mode's output processing.
-    ProcessText(text_processing::Admitted),
     Developer(developer::Action),
     Control {
         content_length: usize,
@@ -1523,7 +1457,6 @@ mod tests {
         assert_eq!(capabilities["serviceCapture"], false);
         assert_eq!(capabilities["developerControl"], false);
         assert_eq!(capabilities["control"], false);
-        assert_eq!(capabilities["outputProcessing"], false);
         assert_eq!(capabilities["audioFormats"][0], "audio/wav");
         let vitals = request(document.port, Some(&document.token), "/profile/vitals");
         #[cfg(target_os = "macos")]
@@ -2146,8 +2079,6 @@ mod tests {
                 body_prefix: Vec::new(),
             },
             &transcription,
-            &Processing::default(),
-            &Timestamps::default(),
         );
         let RequestAction::Respond(response) = action else {
             panic!("unsupported audio must be rejected before upload");
@@ -2167,8 +2098,6 @@ mod tests {
                 body_prefix: Vec::new(),
             },
             &transcription,
-            &Processing::default(),
-            &Timestamps::default(),
         );
         let RequestAction::Respond(response) = action else {
             panic!("unsafe body size must be rejected before upload");
@@ -2198,8 +2127,6 @@ mod tests {
             streams: Arc::default(),
             stream_engine: Arc::new(crate::transcription::stream::shared_engine),
             serves_streams: true,
-            processing: Processing::default(),
-            timestamps: Timestamps::default(),
             stream_threads: Mutex::default(),
         };
         let action = handle_request(

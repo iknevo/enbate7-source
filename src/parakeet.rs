@@ -264,32 +264,21 @@ impl DictationWorker {
         let event_sender = WakingSender::new(event_sender, wake);
         let state = Arc::new(Mutex::new(WorkerState::default()));
 
-        let (_, selection) = crate::app_settings::transcription_selection();
-        // Labs › Free memory when idle parks Enbate7's own model at launch too:
-        // the first dictation reloads it, so memory stays free until then.
-        let parked = crate::labs::unload_idle().is_some() && validate(&selection).is_ok();
-        let engine = if parked {
-            TranscriptionEngine::start_parked(selection)
-        } else {
-            TranscriptionEngine::start(WarmTranscriber::default())
-        };
-        let engine = match engine {
+        let engine = match TranscriptionEngine::start(WarmTranscriber::default()) {
             Ok(engine) => {
-                if !parked {
-                    let events = event_sender.clone();
-                    let _ = engine.run(move |model| {
-                        prioritize_inference_thread();
-                        match WarmTranscriber::load() {
-                            Ok(loaded) => {
-                                tracing::info!("transcription model loaded");
-                                *model = loaded;
-                            }
-                            Err(error) => {
-                                let _ = events.send(WorkerEvent::ModelFailed(error.to_string()));
-                            }
+                let events = event_sender.clone();
+                let _ = engine.run(move |model| {
+                    prioritize_inference_thread();
+                    match WarmTranscriber::load() {
+                        Ok(loaded) => {
+                            tracing::info!("transcription model loaded");
+                            *model = loaded;
                         }
-                    });
-                }
+                        Err(error) => {
+                            let _ = events.send(WorkerEvent::ModelFailed(error.to_string()));
+                        }
+                    }
+                });
                 let engine = Arc::new(engine);
                 engine.share();
                 Some(engine)
@@ -959,10 +948,7 @@ impl Parakeet {
             }
             options.language = runtime_language;
         }
-        let mut session = OfflineGgufSession::new(model)?;
-        if let (Some(selection), Some(definition)) = (selection, &definition) {
-            session.limit_auto_languages(definition, &selection.language);
-        }
+        let session = OfflineGgufSession::new(model)?;
         let weights_bytes = std::fs::metadata(model_path).map_or(0, |meta| meta.len() as usize);
         Ok(Self {
             session,
@@ -1057,12 +1043,6 @@ impl Parakeet {
     ) -> Result<crate::transcription::transcript::Transcript> {
         self.session
             .transcribe_chunked_timed(samples, &self.options, self.max_audio_samples)
-    }
-
-    /// The finest native timings this model gives, as a timed request needs
-    /// them. Never the level a caller asked for.
-    pub(crate) fn timestamps(&self) -> crate::transcription::transcript::TimestampLevel {
-        crate::transcription::gguf_session::timestamp_level(self.options.timestamps)
     }
 }
 

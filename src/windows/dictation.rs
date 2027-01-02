@@ -190,13 +190,7 @@ pub fn run(
     updates: mpsc::Receiver<Box<crate::app_settings::AppSettings>>,
     shutdown: &AtomicBool,
 ) -> Result<()> {
-    // Labs › Free memory when idle: a launch stays parked until the first
-    // dictation, as after an idle unload.
-    let transcriber = if crate::labs::unload_idle().is_some() {
-        None
-    } else {
-        Some(LocalTranscriber::load(selection)?)
-    };
+    let transcriber = LocalTranscriber::load(selection)?;
     // The hook's shortcuts from the same settings, before its fields are
     // destructured below.
     let mut shortcuts = Shortcuts::from_config(&config);
@@ -238,10 +232,7 @@ pub fn run(
     // The local API transcribes host audio on this engine's model. It is
     // shared before the microphone primes, which waits for a microphone that
     // may never come, so `/streams` runs without one.
-    let mut engine = match transcriber {
-        Some(transcriber) => Arc::new(TranscriptionEngine::start(transcriber)?),
-        None => Arc::new(TranscriptionEngine::start_parked(selection.clone())?),
-    };
+    let mut engine = Arc::new(TranscriptionEngine::start(transcriber)?);
     engine.share();
     // With the microphone released the real sample rate is unknown until the
     // first open; this placeholder capture is replaced on Reopened.

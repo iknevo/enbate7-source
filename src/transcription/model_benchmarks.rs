@@ -1,7 +1,7 @@
-//! Where each catalog model's error rate comes from, as Labs › Benchmark
-//! details shows it, and whether two figures may be compared.
+//! Where each catalog model's error rate comes from, as the picker's wrong
+//! words are counted.
 
-use super::models::{ModelDefinition, TranscriptionModelId, choices_for_runtime};
+use super::models::{ModelDefinition, TranscriptionModelId};
 
 /// The error measure a benchmark reports; lower is better for both.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -12,18 +12,7 @@ pub enum ErrorMetric {
     Cer,
 }
 
-impl ErrorMetric {
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Wer => "WER",
-            Self::Cer => "CER",
-        }
-    }
-}
-
-/// Where one model's error rate comes from, as Labs › Model test details
-/// shows it. Every `None` is something the source did not record and the
-/// picker says is unknown; nothing is guessed. Speed figures (`realtime`)
+/// One model's published or measured error rate. Speed figures (`realtime`)
 /// have no record: they are upstream figures whose hardware and method are
 /// unknown.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -33,81 +22,28 @@ pub struct BenchmarkRecord {
     pub value: f64,
     /// The language code the benchmark measured.
     pub language: &'static str,
-    /// The dataset and its split, such as "FLEURS test".
-    pub dataset: Option<&'static str>,
-    /// Plain text naming where the figure comes from.
-    pub source: Option<&'static str>,
-    /// The source record's revision; not an inference run.
-    pub source_revision: Option<&'static str>,
-    pub utterances: Option<u32>,
-    pub batch_size: Option<u32>,
-    /// Whether the run asked for timestamps.
-    pub timestamps: Option<bool>,
-    pub hardware: Option<&'static str>,
-}
-
-impl BenchmarkRecord {
-    /// A record whose source, dataset, and conditions were not recorded.
-    const fn unrecorded(metric: ErrorMetric, value: f64, language: &'static str) -> Self {
-        Self {
-            metric,
-            value,
-            language,
-            dataset: None,
-            source: None,
-            source_revision: None,
-            utterances: None,
-            batch_size: None,
-            timestamps: None,
-            hardware: None,
-        }
-    }
-
-    /// The raw figure: `7.57% CER`.
-    pub fn rate_label(&self) -> String {
-        format!("{:.2}% {}", self.value, self.metric.label())
-    }
-
-    /// Whether the two figures measure the same thing on the same data, so
-    /// one may be called better than the other. An unknown dataset matches
-    /// nothing.
-    pub fn comparable(&self, other: &Self) -> bool {
-        self.metric == other.metric
-            && self.language == other.language
-            && self.dataset.is_some()
-            && self.dataset == other.dataset
-    }
 }
 
 /// The transcription runtime's structured records for its Mandarin FLEURS
-/// runs, both legacy-published with no engine revision: the original run
-/// IDs and scoring or artifact revisions are unknown. The catalog's
-/// `word_error_rate` keeps the narrative figures (7.64 and 10.11) as
-/// alternate legacy values; cards with the Lab on show these instead.
-const MANDARIN_FLEURS_SOURCE: &str = "transcribe.cpp benchmark record, legacy-published";
-const MANDARIN_FLEURS_REVISION: &str = "7045d1c";
-
+/// test runs (945 utterances, batch 8), both legacy-published with no engine
+/// revision. The catalog's `word_error_rate` keeps the narrative figures
+/// (7.64 and 10.11) as alternate legacy values.
 const QWEN3_ASR_RECORD: BenchmarkRecord = BenchmarkRecord {
     metric: ErrorMetric::Cer,
     value: 7.57,
     language: "zh",
-    dataset: Some("FLEURS test"),
-    source: Some(MANDARIN_FLEURS_SOURCE),
-    source_revision: Some(MANDARIN_FLEURS_REVISION),
-    utterances: Some(945),
-    batch_size: Some(8),
-    timestamps: Some(false),
-    hardware: None,
 };
 const QWEN3_ASR_1_7B_RECORD: BenchmarkRecord = BenchmarkRecord {
     value: 7.14,
     ..QWEN3_ASR_RECORD
 };
+
+/// The model author's own evaluation on their Egyptian Arabic test (3,699
+/// utterances).
 const QWENCLEO_RECORD: BenchmarkRecord = BenchmarkRecord {
-    dataset: Some("Author's Egyptian Arabic test"),
-    source: Some("The model author's own evaluation"),
-    utterances: Some(3_699),
-    ..BenchmarkRecord::unrecorded(ErrorMetric::Wer, 19.85, "ar")
+    metric: ErrorMetric::Wer,
+    value: 19.85,
+    language: "ar",
 };
 
 /// Enbate7's own run of transcribe.cpp's WER harness (`scripts/wer/run.py` and
@@ -119,31 +55,6 @@ const IVRIT_WHISPER_RECORD: BenchmarkRecord = BenchmarkRecord {
     metric: ErrorMetric::Wer,
     value: 18.45,
     language: "he",
-    dataset: Some("FLEURS test"),
-    source: Some("Enbate7's run of the transcribe.cpp WER harness"),
-    source_revision: Some("7045d1c"),
-    utterances: Some(792),
-    batch_size: Some(1),
-    timestamps: Some(false),
-    hardware: Some("Radeon 8060S (Vulkan)"),
-};
-
-/// transcribe.cpp's published conversion benchmark for the Q8_0 file
-/// (handy-computer/parakeet-ultra-gguf's card): LibriSpeech test-clean in
-/// full, batch 8, no timestamps, the `en` hint, decoded on CUDA at
-/// transcribe.cpp 021aa17d. The benchmark artifact's digest and the scorer
-/// versions are unrecorded; not measured in Enbate7.
-const PARAKEET_ULTRA_RECORD: BenchmarkRecord = BenchmarkRecord {
-    metric: ErrorMetric::Wer,
-    value: 1.80,
-    language: "en",
-    dataset: Some("LibriSpeech test-clean"),
-    source: Some("transcribe.cpp's published conversion benchmark"),
-    source_revision: Some("021aa17d"),
-    utterances: Some(2_620),
-    batch_size: Some(8),
-    timestamps: Some(false),
-    hardware: Some("CUDA"),
 };
 
 /// transcribe.cpp's published conversion benchmark for the Q8_0 file
@@ -155,13 +66,6 @@ const ORUKEET_RECORD: BenchmarkRecord = BenchmarkRecord {
     metric: ErrorMetric::Wer,
     value: 1.86,
     language: "en",
-    dataset: Some("LibriSpeech test-clean"),
-    source: Some("transcribe.cpp's published conversion benchmark"),
-    source_revision: Some("37273409"),
-    utterances: Some(2_620),
-    batch_size: Some(8),
-    timestamps: Some(false),
-    hardware: Some("CUDA"),
 };
 
 /// Enbate7's run of the same harness over LibriSpeech test-clean with the
@@ -171,13 +75,6 @@ const NEMOTRON_3_5_ASR_RECORD: BenchmarkRecord = BenchmarkRecord {
     metric: ErrorMetric::Wer,
     value: 3.05,
     language: "en",
-    dataset: Some("LibriSpeech test-clean"),
-    source: Some("Enbate7's run of the transcribe.cpp WER harness"),
-    source_revision: Some("7045d1c"),
-    utterances: Some(2_620),
-    batch_size: Some(1),
-    timestamps: Some(false),
-    hardware: Some("Radeon 8060S (Vulkan)"),
 };
 
 /// Enbate7's run of the same harness over the full FLEURS Russian test split
@@ -187,13 +84,6 @@ const GIGAAM_V3_RECORD: BenchmarkRecord = BenchmarkRecord {
     metric: ErrorMetric::Wer,
     value: 5.37,
     language: "ru",
-    dataset: Some("FLEURS test"),
-    source: Some("Enbate7's run of the transcribe.cpp WER harness"),
-    source_revision: Some("7045d1c"),
-    utterances: Some(775),
-    batch_size: Some(1),
-    timestamps: Some(false),
-    hardware: Some("Radeon 8060S (Vulkan)"),
 };
 
 /// Enbate7's run of the same harness over the full FLEURS Norwegian (Bokmål)
@@ -204,7 +94,6 @@ const GIGAAM_V3_RECORD: BenchmarkRecord = BenchmarkRecord {
 const NB_WHISPER_MEDIUM_RECORD: BenchmarkRecord = BenchmarkRecord {
     value: 6.68,
     language: "no",
-    utterances: Some(357),
     ..GIGAAM_V3_RECORD
 };
 
@@ -216,9 +105,9 @@ const NB_WHISPER_MEDIUM_RECORD: BenchmarkRecord = BenchmarkRecord {
 /// scorer, and Enbate7 has not run it. The card's CommonVoice (5.4%) and NST
 /// (5.8%) figures are other Swedish datasets, not another language set.
 const KB_WHISPER_MEDIUM_RECORD: BenchmarkRecord = BenchmarkRecord {
-    dataset: Some("FLEURS test"),
-    source: Some("The model card's own figure for its default checkpoint"),
-    ..BenchmarkRecord::unrecorded(ErrorMetric::Wer, 6.6, "sv")
+    metric: ErrorMetric::Wer,
+    value: 6.6,
+    language: "sv",
 };
 
 /// Enbate7's run of the same harness over the full FLEURS English test split on
@@ -236,13 +125,6 @@ const COHERE_TRANSCRIBE_2_RECORD: BenchmarkRecord = BenchmarkRecord {
     metric: ErrorMetric::Wer,
     value: 1.37,
     language: "en",
-    dataset: Some("LibriSpeech test-clean"),
-    source: Some("transcribe.cpp's published conversion benchmark"),
-    source_revision: Some("4a4e08f9"),
-    utterances: Some(2_620),
-    batch_size: Some(8),
-    timestamps: Some(false),
-    hardware: Some("CUDA"),
 };
 
 /// transcribe.cpp's published conversion benchmark for the Q8_0 file
@@ -262,18 +144,14 @@ const COHERE_TRANSCRIBE_2_NANO_RECORD: BenchmarkRecord = BenchmarkRecord {
 /// The card records no batch, timestamps, or scorer, and Enbate7 has not run it
 /// or the Q8_0 file it downloads.
 const KOASR_NANO_RECORD: BenchmarkRecord = BenchmarkRecord {
-    dataset: Some("FLEURS test"),
-    source: Some("The model card's own figure"),
-    source_revision: Some("f052263e"),
-    utterances: Some(382),
-    hardware: Some("NVIDIA L4 (BF16)"),
-    ..BenchmarkRecord::unrecorded(ErrorMetric::Cer, 4.33, "ko")
+    metric: ErrorMetric::Cer,
+    value: 4.33,
+    language: "ko",
 };
 
 const GRANITE_SPEECH_5_RECORD: BenchmarkRecord = BenchmarkRecord {
     value: 4.77,
     language: "en",
-    utterances: Some(647),
     ..GIGAAM_V3_RECORD
 };
 
@@ -285,7 +163,6 @@ pub fn benchmark(model: &ModelDefinition) -> Option<BenchmarkRecord> {
         TranscriptionModelId::Qwen3Asr17B => Some(QWEN3_ASR_1_7B_RECORD),
         TranscriptionModelId::QwenCleoAsr17B => Some(QWENCLEO_RECORD),
         TranscriptionModelId::IvritWhisperLargeV3Turbo => Some(IVRIT_WHISPER_RECORD),
-        TranscriptionModelId::ParakeetUltra => Some(PARAKEET_ULTRA_RECORD),
         TranscriptionModelId::Orukeet => Some(ORUKEET_RECORD),
         TranscriptionModelId::Nemotron35Asr => Some(NEMOTRON_3_5_ASR_RECORD),
         TranscriptionModelId::GigaAmV3 => Some(GIGAAM_V3_RECORD),
@@ -297,23 +174,10 @@ pub fn benchmark(model: &ModelDefinition) -> Option<BenchmarkRecord> {
         TranscriptionModelId::GraniteSpeech5 => Some(GRANITE_SPEECH_5_RECORD),
         // The catalog's English figures: their dataset, source, and
         // conditions were not recorded.
-        _ => model
-            .word_error_rate
-            .map(|rate| BenchmarkRecord::unrecorded(ErrorMetric::Wer, rate, "en")),
+        _ => model.word_error_rate.map(|rate| BenchmarkRecord {
+            metric: ErrorMetric::Wer,
+            value: rate,
+            language: "en",
+        }),
     }
-}
-
-/// Whether `model` may keep a "Most accurate" badge for `language` with
-/// Labs › Model test details on: it has a record, and every other
-/// recommended model for the language that has one is comparable to it.
-pub(crate) fn most_accurate_is_comparable(model: &ModelDefinition, language: &str) -> bool {
-    let Some(record) = benchmark(model) else {
-        return false;
-    };
-    record.dataset.is_some()
-        && choices_for_runtime(language)
-            .iter()
-            .filter(|choice| choice.model.id != model.id)
-            .filter_map(|choice| benchmark(&choice.model))
-            .all(|other| record.comparable(&other))
 }

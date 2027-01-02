@@ -13,7 +13,7 @@ use crate::transcription::models::{
     ModelRuntime, TranscriptionModelId, TranscriptionSelection, definition, validate,
 };
 use crate::transcription::tiny_asr::TinyAsr;
-use crate::transcription::transcript::{TimestampLevel, Transcript};
+use crate::transcription::transcript::Transcript;
 use crate::transcription::{Heard, SpeechBackend};
 
 pub enum LocalTranscriber {
@@ -229,15 +229,6 @@ impl LocalTranscriber {
         match self {
             Self::Gguf(model) => model.transcribe_timed(samples),
             Self::TinyAsr { model, .. } => model.transcribe(&samples),
-        }
-    }
-
-    /// The finest native timings this model gives, as a timed request needs
-    /// them. Never the level a caller asked for.
-    pub(crate) fn timestamps(&self) -> TimestampLevel {
-        match self {
-            Self::Gguf(model) => model.timestamps(),
-            Self::TinyAsr { model, .. } => model.timestamps(),
         }
     }
 

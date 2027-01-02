@@ -6,7 +6,7 @@ use super::super::guard::ProtectedTerms;
 use super::super::{stage::Skip, tagger};
 use super::{atoms::Atoms, pipeline, post, runtime, v3};
 #[cfg(not(test))]
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 pub(super) enum Scored {
     V2(runtime::Scored),
@@ -128,10 +128,6 @@ impl tagger::Runtime for Runtime {
                 })
             }
         }
-    }
-
-    fn idle(&self) -> Option<Duration> {
-        crate::labs::unload_idle()
     }
 }
 

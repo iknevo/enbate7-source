@@ -21,9 +21,11 @@ pub(super) use modal::*;
 pub(crate) use paint::Paint;
 
 use rune::{Color, El, LoopSpec, SpringPair, TextStyle, Transition, Tx, col, el, row, text};
+#[cfg(target_os = "macos")]
+use rune_kit::SegmentedControl;
 use rune_kit::{
-    Button, ButtonVariant, ControlSize, Kit, Menu, MenuItem, Placement, SegmentedControl, Select,
-    SelectAppearance, Switch,
+    Button, ButtonVariant, ControlSize, Kit, Menu, MenuItem, Placement, Select, SelectAppearance,
+    Switch,
 };
 
 use super::Ui;
@@ -674,6 +676,7 @@ pub(super) fn pressable_row(row: El, on: bool) -> El {
 }
 
 /// A few exclusive choices: equal segments sized for the longest label.
+#[cfg(target_os = "macos")]
 pub(super) fn segmented(
     p: Paint,
     key: &str,
@@ -682,25 +685,10 @@ pub(super) fn segmented(
     selected: usize,
     pick: impl Fn(&mut Ui, usize) + Clone + 'static,
 ) -> El {
-    segmented_tx(p, key, label, labels, selected, move |ui, index, _| {
-        pick(ui, index)
-    })
-}
-
-/// A [`segmented`] whose pick also gets the transaction, to swap views
-/// without animating.
-pub(super) fn segmented_tx(
-    p: Paint,
-    key: &str,
-    label: &str,
-    labels: &[&str],
-    selected: usize,
-    pick: impl Fn(&mut Ui, usize, &mut Tx) + Clone + 'static,
-) -> El {
     let control = SegmentedControl::new(labels, Some(selected))
         .label(label)
         .fit()
-        .on_pick(pick);
+        .on_pick(move |ui, index, _| pick(ui, index));
     #[cfg(hex_live_knobs)]
     let control = control
         .build(p.segment_kit().as_ref().unwrap_or(p.k))

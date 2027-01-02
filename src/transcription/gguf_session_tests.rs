@@ -121,22 +121,6 @@ fn a_clip_that_fits_one_window_is_not_cut() {
 }
 
 #[test]
-fn a_models_timestamp_kind_names_its_finest_level() {
-    for (kind, level) in [
-        (transcribe_cpp::TimestampKind::Word, TimestampLevel::Word),
-        (transcribe_cpp::TimestampKind::Token, TimestampLevel::Word),
-        (
-            transcribe_cpp::TimestampKind::Segment,
-            TimestampLevel::Segment,
-        ),
-        (transcribe_cpp::TimestampKind::Auto, TimestampLevel::Segment),
-        (transcribe_cpp::TimestampKind::None, TimestampLevel::None),
-    ] {
-        assert_eq!(timestamp_level(kind), level, "{kind:?}");
-    }
-}
-
-#[test]
 fn only_a_completed_run_inside_the_window_counts_as_recent() {
     let now = Instant::now();
     let window = Duration::from_secs(60);
@@ -641,7 +625,6 @@ fn auto_needs_detection_only_from_models_that_take_a_language_hint() {
     // lang_detect metadata does not gate it (Granite's pinned file says 0).
     for model in [
         TranscriptionModelId::ParakeetV3,
-        TranscriptionModelId::ParakeetUltra,
         TranscriptionModelId::Orukeet,
         TranscriptionModelId::FluidSpeechPro,
         TranscriptionModelId::GraniteSpeech5,

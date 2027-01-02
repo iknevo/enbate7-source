@@ -5,9 +5,7 @@ use super::Os;
 use crate::app_settings::{AppSettings, LabsSettings};
 
 const MACOS: &[Os] = &[Os::Macos];
-const WINDOWS: &[Os] = &[Os::Windows];
 const LINUX: &[Os] = &[Os::Linux];
-const WINDOWS_LINUX: &[Os] = &[Os::Windows, Os::Linux];
 const EVERY: &[Os] = &[Os::Macos, Os::Windows, Os::Linux];
 
 struct Descriptor {
@@ -123,30 +121,17 @@ macro_rules! define_features {
 }
 
 define_features! {
-    UnloadIdle => labs(unload_idle), EVERY, extra: ["labs.unload_idle_minutes"];
-    PickerSortFilter => labs(picker_sort_filter), EVERY;
-    BenchmarkDetails => labs(benchmark_details), EVERY;
-    ParakeetUltra => labs(parakeet_ultra), EVERY;
     HistoryStats => labs(history_stats), EVERY;
     HistoryStatsStrip => labs(history_stats_strip), EVERY;
-    SkipPauses => labs(skip_pauses), WINDOWS_LINUX;
-    OutputFixes => labs(output_fixes), EVERY;
-    ModelInPlace => labs(model_in_place), EVERY;
-    KQuantModels => labs(k_quant_models), EVERY;
-    PickerDownloaded => labs(picker_downloaded), EVERY;
     KeepRecordings => labs(keep_recordings), EVERY, extra: ["labs.dictation_audio_max_count"];
     GnomeClipboardRestore => labs(gnome_clipboard_restore), LINUX;
     GnomeAnnotate => labs(gnome_annotate), LINUX;
-    ApiProcessing => labs(api_processing), EVERY;
-    ApiTimestamps => labs(api_timestamps), EVERY;
     CopyDictationAudio => labs(copy_dictation_audio), EVERY;
     KeepCancelledWords => labs(keep_cancelled_words), MACOS;
     VocabularyFiles => labs(vocabulary_files), EVERY;
     VocabularySpellings => labs(vocabulary_spellings), EVERY;
     SoundAlikeVocabulary => labs(sound_alike_vocabulary), EVERY;
     HistoryActions => labs(history_actions), EVERY;
-    OnlyMyLanguages => labs(only_my_languages), EVERY, extra: ["labs.auto_languages"];
-    WindowsProxySignIn => labs(windows_proxy_sign_in), WINDOWS;
 }
 
 impl Feature {
@@ -169,17 +154,6 @@ impl Feature {
     /// [`Self::oses`].
     pub fn on_this_os(self) -> bool {
         self.oses().contains(&Os::CURRENT)
-    }
-
-    /// Why turning this feature off is refused now: Parakeet Ultra stays on
-    /// while it is the dictation model, until a switch to another succeeds.
-    pub fn off_refusal(self, settings: &AppSettings) -> Option<&'static str> {
-        (self == Self::ParakeetUltra
-            && settings.transcription.model
-                == crate::transcription::models::TranscriptionModelId::ParakeetUltra)
-            .then_some(
-                "Parakeet Ultra is the dictation model; choose another model before turning it off",
-            )
     }
 
     pub fn set(self, settings: &mut AppSettings, on: bool) {

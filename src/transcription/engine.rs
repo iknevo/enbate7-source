@@ -9,7 +9,6 @@
 
 use std::collections::VecDeque;
 mod held_model;
-mod idle;
 mod model_lease;
 mod partials;
 pub(crate) mod pause_casing;
@@ -19,9 +18,7 @@ mod slot;
 mod streaming;
 mod yielding;
 
-pub(crate) use held_model::{
-    HeldModel, held, timestamp_level, transcribe_clip, transcribe_clip_timed,
-};
+pub(crate) use held_model::{HeldModel, held, transcribe_clip};
 pub(crate) use model_lease::{dictation_transcribing, wait_for_dictation_transcription};
 pub use partials::Partial;
 pub(crate) use partials::Partials;
@@ -182,9 +179,7 @@ pub(crate) enum Command {
     },
     /// A dictation began: an idle loaded model runs a short warm-up on
     /// silence, so its weights are back on the device before the clip
-    /// arrives (#3718). A model parked by Labs › Free memory when idle
-    /// reloads now, so the reload runs while the user speaks (#4546). A model
-    /// that ran recently skips it, and a failed reload waits for the clip.
+    /// arrives (#3718). A model that ran recently skips it, and a failed reload waits for the clip.
     Prewarm,
     /// Work that needs the model itself, such as loading or switching it.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -416,11 +411,9 @@ impl TranscriptionEngine {
     }
 
     /// Starts with no model loaded, remembering `selection` to reload on the
-    /// first command that needs it, as [`Worker::park`] leaves the engine.
-    /// Labs › Free memory when idle uses this so a launch stays unloaded
-    /// until the first dictation. Whether it can stream is seeded from the
-    /// model's definition, not measured on this device: the first capture
-    /// either streams after the reload or falls back to its whole clip.
+    /// first command that needs it, as [`Command::Reload`] does in place.
+    /// Whether it can stream is seeded from the model's definition.
+    #[cfg(test)]
     pub fn start_parked(
         selection: crate::transcription::models::TranscriptionSelection,
     ) -> Result<Self> {
@@ -442,7 +435,6 @@ impl TranscriptionEngine {
         }
         let worker = Worker {
             slot,
-            idle_since: Instant::now(),
             running: running.clone(),
             stalled: stalled.clone(),
             requests: requests.clone(),
@@ -668,11 +660,7 @@ impl TranscriptionEngine {
             pause_chunks,
             clip,
             Box::new(|model, clip| {
-                // Labs › Skip long pauses, asked as the run starts, then
-                // padding that follows the cut rather than being trimmed by
-                // a trailing pause (#1629).
-                let clip =
-                    padded_whole_clip(clip, crate::labs::skip_pauses(), Some(model.model_id()));
+                let clip = padded_whole_clip(clip, Some(model.model_id()));
                 model
                     .transcribe_with_language(&clip)
                     .map_err(|error| format!("{error:#}"))
@@ -923,13 +911,6 @@ impl TranscriptionEngine {
     }
 }
 
-/// Whether a dictation or another capture records, so an idle model stays loaded:
-/// both hold idle-sleep prevention while they record, and a macOS capture
-/// counts from its press.
-fn recording() -> bool {
-    crate::audio::idle_sleep::held() || dictation_busy()
-}
-
 fn reload_if_parked<'a>(slot: &'a mut ModelSlot, held: &Held) -> Option<&'a mut Model> {
     if let Some(selection) = slot.reload_target() {
         let started = Instant::now();
@@ -998,16 +979,13 @@ pub(crate) fn dictation_busy() -> bool {
             .is_some_and(|engine| engine.dictating.load(Ordering::Acquire))
 }
 
-/// A whole clip as a non-macOS dictation run transcribes it: long pauses cut
-/// first, then the minimum duration and the model's trailing silence, so a
-/// trailing pause cannot trim Unified English's closing context (#1629).
+/// A whole clip as a non-macOS dictation run transcribes it, with the minimum
+/// duration and the model's trailing silence.
 #[cfg(not(target_os = "macos"))]
 fn padded_whole_clip(
-    clip: Vec<f32>,
-    skip_pauses: bool,
+    mut clip: Vec<f32>,
     model: Option<crate::transcription::models::TranscriptionModelId>,
 ) -> Vec<f32> {
-    let mut clip = whole_clip(clip, skip_pauses);
     // TinyASR takes a clip of any length, and silence after a very short one
     // changes what it hears. macOS pads only a GGUF model's clips too.
     let gguf = model.is_none_or(|model| {
@@ -1045,8 +1023,6 @@ struct Worker {
     /// Explicit lifecycle of the owned model: empty, loaded, parked, or
     /// reload-failed.
     slot: ModelSlot,
-    /// When the last command ended.
-    idle_since: Instant,
     running: Running,
     stalled: Arc<AtomicBool>,
     requests: Arc<AtomicU64>,
@@ -1077,7 +1053,7 @@ impl Worker {
         // Commands received while a stream was open, handled before new ones.
         let mut next = VecDeque::new();
         loop {
-            let Some(command) = next.pop_front().or_else(|| self.wait(&commands)) else {
+            let Some(command) = next.pop_front().or_else(|| commands.recv().ok()) else {
                 return;
             };
             match command {
@@ -1183,11 +1159,7 @@ impl Worker {
                     }
                 }
                 Command::Prewarm => {
-                    if matches!(self.slot, ModelSlot::Parked { .. }) {
-                        // Reloading warms the model too, and runs while the
-                        // user speaks rather than after they stop (#4546).
-                        self.model();
-                    } else if let Some(model) = self.slot.model_mut()
+                    if let Some(model) = self.slot.model_mut()
                         && let Err(error) = model.prewarm()
                     {
                         tracing::warn!(
@@ -1233,7 +1205,6 @@ impl Worker {
                 publish_out_of_memory(model);
             }
             self.publish_slot();
-            self.idle_since = Instant::now();
         }
     }
 
@@ -2426,97 +2397,12 @@ mod tests {
         );
     }
 
-    #[test]
-    fn skipping_pauses_cuts_a_whole_clips_long_pauses_to_their_ends() {
-        // #899: quiet pre-roll, speech, a 1 s pause, speech, a 10 s pause,
-        // speech, and a 5 s trailing pause.
-        let mut clip = vec![0.0; 8_000];
-        clip.extend(tone(16_000));
-        clip.extend(vec![0.0; 16_000]);
-        clip.extend(tone(16_000));
-        clip.extend(vec![0.0; 160_000]);
-        clip.extend(tone(16_000));
-        clip.extend(vec![0.0; 80_000]);
-        let (kept, dropped) = skip_long_pauses(&clip).expect("long pauses are cut");
-        let long = 160_000 - PAUSE_HEAD_SAMPLES - PAUSE_TAIL_SAMPLES;
-        let trailing = 80_000 - PAUSE_HEAD_SAMPLES;
-        assert_eq!(dropped, long + trailing);
-        assert_eq!(kept.len(), clip.len() - dropped);
-        // The short pause passes whole, and the speech after the long one
-        // follows its head and tail.
-        assert_eq!(kept[..56_000], clip[..56_000]);
-        let resumed = 56_000 + PAUSE_HEAD_SAMPLES + PAUSE_TAIL_SAMPLES;
-        assert_eq!(kept[resumed..resumed + 16_000], clip[216_000..232_000]);
-        // The trailing pause keeps its head.
-        assert_eq!(kept.len(), resumed + 16_000 + PAUSE_HEAD_SAMPLES);
-    }
-
-    #[test]
-    fn skipping_pauses_leaves_short_pauses_and_quiet_only_clips_whole() {
-        use crate::transcription::pause_segmenter::tests::noise;
-        let mut clip = vec![0.0; 8_000];
-        clip.extend(tone(16_000));
-        clip.extend(vec![0.0; 16_000]);
-        clip.extend(tone(16_000));
-        assert!(skip_long_pauses(&clip).is_none());
-        assert_eq!(whole_clip(clip.clone(), true), clip);
-        // #841: nothing above the floor, so nothing is taken for a pause.
-        let mut seed = 3;
-        let quiet = noise(6_000, -80.0, &mut seed);
-        assert!(skip_long_pauses(&quiet).is_none());
-        assert_eq!(whole_clip(quiet.clone(), true), quiet);
-    }
-
-    #[test]
-    fn with_skip_pauses_off_the_whole_clip_is_untouched() {
-        let mut clip = vec![0.0; 8_000];
-        clip.extend(tone(16_000));
-        clip.extend(vec![0.0; 160_000]);
-        clip.extend(tone(16_000));
-        let untouched = whole_clip(clip.clone(), false);
-        assert_eq!(
-            untouched.iter().map(|s| s.to_bits()).collect::<Vec<_>>(),
-            clip.iter().map(|s| s.to_bits()).collect::<Vec<_>>()
-        );
-        assert!(whole_clip(clip.clone(), true).len() < clip.len());
-    }
-
-    #[cfg(not(target_os = "macos"))]
-    #[test]
-    fn a_whole_clip_is_padded_after_cutting_its_trailing_pause() {
-        use crate::transcription::UNIFIED_ENGLISH_TRAILING_SILENCE_SAMPLES;
-        use crate::transcription::models::TranscriptionModelId;
-
-        // #1629: quiet pre-roll, speech, then a 5 s trailing pause. Cutting
-        // the pause must leave the 400 ms of Unified English silence after
-        // the cut, where nothing can trim it.
-        let mut clip = vec![0.0; 8_000];
-        clip.extend(tone(16_000));
-        clip.extend(vec![0.0; 80_000]);
-        let cut = whole_clip(clip.clone(), true);
-        let cut_len = cut.len();
-        assert_eq!(cut_len, 8_000 + 16_000 + PAUSE_HEAD_SAMPLES);
-
-        let padded = padded_whole_clip(
-            clip,
-            true,
-            Some(TranscriptionModelId::ParakeetUnifiedEnglish),
-        );
-
-        assert_eq!(
-            padded.len(),
-            cut_len + UNIFIED_ENGLISH_TRAILING_SILENCE_SAMPLES
-        );
-        assert_eq!(padded[..cut_len], cut[..]);
-        assert!(padded[cut_len..].iter().all(|&sample| sample == 0.0));
-    }
-
     #[cfg(not(target_os = "macos"))]
     #[test]
     fn only_a_gguf_model_gets_a_short_clip_padded() {
         use crate::transcription::models::TranscriptionModelId;
 
-        let padded = |model| padded_whole_clip(tone(8_000), false, Some(model)).len();
+        let padded = |model| padded_whole_clip(tone(8_000), Some(model)).len();
         assert_eq!(padded(TranscriptionModelId::TinyAsrArabic), 8_000);
         assert!(padded(TranscriptionModelId::QwenCleoAsr17B) > 8_000);
     }
@@ -2995,27 +2881,6 @@ mod tests {
         );
         assert_eq!(engine.held_selection(), None);
         assert!(!engine.streams());
-    }
-
-    #[test]
-    fn a_prewarm_reloads_a_parked_model_before_any_audio_arrives() {
-        // A language no model supports fails the reload deterministically;
-        // the engine then no longer claims the parked selection.
-        let selection = crate::transcription::models::TranscriptionSelection {
-            language: "zz".into(),
-            ..Default::default()
-        };
-        let engine = TranscriptionEngine::start_parked(selection.clone()).unwrap();
-        assert!(engine.holds(&selection));
-        engine.prewarm();
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while engine.holds(&selection) && Instant::now() < deadline {
-            thread::sleep(Duration::from_millis(5));
-        }
-        assert!(
-            !engine.holds(&selection),
-            "the prewarm tried to reload the parked model"
-        );
     }
 
     #[test]

@@ -6,15 +6,6 @@ use super::*;
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default)]
 pub struct LabsSettings {
-    /// The engine unloads the speech model after `unload_idle_minutes` (1, 5, 15 default, 30, 60) unused (issue 442).
-    pub unload_idle: bool,
-    pub unload_idle_minutes: u32,
-    /// The Local transcription picker offers a sort and a "Supports the saved language" toggle (issue 645).
-    pub picker_sort_filter: bool,
-    /// The picker shows each model's raw error rate, benchmark, source, and conditions (issue 647).
-    pub benchmark_details: bool,
-    /// Parakeet Ultra joins the Local transcription picker (issue 648).
-    pub parakeet_ultra: bool,
     pub history_stats: bool,
     /// History draws the Dictation stats dialog's headline numbers as one
     /// compact strip above its list; it needs `history_stats` too.
@@ -22,20 +13,6 @@ pub struct LabsSettings {
     /// History's detail card compares a dictation's cleaned text with its
     /// original transcript (Labs › History actions).
     pub history_actions: bool,
-    pub skip_pauses: bool,
-    /// Output's Try card offers Vocabulary and Fix this beside its result (issue 989).
-    pub output_fixes: bool,
-    /// The picker's "Use model file where it is…" adds a GGUF file without copying it (issue 941).
-    pub model_in_place: bool,
-    /// An import may use Q6_K, Q5_K, or Q4_K weights, which Metal runs and
-    /// Enbate7 hasn't verified (macOS).
-    pub k_quant_models: bool,
-    /// The picker's All speech models view offers "Only downloaded models" (issue 1018).
-    pub picker_downloaded: bool,
-    /// A proxy that asks for a Windows sign-in (Negotiate or NTLM) gets the
-    /// signed-in user's, so model downloads get through (Windows; Labs ›
-    /// Sign in to proxies with Windows, issue 4131).
-    pub windows_proxy_sign_in: bool,
     /// Dictations saved to History keep their audio, for Transcribe again (issue 1032).
     pub keep_recordings: bool,
     /// While Keep recordings is on, only the newest this many dictations
@@ -67,19 +44,6 @@ pub struct LabsSettings {
     /// another way take their Vocabulary spelling (Labs › Sound-alike
     /// vocabulary).
     pub sound_alike_vocabulary: bool,
-    /// Auto picks only among `auto_languages` on a model that can be
-    /// limited (Labs › Only my languages).
-    pub only_my_languages: bool,
-    /// The languages Labs › Only my languages limits Auto to, as language
-    /// codes, for every model; each model reads the ones it supports, and
-    /// none of them leaves Auto as it was.
-    pub auto_languages: Vec<String>,
-    /// The local API's `process=global` returns transcripts after Global
-    /// mode's output processing.
-    pub api_processing: bool,
-    /// The local API's `timestamps=segment|word` returns the speech model's
-    /// own segment and word times.
-    pub api_timestamps: bool,
     /// Settings › Labs' groups opened or closed by hand, by `labs::Group`
     /// id; a group not here is open while it holds a lab that's on.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
@@ -90,10 +54,6 @@ pub struct LabsSettings {
     #[serde(skip_serializing)]
     pub yearly_stats: Option<bool>,
 }
-
-/// The idle minutes `labs.unload_idle_minutes` offers.
-#[cfg(test)]
-pub const UNLOAD_IDLE_MINUTES: [u32; 5] = [1, 5, 15, 30, 60];
 
 /// The retired Yearly stats lab merged into Dictation stats: its daily
 /// rollup and year heatmap are part of the one lab now.
@@ -115,20 +75,9 @@ impl AppSettings {
 impl Default for LabsSettings {
     fn default() -> Self {
         Self {
-            unload_idle: false,
-            unload_idle_minutes: 15,
-            picker_sort_filter: false,
-            benchmark_details: false,
-            parakeet_ultra: false,
             history_stats: false,
             history_stats_strip: false,
             history_actions: false,
-            skip_pauses: false,
-            output_fixes: false,
-            model_in_place: false,
-            k_quant_models: false,
-            picker_downloaded: false,
-            windows_proxy_sign_in: false,
             keep_recordings: false,
             dictation_audio_max_count: None,
             copy_dictation_audio: false,
@@ -137,10 +86,6 @@ impl Default for LabsSettings {
             vocabulary_files: false,
             vocabulary_spellings: false,
             sound_alike_vocabulary: false,
-            only_my_languages: false,
-            auto_languages: Vec::new(),
-            api_processing: false,
-            api_timestamps: false,
             gnome_annotate: false,
             groups: std::collections::BTreeMap::new(),
             yearly_stats: None,

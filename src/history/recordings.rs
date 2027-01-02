@@ -181,12 +181,7 @@ pub fn retranscribe(path: &Path, selection: TranscriptionSelection) -> Result<St
         .admit_audio()
         .ok_or_else(|| "Another transcription is running.".to_string())?;
     let result = handle
-        .transcribe(
-            selection,
-            clip,
-            admission,
-            crate::transcription::transcript::TimestampLevel::None,
-        )
+        .transcribe(selection, clip, admission)
         .map_err(describe)
         .and_then(|job| match job.wait_timeout(RETRANSCRIBE_DEADLINE) {
             Ok(Some(result)) => result.map_err(describe),
@@ -205,7 +200,6 @@ fn describe(error: TranscriptionServiceError) -> String {
         TranscriptionServiceError::QueueFull => "Another transcription is running.".into(),
         TranscriptionServiceError::Unavailable => "Transcription stopped.".into(),
         TranscriptionServiceError::Cancelled => "Transcription was cancelled.".into(),
-        TranscriptionServiceError::Timestamps => "The model cannot give these timings.".into(),
         TranscriptionServiceError::Model(error) | TranscriptionServiceError::Inference(error) => {
             error
         }

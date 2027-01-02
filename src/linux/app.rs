@@ -442,9 +442,6 @@ pub(crate) fn run(
         &event_path,
         control_calls,
         Some(dictation_controls),
-        Some(crate::local_api::Processing::installed(
-            crate::local_api::processing::dictation_processor(mode_runtime.clone()),
-        )),
     );
     let enable_on_launch = launch.settings.enable_on_launch;
     let mut host = LinuxDesktopHost::new(

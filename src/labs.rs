@@ -4,8 +4,8 @@
 //! Gate a feature where its work starts (the worker, thread, or capture
 //! that does it), not only where its UI shows.
 
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Mutex, RwLock};
 
 use crate::app_settings::{AppSettings, LabsSettings};
 
@@ -91,16 +91,9 @@ static LOADED: AtomicBool = AtomicBool::new(false);
 /// never take this lock.
 static WRITE_LOCK: Mutex<()> = Mutex::new(());
 
-/// Clamped minutes for Labs › Free memory when idle, paired with
-/// `Feature::UnloadIdle` in [`BANK`].
-static UNLOAD_IDLE_MINUTES: AtomicU64 = AtomicU64::new(15);
-
 /// How many dictations keep their audio under Labs › Keep recordings,
 /// paired with `Feature::KeepRecordings` in [`BANK`]: 0 has no count limit.
 static DICTATION_AUDIO_MAX_COUNT: AtomicU64 = AtomicU64::new(0);
-
-/// None while Labs › Only my languages is off; otherwise the saved list.
-static AUTO_LANGUAGES: RwLock<Option<Vec<String>>> = RwLock::new(None);
 
 pub(super) fn ensure_loaded() {
     if LOADED.load(Ordering::Acquire) {
@@ -132,27 +125,16 @@ pub(super) fn feature_on(feature: Feature) -> bool {
     BANK[word].load(Ordering::Acquire) & mask != 0
 }
 
-/// The idle-unload minutes a saved setting names, clamped to 1..=1440.
-fn unload_idle_minutes(settings: &LabsSettings) -> u64 {
-    u64::from(settings.unload_idle_minutes.clamp(1, 24 * 60))
-}
-
 fn store_all(settings: &LabsSettings) {
     let policy = crate::policy::Policy::current();
     let reaches = |feature: Feature| feature.on_this_os() && policy.labs_lock(feature).is_none();
     let bank = encode_where(settings, reaches);
     // Publish payloads before bank bits so any reader observing a bit enabled
     // sees the matching companion value.
-    UNLOAD_IDLE_MINUTES.store(unload_idle_minutes(settings), Ordering::Release);
     DICTATION_AUDIO_MAX_COUNT.store(
         settings.dictation_audio_max_count.map_or(0, u64::from),
         Ordering::Release,
     );
-    *AUTO_LANGUAGES
-        .write()
-        .unwrap_or_else(|error| error.into_inner()) = (settings.only_my_languages
-        && reaches(Feature::OnlyMyLanguages))
-    .then(|| settings.auto_languages.clone());
     for (slot, word) in BANK.iter().zip(bank.0) {
         slot.store(word, Ordering::Release);
     }

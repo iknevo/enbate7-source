@@ -273,9 +273,6 @@ pub fn open(event_path: PathBuf, shutdown: &'static AtomicBool, start_hidden: bo
         &event_path,
         control_calls,
         Some(dictation_controls),
-        Some(crate::local_api::Processing::installed(
-            crate::local_api::processing::dictation_processor(mode_runtime.clone()),
-        )),
     );
     let quit = window.clone();
     let runtime_tray = tray.clone();

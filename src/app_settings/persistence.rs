@@ -280,7 +280,6 @@ impl AppSettings {
         settings.repair_microphone_key();
         settings.normalize_double_tap_settings();
         settings.migrate_legacy_replacements();
-        settings.migrate_disabled_transcription_model();
         for hints in &hints {
             crate::dictation::vocabulary::fold_hints(&mut settings.vocabulary, hints);
         }

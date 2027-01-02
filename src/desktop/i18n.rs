@@ -33,7 +33,6 @@ mod navigation;
 pub(crate) mod numbers;
 mod onboarding;
 mod one_language;
-mod only_my_languages;
 mod paste_inspector;
 mod portuguese;
 mod routing;
@@ -239,8 +238,6 @@ pub(crate) fn tr(english: &str) -> &str {
             "Turns what you say into English. Sends the text to the model below, never the audio."
         }
         "OpenCode model" => "AI model",
-        // Enbate7 has no Labs to turn it on in.
-        "Turn on Labs › Smaller model files to use it." => "Enbate7 can't use this kind of file.",
         // Only Hyprland answers this way, and only before 0.57 offers Enbate7
         // its keys directly.
         "Your desktop assigns this key itself, so Enbate7 can't confirm it" => {
@@ -354,7 +351,6 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         chinese_output::TRANSLATIONS,
         cohere_v2::TRANSLATIONS,
         window_refresh::TRANSLATIONS,
-        only_my_languages::TRANSLATIONS,
         navigation::TRANSLATIONS,
         shortcuts::TRANSLATIONS,
         history_actions::TRANSLATIONS,

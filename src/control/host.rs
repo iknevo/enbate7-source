@@ -313,30 +313,19 @@ fn use_model(
     language: Option<&str>,
     install: bool,
 ) -> Result<ControlReply, ControlError> {
-    let (selection, languages) = super::model_request(settings, model, language)?;
+    let selection = super::model_selection(settings, model, language)?;
     let definition = crate::transcription::models::definition(selection.model);
     let status = crate::transcription::readiness::readiness(&definition);
     if !status.installed && !install {
         return Err(not_installed(&definition, &selection));
     }
-    // `--language en,es`: the languages Auto picks among, saved first.
-    let listed = match languages {
-        Some(list) if list != settings.labs.auto_languages => {
-            set_setting(host, "labs.auto_languages", &list.join(","))?;
-            true
-        }
-        _ => false,
-    };
     let state = host.state()?;
     if same_model(&state.settings.transcription, &selection) && status.ready {
         let message = format!(
             "{} ({}) is already in use",
             definition.name, selection.language
         );
-        return Ok(match listed {
-            true => ControlReply::done(format!("Saved your languages; {message}")),
-            false => ControlReply::unchanged(message),
-        });
+        return Ok(ControlReply::unchanged(message));
     }
     host.choose_model(selection.clone())?;
     if !status.installed {
@@ -730,7 +719,6 @@ mod tests {
     fn imported_model(
         directory: &std::path::Path,
     ) -> crate::transcription::custom_models::CustomModelId {
-        use crate::transcription::gguf_header::TensorTypes;
         use crate::transcription::gguf_header::tests::gguf;
         let path = directory.join("fixture.gguf");
         std::fs::write(
@@ -746,11 +734,10 @@ mod tests {
             ),
         )
         .unwrap();
-        crate::transcription::custom_models::import_with_types(
+        crate::transcription::custom_models::import(
             &path,
             None,
             &std::sync::atomic::AtomicBool::new(false),
-            TensorTypes::STANDARD,
         )
         .unwrap()
     }

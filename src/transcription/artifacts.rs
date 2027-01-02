@@ -245,19 +245,6 @@ pub(super) const UNDERDOG_BARK_3_CLEAN_ARTIFACT: GgufArtifact = GgufArtifact {
     architecture: "parakeet",
     variant: Cow::Borrowed("tdt-0.6b-bark-3.0-clean"),
 };
-// Moondream's Parakeet Ultra, a post-trained Parakeet TDT 0.6B v3
-// (CC-BY-4.0), converted to GGUF and quantized to Q8_0 by handy-computer
-// (430 F32, 225 Q8_0, and 48 F16 tensors). Behind Labs › Parakeet Ultra.
-pub(super) const PARAKEET_ULTRA_ARTIFACT: GgufArtifact = GgufArtifact {
-    filename: Cow::Borrowed("parakeet-ultra-Q8_0.gguf"),
-    stored_as: None,
-    revision: "a1539be1b849ea7463b88343e5277b373d0c4ea9",
-    repository: "handy-computer/parakeet-ultra-gguf",
-    bytes: 740_363_168,
-    sha256: Cow::Borrowed("007a59761e9258779f189df396b50d12b83bb5b79e66df4b955c230d2f2a0a59"),
-    architecture: "parakeet",
-    variant: Cow::Borrowed("tdt-0.6b-ultra"),
-};
 // NVIDIA's Nemotron 3.5 ASR Streaming 0.6B (OpenMDW-1.1), a cache-aware
 // FastConformer with a language-prompted RNN-T. Enbate7 converted
 // nvidia/nemotron-3.5-asr-streaming-0.6b at 24b151a (the .nemo,

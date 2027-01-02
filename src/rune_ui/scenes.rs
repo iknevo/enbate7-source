@@ -6,10 +6,8 @@ use super::*;
 mod base_fixtures;
 #[cfg(hex_live_knobs)]
 mod knobs_preview;
-mod lab_fixtures;
 use self::base_fixtures::enbate7_update;
 pub(super) use self::base_fixtures::{fixture, mac_fixture, portal_fixture};
-use lab_fixtures::auto_languages;
 use onboarding_kit::scenes::{FirstRun, first_run, mac_first_run, model_choice};
 
 /// A named starting state for `--scene`.
@@ -86,19 +84,6 @@ pub(super) const SCENES: &[Scene] = &[
             language: "ar".into(),
         };
         ui.picker.installed = Some(vec![TranscriptionModelId::TinyAsrArabic]);
-    }),
-    // Labs › Only my languages: Whisper on Auto picks between English and
-    // Spanish; the menu offers the rest of its languages.
-    ("auto-languages", |ui| {
-        auto_languages(ui, TranscriptionModelId::WhisperLargeV3Turbo)
-    }),
-    ("auto-languages-menu", |ui| {
-        auto_languages(ui, TranscriptionModelId::WhisperLargeV3Turbo);
-        ui.open = Some(Menu::Pick("auto-languages"));
-    }),
-    // Parakeet v3 takes no language, so the row says it blocks other alphabets.
-    ("auto-languages-script", |ui| {
-        auto_languages(ui, TranscriptionModelId::ParakeetV3)
     }),
     ("menus", |ui| {
         *ui = portal_fixture();
@@ -333,12 +318,6 @@ pub(super) const SCENES: &[Scene] = &[
     ("picker-downloading", |ui| {
         *ui = portal_fixture();
         picker::fixture(ui, Some(TranscriptionModelId::CohereTranscribe));
-    }),
-    // Labs › Parakeet Ultra: its card's details, credit, and published
-    // benchmarks (lists Ultra only where the saved settings turn it on).
-    ("picker-parakeet-ultra", |ui| {
-        *ui = portal_fixture();
-        picker::parakeet_ultra_fixture(ui);
     }),
     // Every model, with the full list's Add model file….
     ("picker-custom-models", |ui| {

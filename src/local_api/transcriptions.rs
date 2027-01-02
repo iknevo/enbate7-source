@@ -1,8 +1,7 @@
 //! The `POST /transcriptions` body: reading the uploaded WAV, waiting for the
-//! service's transcription, and answering with the raw fields, the model's
-//! native timings, and (when asked) Global mode's processed text.
+//! service's transcription, and answering with its text and duration.
 //!
-//! The query, the lab gates, and the model selection stay in
+//! The query and the model selection stay in
 //! [`super::transcription_action`]; this module owns what happens once the
 //! request is admitted.
 
@@ -10,22 +9,17 @@ use std::io::Cursor;
 use std::net::TcpStream;
 use std::sync::atomic::Ordering;
 
-use crate::transcription::transcript::TimestampLevel;
-
 use super::http::{BodyReadError, HttpResponse};
 use super::{
     HttpContext, MAX_AUDIO_BYTES, TRANSCRIPTION_POLL_INTERVAL, UPLOAD_DEADLINE, client_aborted,
-    processing, read_body_bounded, timestamps,
+    read_body_bounded,
 };
 
 /// Everything `/transcriptions` admitted for one request before its audio
-/// arrives: the model selection, the audio-memory slot, Global mode's
-/// processing slot, and the timing level the lab allowed.
+/// arrives: the model selection and the audio-memory slot.
 pub(super) struct Admitted {
     pub selection: crate::transcription::models::TranscriptionSelection,
     pub admission: crate::transcription::service::AudioAdmission,
-    pub guard: Option<processing::Guard>,
-    pub timings: TimestampLevel,
 }
 
 pub(super) fn transcribe_audio(
@@ -38,8 +32,6 @@ pub(super) fn transcribe_audio(
     let Admitted {
         selection,
         admission,
-        guard,
-        timings,
     } = admitted;
     let transcription = &context.transcription;
     let shutdown = &context.shutdown;
@@ -75,26 +67,17 @@ pub(super) fn transcribe_audio(
         }
     };
     let duration_ms = clip.duration_ms;
-    let language = selection.language.clone();
-    let job = match transcription.transcribe(selection, clip, admission, timings) {
+    let job = match transcription.transcribe(selection, clip, admission) {
         Ok(job) => job,
         Err(error) => return Some(transcription_error(error)),
     };
     loop {
         match job.wait_timeout(TRANSCRIPTION_POLL_INTERVAL) {
             Ok(Some(Ok(transcript))) => {
-                let mut response = serde_json::json!({
+                let response = serde_json::json!({
                     "transcript": &transcript.text,
                     "durationMs": duration_ms,
                 });
-                timestamps::attach(&mut response, timings, &transcript, duration_ms);
-                processing::attach(
-                    &mut response,
-                    guard.as_ref(),
-                    &transcript.text,
-                    &language,
-                    &context.shutdown,
-                );
                 return Some(HttpResponse::json(200, &response));
             }
             Ok(Some(Err(error))) | Err(error) => return Some(transcription_error(error)),
@@ -128,9 +111,6 @@ pub(super) fn transcription_error(
         crate::transcription::service::TranscriptionServiceError::Inference(error) => {
             tracing::error!(%error, "local transcription failed");
             HttpResponse::code(500, "transcription-failed")
-        }
-        crate::transcription::service::TranscriptionServiceError::Timestamps => {
-            HttpResponse::code(422, "unsupported-timestamps")
         }
     }
 }

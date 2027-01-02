@@ -955,7 +955,6 @@ impl Ui {
         self.open = None;
         models::close(self);
         self.close_dialogs();
-        self.output.fix_copied = None;
         self.output.delete_armed = None;
         self.history.clear_armed = false;
         self.history.delete_armed = None;

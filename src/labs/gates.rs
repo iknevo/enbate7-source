@@ -28,12 +28,6 @@ pub(crate) fn copy_dictation_audio_enabled_under(
         && Feature::KeepRecordings.enabled_under(settings, policy)
 }
 
-/// Parakeet Ultra joins the catalog (read wherever a model is listed,
-/// chosen, or run).
-pub fn parakeet_ultra() -> bool {
-    feature_on(Feature::ParakeetUltra)
-}
-
 /// Labs › Dictation stats: History's summary of retained dictations, the
 /// daily rollup that outlives retention, and `enbate7 history stats` (read as
 /// each entry is recorded, when the History pane reloads, and when the
@@ -71,13 +65,6 @@ pub fn vocabulary_spellings() -> bool {
 /// spelling (every OS; read as each run finishes).
 pub fn sound_alike_vocabulary() -> bool {
     feature_on(Feature::SoundAlikeVocabulary)
-}
-
-/// A whole-clip dictation transcription hears only the head and tail of
-/// each long pause (Linux and Windows; read as each whole-clip run starts).
-#[cfg_attr(target_os = "macos", allow(dead_code))]
-pub fn skip_pauses() -> bool {
-    feature_on(Feature::SkipPauses)
 }
 
 /// A dictation saved to History keeps its 16 kHz audio, and History offers
@@ -123,71 +110,6 @@ pub fn history_actions() -> bool {
     feature_on(Feature::HistoryActions)
 }
 
-/// The languages Labs › Only my languages limits a dictation's Auto to,
-/// as saved (empty: none chosen), or None while off (every OS; read as each
-/// dictation's whole-clip run starts).
-pub fn auto_languages() -> Option<Vec<String>> {
-    ensure_loaded();
-    AUTO_LANGUAGES
-        .read()
-        .unwrap_or_else(|error| error.into_inner())
-        .clone()
-}
-
-/// A proxy that answers 407 with Negotiate or NTLM gets the signed-in
-/// Windows user's sign-in (Windows; read as each proxy connection opens).
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
-pub fn windows_proxy_sign_in() -> bool {
-    feature_on(Feature::WindowsProxySignIn)
-}
-
-/// The local API's `POST /transcriptions` and `POST /streams/{id}/finish`
-/// accept `process=global` (read where each request's route starts and by
-/// the capabilities answer).
-pub fn api_processing() -> bool {
-    feature_on(Feature::ApiProcessing)
-}
-
-/// The local API's `POST /transcriptions` accepts `timestamps=segment|word`
-/// and returns the model's own times (read where each request's route starts).
-pub fn api_timestamps() -> bool {
-    feature_on(Feature::ApiTimestamps)
-}
-
-/// Labs › Smaller model files: your own speech model imports may use Q6_K,
-/// Q5_K, or Q4_K weights (read where an import's header is checked and where
-/// a saved selection loads). On Linux and Windows only while Speech engine is
-/// CPU ([`k_quants_run_on`]).
-pub fn k_quant_models() -> bool {
-    feature_on(Feature::KQuantModels) && k_quants_run_here()
-}
-
-/// Labs › Smaller model files is on, but these files can't run until Speech
-/// engine is CPU (Linux and Windows), for the note that says so.
-pub fn k_quants_need_cpu() -> bool {
-    feature_on(Feature::KQuantModels) && !k_quants_run_here()
-}
-
-/// [`k_quants_run_on`] this process's Speech engine; macOS never reads it.
-fn k_quants_run_here() -> bool {
-    #[cfg(any(target_os = "linux", target_os = "windows"))]
-    {
-        k_quants_run_on(crate::transcription::local_transcriber::chosen_device())
-    }
-    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
-    {
-        true
-    }
-}
-
-/// Whether K-quant weights run with Speech engine set to `device`: Metal has
-/// their kernels on macOS, while the Linux and Windows Vulkan builds embed
-/// shaders only for the catalog's types, so there only the CPU runs them
-/// (#3590).
-pub fn k_quants_run_on(device: crate::app_settings::TranscriptionDevice) -> bool {
-    cfg!(target_os = "macos") || device == crate::app_settings::TranscriptionDevice::Cpu
-}
-
 /// Labs › Keep cancelled words: a cancelled dictation's words still go to
 /// History, labeled Cancelled, instead of being discarded (macOS; read as
 /// each deliberate cancel decides, and when the confirm notice says what a
@@ -195,11 +117,4 @@ pub fn k_quants_run_on(device: crate::app_settings::TranscriptionDevice) -> bool
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn keep_cancelled_words() -> bool {
     feature_on(Feature::KeepCancelledWords)
-}
-
-/// How long the speech model may sit unused before the engine unloads it,
-/// while Labs › Free memory when idle is on.
-pub fn unload_idle() -> Option<std::time::Duration> {
-    feature_on(Feature::UnloadIdle)
-        .then(|| std::time::Duration::from_secs(UNLOAD_IDLE_MINUTES.load(Ordering::Acquire) * 60))
 }

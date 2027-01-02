@@ -111,7 +111,6 @@ mod tests {
             TranscriptionModelId::ParakeetV3,
             TranscriptionModelId::Orukeet,
             TranscriptionModelId::FluidSpeechPro,
-            TranscriptionModelId::ParakeetUltra,
             TranscriptionModelId::GraniteSpeech5,
         ] {
             settings.transcription.model = model;

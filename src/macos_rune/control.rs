@@ -141,8 +141,8 @@ impl Pump {
                 ControlReply::Models { models }
             }))),
             ControlCommand::ModelUse { model, language } => {
-                let (selection, languages) = match load().and_then(|settings| {
-                    control::model_request(&settings, &model, language.as_deref())
+                let selection = match load().and_then(|settings| {
+                    control::model_selection(&settings, &model, language.as_deref())
                 }) {
                     Ok(request) => request,
                     Err(error) => return Some(error.into()),
@@ -159,26 +159,15 @@ impl Pump {
                         ),
                     ));
                 }
-                // `--language en,es`: the languages Auto picks among.
-                if let Some(list) = languages
-                    && let Err(error) = self.set_setting("labs.auto_languages", &list.join(","))
-                {
-                    return Some(error.into());
-                }
                 start_model_use(runtime, selection, reply)
             }
             ControlCommand::ModelInstall { model, language } => {
-                let (selection, languages) = match load().and_then(|settings| {
-                    control::model_request(&settings, &model, language.as_deref())
+                let selection = match load().and_then(|settings| {
+                    control::model_selection(&settings, &model, language.as_deref())
                 }) {
                     Ok(request) => request,
                     Err(error) => return Some(error.into()),
                 };
-                if let Some(list) = languages
-                    && let Err(error) = self.set_setting("labs.auto_languages", &list.join(","))
-                {
-                    return Some(error.into());
-                }
                 let definition = crate::transcription::models::definition(selection.model);
                 if crate::transcription::readiness::readiness(&definition).installed {
                     return start_model_use(runtime, selection, reply);

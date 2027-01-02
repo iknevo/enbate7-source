@@ -1,5 +1,4 @@
 pub(crate) mod artifacts;
-pub(crate) mod auto_languages;
 #[cfg(target_os = "macos")]
 pub(crate) mod benchmark;
 pub(crate) mod cjk_spacing;
@@ -153,15 +152,6 @@ impl Transcriber {
             }
             // TinyASR segments the whole clip itself.
             Self::TinyAsr(model) => model.transcribe(&samples),
-        }
-    }
-
-    /// The finest native timings this backend gives: TinyASR words,
-    /// and a GGUF model what its metadata advertises.
-    pub fn timestamps(&self) -> crate::transcription::transcript::TimestampLevel {
-        match self {
-            Self::Gguf(model) => model.timestamps(),
-            Self::TinyAsr(model) => model.timestamps(),
         }
     }
 }

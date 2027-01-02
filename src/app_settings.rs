@@ -676,19 +676,6 @@ impl AppSettings {
         self.remember_transcription(selection);
     }
 
-    fn migrate_disabled_transcription_model(&mut self) {
-        if self.transcription.model.is_labs_gated()
-            || crate::transcription::models::definition(self.transcription.model).available()
-        {
-            return;
-        }
-        tracing::warn!(
-            model = self.transcription.model.as_str(),
-            "replaced a disabled transcription model"
-        );
-        self.transcription = TranscriptionSelection::default();
-    }
-
     /// The cancel shortcut while it takes effect: in Toggle mode.
     pub fn active_cancel_hotkey(&self) -> Option<&HotkeyBinding> {
         (self.shortcut_mode == crate::dictation::ShortcutMode::Toggle)

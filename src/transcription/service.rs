@@ -8,12 +8,10 @@ use std::time::{Duration, Instant};
 use color_eyre::eyre::Result;
 use hound::{Sample, SampleFormat, WavReader, WavSpec};
 
-use crate::transcription::engine::{
-    HeldModel, dictation_busy, held, timestamp_level, transcribe_clip, transcribe_clip_timed,
-};
+use crate::transcription::engine::{HeldModel, dictation_busy, held, transcribe_clip};
 use crate::transcription::models::TranscriptionSelection;
 use crate::transcription::noisy_speech::Hearing;
-use crate::transcription::transcript::{TimestampLevel, Transcript};
+use crate::transcription::transcript::Transcript;
 
 /// The service's own model, for a selection the dictation engine does not
 /// hold: macOS's switchable transcriber, or one local GGUF model.
@@ -110,8 +108,6 @@ pub enum TranscriptionServiceError {
     Cancelled,
     Model(String),
     Inference(String),
-    /// The model cannot produce the asked-for timings natively.
-    Timestamps,
 }
 
 enum Command {
@@ -123,7 +119,6 @@ enum Command {
     Transcribe {
         selection: TranscriptionSelection,
         clip: AudioClip,
-        timings: TimestampLevel,
         admission: AudioAdmission,
         canceled: Arc<AtomicBool>,
         response: SyncSender<std::result::Result<Transcript, TranscriptionServiceError>>,
@@ -194,14 +189,12 @@ impl TranscriptionServiceHandle {
         selection: TranscriptionSelection,
         clip: AudioClip,
         admission: AudioAdmission,
-        timings: TimestampLevel,
     ) -> std::result::Result<TranscriptionJob, TranscriptionServiceError> {
         let (response, result) = mpsc::sync_channel(1);
         let canceled = Arc::new(AtomicBool::new(false));
         self.submit(Command::Transcribe {
             selection,
             clip,
-            timings,
             admission,
             canceled: canceled.clone(),
             response,
@@ -350,12 +343,11 @@ fn run(commands: Receiver<Command>) {
             Command::Transcribe {
                 selection,
                 clip,
-                timings,
                 admission,
                 canceled,
                 response,
             } => {
-                let result = transcribe(&mut active, &selection, clip, &canceled, timings);
+                let result = transcribe(&mut active, &selection, clip, &canceled);
                 // A client woken by this result admits its next clip at once
                 // (a long file is one clip after another), so the slot must be
                 // free before the send, not when the worker loops again.
@@ -499,11 +491,10 @@ fn transcribe(
     selection: &TranscriptionSelection,
     clip: AudioClip,
     canceled: &Arc<AtomicBool>,
-    timings: TimestampLevel,
 ) -> std::result::Result<Transcript, TranscriptionServiceError> {
     check_canceled(canceled)?;
     let mut samples = clip.samples;
-    let hearing = hearing(selection, &samples, timings);
+    let hearing = hearing(selection, &samples);
     if hearing == Hearing::Silence {
         return Ok(Transcript::default());
     }
@@ -512,7 +503,7 @@ fn transcribe(
         let shared = {
             let audio = audio.clone();
             with_shared_model(selection, canceled, SHARED_WAIT, move |model| {
-                run_clip(model, audio.as_ref().clone(), timings)
+                run_clip(model, audio.as_ref().clone())
             })?
         };
         if let Some(transcript) = shared {
@@ -527,7 +518,7 @@ fn transcribe(
     };
     let model = load(active, selection)?;
     check_canceled(canceled)?;
-    let transcript = run_clip(model, samples, timings);
+    let transcript = run_clip(model, samples);
     // A long clip's copy is only temporary when the engine holds the model.
     if engine_has_model {
         *active = WarmTranscriber::default();
@@ -541,19 +532,12 @@ fn transcribe(
 /// chunks are skipped: models invent text for silence (#1194) or run to their
 /// generation cap (#968). Speech over steady background noise the detector
 /// missed still runs (#4284). Only an installed speech detector is asked, so
-/// a request never starts its download, and a timed request still gets the
-/// model's own answer or refusal. TinyASR finds the speech itself.
-fn hearing(
-    selection: &TranscriptionSelection,
-    samples: &[f32],
-    timings: TimestampLevel,
-) -> Hearing {
-    let asks_detector = timings == TimestampLevel::None
-        && matches!(
-            crate::transcription::models::definition(selection.model).runtime,
-            crate::transcription::models::ModelRuntime::Gguf(_)
-        )
-        && crate::transcription::models::speech_detector_installed();
+/// a request never starts its download. TinyASR finds the speech itself.
+fn hearing(selection: &TranscriptionSelection, samples: &[f32]) -> Hearing {
+    let asks_detector = matches!(
+        crate::transcription::models::definition(selection.model).runtime,
+        crate::transcription::models::ModelRuntime::Gguf(_)
+    ) && crate::transcription::models::speech_detector_installed();
     if asks_detector {
         crate::transcription::gguf_session::chunk_hearing(samples)
     } else {
@@ -571,39 +555,17 @@ fn kept(hearing: Hearing, transcript: Transcript) -> Transcript {
     }
 }
 
-/// Transcribes `samples` on a held model, with the model's own timings only
-/// when the request asked for them and the model produces that level. Nothing
-/// estimates or downgrades a level: a word request a segment-only model cannot
-/// answer is refused instead.
+/// Transcribes `samples` on a held model, for its text alone.
 fn run_clip(
     model: &mut HeldModel,
     samples: Vec<f32>,
-    timings: TimestampLevel,
 ) -> std::result::Result<Transcript, TranscriptionServiceError> {
-    if timings == TimestampLevel::None {
-        return transcribe_clip(model, samples)
-            .map(|text| Transcript {
-                text,
-                ..Default::default()
-            })
-            .map_err(|error| TranscriptionServiceError::Inference(error.to_string()));
-    }
-    check_timings(timestamp_level(model), timings)?;
-    transcribe_clip_timed(model, samples).map_err(TranscriptionServiceError::Inference)
-}
-
-/// The 422 decision: a timed request is answered only when the model produces
-/// that level itself. Nothing estimates the times or answers a word request
-/// with segments.
-fn check_timings(
-    model: TimestampLevel,
-    requested: TimestampLevel,
-) -> std::result::Result<(), TranscriptionServiceError> {
-    if requested.supported_by(model) {
-        Ok(())
-    } else {
-        Err(TranscriptionServiceError::Timestamps)
-    }
+    transcribe_clip(model, samples)
+        .map(|text| Transcript {
+            text,
+            ..Default::default()
+        })
+        .map_err(|error| TranscriptionServiceError::Inference(error.to_string()))
 }
 
 #[cfg(test)]
@@ -742,22 +704,6 @@ mod tests {
     }
 
     #[test]
-    fn a_timed_request_is_answered_only_at_the_models_own_level() {
-        use crate::transcription::transcript::TimestampLevel::{None, Segment, Word};
-        assert!(
-            matches!(
-                check_timings(Segment, Word),
-                Err(TranscriptionServiceError::Timestamps)
-            ),
-            "word timings are never derived from a segment-only model"
-        );
-        assert!(check_timings(Segment, Segment).is_ok());
-        assert!(check_timings(Word, Word).is_ok());
-        assert!(check_timings(Word, Segment).is_ok());
-        assert!(check_timings(None, None).is_ok());
-    }
-
-    #[test]
     fn audio_admission_is_exclusive() {
         let (_service, handle) = TranscriptionService::start().unwrap();
         let admission = handle.admit_audio().unwrap();
@@ -793,7 +739,6 @@ mod tests {
                     samples: vec![0.0; 16],
                     duration_ms: 1,
                 },
-                timings: TimestampLevel::None,
                 admission,
                 canceled: canceled.clone(),
                 response,

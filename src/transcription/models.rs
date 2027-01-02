@@ -16,12 +16,10 @@ use sha2::{Digest, Sha256};
 use super::artifacts::{PARAKEET_V3_LANGUAGES, QWEN_LANGUAGES};
 pub use super::custom_models::CustomModelId;
 pub use super::definitions::{
-    AUTO_LANGUAGE, AutoLanguages, GgufArtifact, MODELS, ModelDefinition, ModelRef, ModelRuntime,
-    VocabularyUse,
+    AUTO_LANGUAGE, GgufArtifact, MODELS, ModelDefinition, ModelRef, ModelRuntime, VocabularyUse,
 };
 pub use super::languages::{LANGUAGES, language_name, menu_order};
-pub(crate) use super::model_benchmarks::most_accurate_is_comparable;
-pub use super::model_benchmarks::{BenchmarkRecord, benchmark};
+pub use super::model_benchmarks::benchmark;
 
 /// A catalog model, or one imported or found on this computer.
 /// Saved as its wire name (`parakeet_v3`, `custom-<16 hex digits>`); a name
@@ -47,7 +45,6 @@ pub enum TranscriptionModelId {
     KoAsrNano450M,
     UnderdogBark3Pro,
     UnderdogBark3Clean,
-    ParakeetUltra,
     Nemotron35Asr,
     GigaAmV3,
     NbWhisperMedium,
@@ -89,7 +86,6 @@ impl TranscriptionModelId {
             Self::KoAsrNano450M => "koasr_nano_450m",
             Self::UnderdogBark3Pro => "underdog_bark_3_pro",
             Self::UnderdogBark3Clean => "underdog_bark_3_clean",
-            Self::ParakeetUltra => "parakeet_ultra",
             Self::Nemotron35Asr => "nemotron_3_5_asr",
             Self::GigaAmV3 => "gigaam_v3",
             Self::NbWhisperMedium => "nb_whisper_medium",
@@ -101,13 +97,6 @@ impl TranscriptionModelId {
 
     pub const fn is_custom(self) -> bool {
         matches!(self, Self::Custom(_))
-    }
-
-    /// A model behind its own Labs toggle: an import, or Parakeet Ultra. A
-    /// saved choice of one stays saved while it can't run, and the listener
-    /// runs a fallback (`custom_models::runnable`).
-    pub const fn is_labs_gated(self) -> bool {
-        matches!(self, Self::Custom(_) | Self::ParakeetUltra)
     }
 }
 
@@ -133,7 +122,6 @@ impl FromStr for TranscriptionModelId {
             "koasr_nano_450m" => Ok(Self::KoAsrNano450M),
             "underdog_bark_3_pro" => Ok(Self::UnderdogBark3Pro),
             "underdog_bark_3_clean" => Ok(Self::UnderdogBark3Clean),
-            "parakeet_ultra" => Ok(Self::ParakeetUltra),
             "nemotron_3_5_asr" => Ok(Self::Nemotron35Asr),
             "gigaam_v3" => Ok(Self::GigaAmV3),
             "nb_whisper_medium" => Ok(Self::NbWhisperMedium),
@@ -406,10 +394,9 @@ pub(crate) fn known_language(language: &str) -> Option<&'static str> {
 }
 
 /// Whether a saved selection stays saved: one `validate` accepts, or an
-/// import with a known language, kept while it is missing, changed, or off
-/// so the choice survives until it is fixed ([`super::custom_models::runnable`]).
+/// import with a known language, kept while it is missing or changed so the choice survives until it is fixed ([`super::custom_models::runnable`]).
 pub fn validate_saved(selection: &TranscriptionSelection) -> Result<()> {
-    if selection.model.is_labs_gated() {
+    if selection.model.is_custom() {
         if !is_known_language(&selection.language) {
             bail!("unsupported transcription language: {}", selection.language);
         }
@@ -419,26 +406,11 @@ pub fn validate_saved(selection: &TranscriptionSelection) -> Result<()> {
 }
 
 pub fn validate(selection: &TranscriptionSelection) -> Result<ModelRef> {
-    validate_where(
-        selection,
-        crate::labs::k_quant_models(),
-        crate::labs::parakeet_ultra(),
-    )
-}
-
-/// [`validate`] against `k_quants` and `parakeet_ultra` rather than this
-/// process's Labs switches, so a test or `enbate7 settings apply` can decide
-/// them from settings.
-pub(crate) fn validate_where(
-    selection: &TranscriptionSelection,
-    k_quants: bool,
-    parakeet_ultra: bool,
-) -> Result<ModelRef> {
     if !is_known_language(&selection.language) {
         bail!("unsupported transcription language: {}", selection.language);
     }
     let model = definition(selection.model);
-    if !model.available_where(k_quants, parakeet_ultra) {
+    if !model.available() {
         bail!("{} is unavailable", model.name);
     }
     if !model.supports_language(&selection.language) {
@@ -1288,7 +1260,6 @@ mod tests {
         assert!(!orukeet.streams);
         assert!(!orukeet.accepts_language_hint);
         assert!(orukeet.supports_language_detection);
-        assert!(!orukeet.id.is_labs_gated());
         assert!(orukeet.available());
         assert!(super::super::model_details::details(orukeet.id).is_some());
         for language in v3.languages.iter().copied().chain([AUTO_LANGUAGE]) {
@@ -1310,7 +1281,6 @@ mod tests {
         assert!(!fluid.streams);
         assert!(!fluid.accepts_language_hint);
         assert!(fluid.supports_language_detection);
-        assert!(!fluid.id.is_labs_gated());
         assert!(fluid.available());
         // Its card publishes Open ASR Leaderboard and FLEURS figures, never a
         // LibriSpeech test-clean one, so the picker has no single number to
@@ -1326,51 +1296,6 @@ mod tests {
                 "Fluid Speech Pro is never recommended ({language})"
             );
         }
-    }
-
-    #[test]
-    fn parakeet_ultra_is_offered_only_with_its_lab_and_a_saved_choice_survives() {
-        let ultra = definition(TranscriptionModelId::ParakeetUltra);
-        assert_eq!(ultra.available(), crate::labs::parakeet_ultra());
-        assert!(!ultra.streams && !ultra.accepts_language_hint);
-        assert_eq!(ultra.languages, PARAKEET_V3_LANGUAGES);
-        for language in [AUTO_LANGUAGE, "en", "de"] {
-            assert!(
-                choices_for_runtime(language)
-                    .iter()
-                    .all(|choice| choice.model.id != ultra.id),
-                "Ultra is never recommended ({language})"
-            );
-        }
-        let saved = TranscriptionSelection {
-            model: ultra.id,
-            language: "de".into(),
-        };
-        assert!(validate_saved(&saved).is_ok());
-        if !crate::labs::parakeet_ultra() {
-            assert!(validate(&saved).is_err());
-            assert_eq!(
-                super::super::custom_models::runnable(&saved),
-                super::super::custom_models::fallback()
-            );
-        }
-        let mut settings = crate::app_settings::AppSettings::default();
-        assert!(
-            crate::labs::Feature::ParakeetUltra
-                .off_refusal(&settings)
-                .is_none()
-        );
-        settings.transcription = saved;
-        assert!(
-            crate::labs::Feature::ParakeetUltra
-                .off_refusal(&settings)
-                .is_some()
-        );
-        assert!(
-            crate::labs::Feature::BenchmarkDetails
-                .off_refusal(&settings)
-                .is_none()
-        );
     }
 
     #[test]
@@ -1417,7 +1342,6 @@ mod tests {
         );
         assert_eq!(koasr.runtime_language_hint("ko"), Some("ko"));
         assert_eq!(koasr.runtime_language_hint(AUTO_LANGUAGE), None);
-        assert_eq!(koasr.auto_languages(), AutoLanguages::Pick);
         // Its own name in the models folder, beside stock Nano's file.
         let nano = definition(TranscriptionModelId::CohereTranscribe2Nano);
         let (ModelRuntime::Gguf(koasr), ModelRuntime::Gguf(nano)) = (&koasr.runtime, &nano.runtime)
@@ -1572,41 +1496,6 @@ mod tests {
             language: "xx".into(),
         };
         assert!(validate(&unknown).is_err());
-    }
-
-    #[test]
-    fn only_figures_on_the_same_metric_language_and_dataset_compare() {
-        use crate::transcription::model_benchmarks::ErrorMetric;
-        let qwen = benchmark(&definition(TranscriptionModelId::Qwen3Asr06B)).unwrap();
-        let qwen_large = benchmark(&definition(TranscriptionModelId::Qwen3Asr17B)).unwrap();
-        assert_eq!(qwen.rate_label(), "7.57% CER");
-        assert_eq!(qwen_large.rate_label(), "7.14% CER");
-        assert!(qwen.comparable(&qwen_large));
-        assert_eq!(qwen_large.source_revision, Some("7045d1c"));
-        let parakeet = benchmark(&definition(TranscriptionModelId::ParakeetV2)).unwrap();
-        let cohere = benchmark(&definition(TranscriptionModelId::CohereTranscribe)).unwrap();
-        assert!(
-            !parakeet.comparable(&cohere),
-            "an unknown dataset compares with nothing"
-        );
-        assert!(!qwen.comparable(&parakeet));
-        assert!(!qwen.comparable(&BenchmarkRecord {
-            language: "en",
-            ..qwen
-        }));
-        assert!(!qwen.comparable(&BenchmarkRecord {
-            metric: ErrorMetric::Wer,
-            ..qwen
-        }));
-        assert!(!most_accurate_is_comparable(
-            &definition(TranscriptionModelId::CohereTranscribe),
-            "en"
-        ));
-        // The catalog's legacy figures stay for the picker without the Lab.
-        assert_eq!(
-            definition(TranscriptionModelId::Qwen3Asr06B).word_error_rate,
-            Some(7.64)
-        );
     }
 
     #[test]
@@ -1776,7 +1665,6 @@ mod tests {
                 TranscriptionModelId::UnderdogBark3Clean,
                 "underdog_bark_3_clean",
             ),
-            (TranscriptionModelId::ParakeetUltra, "parakeet_ultra"),
             (TranscriptionModelId::Nemotron35Asr, "nemotron_3_5_asr"),
             (TranscriptionModelId::GigaAmV3, "gigaam_v3"),
             (TranscriptionModelId::NbWhisperMedium, "nb_whisper_medium"),
@@ -2183,7 +2071,6 @@ mod tests {
                 TinyAsrArabic,
                 UnderdogBark3Pro,
                 UnderdogBark3Clean,
-                ParakeetUltra,
                 Nemotron35Asr,
             ]
         );

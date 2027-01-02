@@ -211,7 +211,6 @@ fn describe(key: &Key, json: &Value, environment: &access::Environment<'_>) -> S
             Ok(Some(binding)) => Value::String(format_hotkey(&binding)),
             _ => Value::Null,
         },
-        Kind::NumberChoice(_) => Value::String(raw.to_string()),
         _ => raw,
     };
     SettingValue {
@@ -219,9 +218,7 @@ fn describe(key: &Key, json: &Value, environment: &access::Environment<'_>) -> S
         value,
         kind: key.kind.name().into(),
         choices: match key.kind {
-            Kind::Choice(choices) | Kind::NumberChoice(choices) => {
-                choices.iter().map(|&choice| choice.into()).collect()
-            }
+            Kind::Choice(choices) => choices.iter().map(|&choice| choice.into()).collect(),
             _ => Vec::new(),
         },
         writable: access.writable,
@@ -323,11 +320,6 @@ pub fn apply(
                  shortcut first",
             ));
         }
-        "labs.parakeet_ultra" if !candidate.labs.parakeet_ultra => {
-            if let Some(why) = crate::labs::Feature::ParakeetUltra.off_refusal(settings) {
-                return Err(invalid(name, why));
-            }
-        }
         "show_dock_icon" => effects.push(Effect::DockIcon),
         _ => {}
     }
@@ -366,8 +358,6 @@ pub fn apply_all(
                 return Err(invalid(name, "expected text"));
             }
         }
-        // Chosen first, and again after the rest if a lab it needs turns on
-        // in this payload (Parakeet Ultra, Smaller model files).
         pending.push((MODEL_SELECTION, String::new()));
     }
     for (name, value) in values {
@@ -441,8 +431,7 @@ pub fn apply_all(
 /// `transcription.language`, which select a model together.
 const MODEL_SELECTION: &str = "transcription.model";
 
-/// `candidate` with the model and language `apply_all` was given selected,
-/// against the Labs `candidate` turns on.
+/// `candidate` with the model and language `apply_all` was given selected.
 fn select_model(
     candidate: &AppSettings,
     model: Option<&Value>,
@@ -453,7 +442,7 @@ fn select_model(
         .unwrap_or_else(|| candidate.transcription.model.as_str());
     let language = language.and_then(Value::as_str);
     let mut settings = candidate.clone();
-    settings.transcription = super::model_selection_in(candidate, model, language)?;
+    settings.transcription = super::model_selection(candidate, model, language)?;
     Ok(Change {
         settings,
         effects: Vec::new(),
@@ -501,18 +490,13 @@ fn parse(key: &Key, raw: &str, shortcuts: &ShortcutRules) -> Result<Value, Contr
                     &format!("expected a whole number from {min} to {max}"),
                 )
             }),
-        Kind::Choice(choices) | Kind::NumberChoice(choices) => {
+        Kind::Choice(choices) => {
             let normalized = trimmed.to_ascii_lowercase().replace('-', "_");
             let choice = choices
                 .iter()
                 .find(|choice| choice.to_ascii_lowercase().replace('-', "_") == normalized)
                 .ok_or_else(|| invalid(name, &format!("expected one of {}", choices.join(", "))))?;
-            Ok(match key.kind {
-                Kind::NumberChoice(_) => {
-                    Value::from(choice.parse::<u32>().expect("number choices are numbers"))
-                }
-                _ => Value::String((*choice).into()),
-            })
+            Ok(Value::String((*choice).into()))
         }
         Kind::Text => Ok(Value::String(raw.into())),
         Kind::Path => {
@@ -526,11 +510,6 @@ fn parse(key: &Key, raw: &str, shortcuts: &ShortcutRules) -> Result<Value, Contr
                 return Err(invalid(name, "expected an absolute path"));
             }
             Ok(Value::String(path.to_string_lossy().into_owned()))
-        }
-        Kind::Json if name == "labs.auto_languages" => {
-            crate::transcription::auto_languages::parse_list(trimmed)
-                .map(Value::from)
-                .map_err(|why| invalid(name, &why))
         }
         Kind::Json => serde_json::from_str(raw).map_err(|error| invalid(name, &error.to_string())),
         Kind::Shortcut(_) => {
@@ -744,7 +723,6 @@ mod tests {
             ("sound_effects", "maybe"),
             ("sound_effect_volume", "2"),
             ("shortcut_mode", "tap"),
-            ("labs.unload_idle_minutes", "3"),
             ("capture.folder", "relative/path"),
             ("dictation_processing.default_mode", "{["),
         ] {
@@ -769,8 +747,6 @@ mod tests {
             change.settings.shortcut_mode,
             crate::dictation::ShortcutMode::Toggle
         );
-        let change = apply(&settings, "labs.unload_idle_minutes", "30", &rules()).unwrap();
-        assert_eq!(change.settings.labs.unload_idle_minutes, 30);
         let change = apply(&settings, "ui_language", "none", &rules()).unwrap();
         assert_eq!(change.settings.ui_language, None);
         let mut saved = settings.clone();
@@ -885,24 +861,6 @@ mod tests {
     }
 
     #[test]
-    fn number_choices_offer_exactly_what_settings_accept() {
-        let choices = |name: &str| {
-            let key = keys().find(|key| key.key == name).unwrap();
-            let Kind::NumberChoice(choices) = key.kind else {
-                panic!("{name} is a number choice");
-            };
-            choices
-                .iter()
-                .map(|choice| choice.parse::<u32>().unwrap())
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(
-            choices("labs.unload_idle_minutes"),
-            crate::app_settings::UNLOAD_IDLE_MINUTES
-        );
-    }
-
-    #[test]
     fn sound_set_offers_every_set() {
         let key = keys().find(|key| key.key == "sound_theme").unwrap();
         let Kind::Choice(choices) = key.kind else {
@@ -989,34 +947,6 @@ mod tests {
     }
 
     #[test]
-    fn auto_languages_take_a_comma_or_json_list_of_known_codes() {
-        let change = apply(
-            &AppSettings::default(),
-            "labs.auto_languages",
-            "en, ES",
-            &rules(),
-        )
-        .unwrap();
-        assert_eq!(change.settings.labs.auto_languages, ["en", "es"]);
-        let change = apply(&change.settings, "labs.auto_languages", "[]", &rules()).unwrap();
-        assert!(change.settings.labs.auto_languages.is_empty());
-        for raw in ["en,klingon", "auto", "[1]"] {
-            assert_eq!(
-                apply(
-                    &AppSettings::default(),
-                    "labs.auto_languages",
-                    raw,
-                    &rules()
-                )
-                .unwrap_err()
-                .code,
-                "invalid-value",
-                "{raw}"
-            );
-        }
-    }
-
-    #[test]
     fn a_bare_left_click_is_refused_but_other_mouse_buttons_are_not() {
         let named: fn(&str) -> Result<HotkeyKey, String> = |name| Ok(HotkeyKey::named(name));
         assert!(parse_hotkey("mouse1", named).is_err());
@@ -1081,35 +1011,5 @@ mod tests {
         ] {
             assert!(apply_all(&settings, &values(refused), &rules()).is_err());
         }
-
-        // A model's lab turns on in the same payload that chooses it, in
-        // either order, whatever this process's own switches say.
-        let ultra = r#"{"transcription.model": "parakeet_ultra"}"#;
-        assert_eq!(
-            apply_all(&settings, &values(ultra), &rules())
-                .unwrap_err()
-                .code,
-            "model-unavailable"
-        );
-        let change = apply_all(
-            &settings,
-            &values(r#"{"transcription.model": "parakeet_ultra", "labs.parakeet_ultra": true}"#),
-            &rules(),
-        )
-        .unwrap();
-        assert!(change.settings.labs.parakeet_ultra);
-        assert_eq!(
-            change.settings.transcription.model.as_str(),
-            "parakeet_ultra"
-        );
-        // Leaving Parakeet Ultra and turning its lab off also go together.
-        let change = apply_all(
-            &change.settings,
-            &values(r#"{"transcription.model": "parakeet_v3", "labs.parakeet_ultra": false}"#),
-            &rules(),
-        )
-        .unwrap();
-        assert!(!change.settings.labs.parakeet_ultra);
-        assert_eq!(change.settings.transcription.model.as_str(), "parakeet_v3");
     }
 }

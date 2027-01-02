@@ -82,8 +82,7 @@ pub(super) fn scan_for_setup(ui: &mut Ui) {
 }
 
 /// Whether this build can run `found`: a file naming a catalog model must
-/// name one the catalog offers here (Parakeet Ultra with its Labs switch off
-/// does not), while a file Enbate7 hasn't tested has no catalog entry to check.
+/// name one the catalog offers here, while a file Enbate7 hasn't tested has no catalog entry to check.
 fn usable(found: &Found) -> bool {
     found
         .catalog
@@ -404,8 +403,7 @@ mod tests {
     use std::sync::mpsc::channel;
 
     /// The scan's answer is filtered as it arrives, so a file naming a model
-    /// this build can't run (an import that isn't here, as a Labs-off
-    /// Parakeet Ultra is) never reaches the model step, while a usable one
+    /// this build can't run (an import that isn't here) never reaches the model step, while a usable one
     /// still does.
     #[test]
     fn a_scan_keeps_only_the_models_this_build_can_run() {

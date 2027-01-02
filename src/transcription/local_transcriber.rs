@@ -67,24 +67,8 @@ const COMPARE_SAMPLES: usize = 8 * 16_000;
 /// Settings › Speech engine (`transcription_device`), for every later load.
 static DEVICE: AtomicU8 = AtomicU8::new(0);
 
-/// Whether [`set_device`] ran in this process; a command that never loaded
-/// settings reads the saved choice instead ([`chosen_device`]).
-static DEVICE_SET: AtomicBool = AtomicBool::new(false);
-
 pub(crate) fn set_device(device: TranscriptionDevice) {
     DEVICE.store(device as u8, Ordering::Relaxed);
-    DEVICE_SET.store(true, Ordering::Relaxed);
-}
-
-/// Settings › Speech engine as this process applied it, or as saved when it
-/// never loaded settings (`enbate7 model import`), so a gate that depends on it
-/// reads the person's choice. A test starts from Auto.
-pub(crate) fn chosen_device() -> TranscriptionDevice {
-    if DEVICE_SET.load(Ordering::Relaxed) || cfg!(test) {
-        device()
-    } else {
-        crate::app_settings::AppSettings::saved_transcription_device()
-    }
 }
 
 pub(crate) fn device() -> TranscriptionDevice {
@@ -556,8 +540,7 @@ impl GgufTranscriber {
             variant,
             "loaded local transcription model"
         );
-        let mut session = OfflineGgufSession::new(model)?;
-        session.limit_auto_languages(&definition, &selection.language);
+        let session = OfflineGgufSession::new(model)?;
         let mut transcriber = Self {
             session,
             selection: selection.clone(),
@@ -760,12 +743,6 @@ impl GgufTranscriber {
             }
             result => result,
         }
-    }
-
-    /// The finest native timings this model gives, as a timed request needs
-    /// them. Never the level a caller asked for.
-    pub(crate) fn timestamps(&self) -> crate::transcription::transcript::TimestampLevel {
-        crate::transcription::gguf_session::timestamp_level(self.finest_timestamps)
     }
 
     pub fn device_label(&self) -> &str {

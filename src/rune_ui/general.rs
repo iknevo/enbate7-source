@@ -26,7 +26,6 @@ use crate::transcription::models as transcription_models;
 
 pub(in crate::rune_ui) mod chinese;
 pub(in crate::rune_ui) mod dialect;
-pub(in crate::rune_ui) mod my_languages;
 mod page;
 mod select;
 mod shortcuts;
@@ -100,7 +99,6 @@ fn basics_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
     rows.push(language_row(ui, p, layer).into());
     rows.extend(chinese::rows(ui, p, layer));
     rows.extend(dialect::rows(ui, p, layer));
-    rows.extend(my_languages::rows(ui, p, layer));
     let picker_button = value_button(
         p,
         "transcription-control",
@@ -194,7 +192,7 @@ pub(super) fn missing_model(ui: &Ui) -> Option<crate::desktop::onboarding::Model
     }
     // A saved import that is missing or changed: Enbate7 listens with a
     // downloaded model in its place, and the row's notice says how to fix it.
-    if ui.settings.transcription.model.is_labs_gated()
+    if ui.settings.transcription.model.is_custom()
         && super::model_import::selection_notice(ui).is_some()
     {
         let fallback = crate::transcription::custom_models::fallback();

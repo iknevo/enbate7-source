@@ -16,7 +16,7 @@ use crate::transcription::models::{
 };
 use crate::transcription::noisy_speech::Hearing;
 use crate::transcription::stream_tuning::{self, StreamTuning};
-use crate::transcription::transcript::{Heard, TimestampLevel};
+use crate::transcription::transcript::Heard;
 
 /// 8 s of audio reaches every stream window shape a dictation can use (the
 /// left context grows to 5.6 s), so the GPU driver compiles those kernels
@@ -233,9 +233,6 @@ pub(crate) struct OfflineGgufSession {
     /// Whether the model's family can stream at all, whatever device it
     /// loaded on, read once from its capabilities.
     supports_streaming: bool,
-    /// What a dictation's whole-clip run on Auto can be limited to (Labs ›
-    /// Only my languages); `None` for a model or language that can't be.
-    languages: Option<crate::transcription::auto_languages::ModelLanguages>,
 }
 
 impl OfflineGgufSession {
@@ -266,46 +263,7 @@ impl OfflineGgufSession {
             buffered: None,
             stream_path: None,
             supports_streaming,
-            languages: None,
         })
-    }
-
-    /// Lets a dictation's whole-clip runs on Auto be limited to the chosen
-    /// languages `definition` knows (Labs › Only my languages).
-    pub(crate) fn limit_auto_languages(&mut self, definition: &ModelDefinition, language: &str) {
-        let engine = self
-            .model
-            .capabilities()
-            .ok()
-            .map(|capabilities| capabilities.allowed_languages.into());
-        self.languages = crate::transcription::auto_languages::ModelLanguages::for_selection(
-            definition, language, engine,
-        );
-    }
-
-    /// `options` limited to the chosen languages (Labs › Only my languages),
-    /// read now so a change applies from the next run, with the limit it got.
-    /// Only a dictation on Auto is limited; a run given a language isn't.
-    fn with_auto_languages<'a>(
-        &self,
-        options: Cow<'a, transcribe_cpp::RunOptions>,
-    ) -> (
-        Cow<'a, transcribe_cpp::RunOptions>,
-        Option<crate::transcription::auto_languages::LanguageLimit>,
-    ) {
-        let limit = self
-            .languages
-            .as_ref()
-            .filter(|_| options.language.is_none())
-            .and_then(|languages| languages.limit());
-        match limit {
-            Some(limit) => {
-                let mut limited = options.into_owned();
-                crate::transcription::auto_languages::apply(&mut limited, &limit);
-                (Cow::Owned(limited), Some(limit))
-            }
-            None => (options, None),
-        }
     }
 
     /// `options` with the vocabulary added, read now so a settings change
@@ -492,15 +450,7 @@ impl OfflineGgufSession {
             None => self.model.session_with(&self.options)?,
         };
         session.set_cancel_token(cancel);
-        // A live dictation on a Parakeet-decoded head blocks the scripts the
-        // chosen languages don't use as it streams (Nemotron 3.5 on Auto).
-        let (options, limit) = self.with_auto_languages(self.with_vocabulary(options, true));
-        if let Some(limit) = &limit {
-            tracing::info!(
-                allowed = limit.allowed.join(","),
-                "streaming an Auto dictation among the chosen languages"
-            );
-        }
+        let options = self.with_vocabulary(options, true);
         let result = session
             .stream(&options, stream_options)
             .map(|mut stream| drive(&mut stream));
@@ -555,11 +505,6 @@ impl OfflineGgufSession {
             true => self.with_vocabulary(options, false),
             false => Cow::Borrowed(options),
         };
-        // Labs › Only my languages; a warm-up is left alone.
-        let (options, limit) = match kind {
-            RunKind::Transcript => self.with_auto_languages(options),
-            RunKind::Warmup => (options, None),
-        };
         // Parakeet's engine bias already writes a term in place of an exact
         // "sounds like" spelling; a prompt model needs the spelling corrected
         // after the run instead, and a model with no vocabulary slot doesn't
@@ -577,12 +522,6 @@ impl OfflineGgufSession {
                 // options keeps that true by construction.
                 if let Some(prompt) = &options.prompt {
                     drop_prompt_echo(&mut transcript, prompt);
-                }
-                if let (Some(languages), Some(limit)) = (&self.languages, &limit) {
-                    languages.heard(
-                        limit,
-                        &crate::transcription::auto_languages::pick(&transcript),
-                    );
                 }
                 drop_subtitle_credit(&mut transcript);
                 tidy_cjk_spacing(&mut transcript);
@@ -762,19 +701,6 @@ fn timed(
         text,
         segments: spans.segments,
         words: spans.words,
-    }
-}
-
-/// The native timing level a run options timestamp kind asks for.
-pub(crate) fn timestamp_level(kind: transcribe_cpp::TimestampKind) -> TimestampLevel {
-    match kind {
-        transcribe_cpp::TimestampKind::Word | transcribe_cpp::TimestampKind::Token => {
-            TimestampLevel::Word
-        }
-        transcribe_cpp::TimestampKind::Segment | transcribe_cpp::TimestampKind::Auto => {
-            TimestampLevel::Segment
-        }
-        transcribe_cpp::TimestampKind::None => TimestampLevel::None,
     }
 }
 

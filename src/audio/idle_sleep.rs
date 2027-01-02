@@ -4,42 +4,13 @@
 //! until its guard drops. Starting one may wait on the OS, so callers start
 //! it off the capture loop.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
+pub use platform::PreventSleep;
 
-/// Guards alive now, whether or not the OS granted them.
-static HELD: AtomicUsize = AtomicUsize::new(0);
-
-/// Prevents idle sleep until dropped. When the OS refuses (logged), the
-/// guard still counts as Enbate7 recording ([`held`]).
+/// Prevents idle sleep until dropped; `None` when the OS refuses (logged).
 pub fn prevent_sleep() -> Option<PreventSleep> {
-    let platform = match platform::PreventSleep::start() {
-        Ok(prevention) => Some(prevention),
-        Err(error) => {
-            tracing::warn!(%error, "could not prevent idle system sleep");
-            None
-        }
-    };
-    HELD.fetch_add(1, Ordering::AcqRel);
-    Some(PreventSleep {
-        _platform: platform,
-    })
-}
-
-/// Whether Enbate7 records now (a dictation past its hold): some
-/// guard is alive.
-pub fn held() -> bool {
-    HELD.load(Ordering::Acquire) > 0
-}
-
-/// Idle-sleep prevention, held until dropped.
-pub struct PreventSleep {
-    _platform: Option<platform::PreventSleep>,
-}
-
-impl Drop for PreventSleep {
-    fn drop(&mut self) {
-        HELD.fetch_sub(1, Ordering::AcqRel);
-    }
+    PreventSleep::start()
+        .inspect_err(|error| tracing::warn!(%error, "could not prevent idle system sleep"))
+        .ok()
 }
 
 #[cfg(target_os = "macos")]

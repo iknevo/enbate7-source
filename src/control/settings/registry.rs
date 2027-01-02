@@ -24,8 +24,6 @@ pub(super) enum Kind {
         max: u64,
     },
     Choice(&'static [&'static str]),
-    /// A choice whose values are whole numbers in settings.json.
-    NumberChoice(&'static [&'static str]),
     Text,
     Shortcut(HotkeySlot),
     Path,
@@ -38,7 +36,7 @@ impl Kind {
             Self::Bool => "bool",
             Self::Number { .. } => "number",
             Self::Integer { .. } => "integer",
-            Self::Choice(_) | Self::NumberChoice(_) => "choice",
+            Self::Choice(_) => "choice",
             Self::Text => "text",
             Self::Shortcut(_) => "shortcut",
             Self::Path => "path",
@@ -282,46 +280,9 @@ pub(super) const KEYS: &[Key] = &[
          that sounds the same take their Vocabulary spelling",
     ),
     key(
-        "labs.only_my_languages",
-        Kind::Bool,
-        "Labs: with Language on Auto, a dictation is transcribed only in the languages \
-         labs.auto_languages lists that the model knows",
-    ),
-    key(
-        "labs.auto_languages",
-        Kind::Json,
-        "Labs: the languages Only my languages limits Auto to, as a JSON list or a comma list \
-         of language codes (en,es); empty leaves Auto as it is",
-    ),
-    key(
-        "labs.unload_idle",
-        Kind::Bool,
-        "Labs: unload the speech model when idle, freeing its memory",
-    ),
-    key(
-        "labs.unload_idle_minutes",
-        Kind::NumberChoice(&["1", "5", "15", "30", "60"]),
-        "Minutes unused before Labs › Free memory when idle unloads the model",
-    ),
-    key(
         "labs.history_actions",
         Kind::Bool,
         "Labs: History's detail compares a dictation with its original transcript",
-    ),
-    key(
-        "labs.picker_sort_filter",
-        Kind::Bool,
-        "Labs: sort the Local transcription picker by recommendation, size, or name, and show only models for the saved language",
-    ),
-    key(
-        "labs.benchmark_details",
-        Kind::Bool,
-        "Labs: the Local transcription picker shows each model's raw error rate (WER or CER), benchmark, source, and conditions",
-    ),
-    key(
-        "labs.parakeet_ultra",
-        Kind::Bool,
-        "Labs: Parakeet Ultra, Moondream's post-trained Parakeet v3, in the Local transcription picker; stays on while it is the dictation model",
     ),
     key(
         "labs.keep_recordings",
@@ -352,11 +313,6 @@ pub(super) const KEYS: &[Key] = &[
         "Labs: History draws the Dictation stats dialog's six headline numbers as one compact strip above its list; it needs Labs: history stats and changes nothing else, and off History is exactly as before",
     ),
     key(
-        "labs.skip_pauses",
-        Kind::Bool,
-        "Labs: a dictation transcribed as a whole clip hears only the start and end of each long pause, so slow computers paste sooner (Linux and Windows)",
-    ),
-    key(
         "labs.gnome_clipboard_restore",
         Kind::Bool,
         "Labs: on Wayland desktops without data-control, such as GNOME, a paste restores the previous clipboard through XWayland while it is already running (Linux)",
@@ -367,47 +323,10 @@ pub(super) const KEYS: &[Key] = &[
         "Labs: on Wayland desktops without layer-shell, such as GNOME, Annotate's capsule and ink float over the screen through XWayland while it is already running; Esc can't stop drawing there, so use the capsule's pen button or let go of a held Annotate key (Linux)",
     ),
     key(
-        "labs.output_fixes",
-        Kind::Bool,
-        "Labs: Output's Try card offers Vocabulary and Fix this, which copies an agent prompt naming the wrong result",
-    ),
-    key(
-        "labs.model_in_place",
-        Kind::Bool,
-        "Labs: the speech model picker's Use model file where it is… adds a GGUF file without copying it, so several accounts can share one file",
-    ),
-    key(
-        "labs.k_quant_models",
-        Kind::Bool,
-        "Labs: add your own speech model files that use Q6_K, Q5_K, or Q4_K weights (macOS); they are smaller than Q8_0 but Enbate7 hasn't verified them",
-    ),
-    key(
-        "labs.picker_downloaded",
-        Kind::Bool,
-        "Labs: the speech model picker's All speech models view offers Only downloaded models, with the space they take",
-    ),
-    key(
-        "labs.windows_proxy_sign_in",
-        Kind::Bool,
-        "Labs: when a proxy asks for a sign-in (Negotiate or NTLM), Enbate7 signs in to it with your Windows account, so model downloads get through; only the proxy sees the sign-in (Windows)",
-    ),
-    key(
         "labs.keep_cancelled_words",
         Kind::Bool,
         "Labs: a cancelled dictation keeps what was said in History, labeled Cancelled, instead of \
          discarding it (macOS)",
-    ),
-    key(
-        "labs.api_processing",
-        Kind::Bool,
-        "Labs: apps using Enbate7's local API can ask for transcripts with your corrections \
-         and rewrite applied (process=global)",
-    ),
-    key(
-        "labs.api_timestamps",
-        Kind::Bool,
-        "Labs: apps using Enbate7's local API can ask for each segment's or word's start and end times \
-         in a transcript, as the speech model heard them (timestamps=segment|word)",
     ),
     key(
         "enable_on_launch",

@@ -165,11 +165,6 @@ fn general(ui: &Ui, c: &mut Catalog) {
             .about(tr("The Arabic dialect TinyASR Arabic listens for"))
             .keywords("arabic egyptian levantine gulf accent tinyasr");
     }
-    if general::my_languages::shown(ui) {
-        c.add(g, "auto-languages", None, tr_both("Your languages"))
-            .about(tr("Auto only picks from these"))
-            .keywords("auto detect spoken languages limit");
-    }
     c.add(g, "transcription", None, tr_both("Speech model"))
         .keywords("model whisper parakeet transcription engine download");
     let audio = Some(tr("Audio"));
