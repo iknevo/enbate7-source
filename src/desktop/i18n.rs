@@ -776,7 +776,7 @@ mod tests {
         include_str!("../rune_ui/picker/list.rs"),
         include_str!("../rune_ui/platform_settings.rs"),
         #[cfg(enbate7_capture)]
-        include_str!("../rune_ui/scrawl.rs"),
+        include_str!("../rune_ui/annotate.rs"),
         #[cfg(enbate7_capture)]
         include_str!("../rune_ui/capture/mod.rs"),
         #[cfg(enbate7_capture)]

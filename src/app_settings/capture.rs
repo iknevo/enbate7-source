@@ -29,7 +29,7 @@ pub struct CaptureSettings {
 #[cfg(enbate7_capture)]
 impl Default for CaptureSettings {
     fn default() -> Self {
-        let week = scrawl_capture::retention::Preset::Week.policy();
+        let week = annotate_capture::retention::Preset::Week.policy();
         Self {
             enabled: true,
             hotkey: HotkeyBinding::capture_default(),
@@ -62,14 +62,14 @@ impl CaptureSettings {
         std::iter::once(self.captures_dir()).chain(former).collect()
     }
 
-    pub fn retention(&self) -> scrawl_capture::retention::Policy {
-        scrawl_capture::retention::Policy {
+    pub fn retention(&self) -> annotate_capture::retention::Policy {
+        annotate_capture::retention::Policy {
             media_days: self.media_days,
             bundle_days: self.bundle_days,
         }
     }
 
-    pub fn set_retention(&mut self, policy: scrawl_capture::retention::Policy) {
+    pub fn set_retention(&mut self, policy: annotate_capture::retention::Policy) {
         self.media_days = policy.media_days;
         self.bundle_days = policy.bundle_days;
     }

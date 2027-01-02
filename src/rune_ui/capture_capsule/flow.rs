@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use scrawl_capture::capture::Stage;
+use annotate_capture::capture::Stage;
 
 use crate::capture_host::CaptureNeed;
 use crate::desktop::i18n::{tr, tr_fill};

@@ -801,7 +801,7 @@ pub(super) fn desktop_commands(ui: &Ui, p: Paint) -> El {
     // Annotate's shortcut goes through the same portal, so it needs a command
     // here too while the feature is on.
     #[cfg(enbate7_capture)]
-    if ui.platform.scrawl.is_some() && ui.settings.capture.enabled {
+    if ui.platform.annotate.is_some() && ui.settings.capture.enabled {
         rows.push(command_row(
             p,
             "annotate",

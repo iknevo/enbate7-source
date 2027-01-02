@@ -200,7 +200,7 @@ pub fn start(source: Source, stop: &AtomicBool, tokens: &PortalToken) -> Result<
     match start_with(source, stop, tokens, read.clone(), restore.clone()) {
         // A revoked or stale choice: forget it and ask again.
         Err(error) if restore.is_some() && !stop.load(Ordering::Acquire) => {
-            crate::log::scrawl_log(format!(
+            crate::log::annotate_log(format!(
                 "the remembered screen was refused ({error:#}); asking again"
             ));
             if let Some(path) = &read {
@@ -436,7 +436,7 @@ fn start_with(
         if let Ok(token) = token
             && let Err(error) = write_private(&path, &token)
         {
-            crate::log::scrawl_log(format!("could not keep the screen choice: {error:#}"));
+            crate::log::annotate_log(format!("could not keep the screen choice: {error:#}"));
         }
     }
     Ok(cast)

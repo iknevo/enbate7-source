@@ -6,11 +6,11 @@ use super::{
     CLIPBOARD_MANAGER_MARKERS, ClipboardRestore, Paster, capture_clipboard, restore_clipboard,
     write_items,
 };
+use annotate_capture::model::AnnotationBundle;
 use color_eyre::eyre::{Result, eyre};
 use objc2::rc::Retained;
 use objc2_app_kit::{NSPasteboard, NSPasteboardItem, NSPasteboardTypeString};
 use objc2_foundation::{NSData, NSString};
-use scrawl_capture::model::ScrawlBundle;
 use std::path::Path;
 use std::time::Duration;
 
@@ -33,7 +33,11 @@ impl Payload {
     /// Annotate's Paste uses the rich summary with the sheet, independent of
     /// the *copy* preference. Do not generate a zip, reactivate an app, or
     /// consult the send queue. Prepare every part before taking the board.
-    pub(crate) fn prepare(directory: &Path, bundle: &ScrawlBundle, terminal: bool) -> Result<Self> {
+    pub(crate) fn prepare(
+        directory: &Path,
+        bundle: &AnnotationBundle,
+        terminal: bool,
+    ) -> Result<Self> {
         let sheet = if bundle.keyframes.is_empty() {
             None
         } else {
@@ -47,13 +51,13 @@ impl Payload {
                 Sheet::Path(path.display().to_string())
             } else {
                 Sheet::Png(
-                    scrawl_capture::contact_sheet::as_png(&bytes).map_err(|e| eyre!("{e:#}"))?,
+                    annotate_capture::contact_sheet::as_png(&bytes).map_err(|e| eyre!("{e:#}"))?,
                 )
             })
         };
         Ok(Self {
             sheet,
-            summary: scrawl_capture::sketch::summary_markdown(bundle, directory),
+            summary: annotate_capture::sketch::summary_markdown(bundle, directory),
         })
     }
 

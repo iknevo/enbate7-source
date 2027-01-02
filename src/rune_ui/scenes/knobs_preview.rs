@@ -13,7 +13,7 @@ pub(super) fn scene(ui: &mut Ui) {
     #[cfg(enbate7_capture)]
     {
         ui.captures = captures::CapturesPane::fixture();
-        ui.platform.scrawl = Some(platform::ScrawlView::preview());
+        ui.platform.annotate = Some(platform::AnnotateView::preview());
         ui.settings.capture.enabled = true;
         crate::labs::apply(&ui.settings.labs);
     }

@@ -1,4 +1,4 @@
-//! `scrawl-helper`, the Swift executable shipped beside `enbate7` (see `helper/main.swift`).
+//! `enbate7-helper`, the Swift executable shipped beside `enbate7` (see `helper/main.swift`).
 //!
 //! It owns the Apple frameworks that are Swift-only or absent from the objc2 bindings Enbate7
 //! uses: SpeechAnalyzer transcription, CoreMediaIO/AVFoundation iPhone capture with a live
@@ -16,17 +16,15 @@ use serde::Deserialize;
 use crate::model::{RgbaFrame, TranscriptData, TranscriptSegment, WordTiming};
 
 pub fn path() -> Result<PathBuf> {
-    if let Some(path) =
-        std::env::var_os("ENBATE7_HELPER").or_else(|| std::env::var_os("SCRAWL_HELPER"))
-    {
+    if let Some(path) = std::env::var_os("ENBATE7_HELPER") {
         return Ok(PathBuf::from(path));
     }
     let raw_exe = std::env::current_exe().context("Could not locate Enbate7")?;
     let exe = std::fs::canonicalize(&raw_exe).unwrap_or(raw_exe);
     helper_dirs(&exe)
-        .map(|dir| dir.join("scrawl-helper"))
+        .map(|dir| dir.join("enbate7-helper"))
         .find(|path| path.is_file())
-        .context("scrawl-helper is missing; rebuild Enbate7")
+        .context("enbate7-helper is missing; rebuild Enbate7")
 }
 
 /// Where a helper can sit: beside the executable, one level up from `target/*/deps` for tests,
@@ -59,7 +57,7 @@ fn run_program_with_stop<T: for<'de> Deserialize<'de>>(
     stop: Option<&AtomicBool>,
 ) -> Result<T> {
     if stop.is_some_and(|stop| stop.load(Ordering::Relaxed)) {
-        bail!("scrawl-helper {:?} stopped", args.first());
+        bail!("enbate7-helper {:?} stopped", args.first());
     }
     let mut child = Command::new(program)
         .args(args)
@@ -67,7 +65,7 @@ fn run_program_with_stop<T: for<'de> Deserialize<'de>>(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .context("Could not start scrawl-helper")?;
+        .context("Could not start enbate7-helper")?;
     let mut stdout = child.stdout.take().context("No helper stdout")?;
     let mut stderr = child.stderr.take().context("No helper stderr")?;
     let caller = std::thread::current();
@@ -90,7 +88,7 @@ fn run_program_with_stop<T: for<'de> Deserialize<'de>>(
         if stop.is_some_and(|stop| stop.load(Ordering::Relaxed)) {
             let _ = child.kill();
             let _ = child.wait();
-            bail!("scrawl-helper {:?} stopped", args.first());
+            bail!("enbate7-helper {:?} stopped", args.first());
         }
         if let Some(status) = child.try_wait()? {
             break status;
@@ -99,7 +97,7 @@ fn run_program_with_stop<T: for<'de> Deserialize<'de>>(
         if now >= deadline {
             let _ = child.kill();
             let _ = child.wait();
-            bail!("scrawl-helper {:?} timed out", args.first());
+            bail!("enbate7-helper {:?} timed out", args.first());
         }
         let wait = if stop.is_some() {
             Duration::from_millis(20).min(deadline - now)
@@ -115,7 +113,7 @@ fn run_program_with_stop<T: for<'de> Deserialize<'de>>(
     if !status.success() {
         bail!("{}", message.trim());
     }
-    serde_json::from_slice(&out).context("Invalid scrawl-helper output")
+    serde_json::from_slice(&out).context("Invalid enbate7-helper output")
 }
 
 fn os(s: &str) -> &std::ffi::OsStr {
@@ -191,7 +189,7 @@ pub fn transcribe(audio: &Path) -> Result<TranscriptData> {
     })
 }
 
-/// One line of `scrawl-helper speech-model [--install]`.
+/// One line of `enbate7-helper speech-model [--install]`.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 pub struct SpeechModelLine {
     pub status: String,
@@ -207,7 +205,7 @@ pub struct SpeechModelLine {
     pub error: Option<String>,
 }
 
-/// Runs `scrawl-helper speech-model --install` for the chosen language, handing each line to
+/// Runs `enbate7-helper speech-model --install` for the chosen language, handing each line to
 /// `line` as it comes. The download can take minutes; the helper exits when it's done or has
 /// failed, and is killed as soon as `stop` says a newer check superseded it.
 pub fn install_speech_model(
@@ -236,7 +234,7 @@ fn install_with(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .context("Could not start scrawl-helper")?;
+        .context("Could not start enbate7-helper")?;
     let stdout = child.stdout.take().context("No helper stdout")?;
     let mut stderr = child.stderr.take().context("No helper stderr")?;
     let errors = std::thread::spawn(move || {
@@ -339,7 +337,7 @@ pub enum FrameTimes<'a> {
 /// Decodes movie frames into memory; `max_edge` 0 keeps native size.
 pub fn frames(movie: &Path, times: FrameTimes, max_edge: u32) -> Result<Vec<RgbaFrame>> {
     let dir = std::env::temp_dir().join(format!(
-        "scrawl-frames-{}",
+        "annotate-frames-{}",
         crate::pipeline::make_bundle_id()
     ));
     let (flag, value, sampled) = match times {
@@ -487,7 +485,7 @@ mod tests {
     impl TempDir {
         fn new(tag: &str) -> Self {
             let path = std::env::temp_dir().join(format!(
-                "scrawl-{tag}-{}-{}",
+                "annotation-{tag}-{}-{}",
                 std::process::id(),
                 crate::pipeline::make_bundle_id()
             ));

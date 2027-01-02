@@ -79,7 +79,7 @@ pub(crate) struct Window {
 impl Window {
     /// `target`'s window, at `scale` engine units per point.
     pub(super) fn from_target(
-        target: &scrawl_capture::model::TargetInfo,
+        target: &annotate_capture::model::TargetInfo,
         scale: f64,
     ) -> Option<Self> {
         let f = target.frame;
@@ -808,7 +808,7 @@ impl PickerState {
         let spawned = std::thread::Builder::new()
             .name("capture-picker-windows".into())
             .spawn(move || {
-                let windows = scrawl_capture::capture::list_selectable_windows()
+                let windows = annotate_capture::capture::list_selectable_windows()
                     .iter()
                     .filter_map(|target| Window::from_target(target, scale))
                     .collect();
@@ -926,7 +926,7 @@ impl PickerState {
 /// The display under the pointer: its id, where overlays go on it, and its
 /// global frame and the pointer in global points at its scale.
 fn pointer_display() -> Option<(u32, crate::capture_host::DisplaySpace, [f32; 4], [f32; 2])> {
-    use scrawl_capture::screens;
+    use annotate_capture::screens;
     let pointer = screens::pointer()?;
     let displays = screens::displays();
     let display = &displays[screens::index_at(&displays, pointer)?];

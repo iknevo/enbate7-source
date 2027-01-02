@@ -103,8 +103,8 @@ pub enum RecognitionControl {
     LockActive,
     /// `enbate7 capture` (the `capture` experiment; see `capture_host`).
     #[cfg(enbate7_capture)]
-    ScrawlCapture {
-        action: crate::control::ScrawlCaptureAction,
+    AnnotateCapture {
+        action: crate::control::AnnotateCaptureAction,
         reply: SyncSender<ControlReply>,
     },
     /// The capture capsule's switch chips and picker (`capture_host`).
@@ -304,7 +304,7 @@ pub fn listen(
                         }
                     }
                     #[cfg(enbate7_capture)]
-                    RecognitionControl::ScrawlCapture { action, reply } => {
+                    RecognitionControl::AnnotateCapture { action, reply } => {
                         let answer = match capture_host.as_mut() {
                             Some(host) => host.control(action, &input),
                             None => ControlReply::error(

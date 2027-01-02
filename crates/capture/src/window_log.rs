@@ -23,7 +23,7 @@ const IDLE_INTERVAL: Duration = Duration::from_millis(2_000);
 /// Cursor samples closer than this to the previous one (in capture points) are dropped.
 const CURSOR_MIN_MOVE_PT: f64 = 2.0;
 
-pub use scrawl_router::model::{CursorSample, WindowEntry, WindowSnapshot};
+pub use annotate_router::model::{CursorSample, WindowEntry, WindowSnapshot};
 
 /// What the worker collected over one capture.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -675,7 +675,7 @@ impl WindowLogger {
         let stop = Arc::clone(&stopping);
         let dock = dock_rect(frame);
         let worker = thread::Builder::new()
-            .name("scrawl-window-log".into())
+            .name("annotate-window-log".into())
             .spawn(move || run(frame, dock, started_at, &request, &excluded, &stop))
             .ok();
         Self { stopping, worker }
@@ -692,7 +692,7 @@ impl WindowLogger {
             })
             .unwrap_or_default();
         if log.snapshot_calls > 0 {
-            crate::log::scrawl_log(format!(
+            crate::log::annotate_log(format!(
                 "Window log: {} snapshots taken, {} stored, {:.2} ms each; {} cursor samples",
                 log.snapshot_calls,
                 log.windows.len(),
@@ -803,7 +803,7 @@ mod tests {
     }
 
     #[test]
-    fn clicks_on_scrawl_windows_are_found_through_the_ink_overlay() {
+    fn clicks_on_own_windows_are_found_through_the_ink_overlay() {
         let window = |id, pid, bounds| RawWindow {
             id,
             pid,
@@ -1152,9 +1152,9 @@ mod tests {
             settings[0].clone(),
         ];
         assert!(macos_is_asking(&quit_and_reopen));
-        // The same alert behind Scrawl's window.
+        // The same alert behind Enbate7's window.
         let behind = [
-            window(11, "Scrawl Helper", [650.0, 145.0, 620.0, 532.0], 0),
+            window(11, "Enbate7 Helper", [650.0, 145.0, 620.0, 532.0], 0),
             quit_and_reopen[0].clone(),
             settings[0].clone(),
         ];

@@ -199,7 +199,7 @@ fn copy_capture(bundle: PathBuf) {
         .name("enbate7-paste-copy".into())
         .spawn(move || {
             let copied = objc2::rc::autoreleasepool(|_| {
-                scrawl_capture::handoff::copy_bundle_to_clipboard(&bundle)
+                annotate_capture::handoff::copy_bundle_to_clipboard(&bundle)
             });
             if let Err(error) = copied {
                 tracing::warn!(error = format!("{error:#}"), "could not copy the capture");

@@ -35,7 +35,7 @@ pub enum PermissionState {
 pub enum PermissionKind {
     Microphone,
     Accessibility,
-    /// Screen Recording, asked only from the Scrawl pane or at a first
+    /// Screen Recording, asked only from the Enbate7 pane or at a first
     /// capture, never in the tour.
     ScreenRecording,
 }

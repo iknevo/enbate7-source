@@ -479,7 +479,7 @@ pub fn run(
         );
         while let Ok(control) = capture_controls.try_recv() {
             let reply = match (&mut capture_host, control) {
-                (Some(host), crate::capture_host::CaptureControl::Scrawl(action)) => {
+                (Some(host), crate::capture_host::CaptureControl::Annotate(action)) => {
                     host.control(action, &timeline)
                 }
                 (Some(host), crate::capture_host::CaptureControl::Command(command)) => {

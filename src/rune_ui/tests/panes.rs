@@ -1378,7 +1378,7 @@ fn visible_untrusted_permission_rows_are_reported_for_legacy_cleanup() {
 
     #[cfg(enbate7_capture)]
     {
-        let mut rt = runtime("mac-scrawl-permission", true, PANE_SIZE);
+        let mut rt = runtime("mac-annotate-permission", true, PANE_SIZE);
         refresh(&mut rt);
         assert_eq!(
             rt.state.platform.permissions_shown,

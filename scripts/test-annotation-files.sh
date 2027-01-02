@@ -8,12 +8,12 @@ export HOME="$fixture" USERPROFILE="$fixture" ENBATE7_APPLICATION_SUPPORT_DIR="$
 export APPDATA="$fixture/roaming" LOCALAPPDATA="$fixture/local" XDG_CONFIG_HOME="$fixture/config"
 export XDG_DATA_HOME="$fixture/data" XDG_STATE_HOME="$fixture/state" XDG_CACHE_HOME="$fixture/cache"
 export ENBATE7_DISABLE_UPDATES=1 SCRAWL_CONFIG="$fixture/no-config.json"
-export SCRAWL_HELPER="$fixture/no-helper" SCRAWL_UI_HELPER="$fixture/no-ui-helper"
+export ENBATE7_HELPER="$fixture/no-helper"
 filters=(enbate7_annotation history::annotations::tests capture_host::library::tests paste::recent::tests rune_ui::history::unified::proof::one_history)
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     scripts/check "${filters[@]}"
 else
     # A synced worker has sources but no Git metadata. Run the same scoped
     # nextest stage; run the Git-based code shape and pin checks in the checkout.
-    cargo nextest run --locked -p enbate7 -p scrawl-router -p scrawl-capture "${filters[@]}"
+    cargo nextest run --locked -p enbate7 -p annotate-router -p annotate-capture "${filters[@]}"
 fi

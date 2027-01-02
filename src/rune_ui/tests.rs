@@ -3946,7 +3946,8 @@ fn annotate_pane_snapshots() {
     let folder = std::path::PathBuf::from(folder);
     std::fs::create_dir_all(&folder).unwrap();
     for dark in [false, true] {
-        let Some((width, height, pixels)) = render("mac-scrawl-open", dark, (PANE_SIZE.0, 1500.0))
+        let Some((width, height, pixels)) =
+            render("mac-annotate-open", dark, (PANE_SIZE.0, 1500.0))
         else {
             eprintln!("skipping Annotate snapshots: no GPU adapter");
             return;

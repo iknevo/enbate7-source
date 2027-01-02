@@ -6,9 +6,9 @@ use std::sync::Arc;
 #[cfg(target_os = "macos")]
 use std::sync::Mutex;
 
+use annotate_capture::capture::Stage;
 use rune::Runtime;
 use rune::text::TextSystem;
-use scrawl_capture::capture::Stage;
 
 use super::flow::{Failure, Flow, Grant, Input, Mode, Pres};
 use super::surface::{Id, PANEL_H, PANEL_W, TOP};

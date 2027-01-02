@@ -35,7 +35,7 @@ pub fn change_regions(prev: &RgbaFrame, cur: &RgbaFrame) -> Vec<Rect> {
                 }
             }
             let n = (SAMPLES * SAMPLES) as u64;
-            // Scrawl's keyframe badge sits in a top corner and differs on every frame.
+            // Enbate7's keyframe badge sits in a top corner and differs on every frame.
             let badge =
                 row * cell < h * 6 / 100 && !(COLS * 6 / 100..COLS * 94 / 100).contains(&col);
             changed[row * COLS + col] = !badge && diff / n >= 10;

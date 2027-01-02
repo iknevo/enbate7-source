@@ -148,7 +148,7 @@ pub enum Tone {
     OnboardingSuccess,
     /// A first-run onboarding cue (typing clacks, shortcut keycap, motion landings).
     Onboarding(OnboardingTone),
-    /// A Scrawl capture started recording.
+    /// A Enbate7 capture started recording.
     #[cfg(enbate7_capture)]
     CaptureStart,
     /// It stopped and is being written.

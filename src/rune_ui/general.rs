@@ -134,12 +134,12 @@ fn basics_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
         // Annotate's shortcut beside dictation's on Linux, where the desktop
         // lists both and a lone F9 is otherwise easy to miss (#723).
         #[cfg(all(target_os = "linux", enbate7_capture))]
-        if ui.platform.scrawl.is_some() && ui.settings.capture.enabled {
+        if ui.platform.annotate.is_some() && ui.settings.capture.enabled {
             rows.extend(shortcut_rows(
                 ui,
                 p,
                 "annotate-shortcut",
-                &super::sidebar::SCRAWL_ICON,
+                &super::sidebar::ANNOTATE_ICON,
                 tr("Annotate"),
                 ShortcutTarget::Capture,
                 None,

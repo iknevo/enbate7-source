@@ -1,4 +1,4 @@
-//! Permission grants read from macOS (`scrawl-helper permissions`) or Windows (`win::privacy`).
+//! Permission grants read from macOS (`enbate7-helper permissions`) or Windows (`win::privacy`).
 
 use std::collections::BTreeMap;
 
@@ -21,7 +21,7 @@ pub enum Permission {
 
 impl Permission {
     /// What a capture needs, in the order the checklist shows them. Screen Recording comes first
-    /// because it's the one that may relaunch Scrawl. Accessibility drives the key event tap
+    /// because it's the one that may relaunch Enbate7. Accessibility drives the key event tap
     /// (⌘Z, Esc) and ⌥⇧V's paste. Camera is asked for when first used.
     pub const REQUIRED: [Permission; 3] = [
         Permission::ScreenRecording,
@@ -49,7 +49,7 @@ impl Permission {
     }
 
     /// Privacy lists the app can be dragged into: Grant flies the drag panel to System
-    /// Settings (`scrawl-helper permission-panel`) instead of raising Apple's prompt.
+    /// Settings (`enbate7-helper permission-panel`) instead of raising Apple's prompt.
     pub fn draggable(self) -> bool {
         matches!(
             self,
@@ -67,11 +67,11 @@ pub enum Status {
     Granted,
 }
 
-/// What macOS has granted Scrawl, from a fresh `scrawl-helper permissions`.
+/// What macOS has granted Enbate7, from a fresh `enbate7-helper permissions`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Grants {
     pub statuses: BTreeMap<Permission, Status>,
-    /// Screen recording is granted, but this running copy of Scrawl can't use it until it
+    /// Screen recording is granted, but this running copy of Enbate7 can't use it until it
     /// relaunches.
     pub screen_needs_relaunch: bool,
 }
@@ -97,7 +97,7 @@ impl Grants {
 /// ScreenCaptureKit capture (`capture::screen_capture_usable`), so no prompt can come of it.
 pub fn read_grants() -> Option<Grants> {
     let statuses = crate::helper::permissions()
-        .inspect_err(|error| crate::log::scrawl_log(format!("permissions: {error:#}")))
+        .inspect_err(|error| crate::log::annotate_log(format!("permissions: {error:#}")))
         .ok()?;
     let screen = statuses.get(&Permission::ScreenRecording) == Some(&Status::Granted);
     let grants = Grants {

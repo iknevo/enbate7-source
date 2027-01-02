@@ -43,7 +43,7 @@ pub fn open(target: &Path) -> Result<()> {
     let target = wide(&shell_path(target).to_string_lossy());
     let verb = wide("open");
     // ShellExecute pumps messages while it starts the handler. On GPUI's thread that runs queued
-    // tasks while the calling event still holds the app, and their panic aborts Scrawl.
+    // tasks while the calling event still holds the app, and their panic aborts Enbate7.
     let result = std::thread::spawn(move || {
         let com =
             unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
@@ -228,7 +228,7 @@ pub fn release_own_console() {
 }
 
 /// Set on a copy started by `onboarding::relaunch`: the process id of the copy that started it.
-pub const RELAUNCHED_BY: &str = "SCRAWL_RELAUNCHED_BY";
+pub const RELAUNCHED_BY: &str = "ENBATE7_RELAUNCHED_BY";
 
 /// A copy started by `onboarding::relaunch` waits (at most 10 s) for the one that started it to
 /// quit, so there are never two running.

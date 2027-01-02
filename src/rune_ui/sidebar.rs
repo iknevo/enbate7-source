@@ -21,10 +21,10 @@ static HISTORY_ICON: Icon = Icon {
     body: include_str!("../../assets/icons/history.svg"),
 };
 #[cfg(enbate7_capture)]
-pub(super) static SCRAWL_ICON: Icon = Icon {
-    name: "enbate7-scrawl",
+pub(super) static ANNOTATE_ICON: Icon = Icon {
+    name: "enbate7-annotate",
     view: 24.0,
-    body: include_str!("../../assets/icons/scrawl.svg"),
+    body: include_str!("../../assets/icons/annotate.svg"),
 };
 
 /// Every pane, in navigation order. Which ones show depends on the OS's
@@ -61,7 +61,7 @@ impl Pane {
         match self {
             Pane::Shortcuts => shortcuts::available(ui),
             #[cfg(enbate7_capture)]
-            Pane::Annotate => ui.platform.scrawl.is_some(),
+            Pane::Annotate => ui.platform.annotate.is_some(),
             _ => true,
         }
     }
@@ -113,7 +113,7 @@ impl Pane {
             Pane::Output => &OUTPUT_ICON,
             Pane::History => &HISTORY_ICON,
             #[cfg(enbate7_capture)]
-            Pane::Annotate => &SCRAWL_ICON,
+            Pane::Annotate => &ANNOTATE_ICON,
         }
     }
 }

@@ -234,7 +234,7 @@ pub fn correction_pairs_file() -> Result<PathBuf> {
 /// isolated benchmark) reads that folder's config; `dirs::home_dir` asks the
 /// shell for the signed-in user's own folder instead. Every path Enbate7 derives
 /// from the user's folders goes through these, as Annotate's engine does
-/// (`scrawl_router::user_dirs`).
+/// (`annotate_router::user_dirs`).
 pub fn home_dir() -> Option<PathBuf> {
     #[cfg(windows)]
     if let Some(profile) = std::env::var_os("USERPROFILE").filter(|profile| !profile.is_empty()) {

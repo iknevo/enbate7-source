@@ -5,7 +5,7 @@
 use crate::capture_host::paste_source as captures;
 use crate::capture_host::paste_source::Scope;
 use crate::history::History;
-use scrawl_capture::model::ScrawlBundle;
+use annotate_capture::model::AnnotationBundle;
 use std::path::PathBuf;
 
 pub(crate) use crate::history::timeline::{PasteId as Id, Row, latest, snapshot};
@@ -81,7 +81,7 @@ fn detail(history: &History, captures: Option<&Scope<'_>>, row: &Row, now: u64) 
 
 pub(crate) enum Output {
     Text(String),
-    Capture(PathBuf, Box<ScrawlBundle>),
+    Capture(PathBuf, Box<AnnotationBundle>),
 }
 
 /// What `id` pastes now: a dictation's text (its transcript before
@@ -222,7 +222,7 @@ impl Request {
                 let payload = super::capture::Payload::prepare(
                     &dir,
                     &bundle,
-                    scrawl_capture::capture::is_frontmost_terminal(),
+                    annotate_capture::capture::is_frontmost_terminal(),
                 )?;
                 paster.paste_capture(&payload, &self.target)?;
                 Ok(String::new())
@@ -377,17 +377,17 @@ mod tests {
         // 1. Pre-cutover two-field `.scrawl` receipt in legacy root, plus an unmarked newer `.scrawl`.
         let old_marked = legacy_root.join("old-1.scrawl");
         fs::create_dir_all(&old_marked).unwrap();
-        let mut b_old: ScrawlBundle = serde_json::from_slice(include_bytes!(
+        let mut b_old: AnnotationBundle = serde_json::from_slice(include_bytes!(
             "../../tests/fixtures/annotations/marked-v1.json"
         ))
         .unwrap();
         b_old.id = "old-1".into();
         b_old.transcript.text = "older scrawl receipt".into();
         b_old.keyframes.clear();
-        scrawl_capture::bundle::publish(&old_marked, &b_old).unwrap();
+        annotate_capture::bundle::publish(&old_marked, &b_old).unwrap();
         fs::write(
             old_marked.join("summary.md"),
-            scrawl_capture::sketch::summary_markdown(&b_old, &old_marked),
+            annotate_capture::sketch::summary_markdown(&b_old, &old_marked),
         )
         .unwrap();
         fs::write(
@@ -408,7 +408,7 @@ mod tests {
         let mut b_unmarked = b_old.clone();
         b_unmarked.id = "unmarked".into();
         b_unmarked.transcript.text = "unmarked standalone capture".into();
-        scrawl_capture::bundle::publish(&unmarked_legacy, &b_unmarked).unwrap();
+        annotate_capture::bundle::publish(&unmarked_legacy, &b_unmarked).unwrap();
 
         // 2. Fresh `.hexannotation` receipt, and a full copy with `.hex-annotate-v1`.
         let fresh = enbate7_root.join("fresh.hexannotation");
@@ -418,7 +418,7 @@ mod tests {
         let mut b_fresh = b_old.clone();
         b_fresh.id = "fresh-1".into();
         b_fresh.transcript.text = "fresh enbate7 annotation".into();
-        scrawl_capture::bundle::publish(&fresh, &b_fresh).unwrap();
+        annotate_capture::bundle::publish(&fresh, &b_fresh).unwrap();
         captures::mark_ready(&fresh, 25).unwrap();
 
         let copied_enbate7 = enbate7_root.join("copied.hexannotation");

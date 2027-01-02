@@ -85,7 +85,7 @@ fn preview_scene_exposes_annotate_with_fixture_state() {
 #[test]
 fn the_regular_settings_scene_keeps_annotate_out_of_its_fixture() {
     let rt = runtime("mac-settings-rows");
-    assert!(rt.state.platform.scrawl.is_none());
+    assert!(rt.state.platform.annotate.is_none());
     assert!(rt.find("nav-annotate").is_none());
 }
 

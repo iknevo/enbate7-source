@@ -176,7 +176,7 @@ pub enum Event {
     },
     IngestedBundle {
         dir: PathBuf,
-        bundle: Box<crate::model::ScrawlBundle>,
+        bundle: Box<crate::model::AnnotationBundle>,
         status: Option<String>,
     },
 }
@@ -224,7 +224,7 @@ pub use token::{OutputBounds, PortalToken};
 #[derive(Debug)]
 pub struct Finished {
     pub dir: PathBuf,
-    pub bundle: crate::model::ScrawlBundle,
+    pub bundle: crate::model::AnnotationBundle,
     pub summary: String,
     pub words: usize,
     pub duration_ms: u64,
@@ -404,7 +404,7 @@ impl ScreenCaptureSession {
         let thread_failure = Arc::clone(&failure);
         let sampler_target = target;
         let sampler_thread = thread::Builder::new()
-            .name("scrawl-frame-sampler".into())
+            .name("annotate-frame-sampler".into())
             .spawn(move || {
                 platform::run_sampler(Sampler {
                     target: sampler_target,
@@ -754,7 +754,7 @@ pub struct SharedCaptureTelemetry {
     pub ui_sender: flume::Sender<Event>,
     pub passthrough_window_ids: Mutex<Vec<u32>>,
     capture_source_pid: AtomicI32,
-    scrawl_hit: Mutex<Option<(Instant, f64, f64, bool)>>,
+    own_hit: Mutex<Option<(Instant, f64, f64, bool)>>,
     pub start_glow: AtomicBool,
     drag_start: Mutex<Option<DragStart>>,
     shift_press: Mutex<Option<(u64, f64, f64, TargetFrame)>>,
@@ -790,7 +790,7 @@ impl SharedCaptureTelemetry {
             ui_sender,
             passthrough_window_ids: Mutex::new(Vec::new()),
             capture_source_pid: AtomicI32::new(0),
-            scrawl_hit: Mutex::new(None),
+            own_hit: Mutex::new(None),
             start_glow: AtomicBool::new(false),
             drag_start: Mutex::new(None),
             shift_press: Mutex::new(None),
@@ -932,8 +932,8 @@ impl SharedCaptureTelemetry {
             .store(i32::try_from(pid).unwrap_or(0), Ordering::Release);
     }
 
-    fn on_scrawl_window(&self, x: f64, y: f64) -> bool {
-        let mut hit = unpoison(&self.scrawl_hit);
+    fn hits_own_window(&self, x: f64, y: f64) -> bool {
+        let mut hit = unpoison(&self.own_hit);
         if let Some((at, hx, hy, on)) = *hit
             && at.elapsed() < Duration::from_millis(250)
             && (hx - x).abs() <= 2.0
@@ -941,7 +941,7 @@ impl SharedCaptureTelemetry {
         {
             return on;
         }
-        let on = self.scrawl_window_in(
+        let on = self.own_window_in(
             &platform::raw_windows_now(),
             x,
             y,
@@ -951,7 +951,7 @@ impl SharedCaptureTelemetry {
         on
     }
 
-    fn scrawl_window_in(
+    fn own_window_in(
         &self,
         windows: &[crate::windows::RawWindow],
         x: f64,
@@ -1013,7 +1013,7 @@ impl SharedCaptureTelemetry {
     }
 
     pub fn handle_input(&self, event: InputEvent) {
-        self.handle_input_with(event, |x, y| self.on_scrawl_window(x, y));
+        self.handle_input_with(event, |x, y| self.hits_own_window(x, y));
     }
 
     pub fn handle_input_with(&self, event: InputEvent, on_own_window: impl Fn(f64, f64) -> bool) {
@@ -1283,7 +1283,7 @@ pub fn is_frontmost_terminal() -> bool {
 
 pub fn write_bundle_artifacts(
     out_dir: &Path,
-    bundle: &crate::model::ScrawlBundle,
+    bundle: &crate::model::AnnotationBundle,
     annotated_frames: &[(crate::model::Keyframe, RgbaFrame)],
     contact_sheet: &RgbaFrame,
     summary_md: &str,
@@ -1292,13 +1292,13 @@ pub fn write_bundle_artifacts(
     publish_manifest(out_dir, bundle)
 }
 
-pub fn publish_manifest(out_dir: &Path, bundle: &crate::model::ScrawlBundle) -> Result<()> {
-    scrawl_router::bundle::publish(out_dir, bundle)
+pub fn publish_manifest(out_dir: &Path, bundle: &crate::model::AnnotationBundle) -> Result<()> {
+    annotate_router::bundle::publish(out_dir, bundle)
 }
 
 pub fn write_bundle_files(
     out_dir: &Path,
-    bundle: &crate::model::ScrawlBundle,
+    bundle: &crate::model::AnnotationBundle,
     annotated_frames: &[(crate::model::Keyframe, RgbaFrame)],
     contact_sheet: &RgbaFrame,
     summary_md: &str,
@@ -1453,7 +1453,7 @@ impl Engine {
         let (tx, rx) = flume::unbounded();
         let relay = Arc::clone(&host);
         let _ = std::thread::Builder::new()
-            .name("scrawl-ui-events".into())
+            .name("annotate-ui-events".into())
             .spawn(move || {
                 for event in rx {
                     if matches!(event, Event::PhoneEnded) {
@@ -1547,7 +1547,7 @@ impl Engine {
                 dir
             }
             None => {
-                let root = match std::env::var_os("SCRAWL_BENCH_START") {
+                let root = match std::env::var_os("ENBATE7_BENCH_START") {
                     Some(dir) => PathBuf::from(dir),
                     None => engine_cfg.resolved_captures_dir(),
                 };
@@ -1973,7 +1973,7 @@ mod tests {
     }
 
     #[test]
-    fn helper_windows_are_scrawl_s_except_the_capture_source() {
+    fn helper_windows_are_ours_except_the_capture_source() {
         let (sender, _receiver) = flume::unbounded();
         let telemetry = SharedCaptureTelemetry::new(sender);
         let window = |id, pid, bounds| crate::windows::RawWindow {
@@ -2009,7 +2009,7 @@ mod tests {
         *telemetry.passthrough_window_ids.lock().unwrap() = vec![1, 5];
         telemetry.set_capture_source_pid(mirror as u32);
         let helper = |pid| pid == settings || pid == mirror;
-        let at = |x, y| telemetry.scrawl_window_in(&windows, x, y, helper);
+        let at = |x, y| telemetry.own_window_in(&windows, x, y, helper);
         assert!(at(300.0, 300.0), "Settings");
         assert!(!at(1400.0, 400.0), "the iPhone mirror");
         assert!(!at(1000.0, 900.0), "the app under the ink overlay");
@@ -2303,11 +2303,11 @@ mod tests {
     #[test]
     fn seal_stops_recording_immediately_and_captures_do_not_clobber_newer_telemetry() {
         let dir1 = std::env::temp_dir().join(format!(
-            "scrawl-seal-1-{}.scrawl",
+            "annotate-seal-1-{}.scrawl",
             crate::pipeline::make_bundle_id()
         ));
         let dir2 = std::env::temp_dir().join(format!(
-            "scrawl-seal-2-{}.scrawl",
+            "annotate-seal-2-{}.scrawl",
             crate::pipeline::make_bundle_id()
         ));
         std::fs::create_dir_all(&dir1).unwrap();

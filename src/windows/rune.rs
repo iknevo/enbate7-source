@@ -675,7 +675,7 @@ impl crate::control::host::Host for WindowsControl {
         use crate::capture_host::{self as capture, CaptureControl};
         use crate::control::ControlCommand as C;
         let result = match command {
-            C::ScrawlCapture { action } => {
+            C::AnnotateCapture { action } => {
                 let (sender, receiver) = mpsc::sync_channel(1);
                 capture::send_to_listener(CaptureControl::Reply(action, sender))
                     .map_err(|error| ControlError::new("not-ready", format!("{error:#}")))
@@ -685,8 +685,8 @@ impl crate::control::host::Host for WindowsControl {
                         })
                     })
             }
-            C::ScrawlCaptureList { limit } => capture::list_captures(limit),
-            C::ScrawlCaptureShow { capture } => capture::show_capture(&capture),
+            C::AnnotateCaptureList { limit } => capture::list_captures(limit),
+            C::AnnotateCaptureShow { capture } => capture::show_capture(&capture),
             _ => unreachable!("only Annotate's commands"),
         };
         result.unwrap_or_else(ControlReply::from)

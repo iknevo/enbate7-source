@@ -171,7 +171,7 @@ fn general(ui: &Ui, c: &mut Catalog) {
                 .keywords("other model language switch swap");
         }
         #[cfg(enbate7_capture)]
-        if ui.platform.scrawl.is_some() && ui.settings.capture.enabled {
+        if ui.platform.annotate.is_some() && ui.settings.capture.enabled {
             c.add(g, "annotate", commands, tr_both("Annotate"))
                 .keywords("annotate shortcut hotkey keybind command capture screen");
         }
@@ -229,7 +229,7 @@ fn general(ui: &Ui, c: &mut Catalog) {
         }
         // Linux lists Annotate's shortcut beside dictation's.
         #[cfg(all(target_os = "linux", enbate7_capture))]
-        if ui.platform.scrawl.is_some() && ui.settings.capture.enabled {
+        if ui.platform.annotate.is_some() && ui.settings.capture.enabled {
             c.add(g, "annotate-shortcut", None, tr_both("Annotate"))
                 .keywords("annotate shortcut hotkey keybind capture screen f9");
         }
@@ -529,7 +529,7 @@ fn annotate(ui: &Ui, c: &mut Catalog) {
     if on
         && ui
             .platform
-            .scrawl
+            .annotate
             .as_ref()
             .is_some_and(|view| view.screen_needs_restart || !view.screen_recording)
     {
@@ -582,7 +582,7 @@ fn annotate(ui: &Ui, c: &mut Catalog) {
 #[test]
 fn annotate_search_tracks_visible_controls() {
     let mut ui = crate::rune_ui::mac_fixture();
-    ui.platform.scrawl = Some(crate::rune_ui::platform::ScrawlView::preview());
+    ui.platform.annotate = Some(crate::rune_ui::platform::AnnotateView::preview());
     ui.settings.capture.enabled = false;
     let has = |ui: &Ui, pane: Pane, key: &'static str| {
         entries(ui)

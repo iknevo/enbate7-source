@@ -1,23 +1,23 @@
-// scrawl-helper: the parts of Scrawl that need Swift-only Apple frameworks.
+// enbate7-helper: the parts of Enbate7 that need Swift-only Apple frameworks.
 //
-//   scrawl-helper devices                               cabled iPhones/iPads (USB registry) as JSON
-//   scrawl-helper mirror --out FILE.mov [--device ID] [--microphone UID --microphone-name NAME | --no-microphone]
+//   enbate7-helper devices                               cabled iPhones/iPads (USB registry) as JSON
+//   enbate7-helper mirror --out FILE.mov [--device ID] [--microphone UID --microphone-name NAME | --no-microphone]
 //                                                       live mirror window + native recording (JSON lines)
-//   scrawl-helper transcribe FILE [--locale ID]          SpeechAnalyzer transcript with word timings
-//   scrawl-helper speech-model [--install] [--locale ID] the speech model's status; install it (JSON lines)
-//   scrawl-helper frames MOVIE --out-dir DIR (--every MS | --at MS,MS…) [--max-edge PX]
-//   scrawl-helper audio MOVIE OUT.wav                   16 kHz mono PCM of every audio track, mixed
-//   scrawl-helper probe MOVIE                           duration and video size
-//   scrawl-helper permissions                           what Scrawl has been granted, as JSON
+//   enbate7-helper transcribe FILE [--locale ID]          SpeechAnalyzer transcript with word timings
+//   enbate7-helper speech-model [--install] [--locale ID] the speech model's status; install it (JSON lines)
+//   enbate7-helper frames MOVIE --out-dir DIR (--every MS | --at MS,MS…) [--max-edge PX]
+//   enbate7-helper audio MOVIE OUT.wav                   16 kHz mono PCM of every audio track, mixed
+//   enbate7-helper probe MOVIE                           duration and video size
+//   enbate7-helper permissions                           what Enbate7 has been granted, as JSON
 //
-// Every timestamp in the output is integer milliseconds. Scrawl drives the long-running
+// Every timestamp in the output is integer milliseconds. Enbate7 drives the long-running
 // `mirror` command over stdin (`stop`, `cancel`) and reads its events from stdout.
 
 import AppKit
 import Foundation
 
 func fail(_ message: String) -> Never {
-  FileHandle.standardError.write(Data("scrawl-helper: \(message)\n".utf8))
+  FileHandle.standardError.write(Data("enbate7-helper: \(message)\n".utf8))
   exit(1)
 }
 
@@ -83,5 +83,5 @@ case "probe":
 case "permissions":
   emit(Permissions.statuses())
 default:
-  fail("usage: scrawl-helper devices|mirror|transcribe|speech-model|frames|audio|probe|permissions …")
+  fail("usage: enbate7-helper devices|mirror|transcribe|speech-model|frames|audio|probe|permissions …")
 }

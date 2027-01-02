@@ -11,6 +11,7 @@ all of this.
 ## Next
 
 - Remove Enbate7 and everything it saved with one command, under Download on the site
+- On Linux, sound settings now call Enbate7's microphone enbate7 instead of hex
 
 ## 1.0.1
 

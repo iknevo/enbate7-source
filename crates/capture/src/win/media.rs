@@ -68,7 +68,7 @@ use crate::capture::{
     CANDIDATE_EDGE, CANDIDATE_EDGE_NO_VIDEO, FRAME_SAMPLE_INTERVAL, Sampler, capture_size,
 };
 use crate::helper::{FrameTimes, Probe};
-use crate::log::scrawl_log;
+use crate::log::annotate_log;
 use crate::model::{CaptureMode, RgbaFrame, TargetInfo};
 
 /// Recordings keep at most this many frames a second (screens only send frames on change).
@@ -711,13 +711,13 @@ pub(crate) fn run_sampler(sampler: Sampler) -> Option<PathBuf> {
         Ok(recorder) => Some(recorder),
         Err(error) => {
             let msg = format!("{error:#}");
-            scrawl_log(format!("Screen capture failed to start: {msg}"));
+            annotate_log(format!("Screen capture failed to start: {msg}"));
             record_failure(msg);
             None
         }
     };
     if let Some(ref r) = recorder {
-        scrawl_log(format!(
+        annotate_log(format!(
             "Recording {}x{} ({:?})",
             r.out.0, r.out.1, target.mode
         ));
@@ -744,7 +744,7 @@ pub(crate) fn run_sampler(sampler: Sampler) -> Option<PathBuf> {
             });
             if let Err(error) = step {
                 let msg = format!("{error:#}");
-                scrawl_log(format!("Recording frame failed: {msg}"));
+                annotate_log(format!("Recording frame failed: {msg}"));
                 if r.encoded.is_none() {
                     record_failure(msg);
                 }
@@ -790,7 +790,7 @@ pub(crate) fn run_sampler(sampler: Sampler) -> Option<PathBuf> {
         Ok(()) => video_output_path,
         Err(error) => {
             let msg = format!("{error:#}");
-            scrawl_log(format!("Finishing the recording failed: {msg}"));
+            annotate_log(format!("Finishing the recording failed: {msg}"));
             record_failure(msg);
             None
         }
@@ -1114,12 +1114,12 @@ pub fn frames(movie: &Path, times: FrameTimes, max_edge: u32) -> Result<Vec<Rgba
     {
         match frames_with(movie, &times, max_edge, true) {
             Ok(frames) if frames.len() == at.len() => return Ok(frames),
-            Ok(frames) => scrawl_log(format!(
+            Ok(frames) => annotate_log(format!(
                 "Hardware video decoding returned {} of {} frames, decoding in software",
                 frames.len(),
                 at.len()
             )),
-            Err(error) => scrawl_log(format!(
+            Err(error) => annotate_log(format!(
                 "Hardware video decoding failed, decoding in software: {}",
                 error.root_cause()
             )),

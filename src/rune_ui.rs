@@ -40,6 +40,8 @@ macro_rules! pickable {
     }};
 }
 
+#[cfg(enbate7_capture)]
+mod annotate;
 mod applications;
 #[cfg(enbate7_capture)]
 mod capture;
@@ -86,8 +88,6 @@ mod platform;
 mod platform_settings;
 mod practice;
 mod scenes;
-#[cfg(enbate7_capture)]
-mod scrawl;
 mod settings;
 mod shortcut_mode;
 mod shortcut_rule;
@@ -823,7 +823,7 @@ impl Ui {
                 if *kind == crate::desktop::onboarding::PermissionKind::ScreenRecording
                     && self.host.is_fixture()
                     && self.platform.asked(*kind)
-                    && let Some(view) = self.platform.scrawl.as_mut()
+                    && let Some(view) = self.platform.annotate.as_mut()
                 {
                     view.screen_recording = true;
                 }
@@ -837,9 +837,9 @@ impl Ui {
                 self.platform.note_asked(*kind);
             }
             #[cfg(enbate7_capture)]
-            platform::PlatformRequest::Scrawl(platform::ScrawlRequest::QuitScrawl) => {
+            platform::PlatformRequest::Annotate(platform::AnnotateRequest::QuitScrawl) => {
                 let fixture = self.host.is_fixture();
-                if let Some(view) = self.platform.scrawl.as_mut() {
+                if let Some(view) = self.platform.annotate.as_mut() {
                     view.quitting_scrawl = true;
                     if fixture {
                         view.scrawl_running = false;
@@ -1035,8 +1035,8 @@ impl Ui {
             Pane::History => self.history.reload(self.settings.labs.history_stats),
             #[cfg(enbate7_capture)]
             Pane::Annotate => {
-                self.ask(platform::PlatformRequest::Scrawl(
-                    platform::ScrawlRequest::Refresh,
+                self.ask(platform::PlatformRequest::Annotate(
+                    platform::AnnotateRequest::Refresh,
                 ));
             }
             _ => {}
@@ -1360,9 +1360,9 @@ fn window_focused(ui: &mut Ui, focused: bool, tx: &mut Tx) {
     // Screen Recording is often switched on in System Settings, so the
     // Annotate pane reads it again as soon as Enbate7 comes back.
     #[cfg(enbate7_capture)]
-    if focused && ui.pane == Pane::Annotate && ui.platform.scrawl.is_some() {
-        ui.ask(platform::PlatformRequest::Scrawl(
-            platform::ScrawlRequest::Refresh,
+    if focused && ui.pane == Pane::Annotate && ui.platform.annotate.is_some() {
+        ui.ask(platform::PlatformRequest::Annotate(
+            platform::AnnotateRequest::Refresh,
         ));
     }
 }

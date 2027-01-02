@@ -45,7 +45,7 @@ pub enum CaptureAction {
 /// Idempotent like [`CaptureAction`].
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize, clap::ValueEnum)]
 #[serde(rename_all = "kebab-case")]
-pub enum ScrawlCaptureAction {
+pub enum AnnotateCaptureAction {
     Start,
     /// End the capture and write its bundle in the background.
     Stop,
@@ -148,17 +148,20 @@ pub enum ControlCommand {
     VocabularyRemove {
         term: String,
     },
-    /// A Scrawl capture (the `capture` experiment).
-    ScrawlCapture {
-        action: ScrawlCaptureAction,
+    /// An annotation (the `capture` experiment).
+    #[serde(rename = "scrawl-capture")]
+    AnnotateCapture {
+        action: AnnotateCaptureAction,
     },
     /// The newest captures in the captures folder, newest first.
-    ScrawlCaptureList {
+    #[serde(rename = "scrawl-capture-list")]
+    AnnotateCaptureList {
         #[serde(default)]
         limit: Option<usize>,
     },
     /// One capture, by bundle name, path, or `latest`.
-    ScrawlCaptureShow {
+    #[serde(rename = "scrawl-capture-show")]
+    AnnotateCaptureShow {
         capture: String,
     },
 }
@@ -197,11 +200,14 @@ pub enum ControlReply {
     Vocabulary {
         entries: Vec<VocabularyEntry>,
     },
-    ScrawlCapture(Box<ScrawlCaptureReport>),
-    ScrawlCaptures {
-        captures: Vec<ScrawlCaptureSummary>,
+    #[serde(rename = "scrawl-capture")]
+    AnnotateCapture(Box<AnnotateCaptureReport>),
+    #[serde(rename = "scrawl-captures")]
+    AnnotateCaptures {
+        captures: Vec<AnnotateCaptureSummary>,
     },
-    ScrawlCaptureDetail(Box<ScrawlCaptureDetail>),
+    #[serde(rename = "scrawl-capture-detail")]
+    AnnotateCaptureDetail(Box<AnnotateCaptureDetail>),
     /// `enbate7 dictation start|stop --print` or `enbate7 transcribe`: the
     /// transcript.
     Transcript {
@@ -260,7 +266,7 @@ impl From<ControlReply> for ControlResponse {
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
-pub enum ScrawlCaptureState {
+pub enum AnnotateCaptureState {
     #[default]
     Idle,
     Recording,
@@ -268,10 +274,10 @@ pub enum ScrawlCaptureState {
 
 /// A `scrawl-capture` command's answer.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
-pub struct ScrawlCaptureReport {
+pub struct AnnotateCaptureReport {
     /// False when the command found nothing to do.
     pub changed: bool,
-    pub state: ScrawlCaptureState,
+    pub state: AnnotateCaptureState,
     /// The recording capture's bundle, or the one `stop`/`cancel` just ended.
     pub bundle: Option<std::path::PathBuf>,
     pub elapsed_ms: Option<u64>,
@@ -279,11 +285,11 @@ pub struct ScrawlCaptureReport {
     #[serde(default)]
     pub finishing: Vec<std::path::PathBuf>,
     /// The most recent capture that finished, failed, or was cancelled.
-    pub last: Option<ScrawlCaptureOutcome>,
+    pub last: Option<AnnotateCaptureOutcome>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-pub struct ScrawlCaptureOutcome {
+pub struct AnnotateCaptureOutcome {
     pub bundle: std::path::PathBuf,
     /// done, failed, or cancelled.
     pub stage: String,
@@ -303,7 +309,7 @@ pub struct ScrawlCaptureOutcome {
 
 /// A capture on disk, as `enbate7 capture list` shows it.
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-pub struct ScrawlCaptureSummary {
+pub struct AnnotateCaptureSummary {
     /// The bundle's folder name, which `show`, `send`, and `route` take.
     pub id: String,
     pub bundle: std::path::PathBuf,
@@ -314,23 +320,23 @@ pub struct ScrawlCaptureSummary {
     pub app: Option<String>,
     pub words: usize,
     /// The session it was sent to, if it was.
-    pub sent_to: Option<ScrawlCaptureSession>,
+    pub sent_to: Option<AnnotateCaptureSession>,
     /// OpenCode didn't take its send yet; Enbate7 retries it.
     #[serde(default)]
     pub queued: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-pub struct ScrawlCaptureSession {
+pub struct AnnotateCaptureSession {
     pub session: String,
     pub title: String,
 }
 
 /// `enbate7 capture show`: a capture's summary with its words and files.
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-pub struct ScrawlCaptureDetail {
+pub struct AnnotateCaptureDetail {
     #[serde(flatten)]
-    pub summary: ScrawlCaptureSummary,
+    pub summary: AnnotateCaptureSummary,
     pub window_title: Option<String>,
     pub transcript: String,
     pub note: Option<String>,
@@ -1696,8 +1702,8 @@ mod tests {
         .unwrap();
         assert_eq!(
             capture.command,
-            ControlCommand::ScrawlCapture {
-                action: ScrawlCaptureAction::Stop
+            ControlCommand::AnnotateCapture {
+                action: AnnotateCaptureAction::Stop
             }
         );
     }
@@ -1739,13 +1745,13 @@ mod tests {
                     note: String::new(),
                 }],
             },
-            ControlReply::ScrawlCapture(Box::new(ScrawlCaptureReport {
+            ControlReply::AnnotateCapture(Box::new(AnnotateCaptureReport {
                 changed: true,
-                state: ScrawlCaptureState::Idle,
+                state: AnnotateCaptureState::Idle,
                 bundle: Some("/tmp/1.capture".into()),
                 elapsed_ms: None,
                 finishing: vec!["/tmp/1.capture".into()],
-                last: Some(ScrawlCaptureOutcome {
+                last: Some(AnnotateCaptureOutcome {
                     bundle: "/tmp/0.capture".into(),
                     stage: "done".into(),
                     words: Some(3),
@@ -1754,25 +1760,25 @@ mod tests {
                     missing_transcript: None,
                 }),
             })),
-            ControlReply::ScrawlCaptures {
-                captures: vec![ScrawlCaptureSummary {
+            ControlReply::AnnotateCaptures {
+                captures: vec![AnnotateCaptureSummary {
                     id: "1.scrawl".into(),
-                    sent_to: Some(ScrawlCaptureSession {
+                    sent_to: Some(AnnotateCaptureSession {
                         session: "ses_1".into(),
                         title: "Enbate7".into(),
                     }),
-                    ..ScrawlCaptureSummary::default()
+                    ..AnnotateCaptureSummary::default()
                 }],
             },
-            ControlReply::ScrawlCaptureDetail(Box::new(ScrawlCaptureDetail {
-                summary: ScrawlCaptureSummary {
+            ControlReply::AnnotateCaptureDetail(Box::new(AnnotateCaptureDetail {
+                summary: AnnotateCaptureSummary {
                     id: "1.scrawl".into(),
                     words: 3,
-                    ..ScrawlCaptureSummary::default()
+                    ..AnnotateCaptureSummary::default()
                 },
                 transcript: "make it blue".into(),
                 video: Some("/tmp/1.scrawl/video.mp4".into()),
-                ..ScrawlCaptureDetail::default()
+                ..AnnotateCaptureDetail::default()
             })),
             ControlReply::Transcript {
                 text: "Ship it.".into(),

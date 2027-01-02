@@ -205,8 +205,8 @@ pub(crate) fn pointer_display() -> Display {
     }
     #[cfg(target_os = "windows")]
     {
-        let monitors = scrawl_capture::win::monitors();
-        let under = scrawl_capture::win::cursor_position().and_then(|(x, y)| {
+        let monitors = annotate_capture::win::monitors();
+        let under = annotate_capture::win::cursor_position().and_then(|(x, y)| {
             monitors.iter().find(|monitor| {
                 let [left, top, width, height] = monitor.rect;
                 x >= left && y >= top && x < left + width && y < top + height

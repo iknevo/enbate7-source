@@ -1004,7 +1004,7 @@ enum CaptureTap {
 #[cfg(enbate7_capture)]
 fn report_capture_input(event_type: u32, event: EventRef) -> CaptureTap {
     use crate::capture_host::{Tapped, modifiers, report_input};
-    use scrawl_capture::hosted_input::HostInput;
+    use annotate_capture::hosted_input::HostInput;
     // SAFETY: CoreGraphics supplied a valid event to this callback.
     let at = CaptureInstant::from_nanos(unsafe { CGEventGetTimestamp(event) });
     // SAFETY: CoreGraphics supplied a valid event.

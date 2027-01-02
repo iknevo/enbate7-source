@@ -143,7 +143,7 @@ fn indexed_settings_focus_their_own_control_without_saving() {
         #[cfg(enbate7_capture)]
         "mac-annotate",
         #[cfg(enbate7_capture)]
-        "mac-scrawl-off",
+        "mac-annotate-off",
     ] {
         let mut rt = runtime(scene);
         let before = rt.state.settings.clone();
@@ -230,7 +230,7 @@ fn english_words_find_rows_in_another_interface_language() {
 #[cfg(enbate7_capture)]
 #[test]
 fn settings_of_a_feature_that_is_off_lead_to_turning_it_on() {
-    let mut rt = runtime("mac-scrawl-off");
+    let mut rt = runtime("mac-annotate-off");
     let before = rt.state.settings.clone();
     let all = entries(&rt.state);
     let keep = all
@@ -346,7 +346,7 @@ fn an_unavailable_shortcut_is_not_a_setting_hit() {
 #[cfg(enbate7_capture)]
 #[test]
 fn annotate_only_lists_when_the_store_has_its_card() {
-    let mut rt = runtime("mac-scrawl");
+    let mut rt = runtime("mac-annotate");
     let lab = Link::Lab(labs::Lab::Annotate);
     assert!(entries(&rt.state).iter().any(|e| e.link == lab));
     let before = rt.state.settings.clone();
@@ -356,7 +356,7 @@ fn annotate_only_lists_when_the_store_has_its_card() {
     rt.frame(0.0);
     assert!(focus(&rt).unwrap_or_default().ends_with("/lab-annotate"));
     assert!(rt.state.settings == before);
-    rt.state.platform.scrawl = None;
+    rt.state.platform.annotate = None;
     assert!(!entries(&rt.state).iter().any(|e| e.link == lab));
 }
 

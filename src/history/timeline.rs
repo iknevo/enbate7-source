@@ -1,12 +1,12 @@
 //! A projection, not a payload store. The archive has more identities than
 //! the paste command can accept. A library path is deliberately not a receipt.
 use super::{History, HistoryEntry, paste_source as words};
-use crate::capture_host::paste_source::{self as scrawls, Scope};
+use crate::capture_host::paste_source::{self as annotations, Scope};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum PasteId {
-    Capture(scrawls::Id),
+    Capture(annotations::Id),
     Dictation(words::Id),
 }
 
@@ -37,7 +37,7 @@ impl Row<Owner> {
             preview: e.final_text.chars().take(100).collect(),
         }
     }
-    pub fn file(at: u64, path: &Path, receipt: Option<&scrawls::Id>) -> Self {
+    pub fn file(at: u64, path: &Path, receipt: Option<&annotations::Id>) -> Self {
         Self {
             ready_at: at,
             id: receipt

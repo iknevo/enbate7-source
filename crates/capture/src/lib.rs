@@ -1,6 +1,6 @@
 use dirs as _;
 
-pub use scrawl_router::{bundle, model};
+pub use annotate_router::{bundle, model};
 
 pub mod audio;
 pub mod autocrop;
@@ -35,4 +35,4 @@ pub use window_log as windows;
 pub use handoff::{
     EngineConfig, enable_scrawl_host_defaults, engine_config_from_scrawl, parse_scrawl_config,
 };
-pub use log::{Sink, enable_file_log, scrawl_log, set_sink, set_sink_if_unset, start_metric};
+pub use log::{Sink, annotate_log, enable_file_log, set_sink, set_sink_if_unset, start_metric};

@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleIdentifier</key>
-  <string>anomaly.hex.scrawl-helper</string>
+  <string>io.github.iknevo.oolha.scrawl-helper</string>
   <key>CFBundleName</key>
   <string>Enbate7</string>
   <key>NSCameraUsageDescription</key>

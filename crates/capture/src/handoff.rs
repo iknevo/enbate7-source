@@ -10,9 +10,9 @@ use anyhow::bail;
 use anyhow::ensure;
 use serde::Deserialize;
 
-use crate::model::ScrawlBundle;
+use crate::model::AnnotationBundle;
 
-pub use scrawl_router::bundle::plain_path;
+pub use annotate_router::bundle::plain_path;
 
 /// Where captures go: `SCRAWL_CAPTURES_DIR`, else `"capturesDir"` in `EngineConfig`,
 /// else `builtin_captures_dir`. Tests never see the config file.
@@ -46,7 +46,7 @@ pub fn configured_captures_dir(value: &str) -> Option<PathBuf> {
     }
     let path = match value.strip_prefix('~') {
         Some(rest) if rest.is_empty() || rest.starts_with(['/', '\\']) => {
-            scrawl_router::user_dirs::home_dir()?.join(rest.trim_start_matches(['/', '\\']))
+            annotate_router::user_dirs::home_dir()?.join(rest.trim_start_matches(['/', '\\']))
         }
         _ => PathBuf::from(value),
     };
@@ -62,12 +62,12 @@ pub fn configured_captures_dir(value: &str) -> Option<PathBuf> {
 
 pub fn builtin_captures_dir() -> PathBuf {
     if cfg!(any(target_os = "windows", target_os = "linux")) {
-        scrawl_router::user_dirs::data_local_dir()
+        annotate_router::user_dirs::data_local_dir()
             .unwrap_or_else(|| PathBuf::from("."))
             .join("scrawl")
             .join("captures")
     } else {
-        scrawl_router::user_dirs::home_dir()
+        annotate_router::user_dirs::home_dir()
             .unwrap_or_else(|| PathBuf::from("."))
             .join("Library/Application Support/scrawl/captures")
     }
@@ -94,29 +94,30 @@ pub fn open_path(target: &Path) -> Result<()> {
 
 pub fn resolve_bundle_dir(path_or_id: &Path) -> Result<PathBuf> {
     if path_or_id.is_absolute() {
-        return scrawl_router::bundle::resolve_bundle_dir_in(None, path_or_id);
+        return annotate_router::bundle::resolve_bundle_dir_in(None, path_or_id);
     }
-    scrawl_router::bundle::resolve_bundle_dir_in(Some(&default_captures_dir()), path_or_id)
+    annotate_router::bundle::resolve_bundle_dir_in(Some(&default_captures_dir()), path_or_id)
 }
 
-pub fn load_bundle(bundle_dir: &Path) -> Result<(PathBuf, ScrawlBundle)> {
+pub fn load_bundle(bundle_dir: &Path) -> Result<(PathBuf, AnnotationBundle)> {
     if bundle_dir.is_absolute() {
-        return scrawl_router::bundle::load_bundle_in(None, bundle_dir);
+        return annotate_router::bundle::load_bundle_in(None, bundle_dir);
     }
-    scrawl_router::bundle::load_bundle_in(Some(&default_captures_dir()), bundle_dir)
+    annotate_router::bundle::load_bundle_in(Some(&default_captures_dir()), bundle_dir)
 }
 
 pub fn newest_bundle(root: &Path) -> Result<PathBuf> {
-    scrawl_router::bundle::newest_bundle(root)
+    annotate_router::bundle::newest_bundle(root)
 }
 
 pub trait Clipboard: Send + Sync {
-    fn copy_bundle(&self, bundle_dir: &Path, bundle: &crate::model::ScrawlBundle) -> Result<()>;
+    fn copy_bundle(&self, bundle_dir: &Path, bundle: &crate::model::AnnotationBundle)
+    -> Result<()>;
     fn copy_text(&self, text: &str) -> Result<()>;
     fn paste_bundle(
         &self,
         bundle_dir: &Path,
-        bundle: &crate::model::ScrawlBundle,
+        bundle: &crate::model::AnnotationBundle,
         terminal: bool,
     ) -> Result<()>;
 }
@@ -125,7 +126,11 @@ pub trait Clipboard: Send + Sync {
 pub struct SystemClipboard;
 
 impl Clipboard for SystemClipboard {
-    fn copy_bundle(&self, bundle_dir: &Path, bundle: &crate::model::ScrawlBundle) -> Result<()> {
+    fn copy_bundle(
+        &self,
+        bundle_dir: &Path,
+        bundle: &crate::model::AnnotationBundle,
+    ) -> Result<()> {
         copy_loaded_bundle_to_clipboard(bundle_dir, bundle)
     }
 
@@ -136,7 +141,7 @@ impl Clipboard for SystemClipboard {
     fn paste_bundle(
         &self,
         bundle_dir: &Path,
-        bundle: &crate::model::ScrawlBundle,
+        bundle: &crate::model::AnnotationBundle,
         terminal: bool,
     ) -> Result<()> {
         paste_loaded_bundle_image_and_text(bundle_dir, bundle, terminal, &post_paste)
@@ -214,7 +219,7 @@ pub fn copy_file_to_pasteboard(
 
 /// What was said, one part for each picture that has words.
 #[cfg(target_os = "macos")]
-fn spoken_parts(bundle: &ScrawlBundle) -> Vec<&str> {
+fn spoken_parts(bundle: &AnnotationBundle) -> Vec<&str> {
     let said: Vec<&str> = bundle
         .keyframes
         .iter()
@@ -312,7 +317,7 @@ pub fn copy_bundle_to_clipboard(bundle_dir: &Path) -> Result<()> {
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 fn copy_loaded_bundle_to_clipboard(
     directory: &Path,
-    bundle: &crate::model::ScrawlBundle,
+    bundle: &crate::model::AnnotationBundle,
 ) -> Result<()> {
     let summary = crate::sketch::summary_markdown(bundle, directory);
     #[cfg(target_os = "macos")]
@@ -370,7 +375,7 @@ fn post_paste() -> Result<()> {
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 fn paste_loaded_bundle_image_and_text(
     directory: &Path,
-    bundle: &crate::model::ScrawlBundle,
+    bundle: &crate::model::AnnotationBundle,
     terminal: bool,
     paste: &dyn Fn() -> Result<()>,
 ) -> Result<()> {
@@ -413,7 +418,7 @@ pub fn copy_png_to_clipboard(_png_bytes: &[u8]) -> Result<()> {
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 fn copy_loaded_bundle_to_clipboard(
     _directory: &Path,
-    _bundle: &crate::model::ScrawlBundle,
+    _bundle: &crate::model::AnnotationBundle,
 ) -> Result<()> {
     bail!("Image and text clipboard handoff requires macOS or Windows")
 }
@@ -421,7 +426,7 @@ fn copy_loaded_bundle_to_clipboard(
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 fn paste_loaded_bundle_image_and_text(
     _directory: &Path,
-    _bundle: &crate::model::ScrawlBundle,
+    _bundle: &crate::model::AnnotationBundle,
     _terminal: bool,
     _paste: &dyn Fn() -> Result<()>,
 ) -> Result<()> {
@@ -565,7 +570,7 @@ fn log_config_once(message: String) {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     if !seen.contains(&message) {
-        crate::log::scrawl_log(&message);
+        crate::log::annotate_log(&message);
         seen.push(message);
     }
 }
@@ -606,7 +611,7 @@ pub fn default_config_path() -> PathBuf {
     std::env::var_os("SCRAWL_CONFIG")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            scrawl_router::user_dirs::home_dir()
+            annotate_router::user_dirs::home_dir()
                 .unwrap_or_else(|| PathBuf::from("."))
                 .join(".config/scrawl/config.json")
         })
@@ -702,7 +707,7 @@ pub fn apple_locale_from(config: &EngineConfig) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use scrawl_router::bundle::newest_bundle;
+    use annotate_router::bundle::newest_bundle;
 
     use super::*;
 
@@ -740,7 +745,7 @@ mod tests {
         fn new() -> Self {
             static COUNTER: AtomicU64 = AtomicU64::new(0);
             let path = std::env::temp_dir().join(format!(
-                "scrawl-handoff-{}-{}-{}",
+                "annotate-handoff-{}-{}-{}",
                 std::process::id(),
                 std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)

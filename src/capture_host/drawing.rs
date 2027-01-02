@@ -12,8 +12,8 @@
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use scrawl_capture::capture::InputEvent;
-use scrawl_capture::hosted_input::{HostInput, Modifiers};
+use annotate_capture::capture::InputEvent;
+use annotate_capture::hosted_input::{HostInput, Modifiers};
 
 use super::{Tapped, ink_source, report_input, wants_input};
 use crate::audio::CaptureInstant;
@@ -520,12 +520,12 @@ pub fn draw(x: f32, y: f32, scale: f32, space: InkSpace) {
     if !drawing() {
         return;
     }
-    if let Some((width, height)) = scrawl_capture::capture::recorded_screen()
+    if let Some((width, height)) = annotate_capture::capture::recorded_screen()
         && scale > 0.0
         && let Some(source) = ink_source()
     {
         let logical = crate::linux::output::pen_points()
-            .or_else(scrawl_capture::capture::recorded_screen_points);
+            .or_else(annotate_capture::capture::recorded_screen_points);
         let area = ink_points((width, height), scale, logical, space);
         let mut frame = source
             .telemetry

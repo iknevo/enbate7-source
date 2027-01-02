@@ -446,7 +446,7 @@ impl CapsuleState {
     fn apply(&mut self, input: Input, now: f64) {
         if matches!(
             input,
-            Input::Stage(scrawl_capture::capture::Stage::Recording)
+            Input::Stage(annotate_capture::capture::Stage::Recording)
         ) {
             self.recording_since = Some(now);
             self.live.thumb = None;
@@ -524,7 +524,7 @@ fn poll(s: &mut CapsuleState, now: f64, tx: &mut Tx) -> bool {
     for input in std::mem::take(&mut s.inbox) {
         if matches!(
             input,
-            Input::Stage(scrawl_capture::capture::Stage::Recording)
+            Input::Stage(annotate_capture::capture::Stage::Recording)
         ) {
             replaced = true;
         }

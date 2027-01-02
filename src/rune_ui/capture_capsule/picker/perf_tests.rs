@@ -114,7 +114,7 @@ fn overlay_profile_native_queries() {
         ),
         (
             "overlay.window_list",
-            (|| scrawl_capture::capture::list_selectable_windows().len()) as fn() -> usize,
+            (|| annotate_capture::capture::list_selectable_windows().len()) as fn() -> usize,
         ),
         (
             "overlay.microphones",
@@ -122,7 +122,8 @@ fn overlay_profile_native_queries() {
                 as fn() -> usize,
         ),
     ] {
-        if name == "overlay.window_list" && !scrawl_capture::capture::screen_capture_usable(false) {
+        if name == "overlay.window_list" && !annotate_capture::capture::screen_capture_usable(false)
+        {
             eprintln!("METRIC overlay.window_list skipped=screen-recording-not-granted");
             continue;
         }

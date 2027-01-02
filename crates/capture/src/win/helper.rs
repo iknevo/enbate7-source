@@ -1,4 +1,4 @@
-//! The Windows side of `scrawl-helper`: the same calls as `src/helper.rs`, answered in process.
+//! The Windows side of `enbate7-helper`: the same calls as `src/helper.rs`, answered in process.
 //! Movies go through Media Foundation (`win::media`), transcription through the host's model,
 //! and permissions through the privacy settings (`win::privacy`).
 
@@ -11,7 +11,7 @@ use crate::model::{RgbaFrame, TranscriptData};
 
 /// There is no helper executable on Windows; its work happens in process.
 pub fn path() -> Result<PathBuf> {
-    bail!("scrawl-helper is macOS-only")
+    bail!("enbate7-helper is macOS-only")
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -34,7 +34,7 @@ pub fn devices() -> Result<Vec<PhoneDevice>> {
     Ok(Vec::new())
 }
 
-/// One line of macOS's `scrawl-helper speech-model [--install]`.
+/// One line of macOS's `enbate7-helper speech-model [--install]`.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 pub struct SpeechModelLine {
     pub status: String,

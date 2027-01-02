@@ -80,7 +80,7 @@ pub fn state_of(need: CaptureNeed, fresh: bool) -> Option<NeedState> {
     use super::ScreenAccess;
     match need {
         CaptureNeed::ScreenRecording => {
-            if scrawl_capture::capture::screen_capture_usable(false) {
+            if annotate_capture::capture::screen_capture_usable(false) {
                 return None;
             }
             let access = if fresh {

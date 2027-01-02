@@ -18,7 +18,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 packages=(--workspace)
 if [[ "$(uname -s)" == Darwin ]]; then
-    packages=(-p enbate7 -p scrawl-router -p scrawl-capture -p capture-core)
+    packages=(-p enbate7 -p annotate-router -p annotate-capture -p capture-core)
 fi
 
 stage() {

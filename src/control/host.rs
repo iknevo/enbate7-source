@@ -291,9 +291,9 @@ fn command(host: &dyn Host, command: ControlCommand) -> ControlReply {
                 Ok(reply)
             }))
         }
-        command @ (ControlCommand::ScrawlCapture { .. }
-        | ControlCommand::ScrawlCaptureList { .. }
-        | ControlCommand::ScrawlCaptureShow { .. }) => host.annotate(command),
+        command @ (ControlCommand::AnnotateCapture { .. }
+        | ControlCommand::AnnotateCaptureList { .. }
+        | ControlCommand::AnnotateCaptureShow { .. }) => host.annotate(command),
     }
 }
 
@@ -988,7 +988,7 @@ mod tests {
         let host = FakeHost::default();
         for command in [
             ControlCommand::LaunchAtLogin { enabled: None },
-            ControlCommand::ScrawlCaptureList { limit: None },
+            ControlCommand::AnnotateCaptureList { limit: None },
         ] {
             assert_eq!(
                 code(&ask(&host, command.clone())),

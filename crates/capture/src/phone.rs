@@ -1,4 +1,4 @@
-//! iPhone source: a live cabled capture mirrored through `scrawl-helper`, whose keyframes are
+//! iPhone source: a live cabled capture mirrored through `enbate7-helper`, whose keyframes are
 //! decoded from the phone's own video rather than screenshots of the mirror window.
 
 use std::collections::BTreeMap;
@@ -14,10 +14,10 @@ use serde::Deserialize;
 
 use crate::capture::{Event, SharedCaptureTelemetry};
 use crate::helper::{self, FrameTimes, PhoneDevice};
-use crate::log::scrawl_log;
+use crate::log::annotate_log;
 use crate::model::{
-    CaptureMode, ContextChange, DeviceInfo, InteractionEvent, RgbaFrame, ScrawlBundle, ScreenSpan,
-    Stroke, TargetFrame, TargetInfo,
+    AnnotationBundle, CaptureMode, ContextChange, DeviceInfo, InteractionEvent, RgbaFrame,
+    ScreenSpan, Stroke, TargetFrame, TargetInfo,
 };
 
 /// Standalone Scrawl's HTTP ingest port, checked by Enbate7 so two processes never race `.deliver.json` retries.
@@ -159,12 +159,12 @@ impl PhoneSession {
         let stdout = child.stdout.take().context("No mirror output")?;
         if let Some(stderr) = child.stderr.take() {
             let _ = std::thread::Builder::new()
-                .name("scrawl-phone-stderr".into())
+                .name("annotate-phone-stderr".into())
                 .spawn(move || {
                     for line in BufReader::new(stderr).lines().map_while(Result::ok) {
                         let trimmed = line.trim();
                         if !trimmed.is_empty() {
-                            scrawl_log(trimmed);
+                            annotate_log(trimmed);
                         }
                     }
                 });
@@ -174,7 +174,7 @@ impl PhoneSession {
         let reader_state = Arc::clone(&state);
         let reader_cancelled = Arc::clone(&cancelled);
         let reader = std::thread::Builder::new()
-            .name("scrawl-phone".into())
+            .name("annotate-phone".into())
             .spawn(move || {
                 for line in BufReader::new(stdout).lines() {
                     let Ok(line) = line else { break };
@@ -234,10 +234,10 @@ impl PhoneSession {
                             state.ended = true;
                         }
                         MirrorEvent::Warning { message } => {
-                            scrawl_log(format!("iPhone mirror: {message}"));
+                            annotate_log(format!("iPhone mirror: {message}"));
                         }
                         MirrorEvent::Error { message } => {
-                            scrawl_log(format!("iPhone mirror: {message}"));
+                            annotate_log(format!("iPhone mirror: {message}"));
                             state.error = Some(message);
                             state.ended = true;
                         }
@@ -465,7 +465,7 @@ pub fn phone_target(
 pub fn build_movie_bundle(
     bundle_dir: &Path,
     capture: MovieCapture,
-) -> Result<(PathBuf, ScrawlBundle, String)> {
+) -> Result<(PathBuf, AnnotationBundle, String)> {
     build_movie_bundle_with(bundle_dir, capture, None)
 }
 
@@ -473,7 +473,7 @@ fn build_movie_bundle_with(
     bundle_dir: &Path,
     mut capture: MovieCapture,
     narration: Option<HostNarration<'_>>,
-) -> Result<(PathBuf, ScrawlBundle, String)> {
+) -> Result<(PathBuf, AnnotationBundle, String)> {
     let started_at = Instant::now();
     let wav = bundle_dir.join("audio.wav");
     let mut mark_times: Vec<u64> = crate::sketch::marks_of(&capture.strokes)
@@ -605,7 +605,7 @@ fn build_movie_bundle_with(
     if (hosted || probe.audio_tracks > 0)
         && let Some(error) = audio_err
     {
-        scrawl_log(format!("Phone audio export failed: {error:#}"));
+        annotate_log(format!("Phone audio export failed: {error:#}"));
     }
     if probe.width > 0 && probe.height > 0 {
         capture.device.width = probe.width;
@@ -659,7 +659,7 @@ pub fn finalize_live_capture_for_config(
     mut strokes: Vec<Stroke>,
     note: Option<String>,
     narration: Option<HostNarration<'_>>,
-) -> Result<(PathBuf, ScrawlBundle, String)> {
+) -> Result<(PathBuf, AnnotationBundle, String)> {
     events.retain_mut(|event| event.rebase(recording.offset_ms));
     strokes.retain_mut(|stroke| stroke.rebase(recording.offset_ms));
     let device = &recording.device;

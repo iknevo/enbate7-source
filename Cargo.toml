@@ -10,7 +10,7 @@ repository = "https://github.com/iknevo/enbate7"
 # `cargo test` still select only Enbate7; pass `--workspace` or `-p` for the others.
 # `crates/capture` and `crates/capture-core` are excluded so `--workspace`
 # never builds them: they compile only as the macOS, Linux, and Windows dependencies
-# of Annotate, and `-p scrawl-capture` / `-p capture-core` test and lint
+# of Annotate, and `-p annotate-capture` / `-p capture-core` test and lint
 # them. The root package is a member without being listed; listing "." would
 # defeat `exclude`. `vendor/tinyasr` is someone else's code, so it is never
 # linted or tested here.
@@ -163,7 +163,7 @@ tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread", "sy
 anyhow = "1.0.104"
 # The capture capsule's motion-lint trace.
 rune-motion = { git = "https://github.com/anomalyco/rune.git", rev = "e63ebe867d439027cacc81372c9931802c8ef512" }
-scrawl-capture = { path = "crates/capture" }
+annotate-capture = { path = "crates/capture" }
 pollster = "1.0.1"
 # A window capture's PNG, an annotation's drawn picture, and the page pictures
 # `--snap` writes.

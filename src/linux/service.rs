@@ -52,7 +52,7 @@ pub(crate) enum Request {
         session: Session,
     },
     /// `enbate7 annotate start|stop|cancel`.
-    Capture(crate::control::ScrawlCaptureAction),
+    Capture(crate::control::AnnotateCaptureAction),
     /// `enbate7 annotate draw`: the pen on or off, as the capsule's pen.
     CaptureDraw,
     /// `enbate7 annotate start --area`: records that area (X11).
@@ -539,9 +539,11 @@ fn connect() -> std::result::Result<UnixStream, RequestError> {
 }
 
 /// `enbate7 capture`'s recording commands, handed to the running listener.
-pub(crate) fn capture(action: crate::control::ScrawlCaptureAction) -> crate::control::ControlReply {
-    use crate::control::{ControlReply, ScrawlCaptureAction};
-    if action == ScrawlCaptureAction::Status {
+pub(crate) fn capture(
+    action: crate::control::AnnotateCaptureAction,
+) -> crate::control::ControlReply {
+    use crate::control::{AnnotateCaptureAction, ControlReply};
+    if action == AnnotateCaptureAction::Status {
         return match exchange(Request::CaptureStatus, SEND_WAIT) {
             Ok(reply) => reply.control.unwrap_or_else(|| {
                 ControlReply::error("failed", "Enbate7 did not say how it went")
@@ -589,7 +591,7 @@ pub(crate) fn capture_status() -> crate::control::ControlReply {
     let (sender, receiver) = mpsc::sync_channel(1);
     if let Err(error) =
         crate::capture_host::send_to_listener(crate::capture_host::CaptureControl::Reply(
-            crate::control::ScrawlCaptureAction::Status,
+            crate::control::AnnotateCaptureAction::Status,
             sender,
         ))
     {
@@ -776,7 +778,7 @@ fn serve_client(
                 }
             }
             Request::Capture(action) => crate::capture_host::send_to_listener(
-                crate::capture_host::CaptureControl::Scrawl(action),
+                crate::capture_host::CaptureControl::Annotate(action),
             ),
             Request::CaptureDraw => {
                 crate::capture_host::send_to_listener(crate::capture_host::CaptureControl::Draw)

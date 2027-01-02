@@ -6,8 +6,8 @@ use std::io;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use scrawl_capture::audio::{GapSpan, RecordedAudio};
-use scrawl_capture::recover::PARTIAL_AUDIO;
+use annotate_capture::audio::{GapSpan, RecordedAudio};
+use annotate_capture::recover::PARTIAL_AUDIO;
 
 use super::wav_file::WavFile;
 use super::{CaptureSinkClosed, MAX_CAPTURE, SAMPLE_RATE};
@@ -135,7 +135,7 @@ impl Timeline {
         closed: Option<CaptureSinkClosed>,
     ) -> (
         RecordedAudio,
-        Option<std::sync::Arc<dyn scrawl_capture::transcribe::Transcriber>>,
+        Option<std::sync::Arc<dyn annotate_capture::transcribe::Transcriber>>,
     ) {
         let audio = self.finish_audio(through, closed);
         let words = self

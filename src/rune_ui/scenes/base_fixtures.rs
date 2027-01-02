@@ -27,7 +27,7 @@ pub(super) fn enbate7_update(ui: &mut Ui) {
     ui.build_preview = Some(BuildKind::Release);
     #[cfg(enbate7_capture)]
     {
-        ui.platform.scrawl = Some(platform::ScrawlView::preview());
+        ui.platform.annotate = Some(platform::AnnotateView::preview());
     }
     if let Some(view) = &mut ui.view {
         view.update_status = DesktopUpdateStatus::ReadyToRestart;

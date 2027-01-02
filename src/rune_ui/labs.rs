@@ -706,7 +706,7 @@ fn rows(ui: &Ui) -> Vec<Row> {
             rows.push(row(Feature::LiquidGlassHud, Some(&SPARKLES)));
             // Enbate7's session tap hands a finished capsule the capture shortcut.
             #[cfg(enbate7_capture)]
-            if ui.platform.scrawl.is_some() {
+            if ui.platform.annotate.is_some() {
                 rows.push(row(Feature::AnnotateShortcutPastes, Some(&KEYBOARD)));
             }
         }
@@ -824,7 +824,7 @@ fn rows(ui: &Ui) -> Vec<Row> {
         // Windows's keyboard hook hands a finished capsule the capture
         // shortcut, as macOS's session tap does.
         #[cfg(enbate7_capture)]
-        if ui.platform.scrawl.is_some() {
+        if ui.platform.annotate.is_some() {
             rows.push(row(Feature::AnnotateShortcutPastes, Some(&KEYBOARD)));
         }
         // Windows's keyboard hook holds a modifier-only shortcut through a
@@ -840,11 +840,11 @@ fn rows(ui: &Ui) -> Vec<Row> {
         rows.push(row(Feature::TerminalPasteShortcut, Some(&TERMINAL)));
     }
     #[cfg(enbate7_capture)]
-    if ui.platform.scrawl.is_some() {
+    if ui.platform.annotate.is_some() {
         let locked = crate::policy::Policy::current().locks(crate::policy::Lock::Annotate);
         rows.push(Row {
             lab: Lab::Annotate,
-            icon: &super::sidebar::SCRAWL_ICON,
+            icon: &super::sidebar::ANNOTATE_ICON,
             title: tr("Annotate"),
             about: if locked {
                 super::managed_note().into()
@@ -868,7 +868,7 @@ fn flip(ui: &mut Ui, lab: Lab) {
             if ui.settings.capture.enabled {
                 group::keep_open(ui, Group::Annotate);
             }
-            return super::scrawl::toggle(ui);
+            return super::annotate::toggle(ui);
         }
     };
     if feature.managed().is_some() {

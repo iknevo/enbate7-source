@@ -23,7 +23,7 @@ fn main() {
         println!("cargo::rustc-cfg=enbate7_dev_onboarding");
     }
     // `enbate7_capture`: the `capture` experiment's code, in every macOS, Linux,
-    // and Windows build (`scrawl-capture` is their dependency).
+    // and Windows build (`annotate-capture` is their dependency).
     println!("cargo::rustc-check-cfg=cfg(enbate7_capture)");
     if matches!(
         std::env::var("CARGO_CFG_TARGET_OS").as_deref(),

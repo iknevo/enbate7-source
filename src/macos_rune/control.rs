@@ -92,10 +92,10 @@ impl Pump {
                 None
             }
             #[cfg(enbate7_capture)]
-            ControlCommand::ScrawlCapture { action } => {
+            ControlCommand::AnnotateCapture { action } => {
                 background(reply, move || {
                     listener_ready(&runtime)?;
-                    ask(&runtime, |reply| RecognitionControl::ScrawlCapture {
+                    ask(&runtime, |reply| RecognitionControl::AnnotateCapture {
                         action,
                         reply,
                     })
@@ -103,19 +103,19 @@ impl Pump {
                 None
             }
             #[cfg(enbate7_capture)]
-            ControlCommand::ScrawlCaptureList { limit } => {
+            ControlCommand::AnnotateCaptureList { limit } => {
                 background(reply, move || crate::capture_host::list_captures(limit));
                 None
             }
             #[cfg(enbate7_capture)]
-            ControlCommand::ScrawlCaptureShow { capture } => {
+            ControlCommand::AnnotateCaptureShow { capture } => {
                 background(reply, move || crate::capture_host::show_capture(&capture));
                 None
             }
             #[cfg(not(enbate7_capture))]
-            ControlCommand::ScrawlCapture { .. }
-            | ControlCommand::ScrawlCaptureList { .. }
-            | ControlCommand::ScrawlCaptureShow { .. } => Some(ControlReply::error(
+            ControlCommand::AnnotateCapture { .. }
+            | ControlCommand::AnnotateCaptureList { .. }
+            | ControlCommand::AnnotateCaptureShow { .. } => Some(ControlReply::error(
                 "unsupported",
                 "this build has no capture engine: it is a build option (`--features capture`), off in public builds",
             )),

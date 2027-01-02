@@ -309,9 +309,9 @@ pub(super) fn copy_part(ui: &mut Ui, id: u64, picture: bool) {
         .name("enbate7-capture-copy".into())
         .spawn(move || {
             let copied = if picture {
-                scrawl_capture::handoff::copy_picture(&bundle)
+                annotate_capture::handoff::copy_picture(&bundle)
             } else {
-                scrawl_capture::handoff::copy_words(&bundle)
+                annotate_capture::handoff::copy_words(&bundle)
             };
             if let Err(error) = copied {
                 tracing::warn!(error = format!("{error:#}"), "could not copy the capture");

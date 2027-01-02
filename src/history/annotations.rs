@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime};
 
-use scrawl_capture::bundle::{MANIFEST, manifest_name, read_manifest};
+use annotate_capture::bundle::{MANIFEST, manifest_name, read_manifest};
 
 /// How long an annotation stays listed.
 const WINDOW_MS: u64 = 30 * 24 * 60 * 60 * 1_000;
@@ -82,7 +82,7 @@ pub fn read(bundle: &Path) -> Option<Annotation> {
 
 pub(crate) fn from_manifest(
     bundle: &Path,
-    manifest: scrawl_capture::model::ScrawlBundle,
+    manifest: annotate_capture::model::AnnotationBundle,
 ) -> Annotation {
     let movie = manifest.video.as_ref().map(|video| bundle.join(video));
     let present = movie.as_ref().filter(|movie| movie.is_file()).cloned();
@@ -362,7 +362,7 @@ mod tests {
         let now = 1_800_000_000_000;
         let older = write(
             &folder,
-            &format!("scrawl-{}-1-1.scrawl", now - 60_000),
+            &format!("annotation-{}-1-1.scrawl", now - 60_000),
             now - 60_000,
             r#","video":"recording.mp4","destination":{"session":"ses_1","title":"Hex","via":"chosen"}"#,
         );
@@ -420,7 +420,7 @@ mod tests {
         )
         .unwrap();
         let b = read_manifest(&legacy).unwrap();
-        scrawl_capture::bundle::publish(&hex, &b).unwrap();
+        annotate_capture::bundle::publish(&hex, &b).unwrap();
         let listed = scan(&roots, b.created_at_ms + 1, &mut HashMap::new());
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].id, read(&legacy).unwrap().id);

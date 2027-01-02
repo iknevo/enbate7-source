@@ -597,10 +597,10 @@ fn ink_on_screen(s: &super::ink::InkState, cx: &mut rune::Cx<super::ink::InkStat
 /// A full-screen capture as it plays out: the start glow, ink drawn with
 /// Shift held and lifted, then a laser sweep.
 fn ink_at(now: u64) -> super::ink::Scene {
-    use scrawl_capture::capture::InkSnapshot;
+    use annotate_capture::capture::InkSnapshot;
 
     use super::ink::tests::{frame, stroke, wave};
-    let until = |mut stroke: scrawl_capture::model::Stroke| {
+    let until = |mut stroke: annotate_capture::model::Stroke| {
         let t0 = stroke.t0;
         let pts: Vec<i32> = stroke
             .pts

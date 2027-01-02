@@ -165,8 +165,8 @@ fn walkthrough(recover: bool) {
         let ext = if i == 0 { "hexannotation" } else { "scrawl" };
         let b = root.join(format!("{at}.{ext}"));
         fs::create_dir(&b).unwrap();
-        let m: scrawl_capture::model::ScrawlBundle = serde_json::from_value(serde_json::json!({"version":1,"id":at.to_string(),"createdAtMs":at,"durationMs":3200,"target":{"mode":"display","displayId":1,"frame":{"x":0,"y":0,"width":64,"height":48,"scale":1}},"transcript":{"source":"hex","text":words,"segments":[],"words":[]},"keyframes":[],"strokes":[],"marks":[],"events":[],"contactSheet":"contact-sheet.png"})).unwrap();
-        scrawl_capture::bundle::publish(&b, &m).unwrap();
+        let m: annotate_capture::model::AnnotationBundle = serde_json::from_value(serde_json::json!({"version":1,"id":at.to_string(),"createdAtMs":at,"durationMs":3200,"target":{"mode":"display","displayId":1,"frame":{"x":0,"y":0,"width":64,"height":48,"scale":1}},"transcript":{"source":"hex","text":words,"segments":[],"words":[]},"keyframes":[],"strokes":[],"marks":[],"events":[],"contactSheet":"contact-sheet.png"})).unwrap();
+        annotate_capture::bundle::publish(&b, &m).unwrap();
         if i == 0 {
             crate::capture_host::paste_source::mark_ready(&b, now - 1000).unwrap();
             // A copied package with the same manifest id and receipt must neither duplicate the row nor promote the copy.
@@ -318,30 +318,31 @@ fn non_mac_capture_rows_list_the_annotations_folder() {
     let now = crate::history::now_ms();
     let bundle = root.join("note.hexannotation");
     fs::create_dir_all(&bundle).unwrap();
-    let manifest: scrawl_capture::model::ScrawlBundle = serde_json::from_value(serde_json::json!({
-        "version": 1,
-        "id": "annotation-1",
-        "createdAtMs": now - 4_000,
-        "durationMs": 3200,
-        "target": {
-            "mode": "display",
-            "displayId": 1,
-            "frame": {"x": 0, "y": 0, "width": 64, "height": 48, "scale": 1}
-        },
-        "transcript": {
-            "source": "hex",
-            "text": "Annotated words",
-            "segments": [],
-            "words": []
-        },
-        "keyframes": [],
-        "strokes": [],
-        "marks": [],
-        "events": [],
-        "contactSheet": "contact-sheet.png"
-    }))
-    .unwrap();
-    scrawl_capture::bundle::publish(&bundle, &manifest).unwrap();
+    let manifest: annotate_capture::model::AnnotationBundle =
+        serde_json::from_value(serde_json::json!({
+            "version": 1,
+            "id": "annotation-1",
+            "createdAtMs": now - 4_000,
+            "durationMs": 3200,
+            "target": {
+                "mode": "display",
+                "displayId": 1,
+                "frame": {"x": 0, "y": 0, "width": 64, "height": 48, "scale": 1}
+            },
+            "transcript": {
+                "source": "hex",
+                "text": "Annotated words",
+                "segments": [],
+                "words": []
+            },
+            "keyframes": [],
+            "strokes": [],
+            "marks": [],
+            "events": [],
+            "contactSheet": "contact-sheet.png"
+        }))
+        .unwrap();
+    annotate_capture::bundle::publish(&bundle, &manifest).unwrap();
 
     let sources = Sources {
         roots: vec![root.clone()],

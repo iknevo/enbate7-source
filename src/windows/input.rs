@@ -838,7 +838,7 @@ unsafe extern "system" fn mouse_hook(code: i32, wparam: WPARAM, lparam: LPARAM) 
 /// target frames are. The event still reaches the app beneath.
 fn report_pointer(message: u32, event: &MSLLHOOKSTRUCT) {
     use crate::capture_host::{Tapped, report_input};
-    use scrawl_capture::hosted_input::HostInput;
+    use annotate_capture::hosted_input::HostInput;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         LLMHF_INJECTED, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL,
         WM_RBUTTONDOWN, WM_RBUTTONUP,
@@ -880,7 +880,7 @@ fn report_pointer(message: u32, event: &MSLLHOOKSTRUCT) {
 /// `held` includes the change, which the async key state does not yet.
 fn report_modifiers(held: &ModifierState) {
     use crate::capture_host::{Tapped, report_input};
-    use scrawl_capture::hosted_input::HostInput;
+    use annotate_capture::hosted_input::HostInput;
     let mut point = windows_sys::Win32::Foundation::POINT { x: 0, y: 0 };
     // SAFETY: `point` is a valid POINT to fill.
     unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut point) };
@@ -889,7 +889,7 @@ fn report_modifiers(held: &ModifierState) {
         Tapped::Pointer(HostInput::ModifiersChanged {
             x: f64::from(point.x),
             y: f64::from(point.y),
-            modifiers: scrawl_capture::hosted_input::Modifiers {
+            modifiers: annotate_capture::hosted_input::Modifiers {
                 command: held.left_windows || held.right_windows,
                 control: held.left_control || held.right_control,
                 option: held.left_alt || held.right_alt,
@@ -901,8 +901,8 @@ fn report_modifiers(held: &ModifierState) {
 
 /// The modifiers held now, as the engine names them: the Windows key is its
 /// Command, Alt its Option.
-fn held_modifiers() -> scrawl_capture::hosted_input::Modifiers {
-    scrawl_capture::hosted_input::Modifiers {
+fn held_modifiers() -> annotate_capture::hosted_input::Modifiers {
+    annotate_capture::hosted_input::Modifiers {
         command: key_down(VK_LWIN) || key_down(VK_RWIN),
         control: key_down(VK_CONTROL),
         option: key_down(VK_MENU),

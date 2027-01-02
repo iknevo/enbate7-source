@@ -116,7 +116,7 @@ impl RecordedAudio {
         match std::fs::copy(streamed, &path) {
             Ok(_) => {
                 if let Err(error) = std::fs::remove_file(streamed) {
-                    crate::log::scrawl_log(format!(
+                    crate::log::annotate_log(format!(
                         "audio: copied {} but could not remove it: {error}",
                         streamed.display()
                     ));
@@ -241,7 +241,7 @@ impl RecordedAudio {
                     Ok(audio)
                 }
                 Err(error) => {
-                    crate::log::scrawl_log(format!(
+                    crate::log::annotate_log(format!(
                         "audio: could not read {}: {error:#}",
                         path.display()
                     ));
@@ -343,7 +343,7 @@ fn resample_to_16k(samples: &[f32], rate: u32) -> Vec<f32> {
     output
 }
 
-/// Reads a 16 kHz mono WAV (as written by `scrawl-helper audio`) back into a recording.
+/// Reads a 16 kHz mono WAV (as written by `enbate7-helper audio`) back into a recording.
 pub fn recorded_audio_from_wav(wav_bytes: Vec<u8>) -> Result<RecordedAudio> {
     let sample_count = wav_16k_reader(&wav_bytes)?.duration() as usize;
     Ok(RecordedAudio {

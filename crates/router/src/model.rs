@@ -75,7 +75,7 @@ fn seconds_ms(seconds: f64) -> Option<u64> {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ScrawlBundle {
+pub struct AnnotationBundle {
     pub version: u32,
     pub id: String,
     pub created_at_ms: u64,
@@ -210,7 +210,7 @@ impl KeyframeCrop {
     }
 }
 
-impl ScrawlBundle {
+impl AnnotationBundle {
     /// Formats emitted by the annotation writer, including legacy bundles.
     pub fn contact_sheet_mime(&self) -> Option<&'static str> {
         match self.contact_sheet.as_str() {
@@ -287,7 +287,7 @@ pub struct ContextChange {
 #[serde(rename_all = "camelCase")]
 pub struct DeviceInfo {
     pub name: String,
-    /// `"mirror"` for a cabled capture through Scrawl, `"scrawlkit"` for an in-app SDK recording.
+    /// `"mirror"` for a cabled capture through Enbate7, `"scrawlkit"` for an in-app SDK recording.
     pub capture: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -393,7 +393,7 @@ pub struct TranscriptData {
 pub struct MissingTranscript {
     /// One plain sentence for the summary.
     pub reason: String,
-    /// Scrawl transcribes the bundle again once the speech model is installed.
+    /// Enbate7 transcribes the bundle again once the speech model is installed.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub retry: bool,
 }
@@ -844,7 +844,7 @@ mod tests {
             "device": {"name": "iPhone", "capture": "scrawlkit", "width": 10, "height": 20,
                 "app": "OpenCode", "appVersion": "354"}
         });
-        let mut bundle: ScrawlBundle = serde_json::from_value(old).unwrap();
+        let mut bundle: AnnotationBundle = serde_json::from_value(old).unwrap();
         assert!(bundle.context.is_empty() && bundle.screens.is_empty());
         assert_eq!(bundle.device.as_ref().unwrap().app_short_version, None);
         let json = serde_json::to_value(&bundle).unwrap();
@@ -864,7 +864,7 @@ mod tests {
         let json = serde_json::to_value(&bundle).unwrap();
         assert_eq!(json["screens"][1]["name"], "Settings");
         assert_eq!(json["contextChanges"][0]["value"], serde_json::Value::Null);
-        let back: ScrawlBundle = serde_json::from_value(json).unwrap();
+        let back: AnnotationBundle = serde_json::from_value(json).unwrap();
         assert_eq!(back, bundle);
     }
 

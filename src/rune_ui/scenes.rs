@@ -186,7 +186,7 @@ pub(super) const SCENES: &[Scene] = &[
     ("mac-annotate", |ui| {
         *ui = mac_fixture();
         ui.settings.capture.enabled = true;
-        ui.platform.scrawl = Some(platform::ScrawlView::preview());
+        ui.platform.annotate = Some(platform::AnnotateView::preview());
         ui.captures = captures::CapturesPane::fixture();
         ui.pane = Pane::Annotate;
     }),
@@ -758,25 +758,25 @@ pub(super) const SCENES: &[Scene] = &[
         ui.settings.paste_with_shift = false;
     }),
     #[cfg(enbate7_capture)]
-    ("mac-scrawl-off", |ui| scrawl_fixture(ui, false, |_| {})),
+    ("mac-annotate-off", |ui| annotate_fixture(ui, false, |_| {})),
     #[cfg(enbate7_capture)]
-    ("mac-scrawl", |ui| scrawl_fixture(ui, true, |_| {})),
+    ("mac-annotate", |ui| annotate_fixture(ui, true, |_| {})),
     #[cfg(enbate7_capture)]
-    ("mac-scrawl-open", |ui| {
-        scrawl_fixture(ui, true, |_| {});
+    ("mac-annotate-open", |ui| {
+        annotate_fixture(ui, true, |_| {});
         ui.capture_folds.how_it_works = true;
     }),
     #[cfg(enbate7_capture)]
-    ("mac-scrawl-running", |ui| {
-        scrawl_fixture(ui, true, |view| view.scrawl_running = true)
+    ("mac-annotate-running", |ui| {
+        annotate_fixture(ui, true, |view| view.scrawl_running = true)
     }),
     #[cfg(enbate7_capture)]
-    ("mac-scrawl-permission", |ui| {
-        scrawl_fixture(ui, true, |view| view.screen_recording = false)
+    ("mac-annotate-permission", |ui| {
+        annotate_fixture(ui, true, |view| view.screen_recording = false)
     }),
     #[cfg(enbate7_capture)]
-    ("mac-scrawl-restart", |ui| {
-        scrawl_fixture(ui, true, |view| {
+    ("mac-annotate-restart", |ui| {
+        annotate_fixture(ui, true, |view| {
             view.screen_recording = false;
             view.screen_needs_restart = true;
         })
@@ -922,13 +922,13 @@ pub(super) const SCENES: &[Scene] = &[
 /// The Annotate pane with captures `enabled`, a 3-day video retention, and
 /// `adjust` applied to what the host shows.
 #[cfg(enbate7_capture)]
-fn scrawl_fixture(ui: &mut Ui, enabled: bool, adjust: fn(&mut platform::ScrawlView)) {
+fn annotate_fixture(ui: &mut Ui, enabled: bool, adjust: fn(&mut platform::AnnotateView)) {
     *ui = mac_fixture();
     ui.settings.capture.enabled = enabled;
     ui.settings.capture.media_days = Some(3);
-    let mut view = platform::ScrawlView::preview();
+    let mut view = platform::AnnotateView::preview();
     adjust(&mut view);
-    ui.platform.scrawl = Some(view);
+    ui.platform.annotate = Some(view);
     ui.pane = Pane::Annotate;
 }
 

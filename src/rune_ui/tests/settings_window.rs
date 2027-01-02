@@ -29,7 +29,7 @@ fn leaving_a_recorder_releases_the_keyboard() {
 
     #[cfg(enbate7_capture)]
     {
-        let mut annotate = runtime("mac-scrawl", true, PANE_SIZE);
+        let mut annotate = runtime("mac-annotate", true, PANE_SIZE);
         settings::begin_capture(&mut annotate.state, ShortcutTarget::Capture);
         annotate.invalidate();
         settle(&mut annotate);
@@ -43,7 +43,7 @@ fn leaving_a_recorder_releases_the_keyboard() {
 #[cfg(enbate7_capture)]
 #[test]
 fn search_has_a_visible_anchor_even_during_setup() {
-    let mut rt = runtime("mac-scrawl-off", true, (860.0, 560.0));
+    let mut rt = runtime("mac-annotate-off", true, (860.0, 560.0));
     assert!(rt.find("pane-header").is_none());
     let initial = rt.state.settings.clone();
     key(&mut rt, Key::Tab, Mods::default());
@@ -199,7 +199,7 @@ fn system_text_scale_zooms_the_window_and_keeps_panes_unclipped() {
     // Setup screens fit inside the panel gutters at 1.5× and 2.0×.
     for scene in [
         #[cfg(enbate7_capture)]
-        "mac-scrawl-off",
+        "mac-annotate-off",
     ] {
         for scale in [1.5_f32, 2.0] {
             let mut rt = runtime(scene, true, PANE_SIZE);

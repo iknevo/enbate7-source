@@ -59,7 +59,7 @@ fn enbate7_annotation_ignores_unpublished_and_future_packages_even_with_a_legacy
     assert!(read_manifest(&dir).is_err());
     fs::write(dir.join(MANIFEST), b"{").unwrap();
     assert!(newest_bundle(&root).is_err());
-    let mut b: ScrawlBundle = serde_json::from_slice(LEGACY).unwrap();
+    let mut b: AnnotationBundle = serde_json::from_slice(LEGACY).unwrap();
     fs::write(
         dir.join(MANIFEST),
         serde_json::to_vec(&Package {

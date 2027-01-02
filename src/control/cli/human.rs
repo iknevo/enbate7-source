@@ -6,7 +6,7 @@ use super::{
 };
 use crate::control::{ModelInfo, StatusReport, settings::SettingValue};
 use crate::dictation::vocabulary::VocabularyEntry;
-use scrawl_capture::model::format_length;
+use annotate_capture::model::format_length;
 
 /// Prints `reply` and returns its exit code.
 pub(crate) fn print(reply: ControlReply, output: Output) -> u8 {
@@ -28,17 +28,17 @@ pub(crate) fn print(reply: ControlReply, output: Output) -> u8 {
         ControlReply::Settings { settings } => print!("{}", human_settings(&settings)),
         ControlReply::Models { models } => print!("{}", human_models(&models)),
         ControlReply::Vocabulary { entries } => print!("{}", human_vocabulary(&entries)),
-        ControlReply::ScrawlCapture(report) => print!("{}", human_scrawl_capture(&report)),
-        ControlReply::ScrawlCaptures { captures } => print!("{}", human_captures(&captures)),
-        ControlReply::ScrawlCaptureDetail(detail) => print!("{}", human_capture_detail(&detail)),
+        ControlReply::AnnotateCapture(report) => print!("{}", human_annotate_capture(&report)),
+        ControlReply::AnnotateCaptures { captures } => print!("{}", human_captures(&captures)),
+        ControlReply::AnnotateCaptureDetail(detail) => print!("{}", human_capture_detail(&detail)),
         ControlReply::Transcript { text } => println!("{text}"),
         ControlReply::Error { message, .. } => eprintln!("enbate7: {message}"),
     }
     code
 }
 
-pub(super) fn human_scrawl_capture(report: &crate::control::ScrawlCaptureReport) -> String {
-    use crate::control::ScrawlCaptureState;
+pub(super) fn human_annotate_capture(report: &crate::control::AnnotateCaptureReport) -> String {
+    use crate::control::AnnotateCaptureState;
     let mut out = String::new();
     let bundle = |bundle: &Option<std::path::PathBuf>| {
         bundle
@@ -46,18 +46,18 @@ pub(super) fn human_scrawl_capture(report: &crate::control::ScrawlCaptureReport)
             .map_or_else(String::new, |bundle| bundle.display().to_string())
     };
     match (report.state, report.changed) {
-        (ScrawlCaptureState::Recording, true) => {
+        (AnnotateCaptureState::Recording, true) => {
             out.push_str(&format!("Capturing into {}\n", bundle(&report.bundle)));
         }
-        (ScrawlCaptureState::Recording, false) => out.push_str(&format!(
+        (AnnotateCaptureState::Recording, false) => out.push_str(&format!(
             "Capturing into {} ({} ms)\n",
             bundle(&report.bundle),
             report.elapsed_ms.unwrap_or_default()
         )),
-        (ScrawlCaptureState::Idle, true) => {
+        (AnnotateCaptureState::Idle, true) => {
             out.push_str(&format!("Ended the capture {}\n", bundle(&report.bundle)));
         }
-        (ScrawlCaptureState::Idle, false) => out.push_str("No capture is recording\n"),
+        (AnnotateCaptureState::Idle, false) => out.push_str("No capture is recording\n"),
     }
     for finishing in &report.finishing {
         out.push_str(&format!("Writing {}\n", finishing.display()));
@@ -86,7 +86,7 @@ pub(super) fn human_scrawl_capture(report: &crate::control::ScrawlCaptureReport)
     out
 }
 
-pub(super) fn human_captures(captures: &[crate::control::ScrawlCaptureSummary]) -> String {
+pub(super) fn human_captures(captures: &[crate::control::AnnotateCaptureSummary]) -> String {
     if captures.is_empty() {
         return "No captures\n".into();
     }
@@ -97,7 +97,7 @@ pub(super) fn human_captures(captures: &[crate::control::ScrawlCaptureSummary]) 
 }
 
 /// `1792933491953.scrawl  2026-10-26 14:02  0:04  window · Brave  12 words  → Enbate7`
-pub(super) fn capture_line(capture: &crate::control::ScrawlCaptureSummary) -> String {
+pub(super) fn capture_line(capture: &crate::control::AnnotateCaptureSummary) -> String {
     let seconds = capture.duration_ms / 1_000;
     let mut line = format!(
         "{}  {}  {}:{:02}  {}",
@@ -120,7 +120,7 @@ pub(super) fn capture_line(capture: &crate::control::ScrawlCaptureSummary) -> St
     line
 }
 
-pub(super) fn human_capture_detail(detail: &crate::control::ScrawlCaptureDetail) -> String {
+pub(super) fn human_capture_detail(detail: &crate::control::AnnotateCaptureDetail) -> String {
     let mut out = format!(
         "{}\n{}\n",
         capture_line(&detail.summary),

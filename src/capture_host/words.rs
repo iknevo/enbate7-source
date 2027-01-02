@@ -13,12 +13,12 @@ use std::sync::mpsc;
 #[cfg(not(target_os = "macos"))]
 use std::time::Duration;
 
-use color_eyre::eyre::{Result, eyre};
-use scrawl_capture::audio::RecordedAudio;
-use scrawl_capture::model::TranscriptData;
+use annotate_capture::audio::RecordedAudio;
+use annotate_capture::model::TranscriptData;
 #[cfg(target_os = "macos")]
-use scrawl_capture::transcribe::AppleTranscriber;
-use scrawl_capture::transcribe::Transcriber;
+use annotate_capture::transcribe::AppleTranscriber;
+use annotate_capture::transcribe::Transcriber;
+use color_eyre::eyre::{Result, eyre};
 
 use super::{DICTATION_ENGINE, SAMPLE_RATE, TimedWord, corrected_words, word_lag};
 use crate::transcription::engine::TranscriptionEngine;
@@ -200,7 +200,7 @@ fn transcript(
     } else if text.trim().is_empty() {
         (Vec::new(), false)
     } else {
-        let (_, whole) = scrawl_capture::transcribe::spread_words(&text, 0, duration_ms);
+        let (_, whole) = annotate_capture::transcribe::spread_words(&text, 0, duration_ms);
         (whole, true)
     };
     TranscriptData {
@@ -279,7 +279,7 @@ impl TranscribedPieces {
         }
         if heard.words.is_empty() && !text.is_empty() {
             self.words.extend(
-                scrawl_capture::transcribe::spread_words(text, 0, (next_ms - offset_ms) as u64)
+                annotate_capture::transcribe::spread_words(text, 0, (next_ms - offset_ms) as u64)
                     .1
                     .into_iter()
                     .map(|word| TimedWord {
@@ -356,7 +356,7 @@ fn words_from_segments(segments: &[TranscriptSegment]) -> Vec<TimedWord> {
         }
         let start = seg.start_ms.max(0) as u64;
         let end = seg.end_ms.max(seg.start_ms.max(0)) as u64;
-        let (_, spread) = scrawl_capture::transcribe::spread_words(text, start, end);
+        let (_, spread) = annotate_capture::transcribe::spread_words(text, start, end);
         out.extend(spread.into_iter().map(|word| TimedWord {
             start_ms: word.t0 as i64,
             end_ms: word.t1 as i64,
@@ -452,7 +452,7 @@ mod tests {
         .unwrap();
         for sample in samples {
             writer
-                .write_sample(scrawl_capture::audio::pcm16(*sample))
+                .write_sample(annotate_capture::audio::pcm16(*sample))
                 .unwrap();
         }
         writer.finalize().unwrap();

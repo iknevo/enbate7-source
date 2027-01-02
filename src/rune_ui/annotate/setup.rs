@@ -8,14 +8,14 @@ use super::super::controls::{ButtonKind, METRICS, Paint, button, card, icon_row,
 use super::super::general::keys_button;
 use super::super::icons::KEYBOARD;
 use super::super::lists::setup_header;
-use super::super::platform::ScrawlView;
-use super::super::sidebar::SCRAWL_ICON;
+use super::super::platform::AnnotateView;
+use super::super::sidebar::ANNOTATE_ICON;
 use super::super::{ShortcutTarget, Ui};
 use crate::desktop::i18n::tr;
 
 /// The setup column: header, the shortcut and how it's used, and Turn on
 /// Annotate, centred in the pane.
-pub(in crate::rune_ui) fn setup(ui: &Ui, p: Paint, view: &ScrawlView) -> El {
+pub(in crate::rune_ui) fn setup(ui: &Ui, p: Paint, view: &AnnotateView) -> El {
     let mut column = col()
         .key("column")
         .w_full()
@@ -23,7 +23,7 @@ pub(in crate::rune_ui) fn setup(ui: &Ui, p: Paint, view: &ScrawlView) -> El {
         .gap(METRICS.section_gap)
         .child(setup_header(
             p,
-            &SCRAWL_ICON,
+            &ANNOTATE_ICON,
             tr("Annotate your screen"),
             tr("Record your screen, draw on it, and talk over it"),
         ));

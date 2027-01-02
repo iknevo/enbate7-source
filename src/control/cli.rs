@@ -795,7 +795,7 @@ pub enum CaptureCommand {
 /// running Enbate7. A build without the capture engine answers
 /// `unsupported`.
 pub fn capture(command: CaptureCommand) -> u8 {
-    use crate::control::{ControlCommand as C, ScrawlCaptureAction as A};
+    use crate::control::{AnnotateCaptureAction as A, ControlCommand as C};
     let (command, output) = match command {
         #[cfg(target_os = "linux")]
         CaptureCommand::Start {
@@ -813,13 +813,13 @@ pub fn capture(command: CaptureCommand) -> u8 {
                 output,
             );
         }
-        CaptureCommand::Start { output, .. } => (C::ScrawlCapture { action: A::Start }, output),
-        CaptureCommand::Stop { output } => (C::ScrawlCapture { action: A::Stop }, output),
-        CaptureCommand::Cancel { output } => (C::ScrawlCapture { action: A::Cancel }, output),
-        CaptureCommand::Toggle { output } => (C::ScrawlCapture { action: A::Toggle }, output),
-        CaptureCommand::Status { output } => (C::ScrawlCapture { action: A::Status }, output),
-        CaptureCommand::List { limit, output } => (C::ScrawlCaptureList { limit }, output),
-        CaptureCommand::Show { capture, output } => (C::ScrawlCaptureShow { capture }, output),
+        CaptureCommand::Start { output, .. } => (C::AnnotateCapture { action: A::Start }, output),
+        CaptureCommand::Stop { output } => (C::AnnotateCapture { action: A::Stop }, output),
+        CaptureCommand::Cancel { output } => (C::AnnotateCapture { action: A::Cancel }, output),
+        CaptureCommand::Toggle { output } => (C::AnnotateCapture { action: A::Toggle }, output),
+        CaptureCommand::Status { output } => (C::AnnotateCapture { action: A::Status }, output),
+        CaptureCommand::List { limit, output } => (C::AnnotateCaptureList { limit }, output),
+        CaptureCommand::Show { capture, output } => (C::AnnotateCaptureShow { capture }, output),
         #[cfg(target_os = "linux")]
         CaptureCommand::Draw { output } => {
             return print(crate::linux::service::capture_draw(), output);
@@ -838,9 +838,9 @@ pub fn capture(command: CaptureCommand) -> u8 {
     #[cfg(all(enbate7_capture, target_os = "linux"))]
     {
         let reply = match command {
-            C::ScrawlCaptureList { limit } => crate::capture_host::list_captures(limit),
-            C::ScrawlCaptureShow { capture } => crate::capture_host::show_capture(&capture),
-            C::ScrawlCapture { action } => Ok(crate::linux::service::capture(action)),
+            C::AnnotateCaptureList { limit } => crate::capture_host::list_captures(limit),
+            C::AnnotateCaptureShow { capture } => crate::capture_host::show_capture(&capture),
+            C::AnnotateCapture { action } => Ok(crate::linux::service::capture(action)),
             _ => unreachable!("only capture commands"),
         };
         print(reply.unwrap_or_else(ControlReply::from), output)

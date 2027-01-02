@@ -228,7 +228,7 @@ pub(super) fn update_shown_permissions(ui: &mut Ui) {
                 && ui.settings.capture.enabled
                 && ui
                     .platform
-                    .scrawl
+                    .annotate
                     .as_ref()
                     .is_some_and(|view| !view.screen_recording && !view.screen_needs_restart)
             {

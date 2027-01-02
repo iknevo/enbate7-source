@@ -5,7 +5,7 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macos") {
         return;
     }
-    // Every macOS build ships `scrawl-helper` (scripts/build-app.sh copies it
+    // Every macOS build ships `enbate7-helper` (scripts/build-app.sh copies it
     // into the bundle), so it always compiles here.
     compile_helper();
     // `capture-core` enables ScreenCaptureKit's macOS 26 classes; weak-link
@@ -26,15 +26,15 @@ fn main() {
     }
 }
 
-/// Builds `scrawl-helper` (Swift: SpeechAnalyzer, iPhone capture, movie decoding) beside the
+/// Builds `enbate7-helper` (Swift: SpeechAnalyzer, iPhone capture, movie decoding) beside the
 /// binary, where `helper::path` and `scripts/install-app.sh` look for it.
 fn compile_helper() {
     let manifest_dir = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap());
     let helper_dir = manifest_dir.join("helper");
     println!("cargo:rerun-if-changed={}", helper_dir.display());
-    println!("cargo:rerun-if-env-changed=SCRAWL_HELPER_PLIST");
-    println!("cargo:rerun-if-env-changed=SCRAWL_HELPER_BUNDLE_ID");
-    println!("cargo:rerun-if-env-changed=SCRAWL_HELPER_NAME");
+    println!("cargo:rerun-if-env-changed=ENBATE7_HELPER_PLIST");
+    println!("cargo:rerun-if-env-changed=ENBATE7_HELPER_BUNDLE_ID");
+    println!("cargo:rerun-if-env-changed=ENBATE7_HELPER_NAME");
     let mut sources: Vec<PathBuf> = std::fs::read_dir(&helper_dir)
         .expect("helper/ is missing")
         .filter_map(|entry| entry.ok().map(|e| e.path()))
@@ -47,22 +47,22 @@ fn compile_helper() {
     let out_dir = PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
     let default_plist = helper_dir.join("Info.plist");
     println!("cargo:rerun-if-changed={}", default_plist.display());
-    let plist = if let Some(custom_plist) = std::env::var_os("SCRAWL_HELPER_PLIST") {
+    let plist = if let Some(custom_plist) = std::env::var_os("ENBATE7_HELPER_PLIST") {
         let p = PathBuf::from(custom_plist);
         println!("cargo:rerun-if-changed={}", p.display());
         p
-    } else if std::env::var_os("SCRAWL_HELPER_BUNDLE_ID").is_some()
-        || std::env::var_os("SCRAWL_HELPER_NAME").is_some()
+    } else if std::env::var_os("ENBATE7_HELPER_BUNDLE_ID").is_some()
+        || std::env::var_os("ENBATE7_HELPER_NAME").is_some()
     {
-        let bundle_id = std::env::var("SCRAWL_HELPER_BUNDLE_ID")
-            .unwrap_or_else(|_| "dev.kitlangton.scrawl.helper".to_owned());
+        let bundle_id = std::env::var("ENBATE7_HELPER_BUNDLE_ID")
+            .unwrap_or_else(|_| "io.github.iknevo.oolha.scrawl-helper".to_owned());
         let name =
-            std::env::var("SCRAWL_HELPER_NAME").unwrap_or_else(|_| "Scrawl Helper".to_owned());
+            std::env::var("ENBATE7_HELPER_NAME").unwrap_or_else(|_| "Enbate7 Helper".to_owned());
         let template = std::fs::read_to_string(&default_plist).expect("read helper Info.plist");
         let rendered = template
-            .replace("dev.kitlangton.scrawl.helper", &bundle_id)
-            .replace("Scrawl Helper", &name);
-        let generated = out_dir.join("scrawl-helper-Info.plist");
+            .replace("io.github.iknevo.oolha.scrawl-helper", &bundle_id)
+            .replace("Enbate7 Helper", &name);
+        let generated = out_dir.join("enbate7-helper-Info.plist");
         std::fs::write(&generated, rendered).expect("write generated helper Info.plist");
         generated
     } else {
@@ -82,7 +82,7 @@ fn compile_helper() {
         Err(_) => "arm64",
     }
     .to_owned();
-    let built = out_dir.join("scrawl-helper");
+    let built = out_dir.join("enbate7-helper");
     let status = Command::new("xcrun")
         .args(["swiftc", "-O", "-swift-version", "5", "-target"])
         .arg(format!("{arch}-apple-macos15.0"))
@@ -100,12 +100,12 @@ fn compile_helper() {
         ])
         .arg(&plist)
         .status()
-        .expect("xcrun swiftc is required to build scrawl-helper");
+        .expect("xcrun swiftc is required to build enbate7-helper");
     assert!(
         status.success(),
-        "scrawl-helper failed to compile (needs the macOS 26 SDK; the result runs on macOS 15)"
+        "enbate7-helper failed to compile (needs the macOS 26 SDK; the result runs on macOS 15)"
     );
-    let dest = profile_dir.join("scrawl-helper");
+    let dest = profile_dir.join("enbate7-helper");
     let _ = std::fs::remove_file(&dest);
-    std::fs::copy(&built, dest).expect("Could not place scrawl-helper");
+    std::fs::copy(&built, dest).expect("Could not place enbate7-helper");
 }

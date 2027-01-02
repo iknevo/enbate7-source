@@ -20,9 +20,9 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
+use annotate_capture::capture::InkSnapshot;
+use annotate_capture::sketch::{slice_laser_window, smooth_ink_points, smooth_laser_points};
 use rune::{Color, El, LineCap, OverlayHandle, Shape, Tx, canvas, el};
-use scrawl_capture::capture::InkSnapshot;
-use scrawl_capture::sketch::{slice_laser_window, smooth_ink_points, smooth_laser_points};
 
 use crate::capture_host::InkSource;
 
@@ -402,9 +402,9 @@ fn poll(s: &mut InkState, _now: f64, tx: &mut Tx) -> bool {
 }
 
 fn visible_strokes(
-    strokes: &[scrawl_capture::model::Stroke],
+    strokes: &[annotate_capture::model::Stroke],
     now_ms: u64,
-) -> Vec<scrawl_capture::model::Stroke> {
+) -> Vec<annotate_capture::model::Stroke> {
     strokes
         .iter()
         .filter(|stroke| {
@@ -424,7 +424,7 @@ fn visible_strokes(
 /// Each lock is taken and released in its own statement: the input thread
 /// locks `live_ink` before `strokes`, so holding both here would deadlock.
 fn visible_snapshot(
-    telemetry: &scrawl_capture::capture::SharedCaptureTelemetry,
+    telemetry: &annotate_capture::capture::SharedCaptureTelemetry,
     now_ms: u64,
 ) -> InkSnapshot {
     let target = *telemetry
@@ -461,7 +461,7 @@ fn visible_snapshot(
 /// display.
 #[cfg(target_os = "linux")]
 fn place_pen(s: &mut InkState) {
-    let recorded = scrawl_capture::capture::recorded_output();
+    let recorded = annotate_capture::capture::recorded_output();
     if recorded == s.recorded_output {
         return;
     }
@@ -846,7 +846,7 @@ pub(crate) fn layer(
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use scrawl_capture::model::{SCALE, Stroke, TargetFrame};
+    use annotate_capture::model::{SCALE, Stroke, TargetFrame};
 
     use super::*;
 

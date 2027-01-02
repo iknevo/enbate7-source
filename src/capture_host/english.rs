@@ -5,9 +5,9 @@
 
 use std::path::Path;
 
+use annotate_capture::bundle::{MANIFEST, load_bundle_in, manifest_name, publish, replace_private};
+use annotate_capture::model::{AnnotationBundle, TranscriptData, TranscriptSegment, WordTiming};
 use anyhow::{Context as _, Result};
-use scrawl_capture::bundle::{MANIFEST, load_bundle_in, manifest_name, publish, replace_private};
-use scrawl_capture::model::{ScrawlBundle, TranscriptData, TranscriptSegment, WordTiming};
 use serde::{Deserialize, Serialize};
 
 /// The transcript before the AI wrote it.
@@ -79,7 +79,7 @@ fn write_with(
 
 fn write_loaded(
     dir: &Path,
-    mut loaded: ScrawlBundle,
+    mut loaded: AnnotationBundle,
     rewrite: impl FnOnce(&[String]) -> Result<Vec<String>, String>,
 ) -> Result<()> {
     let parts = parts(&loaded);
@@ -98,7 +98,7 @@ fn write_loaded(
 }
 
 /// Writes the words of `bundle`, and which picture each is under, as heard.
-fn keep_heard(dir: &Path, bundle: &ScrawlBundle) -> Result<()> {
+fn keep_heard(dir: &Path, bundle: &AnnotationBundle) -> Result<()> {
     let heard = Heard {
         transcript: bundle.transcript.clone(),
         said: Some(bundle.keyframes.iter().map(|f| f.said.clone()).collect()),
@@ -119,7 +119,7 @@ pub(crate) fn heard(bundle: &Path) -> Option<String> {
 
 /// The annotation at `bundle` as it was before the AI wrote it, each picture
 /// with the words heard over it.
-fn as_heard(bundle: &Path) -> Result<(std::path::PathBuf, ScrawlBundle)> {
+fn as_heard(bundle: &Path) -> Result<(std::path::PathBuf, AnnotationBundle)> {
     anyhow::ensure!(
         manifest_name(bundle) == Some(MANIFEST),
         "Older annotations can't be changed"
@@ -132,7 +132,7 @@ fn as_heard(bundle: &Path) -> Result<(std::path::PathBuf, ScrawlBundle)> {
         .filter(|said| said.len() == loaded.keyframes.len())
         .unwrap_or_else(|| {
             let times: Vec<u64> = loaded.keyframes.iter().map(|frame| frame.t).collect();
-            scrawl_capture::keyframes::said_per_keyframe(&times, &[], &loaded.transcript)
+            annotate_capture::keyframes::said_per_keyframe(&times, &[], &loaded.transcript)
         });
     for (frame, said) in loaded.keyframes.iter_mut().zip(said) {
         frame.said = said;
@@ -175,11 +175,11 @@ pub(crate) fn fix(bundle: &Path, replace: impl Fn(&str) -> String) -> Result<()>
     save(&dir, &loaded)
 }
 
-fn save(dir: &Path, bundle: &ScrawlBundle) -> Result<()> {
+fn save(dir: &Path, bundle: &AnnotationBundle) -> Result<()> {
     publish(dir, bundle)?;
     replace_private(
         &dir.join("summary.md"),
-        scrawl_capture::sketch::summary_markdown(bundle, dir).as_bytes(),
+        annotate_capture::sketch::summary_markdown(bundle, dir).as_bytes(),
     )
 }
 
@@ -189,7 +189,7 @@ fn spoken(said: &Option<String>) -> bool {
 
 /// What was said over each picture that has words, or all of it when no
 /// picture has any.
-fn parts(bundle: &ScrawlBundle) -> Vec<String> {
+fn parts(bundle: &AnnotationBundle) -> Vec<String> {
     let said: Vec<String> = bundle
         .keyframes
         .iter()
@@ -209,7 +209,7 @@ fn parts(bundle: &ScrawlBundle) -> Vec<String> {
 
 /// Puts a word right in [`parts`], and says whether any had it. The words
 /// that stay keep the times they were said at.
-fn fix_parts(bundle: &mut ScrawlBundle, replace: impl Fn(&str) -> String) -> bool {
+fn fix_parts(bundle: &mut AnnotationBundle, replace: impl Fn(&str) -> String) -> bool {
     let before = parts(bundle);
     let fixed: Vec<String> = before.iter().map(|part| replace(part)).collect();
     if fixed == before {
@@ -280,7 +280,7 @@ fn retimed_part(own: &[WordTiming], fixed: &str) -> Vec<WordTiming> {
                 replaced => (replaced[0].t0, replaced[replaced.len() - 1].t1),
             };
             let words = new[new_at..to].join(" ");
-            timed.extend(scrawl_capture::transcribe::spread_words(&words, start, end).1);
+            timed.extend(annotate_capture::transcribe::spread_words(&words, start, end).1);
         }
         if same.is_none() {
             return timed;
@@ -313,7 +313,7 @@ fn resegmented(segments: &[TranscriptSegment], words: &[WordTiming]) -> Vec<Tran
 }
 
 /// Replaces [`parts`], each spread over the time its own words took.
-fn set_parts(bundle: &mut ScrawlBundle, parts: Vec<String>) {
+fn set_parts(bundle: &mut AnnotationBundle, parts: Vec<String>) {
     let words = &bundle.transcript.words;
     let first = words.first().map_or(0, |word| word.t0);
     let last = words.last().map_or(bundle.duration_ms, |word| word.t1);
@@ -336,7 +336,7 @@ fn set_parts(bundle: &mut ScrawlBundle, parts: Vec<String>) {
             .skip(index + 1)
             .find(|(part, _)| !part.trim().is_empty())
             .map_or(last, |(_, start)| *start);
-        let (more, words) = scrawl_capture::transcribe::spread_words(part, starts[index], end);
+        let (more, words) = annotate_capture::transcribe::spread_words(part, starts[index], end);
         segments.extend(more);
         timed.extend(words);
     }

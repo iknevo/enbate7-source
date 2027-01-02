@@ -892,10 +892,12 @@ impl Pump {
                 #[cfg(enbate7_capture)]
                 {
                     let (reply, _) = std::sync::mpsc::sync_channel(1);
-                    let _ = self.runtime.recognition(RecognitionControl::ScrawlCapture {
-                        action: crate::control::ScrawlCaptureAction::Toggle,
-                        reply,
-                    });
+                    let _ = self
+                        .runtime
+                        .recognition(RecognitionControl::AnnotateCapture {
+                            action: crate::control::AnnotateCaptureAction::Toggle,
+                            reply,
+                        });
                 }
             }
             StatusItemAction::PasteLast => {

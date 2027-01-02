@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, ensure};
 
-use crate::model::ScrawlBundle;
+use crate::model::AnnotationBundle;
 
 #[cfg(test)]
 mod tests;
@@ -62,7 +62,7 @@ fn existing_package_extra(path: &Path) -> std::collections::BTreeMap<String, ser
 
 /// Publish last, after the assets are complete. Never truncate the visible
 /// manifest (even a destination update must not expose half a document).
-pub fn publish(dir: &Path, bundle: &ScrawlBundle) -> Result<()> {
+pub fn publish(dir: &Path, bundle: &AnnotationBundle) -> Result<()> {
     let name = manifest_name(dir).context("Unknown annotation package type")?;
     let target = dir.join(name);
     let bytes = if name == MANIFEST {
@@ -143,12 +143,12 @@ fn read_regular_bytes(path: &Path, max: u64) -> Result<Vec<u8>> {
 }
 
 /// Decode the manifest without resolving an id or consulting any app state.
-pub fn read_manifest(dir: &Path) -> Result<ScrawlBundle> {
+pub fn read_manifest(dir: &Path) -> Result<AnnotationBundle> {
     read_manifest_bounded(dir, 64 << 20)
 }
 
 /// [`read_manifest`] with a tighter caller-supplied byte ceiling (such as Paste Last).
-pub fn read_manifest_bounded(dir: &Path, max: u64) -> Result<ScrawlBundle> {
+pub fn read_manifest_bounded(dir: &Path, max: u64) -> Result<AnnotationBundle> {
     let name = manifest_name(dir).context("Unknown annotation package type")?;
     ensure!(
         fs::symlink_metadata(dir)?.is_dir(),
@@ -158,9 +158,9 @@ pub fn read_manifest_bounded(dir: &Path, max: u64) -> Result<ScrawlBundle> {
     and_decode(dir, name, &bytes)
 }
 
-fn and_decode(dir: &Path, name: &str, bytes: &[u8]) -> Result<ScrawlBundle> {
+fn and_decode(dir: &Path, name: &str, bytes: &[u8]) -> Result<AnnotationBundle> {
     let bundle = if name == MANIFEST {
-        let p: Package<ScrawlBundle> = serde_json::from_slice(bytes)?;
+        let p: Package<AnnotationBundle> = serde_json::from_slice(bytes)?;
         ensure!(
             p.format_version == 1,
             "Unsupported Enbate7 Annotation version {}",
@@ -293,7 +293,7 @@ pub fn plain_path(path: PathBuf) -> PathBuf {
 pub fn load_bundle_in(
     captures: Option<&Path>,
     bundle_dir: &Path,
-) -> Result<(PathBuf, ScrawlBundle)> {
+) -> Result<(PathBuf, AnnotationBundle)> {
     let directory = resolve_bundle_dir_in(captures, bundle_dir)?;
     let bundle = read_manifest(&directory)
         .with_context(|| format!("Could not open {}", directory.display()))?;

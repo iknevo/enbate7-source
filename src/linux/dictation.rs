@@ -406,7 +406,7 @@ pub(crate) fn run(
                     host.draw_shortcut(&timeline);
                     crate::control::ControlReply::done("drawing")
                 }
-                (Some(host), crate::capture_host::CaptureControl::Scrawl(action)) => {
+                (Some(host), crate::capture_host::CaptureControl::Annotate(action)) => {
                     host.control(action, &timeline)
                 }
                 (Some(host), crate::capture_host::CaptureControl::Command(command)) => {
