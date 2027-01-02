@@ -460,9 +460,9 @@ pub struct EngineConfig {
     pub autocrop: Option<serde_json::Value>,
     #[serde(default)]
     pub transcriber: Option<String>,
-    #[serde(default)]
+    #[serde(default, rename = "hexModel")]
     pub enbate7_model: Option<String>,
-    #[serde(default)]
+    #[serde(default, rename = "hexLanguage")]
     pub enbate7_language: Option<String>,
     #[serde(default)]
     pub apple_locale: Option<String>,
@@ -829,11 +829,13 @@ mod tests {
         let raw = r#"{
             "transcriber": "hex",
             "hexModel": "parakeet-tdt-0.6b-v3",
+            "hexLanguage": "pl",
             "capturesDir": "~/Captures",
             "experiments": {"clipboardImage": true}
         }"#;
         let engine = parse_scrawl_config(raw);
         assert_eq!(engine.transcriber.as_deref(), Some("hex"));
+        assert_eq!(engine.enbate7_language.as_deref(), Some("pl"));
         assert_eq!(
             engine.enbate7_model().as_deref(),
             Some("parakeet-tdt-0.6b-v3")
