@@ -20,7 +20,7 @@ pub(super) fn finish_output(
     match job {
         OutputJob::PreparePaste => unreachable!("paste preparation bypasses ordered output"),
         OutputJob::Skipped { .. } => unreachable!("skipped sequences never reach finish_output"),
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         OutputJob::Recent { .. } => unreachable!("a recent paste uses its own insertion adapter"),
         OutputJob::Completed {
             ticket,

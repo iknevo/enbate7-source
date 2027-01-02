@@ -429,7 +429,7 @@ mod tests {
     }
 
     #[test]
-    fn settling_leaves_a_running_hex_alone() {
+    fn settling_leaves_a_running_enbate7_alone() {
         let base = Instant::now();
         let mut machine = Machine::new();
         machine.settle(false, base);

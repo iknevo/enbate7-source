@@ -223,12 +223,12 @@ pub(super) fn update_shown_permissions(ui: &mut Ui) {
             shown.push(PermissionKind::Accessibility);
         }
         if ui.tour.is_none() && !ui.labs_open {
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             if ui.pane == Pane::Annotate
                 && ui.settings.capture.enabled
                 && ui
                     .platform
-                    .scrawl
+                    .annotate
                     .as_ref()
                     .is_some_and(|view| !view.screen_recording && !view.screen_needs_restart)
             {

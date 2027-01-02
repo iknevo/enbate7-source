@@ -113,7 +113,7 @@ pub(in crate::rune_ui) fn modal_sheet_at(
     }
     let panel = panel.shrink().min_h(0.0).modal(true, close);
     // Rune falls back to window isolation when the inspector is closed.
-    #[cfg(hex_live_knobs)]
+    #[cfg(enbate7_live_knobs)]
     let panel = panel.modal_scope("knobs-content");
     let layer = |key: String| {
         col()

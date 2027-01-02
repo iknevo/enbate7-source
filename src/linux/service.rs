@@ -1,9 +1,9 @@
 //! The single-instance socket: one Enbate7 process per user and data root.
 //!
 //! The running process binds `service.sock` next to its `service.lock`. A
-//! later `hex` forwards `Activate` (with the launcher's activation token) and
+//! later `enbate7` forwards `Activate` (with the launcher's activation token) and
 //! exits; Annotate's recording commands and `Status` ride the same socket.
-//! The `hex` control commands (`crate::control`) reach Enbate7 through its local
+//! The `enbate7` control commands (`crate::control`) reach Enbate7 through its local
 //! API instead, answered by `linux_app`'s control host; dictation commands go
 //! from there straight to the listener's command queue, never through the
 //! window's thread. This module also owns the
@@ -52,7 +52,7 @@ pub(crate) enum Request {
         session: Session,
     },
     /// `enbate7 annotate start|stop|cancel`.
-    Capture(crate::control::ScrawlCaptureAction),
+    Capture(crate::control::AnnotateCaptureAction),
     /// `enbate7 annotate draw`: the pen on or off, as the capsule's pen.
     CaptureDraw,
     /// `enbate7 annotate start --area`: records that area (X11).
@@ -345,7 +345,7 @@ impl Session {
     }
 }
 
-/// Where the socket hands a `hex` shortcut command: the running listener's
+/// Where the socket hands an `enbate7` shortcut command: the running listener's
 /// queue, once it reports its session.
 #[derive(Clone)]
 pub(crate) struct ShortcutRoute {
@@ -539,9 +539,11 @@ fn connect() -> std::result::Result<UnixStream, RequestError> {
 }
 
 /// `enbate7 capture`'s recording commands, handed to the running listener.
-pub(crate) fn capture(action: crate::control::ScrawlCaptureAction) -> crate::control::ControlReply {
-    use crate::control::{ControlReply, ScrawlCaptureAction};
-    if action == ScrawlCaptureAction::Status {
+pub(crate) fn capture(
+    action: crate::control::AnnotateCaptureAction,
+) -> crate::control::ControlReply {
+    use crate::control::{AnnotateCaptureAction, ControlReply};
+    if action == AnnotateCaptureAction::Status {
         return match exchange(Request::CaptureStatus, SEND_WAIT) {
             Ok(reply) => reply.control.unwrap_or_else(|| {
                 ControlReply::error("failed", "Enbate7 did not say how it went")
@@ -589,7 +591,7 @@ pub(crate) fn capture_status() -> crate::control::ControlReply {
     let (sender, receiver) = mpsc::sync_channel(1);
     if let Err(error) =
         crate::capture_host::send_to_listener(crate::capture_host::CaptureControl::Reply(
-            crate::control::ScrawlCaptureAction::Status,
+            crate::control::AnnotateCaptureAction::Status,
             sender,
         ))
     {
@@ -776,7 +778,7 @@ fn serve_client(
                 }
             }
             Request::Capture(action) => crate::capture_host::send_to_listener(
-                crate::capture_host::CaptureControl::Scrawl(action),
+                crate::capture_host::CaptureControl::Annotate(action),
             ),
             Request::CaptureDraw => {
                 crate::capture_host::send_to_listener(crate::capture_host::CaptureControl::Draw)
@@ -857,7 +859,7 @@ pub(crate) fn notify(state: &str) {
 }
 
 fn unit() -> String {
-    std::env::var("HEX_SYSTEMD_UNIT")
+    std::env::var("ENBATE7_SYSTEMD_UNIT")
         .ok()
         .filter(|unit| !unit.is_empty())
         .unwrap_or_else(|| {
@@ -887,12 +889,12 @@ pub(crate) fn supervised() -> bool {
 }
 
 /// A custom data root uses only its supplied desktop environment, not the
-/// user's manager or discovered display sockets. `HEX_SYSTEMD_UNIT` opts an
+/// user's manager or discovered display sockets. `ENBATE7_SYSTEMD_UNIT` opts an
 /// isolated test into a managed unit explicitly. A root that names the
 /// default folder (Home Manager's unit sets it, #1140) is not custom.
 fn custom_root() -> bool {
-    std::env::var_os("HEX_SYSTEMD_UNIT").is_none()
-        && std::env::var_os("HEX_APPLICATION_SUPPORT_DIR")
+    std::env::var_os("ENBATE7_SYSTEMD_UNIT").is_none()
+        && std::env::var_os("ENBATE7_APPLICATION_SUPPORT_DIR")
             .is_some_and(|root| !default_root(Path::new(&root), dirs::data_dir().as_deref()))
 }
 
@@ -983,7 +985,7 @@ pub(crate) fn another_instance_answers() -> bool {
     false
 }
 
-/// `hex`, `enbate7 app`, and `enbate7 start`: forward to the running instance, start
+/// `enbate7`, `enbate7 app`, and `enbate7 start`: forward to the running instance, start
 /// the systemd unit, or tell the caller to become the instance.
 pub(crate) fn launch(activation: &Activation, show: bool) -> Result<Launch> {
     let activate = || Request::Activate {
@@ -1245,16 +1247,19 @@ mod tests {
     fn the_default_folder_named_explicitly_is_not_a_custom_root() {
         let data = Path::new("/home/alex/.local/share");
         assert!(default_root(
-            Path::new("/home/alex/.local/share/hex"),
+            Path::new("/home/alex/.local/share/enbate7-test"),
             Some(data)
         ));
         assert!(default_root(
-            Path::new("/home/alex/.local/share/hex/"),
+            Path::new("/home/alex/.local/share/enbate7-test/"),
             Some(data)
         ));
-        assert!(!default_root(Path::new("/tmp/hex-test"), Some(data)));
         assert!(!default_root(
-            Path::new("/home/alex/.local/share/hex"),
+            Path::new("/tmp/enbate7-elsewhere"),
+            Some(data)
+        ));
+        assert!(!default_root(
+            Path::new("/home/alex/.local/share/enbate7-test"),
             None
         ));
     }

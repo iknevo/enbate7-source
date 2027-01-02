@@ -82,7 +82,7 @@ pub(crate) fn holds_no_speech(samples: &[f32]) -> bool {
 }
 
 /// Recovery never starts a download, and fails closed without a detector.
-#[cfg(all(target_os = "macos", hex_capture))]
+#[cfg(all(target_os = "macos", enbate7_capture))]
 pub(crate) fn installed_speech(samples: &[f32]) -> bool {
     #[cfg(test)]
     {
@@ -178,7 +178,7 @@ pub(crate) fn prewarm() {
     #[cfg(not(test))]
     if transcription_models::speech_detector_installed() {
         let _ = std::thread::Builder::new()
-            .name("hex-speech-detector".into())
+            .name("enbate7-speech-detector".into())
             .spawn(|| {
                 let _ = loaded_session(&mut lock_state());
             });
@@ -228,7 +228,7 @@ fn start_download_once() {
         return;
     }
     let _ = std::thread::Builder::new()
-        .name("hex-speech-detector-download".into())
+        .name("enbate7-speech-detector-download".into())
         .spawn(|| {
             if let Err(error) =
                 transcription_models::download_speech_detector(&AtomicBool::new(false))
@@ -473,7 +473,7 @@ mod tests {
     #[test]
     fn a_corrupt_detector_file_is_not_loaded() {
         let path = std::env::temp_dir().join(format!(
-            "hex-corrupt-speech-detector-{}.gguf",
+            "enbate7-corrupt-speech-detector-{}.gguf",
             std::process::id()
         ));
         std::fs::write(&path, b"not a gguf file").unwrap();
@@ -483,9 +483,9 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires HEX_VAD_MODEL (Silero VAD GGUF)"]
+    #[ignore = "requires ENBATE7_VAD_MODEL (Silero VAD GGUF)"]
     fn real_detector_rejects_silence_and_noise() {
-        let mut session = load(Path::new(&std::env::var("HEX_VAD_MODEL").unwrap())).unwrap();
+        let mut session = load(Path::new(&std::env::var("ENBATE7_VAD_MODEL").unwrap())).unwrap();
         assert!(!detect(&mut session, &[0.0; 32_000]).unwrap());
         // -60 dBFS white noise from a fixed linear congruential generator.
         let mut seed = 0x2545_f491_u32;
@@ -505,20 +505,20 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires HEX_VAD_MODEL and HEX_VAD_SPEECH_WAV (16 kHz mono float speech)"]
+    #[ignore = "requires ENBATE7_VAD_MODEL and ENBATE7_VAD_SPEECH_WAV (16 kHz mono float speech)"]
     fn real_detector_hears_speech() {
-        let mut session = load(Path::new(&std::env::var("HEX_VAD_MODEL").unwrap())).unwrap();
-        assert!(detect(&mut session, &clip("HEX_VAD_SPEECH_WAV")).unwrap());
+        let mut session = load(Path::new(&std::env::var("ENBATE7_VAD_MODEL").unwrap())).unwrap();
+        assert!(detect(&mut session, &clip("ENBATE7_VAD_SPEECH_WAV")).unwrap());
     }
 
     #[test]
-    #[ignore = "requires HEX_VAD_MODEL, HEX_VAD_SPEECH_WAV and HEX_VAD_WHISPER_WAV"]
+    #[ignore = "requires ENBATE7_VAD_MODEL, ENBATE7_VAD_SPEECH_WAV and ENBATE7_VAD_WHISPER_WAV"]
     fn real_detector_early_check_agrees_with_a_full_run() {
-        let mut session = load(Path::new(&std::env::var("HEX_VAD_MODEL").unwrap())).unwrap();
+        let mut session = load(Path::new(&std::env::var("ENBATE7_VAD_MODEL").unwrap())).unwrap();
         let mut clips = vec![
             vec![0.0; 5 * 16_000],
-            clip("HEX_VAD_SPEECH_WAV"),
-            clip("HEX_VAD_WHISPER_WAV"),
+            clip("ENBATE7_VAD_SPEECH_WAV"),
+            clip("ENBATE7_VAD_WHISPER_WAV"),
         ];
         for index in 1..clips.len() {
             let mut late = vec![0.0; 2 * 16_000];
@@ -537,9 +537,9 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires HEX_VAD_MODEL and HEX_VAD_WHISPER_WAV (16 kHz mono float whisper at about -43 dBFS)"]
+    #[ignore = "requires ENBATE7_VAD_MODEL and ENBATE7_VAD_WHISPER_WAV (16 kHz mono float whisper at about -43 dBFS)"]
     fn real_detector_hears_quiet_whispers() {
-        let mut session = load(Path::new(&std::env::var("HEX_VAD_MODEL").unwrap())).unwrap();
-        assert!(detect(&mut session, &clip("HEX_VAD_WHISPER_WAV")).unwrap());
+        let mut session = load(Path::new(&std::env::var("ENBATE7_VAD_MODEL").unwrap())).unwrap();
+        assert!(detect(&mut session, &clip("ENBATE7_VAD_WHISPER_WAV")).unwrap());
     }
 }

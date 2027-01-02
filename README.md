@@ -111,8 +111,15 @@ On Windows, use Settings, Apps. On macOS and Linux:
 curl -fsSL https://iknevo.github.io/enbate7/install.sh | sh -s -- --uninstall
 ```
 
-Your settings, history and models stay until you delete Enbate7's own folder,
-which is still named `oolha`, after the app's first name.
+Your settings, history, annotations and models stay. To delete them too, which
+can't be undone, add `--delete-data` at the end, or on Windows run this in
+PowerShell:
+
+```powershell
+irm https://iknevo.github.io/enbate7/uninstall.ps1 | iex
+```
+
+An annotations folder you chose yourself is never deleted.
 
 ## Build it yourself on a Mac
 

@@ -4,11 +4,11 @@ set -euo pipefail
 # Writes synthetic "pause before a single final word" clips for the opt-in
 # dictation corpus: a macOS `say` phrase, inserted silence long enough for the
 # pause segmenter to cut, then one spoken word. Writes WAVs and
-# synthetic/pause_manifest.json under HEX_DICTATION_CORPUS_DIR. Never uses
+# synthetic/pause_manifest.json under ENBATE7_DICTATION_CORPUS_DIR. Never uses
 # microphone audio.
 
-CORPUS_DIR="${HEX_DICTATION_CORPUS_DIR:-${TMPDIR:-/tmp}/hex-dictation-corpus}"
-PAUSE_MS="${HEX_PAUSE_MS:-900}"
+CORPUS_DIR="${ENBATE7_DICTATION_CORPUS_DIR:-${TMPDIR:-/tmp}/enbate7-dictation-corpus}"
+PAUSE_MS="${ENBATE7_PAUSE_MS:-900}"
 OUT="$CORPUS_DIR/synthetic"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT

@@ -949,7 +949,7 @@ pub(super) fn recovery(p: Paint) -> El {
                 .variant(ButtonVariant::Neutral)
                 .on_press(reopen)
                 .build_push(p.k)
-                .key("reopen-hex"),
+                .key("reopen-enbate7"),
         )
 }
 
@@ -995,7 +995,7 @@ pub(super) fn paste_later(ui: &mut Ui) {
 /// "Restart Enbate7" once macOS applies a grant only after a restart. On macOS
 /// 27.3 this spends the one restart offered for the keystroke grant, so a row
 /// that stays untrusted afterward takes the reset flow instead.
-pub(super) fn restart_hex(ui: &mut Ui) {
+pub(super) fn restart_enbate7(ui: &mut Ui) {
     if ui
         .tour
         .as_ref()

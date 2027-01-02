@@ -321,6 +321,53 @@ fn repo_satisfies_code_shape() {
     );
 }
 
+/// The Nix package builds from a list of files in `flake.nix`, and Cargo stops
+/// when a crate it is told to find in this repository isn't among them.
+#[test]
+fn the_nix_package_has_every_crate_in_the_repository() {
+    fn between<'a>(text: &'a str, start: &str, end: &str) -> &'a str {
+        let (_, rest) = text.split_once(start).expect(start);
+        rest.split_once(end).expect(end).0
+    }
+    let manifest: String = include_str!("../Cargo.toml")
+        .lines()
+        .filter(|line| !line.trim_start().starts_with('#'))
+        .flat_map(|line| [line, "\n"])
+        .collect();
+    let crates: Vec<&str> = manifest
+        .split("path = \"")
+        .skip(1)
+        .chain(
+            between(&manifest, "\nmembers = [", "]")
+                .split('"')
+                .skip(1)
+                .step_by(2),
+        )
+        .filter_map(|text| text.split('"').next())
+        .collect();
+    for known in ["crates/capture", "crates/router"] {
+        assert!(crates.contains(&known), "{known} not found in Cargo.toml");
+    }
+
+    let flake = include_str!("../flake.nix");
+    let sources: Vec<&str> = between(flake, "fileset = lib.fileset.unions [", "]")
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("./"))
+        .collect();
+    let missing: Vec<&str> = crates
+        .into_iter()
+        .filter(|path| {
+            !sources
+                .iter()
+                .any(|source| Path::new(path).starts_with(source))
+        })
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "add to the fileset in flake.nix: {missing:?}"
+    );
+}
+
 #[test]
 fn inline_cfg_test_items_are_excluded_from_code_lines() {
     let src = "\

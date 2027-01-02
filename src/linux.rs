@@ -38,7 +38,7 @@ use crate::linux::service::{Activation, Launch};
 #[command(
     name = "enbate7",
     version = crate::VERSION,
-    long_version = option_env!("HEX_LOCAL_LONG_VERSION"),
+    long_version = option_env!("ENBATE7_LOCAL_LONG_VERSION"),
     about = "Local, observable voice recognition (Linux beta)",
     long_about = "Local, observable voice recognition (Linux beta).\n\n\
         Control commands (status, dictation, settings, model, window, …) drive the one running \
@@ -191,7 +191,7 @@ pub(crate) fn run(shutdown: &'static AtomicBool) -> Result<()> {
                 None,
                 Default::default(),
                 // Only shortcuts drive a foreground listener: the service's
-                // `hex` commands can't reach it.
+                // `enbate7` commands can't reach it.
                 crate::linux::input::CommandQueue::disconnected(),
                 Default::default(),
                 std::sync::mpsc::channel().1,
@@ -303,26 +303,26 @@ mod tests {
         Cli::command().debug_assert();
         let parse = |arguments: &[&str]| Cli::try_parse_from(arguments).map(|cli| cli.command);
         for arguments in [
-            &["hex", "status", "--json"][..],
-            &["hex", "dictation", "stop", "--print"],
-            &["hex", "paste-last"],
-            &["hex", "settings", "set", "sound_effects", "off"],
-            &["hex", "model", "use", "parakeet_v3", "--language", "pl"],
-            &["hex", "model", "install"],
-            &["hex", "model", "status"],
-            &["hex", "window", "show", "history"],
-            &["hex", "vocabulary", "add", "Rune"],
-            &["hex", "history", "clear", "--yes"],
-            &["hex", "check-for-updates"],
-            &["hex", "launch-at-login", "on"],
-            &["hex", "logs", "-n", "5"],
-            &["hex", "commands", "check"],
-            &["hex", "onboarding", "reset"],
-            &["hex", "annotate", "status"],
-            &["hex", "capture", "draw"],
-            &["hex", "labs"],
-            &["hex", "restart", "--force"],
-            &["hex", "start"],
+            &["enbate7", "status", "--json"][..],
+            &["enbate7", "dictation", "stop", "--print"],
+            &["enbate7", "paste-last"],
+            &["enbate7", "settings", "set", "sound_effects", "off"],
+            &["enbate7", "model", "use", "parakeet_v3", "--language", "pl"],
+            &["enbate7", "model", "install"],
+            &["enbate7", "model", "status"],
+            &["enbate7", "window", "show", "history"],
+            &["enbate7", "vocabulary", "add", "Rune"],
+            &["enbate7", "history", "clear", "--yes"],
+            &["enbate7", "check-for-updates"],
+            &["enbate7", "launch-at-login", "on"],
+            &["enbate7", "logs", "-n", "5"],
+            &["enbate7", "commands", "check"],
+            &["enbate7", "onboarding", "reset"],
+            &["enbate7", "annotate", "status"],
+            &["enbate7", "capture", "draw"],
+            &["enbate7", "labs"],
+            &["enbate7", "restart", "--force"],
+            &["enbate7", "start"],
         ] {
             assert!(
                 matches!(parse(arguments), Ok(Some(Command::Control(_)))),
@@ -330,14 +330,17 @@ mod tests {
             );
         }
         assert!(matches!(
-            parse(&["hex", "quit", "--force"]),
+            parse(&["enbate7", "quit", "--force"]),
             Ok(Some(Command::Control(ControlCli::Quit { force: true, .. })))
         ));
-        assert!(matches!(parse(&["hex", "stop"]), Ok(Some(Command::Stop))));
         assert!(matches!(
-            parse(&["hex", "app", "--hidden"]),
+            parse(&["enbate7", "stop"]),
+            Ok(Some(Command::Stop))
+        ));
+        assert!(matches!(
+            parse(&["enbate7", "app", "--hidden"]),
             Ok(Some(Command::App { hidden: true, .. }))
         ));
-        assert!(matches!(parse(&["hex"]), Ok(None)));
+        assert!(matches!(parse(&["enbate7"]), Ok(None)));
     }
 }

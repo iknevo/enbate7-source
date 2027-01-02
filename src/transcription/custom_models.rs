@@ -1181,7 +1181,7 @@ mod tests {
     fn temporary_models_dir() -> PathBuf {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let directory = std::env::temp_dir().join(format!(
-            "hex-custom-models-{}-{}",
+            "enbate7-custom-models-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
@@ -1412,7 +1412,7 @@ mod tests {
     /// in place keeps the import as it is and never deletes the file.
     #[cfg(unix)]
     #[test]
-    fn hex_s_own_copy_chosen_through_another_path_is_never_deleted() {
+    fn enbate7_s_own_copy_chosen_through_another_path_is_never_deleted() {
         let models = temporary_models_dir();
         let source = models.join("primeline.gguf");
         fs::write(&source, parakeet("Parakeet primeLine")).unwrap();
@@ -1454,7 +1454,7 @@ mod tests {
     /// folder, is a different file: it replaces Enbate7's copy.
     #[cfg(unix)]
     #[test]
-    fn an_independent_identical_file_replaces_hex_s_copy() {
+    fn an_independent_identical_file_replaces_enbate7_s_copy() {
         let models = temporary_models_dir();
         let bytes = parakeet("Parakeet primeLine");
         let original = models.join("primeline.gguf");

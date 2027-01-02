@@ -232,7 +232,7 @@ fn trimming_submitted_audio_or_a_tiny_tail_uses_full_batch() {
 #[test]
 fn timeline_leading_silence_gaps_and_rate_reopen_match_wav_sample_for_sample() {
     use crate::audio::CaptureInstant;
-    let dir = std::env::temp_dir().join(format!("hex-rolling-clock-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("enbate7-rolling-clock-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("audio.wav");
     let calls = Arc::new(Mutex::new(Vec::new()));
@@ -244,7 +244,8 @@ fn timeline_leading_silence_gaps_and_rate_reopen_match_wav_sample_for_sample() {
     timeline.push(&vec![0.125; 17 * 48000], 48000, at(36500));
     let (_, words) = timeline.finish_with_words(at(36500), None);
     drop(words);
-    let mut wav = hound::WavReader::open(dir.join(scrawl_capture::recover::PARTIAL_AUDIO)).unwrap();
+    let mut wav =
+        hound::WavReader::open(dir.join(annotate_capture::recover::PARTIAL_AUDIO)).unwrap();
     let saved: Vec<f32> = wav
         .samples::<i16>()
         .map(|s| f32::from(s.unwrap()) / 32768.0)
@@ -294,7 +295,10 @@ fn model_selection_change_discards_completed_words_before_fallback() {
 #[test]
 fn stalled_asr_leaves_the_entire_wav_intact() {
     use crate::audio::CaptureInstant;
-    let dir = std::env::temp_dir().join(format!("hex-rolling-backpressure-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "enbate7-rolling-backpressure-{}",
+        std::process::id()
+    ));
     std::fs::create_dir_all(&dir).unwrap();
     let (queued, jobs) = mpsc::channel();
     let rolling = Rolling::new(
@@ -316,14 +320,15 @@ fn stalled_asr_leaves_the_entire_wav_intact() {
     let pending: Vec<_> = jobs.try_iter().collect();
     assert_eq!(pending.len(), 1);
     assert!(pending[0].0.is_cancelled());
-    let mut wav = hound::WavReader::open(dir.join(scrawl_capture::recover::PARTIAL_AUDIO)).unwrap();
+    let mut wav =
+        hound::WavReader::open(dir.join(annotate_capture::recover::PARTIAL_AUDIO)).unwrap();
     let saved: Vec<_> = wav.samples::<i16>().map(Result::unwrap).collect();
     assert_eq!(
         saved,
         samples
             .iter()
             .copied()
-            .map(scrawl_capture::audio::pcm16)
+            .map(annotate_capture::audio::pcm16)
             .collect::<Vec<_>>()
     );
     drop(wav);

@@ -554,7 +554,7 @@ macro_rules! data_control {
             session.state.served = formats;
             session.queue.roundtrip(&mut session.state)?;
             thread::Builder::new()
-                .name("hex-clipboard-restore".into())
+                .name("enbate7-clipboard-restore".into())
                 .spawn(move || {
                     while !session.state.done {
                         if session.queue.blocking_dispatch(&mut session.state).is_err() {
@@ -788,7 +788,7 @@ mod x11 {
             SAVE_TARGETS,
             DELETE,
             INCR,
-            HEX_CLIPBOARD,
+            ENBATE7_CLIPBOARD,
         }
     }
 
@@ -1003,7 +1003,7 @@ mod x11 {
         budget: usize,
         deadline: Instant,
     ) -> Result<Option<X11Format>> {
-        let property = atoms.HEX_CLIPBOARD;
+        let property = atoms.ENBATE7_CLIPBOARD;
         connection.delete_property(requestor, property)?;
         connection.convert_selection(requestor, atoms.CLIPBOARD, target, property, CURRENT_TIME)?;
         connection.flush()?;
@@ -1091,7 +1091,7 @@ mod x11 {
             return Err(eyre!("could not own the X11 clipboard"));
         }
         thread::Builder::new()
-            .name("hex-clipboard-restore".into())
+            .name("enbate7-clipboard-restore".into())
             .spawn(move || serve_until_cleared(&connection, &atoms, window, &formats))?;
         Ok(())
     }

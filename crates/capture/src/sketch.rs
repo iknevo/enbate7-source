@@ -699,7 +699,7 @@ pub fn describe_event(event: &InteractionEvent) -> String {
     }
 }
 
-pub fn timeline(bundle: &ScrawlBundle) -> Vec<String> {
+pub fn timeline(bundle: &AnnotationBundle) -> Vec<String> {
     let mut items: Vec<(u64, String)> = bundle
         .transcript
         .segments
@@ -765,7 +765,7 @@ pub const HEADER_WORD: &str = "enbate7-annotate";
 /// Agents given only the text fix what was said and skip the pictures, missing what only shows there.
 pub const LOOK_AT_IMAGES: &str = "Open {contact_sheet} and frames/ in that folder before changing anything: the marks and words only make sense on the images, which can show more than the text does.";
 
-pub fn summary_markdown(bundle: &ScrawlBundle, bundle_dir: &std::path::Path) -> String {
+pub fn summary_markdown(bundle: &AnnotationBundle, bundle_dir: &std::path::Path) -> String {
     let target = summary_text::header_target(&bundle.target, bundle.device.as_ref());
     let mut out = format!(
         "[{HEADER_WORD} {} · {target} · {}]\n",
@@ -2128,7 +2128,7 @@ mod tests {
         let strokes = vec![stroke(&[[0.5, 0.5]], 5000)];
         let mut marks = marks_of(&strokes);
         marks[0].frame = Some("frames/frame-01.png".into());
-        let bundle = ScrawlBundle {
+        let bundle = AnnotationBundle {
             version: 1,
             id: "test".into(),
             created_at_ms: 0,
@@ -2347,7 +2347,7 @@ mod tests {
 
     #[test]
     fn summary_says_where_a_captures_audio_stopped() {
-        let mut bundle: ScrawlBundle = serde_json::from_value(serde_json::json!({
+        let mut bundle: AnnotationBundle = serde_json::from_value(serde_json::json!({
             "version": 1, "id": "t", "createdAtMs": 0, "durationMs": 28_800_000,
             "target": {"mode": "display", "displayId": 0,
                 "frame": {"x": 0.0, "y": 0.0, "width": 2560.0, "height": 1440.0, "scale": 2.0}},
@@ -2377,7 +2377,7 @@ mod tests {
     #[test]
     fn summary_shows_app_version_context_and_screen_changes() {
         let images = LOOK_AT_IMAGES.replace("{contact_sheet}", "c.png");
-        let mut bundle: ScrawlBundle = serde_json::from_value(serde_json::json!({
+        let mut bundle: AnnotationBundle = serde_json::from_value(serde_json::json!({
             "version": 1, "id": "t", "createdAtMs": 0, "durationMs": 25_000,
             "target": {"mode": "device", "app": "OpenCode", "bundleId": "ai.opencode.mobilecode",
                 "displayId": 0,

@@ -262,7 +262,7 @@ fn with_layout<T>(read: impl FnOnce(*const u8) -> T) -> Option<T> {
 /// The character `code` types with Command held on the active layout, read
 /// from the published snapshot only (never TIS): a capture's key log names
 /// keys with it.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub fn command_character(code: u16) -> Option<char> {
     let codes = KEY_CODES.get()?;
     codes
@@ -275,7 +275,7 @@ pub fn command_character(code: u16) -> Option<char> {
 
 /// Whether `code` is the key for `character` on the active layout's Command
 /// layer, read from the published snapshot only (never TIS).
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub fn is_command_char(code: u16, character: char) -> Option<bool> {
     Some(KEY_CODES.get()?.key_code(character, true) == Some(code))
 }
@@ -383,7 +383,7 @@ fn collect_key_codes(entries: impl IntoIterator<Item = (char, u16)>) -> HashMap<
 }
 
 /// ⌘ plus `character`, paced for any app, remote clients included.
-#[cfg_attr(not(hex_capture), allow(dead_code))]
+#[cfg_attr(not(enbate7_capture), allow(dead_code))]
 pub fn post_command(character: char) -> Result<()> {
     post_command_paced(character, SHORTCUT_EVENT_GAP)
 }
@@ -786,7 +786,7 @@ mod tests {
     /// shortcut (the capture hand-off's ⌘V included) never reads as the
     /// user's chord.
     #[test]
-    fn posted_keystrokes_carry_hexs_marker() {
+    fn posted_keystrokes_carry_enbate7s_marker() {
         #[link(name = "ApplicationServices", kind = "framework")]
         unsafe extern "C" {
             fn CGEventGetIntegerValueField(event: EventRef, field: u32) -> i64;

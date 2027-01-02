@@ -1049,7 +1049,7 @@ fn download_artifact(
     let fetched = crate::net::download(
         &crate::net::Download {
             url: &url,
-            user_agent: &format!("hex/{}", crate::VERSION),
+            user_agent: &format!("enbate7/{}", crate::VERSION),
             size: Some(artifact.bytes),
             canceled: Some(canceled),
         },
@@ -2193,7 +2193,7 @@ mod tests {
     fn artifact_verification_checks_size_and_checksum() {
         let model = fixture_model();
         let path = std::env::temp_dir().join(format!(
-            "hex-model-verification-{}-{}",
+            "enbate7-model-verification-{}-{}",
             std::process::id(),
             NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed)
         ));
@@ -2222,7 +2222,7 @@ mod tests {
             unreachable!("the fixture is a GGUF model");
         };
         let path = std::env::temp_dir().join(format!(
-            "hex-artifact-verification-{}-{}",
+            "enbate7-artifact-verification-{}-{}",
             std::process::id(),
             NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed)
         ));
@@ -2242,7 +2242,7 @@ mod tests {
     fn verification_receipt_is_invalidated_when_the_artifact_changes() {
         let model = fixture_model();
         let path = std::env::temp_dir().join(format!(
-            "hex-model-receipt-{}-{}",
+            "enbate7-model-receipt-{}-{}",
             std::process::id(),
             NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed)
         ));
@@ -2260,7 +2260,7 @@ mod tests {
     fn readiness_needs_the_pinned_files_verification_receipt() {
         let model = fixture_model();
         let directory = std::env::temp_dir().join(format!(
-            "hex-model-ready-{}-{}",
+            "enbate7-model-ready-{}-{}",
             std::process::id(),
             NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed)
         ));
@@ -2282,7 +2282,7 @@ mod tests {
     #[test]
     fn an_installed_model_does_not_wait_for_the_speech_detector() {
         let directory = std::env::temp_dir().join(format!(
-            "hex-installed-download-{}-{}",
+            "enbate7-installed-download-{}-{}",
             std::process::id(),
             NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed),
         ));
@@ -2322,7 +2322,7 @@ mod tests {
     fn installed_only_verification_never_downloads_or_replaces_an_invalid_model() {
         let model = fixture_model();
         let directory = std::env::temp_dir().join(format!(
-            "hex-installed-model-{}-{}",
+            "enbate7-installed-model-{}-{}",
             std::process::id(),
             NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed),
         ));
@@ -2354,7 +2354,7 @@ mod tests {
     )]
     fn removing_a_model_deletes_its_artifacts_unless_a_download_is_active() {
         let directory = std::env::temp_dir().join(format!(
-            "hex-remove-model-{}-{}",
+            "enbate7-remove-model-{}-{}",
             std::process::id(),
             NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed),
         ));
@@ -2393,7 +2393,7 @@ mod tests {
     #[test]
     fn removing_a_model_moves_its_artifacts_to_the_trash() {
         let directory = std::env::temp_dir().join(format!(
-            "hex-trash-model-{}-{}",
+            "enbate7-trash-model-{}-{}",
             std::process::id(),
             NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed),
         ));
@@ -2445,7 +2445,7 @@ mod tests {
         }
 
         let directory = std::env::temp_dir().join(format!(
-            "hex-external-download-{}-{}",
+            "enbate7-external-download-{}-{}",
             std::process::id(),
             NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed),
         ));
@@ -2527,7 +2527,7 @@ mod tests {
     /// A models folder of this test's own, whose thread it is set for.
     fn two_file_folder(name: &str) -> PathBuf {
         let directory = std::env::temp_dir().join(format!(
-            "hex-two-files-{name}-{}-{}",
+            "enbate7-two-files-{name}-{}-{}",
             std::process::id(),
             NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed)
         ));
@@ -2823,7 +2823,7 @@ mod tests {
     #[test]
     fn set_aside_models_are_swept_and_replacing_keeps_the_new_file() {
         let directory = std::env::temp_dir().join(format!(
-            "hex-set-aside-{}-{}",
+            "enbate7-set-aside-{}-{}",
             std::process::id(),
             NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed),
         ));
@@ -2880,7 +2880,7 @@ mod tests {
             (mapping, view)
         }
         let directory = std::env::temp_dir().join(format!(
-            "hex-mapped-model-{}-{}",
+            "enbate7-mapped-model-{}-{}",
             std::process::id(),
             NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed),
         ));

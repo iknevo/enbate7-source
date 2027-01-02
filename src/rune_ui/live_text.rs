@@ -401,7 +401,7 @@ fn schedule(deadline: Instant) {
     let sender = TIMER.get_or_init(|| {
         let (sender, receiver) = mpsc::channel();
         let _ = std::thread::Builder::new()
-            .name("hex-failure-notice".into())
+            .name("enbate7-failure-notice".into())
             .spawn(move || run_timer(receiver));
         sender
     });
@@ -889,12 +889,12 @@ mod tests {
         assert!(!blank("so", ""));
     }
 
-    /// Renders the plate to `HEX_LIVE_TEXT_SNAPS/live-text-*.png` in both
+    /// Renders the plate to `ENBATE7_LIVE_TEXT_SNAPS/live-text-*.png` in both
     /// appearances, to look at.
     #[test]
-    #[ignore = "set HEX_LIVE_TEXT_SNAPS to a folder; needs a GPU"]
+    #[ignore = "set ENBATE7_LIVE_TEXT_SNAPS to a folder; needs a GPU"]
     fn snapshots() {
-        let folder = std::path::PathBuf::from(std::env::var("HEX_LIVE_TEXT_SNAPS").unwrap());
+        let folder = std::path::PathBuf::from(std::env::var("ENBATE7_LIVE_TEXT_SNAPS").unwrap());
         let gpu = rune::render::Gpu::try_new(rune::render::Gpu::instance(), None).unwrap();
         for (name, stable, tentative) in [
             ("short", SHORT, ""),

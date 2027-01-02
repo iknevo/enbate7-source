@@ -64,7 +64,7 @@ pub(super) fn scan(ui: &mut Ui) {
     let (sender, receiver) = channel();
     let wake = wake(ui.waker.clone());
     let started = std::thread::Builder::new()
-        .name("hex-found-models".into())
+        .name("enbate7-found-models".into())
         .spawn(move || {
             let _ = sender.send(found_models::scan());
             wake();
@@ -167,7 +167,7 @@ pub(super) fn adopt(ui: &mut Ui, found: Found, onboarding: bool) {
     let (sender, receiver) = channel();
     let wake = wake(ui.waker.clone());
     let started = std::thread::Builder::new()
-        .name("hex-found-adopt".into())
+        .name("enbate7-found-adopt".into())
         .spawn(move || {
             let result = custom_models::adopt_in_place(
                 &found.path,
@@ -409,7 +409,8 @@ mod tests {
     /// still does.
     #[test]
     fn a_scan_keeps_only_the_models_this_build_can_run() {
-        let models = std::env::temp_dir().join(format!("hex-found-poll-{}", std::process::id()));
+        let models =
+            std::env::temp_dir().join(format!("enbate7-found-poll-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&models);
         std::fs::create_dir_all(&models).unwrap();
         crate::transcription::models::set_test_models_dir(Some(models.clone()));

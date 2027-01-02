@@ -1,6 +1,6 @@
 //! Apple's on-device speech model. A fresh Mac doesn't have it, and each app has to reserve it
-//! for itself (`AssetInventory`, attributed to `scrawl-helper`), so Scrawl checks and installs
-//! it in the background at launch (`scrawl-helper speech-model --install`) instead of during the
+//! for itself (`AssetInventory`, attributed to `enbate7-helper`), so Enbate7 checks and installs
+//! it in the background at launch (`enbate7-helper speech-model --install`) instead of during the
 //! first capture. Onboarding and Settings show how that's going (`view`). On macOS 15 there's
 //! nothing to download: the check is for the Speech Recognition permission (`NeedsPermission`,
 //! asked for in onboarding) and Dictation's on-device model.
@@ -184,7 +184,7 @@ pub fn restart() {
 }
 
 fn start(restart: bool) {
-    let enabled = crate::transcribe::Engine::configured() != crate::transcribe::Engine::Hex;
+    let enabled = crate::transcribe::Engine::configured() != crate::transcribe::Engine::Enbate7;
     if !restart && !enabled {
         return;
     }
@@ -193,7 +193,7 @@ fn start(restart: bool) {
         return;
     };
     let spawned = std::thread::Builder::new()
-        .name("scrawl-speech-model".into())
+        .name("annotate-speech-model".into())
         .spawn(move || {
             loop {
                 work(generation);
@@ -233,7 +233,7 @@ fn work(generation: u64) {
             }
             worker.status.clone()
         };
-        crate::log::scrawl_log(format!(
+        crate::log::annotate_log(format!(
             "speech model: {:?} {} {}{}",
             status.state,
             status.engine.as_deref().unwrap_or("?"),
@@ -343,7 +343,7 @@ pub fn transcribe_pending(captures: &Path) {
         .filter_map(Result::ok)
         .map(|entry| entry.path())
         .filter(|dir| {
-            scrawl_router::bundle::manifest_name(dir) == Some(scrawl_router::bundle::MANIFEST)
+            annotate_router::bundle::manifest_name(dir) == Some(annotate_router::bundle::MANIFEST)
                 && dir.join(PENDING).is_file()
         })
         .collect();
@@ -354,13 +354,13 @@ pub fn transcribe_pending(captures: &Path) {
 
 fn transcribe_one(dir: &Path) {
     match transcribe_again(dir) {
-        Ok(done) => crate::log::scrawl_log(format!(
+        Ok(done) => crate::log::annotate_log(format!(
             "transcribed again {}: {}",
             dir.display(),
             if done { "done" } else { "still no model" }
         )),
         Err(error) => {
-            crate::log::scrawl_log(format!(
+            crate::log::annotate_log(format!(
                 "transcribing {} again failed: {error:#}",
                 dir.display()
             ));
@@ -390,9 +390,9 @@ pub fn transcribe_again(dir: &Path) -> Result<bool> {
         frame.said = said;
     }
     bundle.transcript = transcript;
-    scrawl_router::bundle::publish(&dir, &bundle)
+    annotate_router::bundle::publish(&dir, &bundle)
         .context("Could not publish annotation manifest")?;
-    scrawl_router::bundle::replace_private(
+    annotate_router::bundle::replace_private(
         &dir.join("summary.md"),
         crate::sketch::summary_markdown(&bundle, &dir).as_bytes(),
     )?;
@@ -547,7 +547,7 @@ mod tests {
     }
 
     #[test]
-    fn hex_annotation_transcribe_pending_leaves_legacy_scrawl_bundles_untouched() {
+    fn enbate7_annotation_transcribe_pending_leaves_legacy_scrawl_bundles_untouched() {
         let root = std::env::temp_dir().join(crate::pipeline::make_bundle_id());
         let legacy = root.join("legacy.scrawl");
         std::fs::create_dir_all(&legacy).unwrap();

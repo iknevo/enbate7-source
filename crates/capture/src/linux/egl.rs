@@ -376,7 +376,7 @@ impl Reader {
                 let name = display.name.clone();
                 let mut active = Active::new(display)?;
                 active.read(frame, format, out)?;
-                crate::log::scrawl_log(format!("Reading the screen back through EGL on {name}"));
+                crate::log::annotate_log(format!("Reading the screen back through EGL on {name}"));
                 Ok(active)
             });
             match tried {

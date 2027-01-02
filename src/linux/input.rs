@@ -1,5 +1,5 @@
 //! Linux dictation shortcuts: the one state machine every input feeds, the
-//! X11 key grabs, the Wayland shortcuts portal, and the `hex` commands a
+//! X11 key grabs, the Wayland shortcuts portal, and the `enbate7` commands a
 //! desktop keybinding runs. Dictation sees only [`HotkeyEvent`]s.
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -234,10 +234,10 @@ const KEY_REPEAT_GAP: Duration = Duration::from_secs(1);
 /// or a release is settling.
 const POLL_INTERVAL: Duration = Duration::from_millis(5);
 /// How long a listening portal waits for the desktop's next signal: a press
-/// wakes it at once, and this only bounds how long a queued `hex` command
+/// wakes it at once, and this only bounds how long a queued `enbate7` command
 /// waits behind it.
 const PORTAL_WAIT: Duration = Duration::from_millis(50);
-/// How long a monitor without a portal sleeps: a `hex` command wakes it, and
+/// How long a monitor without a portal sleeps: an `enbate7` command wakes it, and
 /// its next portal check is due much later than this.
 const COMMAND_WAIT: Duration = Duration::from_millis(250);
 /// Binding through the portal can wait for the user to approve a dialog.
@@ -250,7 +250,7 @@ pub(crate) enum HotkeyEvent {
     /// dictation.
     Start {
         flavour: DictationFlavour,
-        /// A `hex` command started it, not a shortcut press (Labs › Send
+        /// An `enbate7` command started it, not a shortcut press (Labs › Send
         /// long dictations never sends a command's capture).
         command: bool,
     },
@@ -273,7 +273,7 @@ pub(crate) enum HotkeyEvent {
     CaptureUp,
 }
 
-/// What a `hex` command asks of the running listener. Each one is
+/// What an `enbate7` command asks of the running listener. Each one is
 /// idempotent: starting while recording or stopping while idle does nothing.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub(crate) enum ShortcutCommand {
@@ -288,7 +288,7 @@ pub(crate) enum ShortcutCommand {
     DictationToggleRaw,
 }
 
-/// What the listener's command queue carries: a `hex` command, or a
+/// What the listener's command queue carries: an `enbate7` command, or a
 /// printing stop with the reply only its own connection waits on.
 #[derive(Debug, Eq, PartialEq)]
 pub(crate) enum ListenerCommand {
@@ -345,9 +345,9 @@ pub(crate) struct HotkeyOptions {
 
 /// Whether Annotate draws now, so Escape is Enbate7's (it stops drawing).
 fn annotate_drawing() -> bool {
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     return crate::capture_host::drawing();
-    #[cfg(not(hex_capture))]
+    #[cfg(not(enbate7_capture))]
     false
 }
 
@@ -413,7 +413,7 @@ const HELD_LIMIT: Duration = Duration::from_secs(2);
 /// keyboard input, turning a paste's Ctrl+V into Ctrl+Alt+V. Enbate7 reads no
 /// input devices, so the paste waits on the shortcut's own events: until a
 /// modifier shortcut's release (portal Deactivated) plus [`MODIFIER_GRACE`],
-/// and [`MODIFIER_GRACE`] after a `hex` command, whose keybinding is unknown.
+/// and [`MODIFIER_GRACE`] after an `enbate7` command, whose keybinding is unknown.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct ShortcutKeys(Arc<Mutex<HeldKeys>>);
 
@@ -766,7 +766,7 @@ impl ShortcutState {
             // Escape while Annotate draws stops drawing, never the recording,
             // and it ends no dictation (#786).
             Input::Escape => {
-                #[cfg(hex_capture)]
+                #[cfg(enbate7_capture)]
                 crate::capture_host::exit_drawing();
                 None
             }
@@ -922,7 +922,7 @@ impl ShortcutState {
     }
 }
 
-/// `hex` commands for whichever monitor runs now. The listener keeps one
+/// `enbate7` commands for whichever monitor runs now. The listener keeps one
 /// queue while it registers its shortcuts again after a settings change.
 #[derive(Clone)]
 pub(crate) struct CommandQueue {
@@ -931,7 +931,7 @@ pub(crate) struct CommandQueue {
     /// phrase finishing a hands-free capture); nothing outside sends these.
     self_sender: mpsc::Sender<ListenerCommand>,
     self_commands: Arc<Mutex<Receiver<ListenerCommand>>>,
-    /// Whether `hex` commands reach this listener: they go to the service,
+    /// Whether `enbate7` commands reach this listener: they go to the service,
     /// never to a foreground `enbate7 dictate` process.
     connected: bool,
 }
@@ -960,7 +960,7 @@ impl CommandQueue {
         }
     }
 
-    /// Whether this listener's `hex` commands arrive through this queue.
+    /// Whether this listener's `enbate7` commands arrive through this queue.
     pub(crate) fn connected(&self) -> bool {
         self.connected
     }
@@ -1025,7 +1025,7 @@ impl Dispatcher {
         self.pending.extend(event);
     }
 
-    /// Feeds every queued `hex` command, and the listener's own requests.
+    /// Feeds every queued `enbate7` command, and the listener's own requests.
     fn commands(&mut self) {
         // `enbate7 dictate` has no queue anything sends to: only its own requests
         // and shortcuts remain.
@@ -1053,7 +1053,7 @@ impl Dispatcher {
         }
     }
 
-    /// Waits up to `timeout` for a `hex` command, so a monitor with no
+    /// Waits up to `timeout` for an `enbate7` command, so a monitor with no
     /// shortcuts to watch sleeps until one arrives, then feeds it and any
     /// others already queued.
     fn wait_for_commands(&mut self, timeout: Duration) {
@@ -1234,7 +1234,7 @@ impl Backend {
         self.run_portal(portal, dispatcher, binding, options)
     }
 
-    /// Serves `hex` commands, and with `probe` looks for the shortcuts
+    /// Serves `enbate7` commands, and with `probe` looks for the shortcuts
     /// portal again from time to time: a portal started before the desktop's
     /// session environment exposes none until it is restarted (#875).
     /// Returns the portal once it appears, or `None` when the listener stops.
@@ -1246,7 +1246,7 @@ impl Backend {
         self.mark_ready(DesktopShortcuts::Commands);
         let mut probe = probe.then(|| crate::linux::portal::PortalProbe::new(self.stop.clone()));
         while !self.stopping() {
-            // No portal: `hex` commands are the only input, so wait on their
+            // No portal: `enbate7` commands are the only input, so wait on their
             // queue; the probe is due far less often than this.
             dispatcher.wait_for_commands(COMMAND_WAIT);
             if !dispatcher.flush()? {
@@ -1381,7 +1381,7 @@ impl Backend {
         };
         while !self.stopping() {
             // Wakes on the desktop's signals; the timeout only lets queued
-            // `hex` commands through while nothing is pressed.
+            // `enbate7` commands through while nothing is pressed.
             for event in portal.wait_events(PORTAL_WAIT) {
                 let input = match event {
                     crate::linux::portal::Event::Pressed(id) => match shortcut_for(&id) {
@@ -3145,7 +3145,7 @@ mod tests {
     }
 
     #[test]
-    fn an_idle_monitor_wakes_at_once_for_a_hex_command() {
+    fn an_idle_monitor_wakes_at_once_for_a_enbate7_command() {
         let (sender, events) = mpsc::sync_channel(4);
         let (commands, receiver) = mpsc::sync_channel(4);
         let mut dispatcher = Dispatcher::new(

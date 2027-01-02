@@ -27,13 +27,13 @@ reports errors with their line numbers.
 - `end removed`, `end left`, `end blocked` or `end undelivered` cuts you off mid-word with that system line ("Karim removed you from “Launch Room”", "Karim left the conversation", "Karim blocked you", "Message not delivered"). `end removed: custom text` changes the wording.
 
 **With Enbate7** (after `with`): your one spoken sentence, then an out-of-proportion triumph. Aim for about 8 s.
-- `hex Yes, we're ready. Everything's tested, go ahead.`: the sentence, spoken in about 1.5 s.
-- `said أيوه، جاهزين. يلا ابدأ.`, before `hex`, when you say it in Arabic: the words show under the indicator as you talk, and `hex` is the English that lands once you let go (optional). Each word is drawn on its own, so one that starts in English can't end in punctuation: write `الـfeatures،`, not `features،`.
+- `enbate7 Yes, we're ready. Everything's tested, go ahead.`: the sentence, spoken in about 1.5 s.
+- `said أيوه، جاهزين. يلا ابدأ.`, before `enbate7`, when you say it in Arabic: the words show under the indicator as you talk, and `enbate7` is the English that lands once you let go (optional). Each word is drawn on its own, so one that starts in English can't end in punctuation: write `الـfeatures،`, not `features،`.
 - Then `tap` rains on it, and replies land fast (0.35 s apart unless given a time). Build the escalation in threes.
 - `status Karim made you CEO`: a celebratory system pill. `rename Bow Before You` renames the thread with a pill. You can use more than one of each.
 - `pill You're presenting`: changes the red pill as the line before it lands (`pill off` hides it). It needs a `pill` at the top.
 - `effect confetti` or `effect fireworks` (both are allowed).
-- `score {hex}, no typos, one company.` and `typed Typing: {secs}, {typos}, and one job.`: the score. `{hex}` becomes "1.5 seconds", and `{secs}` and `{typos}` are filled in from the run ("27 seconds", "5 typos").
+- `score {enbate7}, no typos, one company.` and `typed Typing: {secs}, {typos}, and one job.`: the score. `{enbate7}` becomes "1.5 seconds", and `{secs}` and `{typos}` are filled in from the run ("27 seconds", "5 typos").
 
 ```
 title  Dinner with Omar         # one-on-one: no `group`
@@ -48,13 +48,13 @@ read
 tap    ? 0.6
 end    blocked
 with
-hex    Yes, on my way. Two minutes out, order the wine.
+enbate7    Yes, on my way. Two minutes out, order the wine.
 tap    ❤ ❤ ‼
 Omar:  wow. a full sentence
 Omar:  dinner is on me
 status Omar pinned your message
 effect confetti
-score  {hex}, no typos, one free dinner.
+score  {enbate7}, no typos, one free dinner.
 typed  Typing: {secs}, {typos}, and one friend.
 ```
 
@@ -76,5 +76,5 @@ of the shortcut. Check a folder of scenes, with every mistake
 reported by line:
 
 ```sh
-HEX_VALIDATE_SCENES=/path/to/scenes cargo test --bin hex validate_scene_folder -- --nocapture
+ENBATE7_VALIDATE_SCENES=/path/to/scenes cargo test --bin enbate7 validate_scene_folder -- --nocapture
 ```

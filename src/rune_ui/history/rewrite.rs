@@ -136,7 +136,7 @@ fn job(ui: &Ui, id: u64, cancelled: Arc<AtomicBool>) -> Option<Box<dyn FnOnce() 
             )
         }));
     }
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     if let Some(annotation) = ui.captures.annotation(id) {
         #[cfg(test)]
         if let Some(writer) = writer {
@@ -211,7 +211,7 @@ pub(super) fn poll(ui: &mut Ui) -> bool {
         } else if let Some(entry) = ui.history.entries.iter_mut().find(|entry| entry.id == id) {
             entry.final_text = text;
         } else {
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             {
                 ui.captures.rewritten(id, text);
                 super::unified::reread(ui);

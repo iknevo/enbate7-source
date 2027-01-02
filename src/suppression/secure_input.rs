@@ -719,7 +719,7 @@ mod tests {
         assert!(right.binding.matches_key_press(S, press_flags(right, real)));
     }
 
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     #[test]
     fn an_annotate_press_still_records_when_its_modifiers_came_up_first() {
         use crate::capture_host::{CaptureShortcut, ShortcutAction, ShortcutActivity};

@@ -559,11 +559,11 @@ fn disabled(method: &Method) -> Option<DesktopUpdateStatus> {
         Some(DesktopUpdateStatus::SourceBuild)
     } else if managed_by_policy() {
         Some(DesktopUpdateStatus::Managed)
-    // An `HEX_X86_BASELINE=ivybridge` source build targets an older processor
+    // An `ENBATE7_X86_BASELINE=ivybridge` source build targets an older processor
     // than every published artifact, so it never takes one: installing it
     // would leave an Enbate7 that can't start. A source build never checks,
     // downloads, or installs, and its footer says so.
-    } else if *method == Method::Source || checkout || cfg!(hex_x86_ivybridge) {
+    } else if *method == Method::Source || checkout || cfg!(enbate7_x86_ivybridge) {
         Some(DesktopUpdateStatus::SourceBuild)
     } else {
         None
@@ -584,11 +584,11 @@ pub fn apply_at_launch() -> bool {
         .unwrap_or(false)
 }
 
-/// `HEX_DISABLE_UPDATES=1` turns this launch's updater off, as a test build
+/// `ENBATE7_DISABLE_UPDATES=1` turns this launch's updater off, as a test build
 /// has it: no checks, no network, nothing offered. For copies of Enbate7 that
 /// must stay quiet, such as benchmarks (docs/perf.md).
 fn updates_off_by_env() -> bool {
-    std::env::var_os("HEX_DISABLE_UPDATES").is_some_and(|value| value == "1")
+    std::env::var_os("ENBATE7_DISABLE_UPDATES").is_some_and(|value| value == "1")
 }
 
 /// Whether an administrator turned updates off (`DisableUpdates`), read
@@ -767,8 +767,10 @@ mod tests {
     #[test]
     fn stop_cancels_in_flight_download_and_waits_for_worker_exit() {
         let shared = Arc::new(Shared::new(Phase::Downloading, false));
-        let path =
-            std::env::temp_dir().join(format!("hex-updater-stop-{}.partial", std::process::id()));
+        let path = std::env::temp_dir().join(format!(
+            "enbate7-updater-stop-{}.partial",
+            std::process::id()
+        ));
         let _ = std::fs::remove_file(&path);
         *lock(&shared.worker_done) = false;
         shared.worker_running.store(true, Ordering::Release);

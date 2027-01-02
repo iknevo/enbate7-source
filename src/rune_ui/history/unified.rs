@@ -162,7 +162,7 @@ fn capture_rows(s: &Sources, now: u64, cache: &mut MarkedCache) -> FileRows {
                     continue;
                 };
                 let dir = id.bundle().to_path_buf();
-                let mtime = scrawl_capture::bundle::manifest_name(&dir)
+                let mtime = annotate_capture::bundle::manifest_name(&dir)
                     .and_then(|name| std::fs::symlink_metadata(dir.join(name)).ok())
                     .and_then(|meta| meta.modified().ok());
                 let resolved = match (mtime, cache.remove(&dir)) {

@@ -34,7 +34,7 @@ use crate::labs::{Feature, Group};
 use keys::row_key;
 
 pub(super) static LABS_ICON: Icon = Icon {
-    name: "hex-labs",
+    name: "enbate7-labs",
     view: 16.0,
     body: r#"<path d="M6.25 2.5h3.5M6.75 2.5v4L3.2 12.3a.8.8 0 0 0 .7 1.2h8.2a.8.8 0 0 0 .7-1.2L9.25 6.5v-4M4.8 10h6.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>"#,
 };
@@ -52,7 +52,7 @@ pub(super) fn main_panes(ui: &Ui) -> Vec<Pane> {
     panes.push(Pane::Output);
     panes.push(Pane::History);
     let optional = [
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         Pane::Annotate,
     ];
     panes.extend(optional.into_iter().filter(|pane| pane.shown(ui)));
@@ -68,16 +68,16 @@ pub(super) fn order(ui: &Ui) -> Vec<Pane> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Lab {
     Feature(Feature),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     Annotate,
 }
 
 impl Lab {
-    /// Its stable id, in `hex://labs/<id>`.
+    /// Its stable id, in `enbate7://labs/<id>`.
     pub(super) fn id(self) -> &'static str {
         match self {
             Self::Feature(feature) => feature.name(),
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             Self::Annotate => "annotate",
         }
     }
@@ -86,7 +86,7 @@ impl Lab {
     fn added(self) -> u32 {
         match self {
             Self::Feature(feature) => feature.added(),
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             Self::Annotate => 0,
         }
     }
@@ -97,7 +97,7 @@ impl Lab {
                 .iter()
                 .position(|known| *known == feature)
                 .unwrap_or(0),
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             Self::Annotate => 0,
         }
     }
@@ -105,7 +105,7 @@ impl Lab {
     fn audience(self) -> crate::labs::Audience {
         match self {
             Self::Feature(feature) => feature.audience(),
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             Self::Annotate => crate::labs::Audience::Everyone,
         }
     }
@@ -151,7 +151,7 @@ pub(super) struct Store {
     /// before release saves it.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub(super) hud_gap: Option<u16>,
-    /// The lab a `hex://labs/<feature>` link named and when, so its card
+    /// The lab an `enbate7://labs/<feature>` link named and when, so its card
     /// shows a focus border for [`FLASH`].
     pub(super) flash: Option<(&'static str, std::time::Instant)>,
 }
@@ -406,7 +406,7 @@ fn rebase_field(field: &mut TextEdit, before: &str, after: &str) {
     }
 }
 
-/// What a `hex://labs` link asks the store to show.
+/// What an `enbate7://labs` link asks the store to show.
 #[cfg_attr(
     not(any(target_os = "macos", all(test, target_os = "linux"))),
     allow(dead_code)
@@ -544,7 +544,7 @@ impl SearchEntry {
     fn for_card(row: &Row) -> Self {
         let (english, english_about) = match row.lab {
             Lab::Feature(feature) => (feature.title(), feature.summary()),
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             Lab::Annotate => (
                 "Annotate",
                 "Record your screen, draw on it, and talk over it with a shortcut",
@@ -705,8 +705,8 @@ fn rows(ui: &Ui) -> Vec<Row> {
             // the HUD reveals Lock -> Submit on hover while recording.
             rows.push(row(Feature::LiquidGlassHud, Some(&SPARKLES)));
             // Enbate7's session tap hands a finished capsule the capture shortcut.
-            #[cfg(hex_capture)]
-            if ui.platform.scrawl.is_some() {
+            #[cfg(enbate7_capture)]
+            if ui.platform.annotate.is_some() {
                 rows.push(row(Feature::AnnotateShortcutPastes, Some(&KEYBOARD)));
             }
         }
@@ -823,8 +823,8 @@ fn rows(ui: &Ui) -> Vec<Row> {
         rows.push(row(Feature::TerminalPaste, Some(&TERMINAL)));
         // Windows's keyboard hook hands a finished capsule the capture
         // shortcut, as macOS's session tap does.
-        #[cfg(hex_capture)]
-        if ui.platform.scrawl.is_some() {
+        #[cfg(enbate7_capture)]
+        if ui.platform.annotate.is_some() {
             rows.push(row(Feature::AnnotateShortcutPastes, Some(&KEYBOARD)));
         }
         // Windows's keyboard hook holds a modifier-only shortcut through a
@@ -839,12 +839,12 @@ fn rows(ui: &Ui) -> Vec<Row> {
     if caps.os != super::platform::Os::Macos {
         rows.push(row(Feature::TerminalPasteShortcut, Some(&TERMINAL)));
     }
-    #[cfg(hex_capture)]
-    if ui.platform.scrawl.is_some() {
+    #[cfg(enbate7_capture)]
+    if ui.platform.annotate.is_some() {
         let locked = crate::policy::Policy::current().locks(crate::policy::Lock::Annotate);
         rows.push(Row {
             lab: Lab::Annotate,
-            icon: &super::sidebar::SCRAWL_ICON,
+            icon: &super::sidebar::ANNOTATE_ICON,
             title: tr("Annotate"),
             about: if locked {
                 super::managed_note().into()
@@ -863,12 +863,12 @@ fn rows(ui: &Ui) -> Vec<Row> {
 fn flip(ui: &mut Ui, lab: Lab) {
     let feature = match lab {
         Lab::Feature(feature) => feature,
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         Lab::Annotate => {
             if ui.settings.capture.enabled {
                 group::keep_open(ui, Group::Annotate);
             }
-            return super::scrawl::toggle(ui);
+            return super::annotate::toggle(ui);
         }
     };
     if feature.managed().is_some() {

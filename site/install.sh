@@ -5,7 +5,8 @@
 #
 # Running it again updates Enbate7, and it replaces a copy from when Enbate7 was
 # called Oolha. To remove it, add "-s -- --uninstall" after "sh". Settings,
-# history and models are never touched.
+# history, annotations and models stay, unless you add "--delete-data" after that
+# too: then they are deleted for good.
 #
 # On Linux, ENBATE7_INSTALL=nix builds the latest release with Nix instead of
 # downloading the finished app, and running this again then updates that. NixOS
@@ -97,6 +98,101 @@ quit_former_mac() {
   quit_running "$1/Contents/MacOS/enbate7"
 }
 
+# Whether any Enbate7 this person opened is running, wherever it is.
+running_anywhere() {
+  if [ "$system" = mac ]; then
+    ps -xo comm= | grep -Eq '(^|/)(enbate7|oolha)$'
+    return
+  fi
+  for process in /proc/[0-9]*/exe; do
+    exe=$(readlink "$process" 2>/dev/null) || continue
+    case "${exe% (deleted)}" in
+      */enbate7|*/oolha) return 0 ;;
+    esac
+  done
+  return 1
+}
+
+# Runs $1 with each place that may hold this person's data, and on a Mac with what
+# updates left beside the app. Data goes by exact names only: a folder beside it,
+# such as "oolha-signing", is not the app's. Folders other apps use too, and one
+# the person chose for annotations, are not here either.
+each_data() {
+  if [ "$system" = mac ]; then
+    each_mac_folder each_leftover_in "$1"
+    library="$HOME/Library"
+    "$1" "$library/Application Support/oolha"
+    "$1" "$library/Application Support/Enbate7"
+    "$1" "$HOME/.config/oolha"
+    "$1" "$library/Caches/$id"
+    "$1" "$library/HTTPStorages/$id"
+    "$1" "$library/WebKit/$id"
+    "$1" "$library/Saved Application State/$id.savedState"
+    "$1" "$library/Preferences/$id.plist"
+    return
+  fi
+  # As the app does, which takes no folder that isn't a whole path.
+  case "${XDG_DATA_HOME:-}" in
+    /*) share=$XDG_DATA_HOME ;;
+    *) share="$HOME/.local/share" ;;
+  esac
+  "$1" "$share/oolha"
+  "$1" "$share/enbate7"
+  "$1" "$HOME/.config/oolha"
+  for size in 16 24 32 48 64 128 256 512; do
+    each_icon "$1" "$share/icons/hicolor/${size}x$size/apps/$id.png"
+  done
+  each_icon "$1" "$share/icons/hicolor/scalable/apps/$id-symbolic.svg"
+}
+
+# Runs $1 with the icon $2, if the app wrote it: one of the person's own stays.
+each_icon() {
+  if [ -f "$2" ] && [ ! -L "$2" ] && grep -q 'X-Oolha-Managed=true' "$2"; then "$1" "$2"; fi
+}
+
+find_data() {
+  if [ -e "$1" ] || [ -L "$1" ]; then found=1; fi
+}
+
+need_data() {
+  found=
+  each_data find_data
+  [ -n "$found" ] || fail "it is not installed, and there is no data to delete."
+}
+
+# Deletes $1, and goes on when it can't: what stays is named at the end.
+delete() {
+  if [ -L "$1" ]; then
+    to=$(readlink "$1")
+    if rm -f "$1"; then
+      say "Deleted $1, a link. What it leads to is still there: $to"
+      return
+    fi
+  elif [ ! -e "$1" ]; then
+    return 0
+  elif rm -rf "$1"; then
+    say "Deleted $1"
+    return
+  fi
+  left="$left
+  $1"
+}
+
+# An open copy would write its data again.
+need_closed() {
+  if running_anywhere; then
+    fail "another copy is still open, so your data was not deleted. Quit it, then run this again."
+  fi
+}
+
+delete_all_data() {
+  left=
+  each_data delete
+  [ -z "$left" ] || fail "these could not be deleted:$left"
+  say "Enbate7 is removed and its data is deleted. If you chose another folder for"
+  say "your annotations, that one is still there."
+}
+
 mac_folder() {
   if [ -n "${ENBATE7_FOLDER:-}" ]; then
     printf '%s' "$ENBATE7_FOLDER"
@@ -137,14 +233,72 @@ install_mac() {
 }
 
 uninstall_mac() {
+  if [ -n "$delete_data" ]; then
+    uninstall_mac_and_data
+    return
+  fi
   app="$(mac_folder)/Enbate7.app"
   former="$(mac_folder)/Oolha.app"
   if [ ! -e "$app" ] && former_mac "$former"; then app=$former; fi
   [ -e "$app" ] || fail "it is not in $(mac_folder)."
   quit_former_mac "$app"
   rm -rf "$app"
+  each_leftover_in remove_leftover "$(mac_folder)"
   say "Enbate7 is removed. Your settings, history and models are still in"
   say "$HOME/Library/Application Support/oolha."
+  say "To delete them too, run this again with --uninstall --delete-data."
+}
+
+# Runs what it is given with each folder the Mac app may be in.
+each_mac_folder() {
+  if [ -n "${ENBATE7_FOLDER:-}" ]; then
+    "$@" "$ENBATE7_FOLDER"
+  else
+    "$@" /Applications
+    "$@" "$HOME/Applications"
+  fi
+}
+
+# Runs $1 with each old copy of the app that an update left in the folder $2. The
+# same rule as src/updater/staging.rs: only this prefix, and never a link.
+each_leftover_in() {
+  for leftover in "$2/.Oolha-update-"*; do
+    if [ -d "$leftover" ] && [ ! -L "$leftover" ]; then "$1" "$leftover"; fi
+  done
+}
+
+# When it can't, rm says why, and the app itself is removed all the same.
+remove_leftover() { rm -rf "$1" || true; }
+
+# Runs $1 with each Mac app there is to remove in the folder $2.
+each_app_in() {
+  if [ -e "$2/Enbate7.app" ]; then "$1" "$2/Enbate7.app"; fi
+  if former_mac "$2/Oolha.app"; then "$1" "$2/Oolha.app"; fi
+}
+
+find_app() { app_found=1; }
+
+remove_mac_app() {
+  rm -rf "$1" || fail "$1 could not be removed, so your data was not deleted."
+  say "Removed $1"
+}
+
+# So that System Settings keeps no entry for the microphone or Accessibility.
+forget_permissions() {
+  tccutil reset All "$id" >/dev/null 2>&1 || true
+}
+
+uninstall_mac_and_data() {
+  app_found=
+  each_mac_folder each_app_in find_app
+  [ -n "$app_found" ] || need_data
+  each_mac_folder each_app_in quit_former_mac
+  # macOS only knows the app by its identifier while it is there.
+  [ -z "$app_found" ] || forget_permissions
+  each_mac_folder each_app_in remove_mac_app
+  need_closed
+  [ -n "$app_found" ] || forget_permissions
+  delete_all_data
 }
 
 nix_cmd() {
@@ -394,7 +548,8 @@ uninstall_linux() {
     [ ! -e "$former/enbate7" ] || { former_program="$former/enbate7"; quit_running "$former_program"; }
   fi
   if [ -z "$have_nix" ] && [ -z "$old_program" ] && [ -z "$former_program" ]; then
-    fail "it is not installed."
+    [ -n "$delete_data" ] || fail "it is not installed."
+    need_data
   fi
 
   if [ -n "$have_nix" ]; then remove_nix_profile; fi
@@ -415,18 +570,34 @@ uninstall_linux() {
   for entry in "$data/applications/$id.desktop" "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/$id.desktop"; do
     if grep -qs '^X-Oolha-Managed=true' "$entry"; then rm -f "$entry"; fi
   done
+  if [ -n "$delete_data" ]; then
+    need_closed
+    delete_all_data
+    return
+  fi
   say "Enbate7 is removed. Your settings, history and models are still in"
   say "$data/oolha."
+  say "To delete them too, run this again with --uninstall --delete-data."
 }
 
 # Everything runs from here, so a script cut off midway does nothing.
 main() {
   action=install
-  case "${1:-}" in
-    '') ;;
-    --uninstall) action=uninstall ;;
-    *) fail "unknown option $1." ;;
-  esac
+  delete_data=
+  for option in "$@"; do
+    case "$option" in
+      --uninstall) action=uninstall ;;
+      --delete-data) delete_data=1 ;;
+      *) fail "unknown option $option." ;;
+    esac
+  done
+  if [ -n "$delete_data" ]; then
+    [ "$action" = uninstall ] || fail "--delete-data only goes with --uninstall."
+    case "${HOME:-}" in
+      /*) ;;
+      *) fail "HOME doesn't say where your home folder is, so nothing was removed." ;;
+    esac
+  fi
   case "$(uname -s)" in
     Darwin) system=mac ;;
     Linux) system=linux ;;

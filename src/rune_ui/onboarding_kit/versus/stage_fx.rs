@@ -173,7 +173,7 @@ const _: () = assert!(VOICE_CALL_AT + VOICE_CALL_HOLD < BEFORE_KEY);
 /// out where it sits.
 pub(super) fn mode_call(p: Paint, s: &Onboard) -> Option<El> {
     let reduced = s.reduced.get();
-    let since = hex_time(s)? - VOICE_CALL_AT;
+    let since = enbate7_time(s)? - VOICE_CALL_AT;
     if !(0.0..VOICE_CALL_HOLD).contains(&since) {
         return None;
     }
@@ -330,7 +330,7 @@ mod tests {
     /// A small scene with one autocorrect, for the camera's slow motion: the
     /// shipping scene fixes its typos by hand instead.
     fn autocorrected() -> Onboard {
-        const SRC: &str = "title Room\nboss Karim coral\nKarim: so?\nstart\ncareful So sorry for the inconvience\nautocorrect inconvience -> inconvenience\nsend\nend removed\nwith\nhex Yes, on my way.\nscore {hex}\ntyped {secs}\n";
+        const SRC: &str = "title Room\nboss Karim coral\nKarim: so?\nstart\ncareful So sorry for the inconvience\nautocorrect inconvience -> inconvenience\nsend\nend removed\nwith\nenbate7 Yes, on my way.\nscore {enbate7}\ntyped {secs}\n";
         let script: &'static Script = Box::leak(Box::new(scene_script::parse(SRC).unwrap()));
         let mut s = Onboard::new(Flow::Versus);
         s.scene = Scene::play(&s.timing, script);

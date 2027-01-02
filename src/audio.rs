@@ -119,9 +119,9 @@ fn env_disables_audio_output(value: Option<&std::ffi::OsStr>) -> bool {
             .is_some_and(|text| text == "0" || text.eq_ignore_ascii_case("false"))
 }
 
-/// Whether live speaker output is disabled (`#[cfg(test)]` or `HEX_NO_AUDIO`).
+/// Whether live speaker output is disabled (`#[cfg(test)]` or `ENBATE7_NO_AUDIO`).
 pub(crate) fn audio_output_disabled() -> bool {
-    cfg!(test) || env_disables_audio_output(std::env::var_os("HEX_NO_AUDIO").as_deref())
+    cfg!(test) || env_disables_audio_output(std::env::var_os("ENBATE7_NO_AUDIO").as_deref())
 }
 
 /// Opens the system default output as a rodio sink. Windows tries the
@@ -165,7 +165,7 @@ pub(crate) fn open_default_output_sink()
     }
 }
 
-/// Whether `HEX_AUDIO_FIXTURE` names a WAV file that stands in for every
+/// Whether `ENBATE7_AUDIO_FIXTURE` names a WAV file that stands in for every
 /// microphone (benchmarks and tests; see `audio/fixture.rs`).
 pub fn uses_fixture() -> bool {
     fixture::path().is_some()
@@ -184,7 +184,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn audio_output_is_disabled_in_tests_and_honors_hex_no_audio_values() {
+    fn audio_output_is_disabled_in_tests_and_honors_enbate7_no_audio_values() {
         assert!(audio_output_disabled());
         assert!(matches!(
             open_default_output_sink(),

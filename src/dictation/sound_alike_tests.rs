@@ -265,12 +265,12 @@ fn letters_fold_accents_and_ligatures() {
 
 /// Re-spells a `enbate7 benchmark-transcription` JSONL's clip transcripts with
 /// the manifest's vocabulary, as a model without its own biasing would get
-/// them: `HEX_SOUND_ALIKE_EVAL=<manifest>:<in.jsonl>:<out.jsonl>`. Score both
+/// them: `ENBATE7_SOUND_ALIKE_EVAL=<manifest>:<in.jsonl>:<out.jsonl>`. Score both
 /// files with `scripts/vocabulary-eval.py score`.
 #[test]
 #[ignore = "needs a benchmark JSONL; see tests/fixtures/vocabulary/README.md"]
 fn respell_a_benchmark_run() {
-    let spec = std::env::var("HEX_SOUND_ALIKE_EVAL").expect("HEX_SOUND_ALIKE_EVAL");
+    let spec = std::env::var("ENBATE7_SOUND_ALIKE_EVAL").expect("ENBATE7_SOUND_ALIKE_EVAL");
     let mut parts = spec.splitn(3, ':');
     let (manifest, input, output) = (
         parts.next().unwrap(),

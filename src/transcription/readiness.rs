@@ -77,7 +77,7 @@ pub fn vocabulary_use_label(use_kind: VocabularyUse) -> &'static str {
 }
 
 /// Where `model`'s file is or comes from, as `enbate7 model list` and the local
-/// API say it: `found: owner/name@abcdef1`, `imported`, `hex`, or `download`.
+/// API say it: `found: owner/name@abcdef1`, `imported`, `enbate7`, or `download`.
 fn model_source_with(model: &ModelDefinition, installed: bool) -> String {
     let here = model_path(model)
         .ok()
@@ -87,7 +87,7 @@ fn model_source_with(model: &ModelDefinition, installed: bool) -> String {
         (true, Some(origin)) => format!("found: {origin} (not tested by Enbate7)"),
         (false, Some(origin)) => format!("found: {origin}"),
         (true, None) => "imported".into(),
-        (false, None) if installed => "hex".into(),
+        (false, None) if installed => "enbate7".into(),
         (false, None) => "download".into(),
     }
 }
@@ -165,7 +165,7 @@ mod tests {
             variant: Cow::Borrowed("fixture"),
         };
         let dir = std::env::temp_dir().join(format!(
-            "hex-readiness-{}-{:?}",
+            "enbate7-readiness-{}-{:?}",
             std::process::id(),
             std::thread::current().id()
         ));

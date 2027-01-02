@@ -11,28 +11,28 @@ pub fn is_dev_build() -> bool {
     is_dev_build_for(
         cfg!(debug_assertions),
         cfg!(test),
-        option_env!("HEX_LOCAL_BUILD"),
+        option_env!("ENBATE7_LOCAL_BUILD"),
         crate::app_paths::is_enbate7().then_some("1"),
-        option_env!("HEX_BUILD_CHANNEL"),
+        option_env!("ENBATE7_BUILD_CHANNEL"),
         crate::VERSION,
     )
 }
 
 /// Whether this build was made on this machine rather than published: debug,
-/// test, `HEX_LOCAL_BUILD=1`, or an unstamped `0.0.0-dev-local` checkout build
+/// test, `ENBATE7_LOCAL_BUILD=1`, or an unstamped `0.0.0-dev-local` checkout build
 /// (`build.rs`, as in Nix). A build stamped with a channel is a distributed
 /// release even when that channel is dev, so it is not local.
 ///
 /// Nor is a release build of the dev branch: `cargo build --release` and
 /// `scripts/build-app.sh` report the crate version, and a manually
 /// stamped `0.0.0-dev-<N>` from `scripts/release-app.sh` is signed and
-/// notarized, so both count as shipped unless `HEX_LOCAL_BUILD=1` marks them.
+/// notarized, so both count as shipped unless `ENBATE7_LOCAL_BUILD=1` marks them.
 /// They are still `is_dev_build` builds.
 ///
 /// Narrower than `is_dev_build` (the dev channel is a dev build but not a
 /// local one) and wider than `app_paths::is_local_build`, which only reads
-/// `HEX_LOCAL_BUILD`.
-#[cfg(hex_live_knobs)]
+/// `ENBATE7_LOCAL_BUILD`.
+#[cfg(enbate7_live_knobs)]
 pub fn is_local_build() -> bool {
     #[cfg(test)]
     if STABLE.get() {
@@ -41,9 +41,9 @@ pub fn is_local_build() -> bool {
     is_local_build_for(
         cfg!(debug_assertions),
         cfg!(test),
-        option_env!("HEX_LOCAL_BUILD"),
+        option_env!("ENBATE7_LOCAL_BUILD"),
         crate::app_paths::is_enbate7().then_some("1"),
-        option_env!("HEX_BUILD_CHANNEL"),
+        option_env!("ENBATE7_BUILD_CHANNEL"),
         crate::VERSION,
     )
 }
@@ -76,7 +76,7 @@ pub(crate) fn is_dev_build_for(
 ) -> bool {
     is_local_build_for(debug, test, local_build, test_build, channel, version)
         || matches!(channel, Some("dev"))
-        // A dev version stamped by hand without HEX_BUILD_CHANNEL is still a
+        // A dev version stamped by hand without ENBATE7_BUILD_CHANNEL is still a
         // dev build (it was before the split).
         || (channel.is_none() && version.contains("-dev"))
 }
@@ -177,7 +177,7 @@ mod tests {
     /// The dev channel publishes signed releases.
     #[test]
     fn only_unpublished_builds_are_local() {
-        // Dev-channel macOS builds are built with HEX_BUILD_CHANNEL=dev and
+        // Dev-channel macOS builds are built with ENBATE7_BUILD_CHANNEL=dev and
         // signed with the release Developer ID, so they are not local.
         assert!(!is_local_build_for(
             false,
@@ -236,7 +236,7 @@ mod tests {
             "0.0.0-dev-local-abc1234"
         ));
         // A dev version stamped by hand (scripts/release-app.sh with
-        // HEX_VERSION and no HEX_BUILD_CHANNEL) is signed and notarized, so it
+        // ENBATE7_VERSION and no ENBATE7_BUILD_CHANNEL) is signed and notarized, so it
         // is not local, but it stays a dev build.
         assert!(!is_local_build_for(
             false,
@@ -255,7 +255,7 @@ mod tests {
             "0.0.0-dev-42"
         ));
         // A plain release build of the dev branch reports the crate version
-        // (3.4.0): shipped unless HEX_LOCAL_BUILD marks it.
+        // (3.4.0): shipped unless ENBATE7_LOCAL_BUILD marks it.
         assert!(!is_local_build_for(false, false, None, None, None, "3.4.0"));
         // A dev-channel build stays a dev build; only "local" changed.
         assert!(is_dev_build_for(

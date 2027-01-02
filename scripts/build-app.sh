@@ -33,21 +33,21 @@ export MACOSX_DEPLOYMENT_TARGET=15.0
 export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=/build"
 export CFLAGS="${CFLAGS:-} -ffile-prefix-map=$HOME=/build"
 export CXXFLAGS="${CXXFLAGS:-} -ffile-prefix-map=$HOME=/build"
-# scrawl-helper, which Annotate decodes movies with, goes beside the app's own
+# enbate7-helper, which Annotate decodes movies with, goes beside the app's own
 # executable. crates/capture/build.rs compiles it into target/release.
-SCRAWL_HELPER_PLIST="$root/packaging/macos/scrawl-helper-Info.plist" \
+ENBATE7_HELPER_PLIST="$root/packaging/macos/enbate7-helper-Info.plist" \
   cargo build --locked --release --manifest-path "$root/Cargo.toml" >&2
 rm -rf "$bundle"
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
-cp "$root/target/release/hex" "$bundle/Contents/MacOS/enbate7"
-cp "$root/target/release/scrawl-helper" "$bundle/Contents/MacOS/scrawl-helper"
+cp "$root/target/release/enbate7" "$bundle/Contents/MacOS/enbate7"
+cp "$root/target/release/enbate7-helper" "$bundle/Contents/MacOS/enbate7-helper"
 cp "$root/app/Info.plist" "$bundle/Contents/Info.plist"
 cp "$root/LICENSE" "$root/THIRD_PARTY_NOTICES.md" "$root/app/enbate7/AppIcon.icns" "$bundle/Contents/Resources/"
 plutil -replace CFBundleShortVersionString -string "$version" "$bundle/Contents/Info.plist"
 plutil -replace CFBundleVersion -string "$build_number" "$bundle/Contents/Info.plist"
 
 # The camera entitlement belongs to Enbate7 as the helper's responsible process.
-sign --identifier "$bundle_id.scrawl-helper" "$bundle/Contents/MacOS/scrawl-helper"
+sign --identifier "$bundle_id.scrawl-helper" "$bundle/Contents/MacOS/enbate7-helper"
 sign --entitlements "$root/app/Enbate7.entitlements" "$bundle"
 codesign --verify --deep --strict --verbose=2 "$bundle"
 echo "$bundle"

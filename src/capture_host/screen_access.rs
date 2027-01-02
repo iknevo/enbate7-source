@@ -4,14 +4,14 @@
 //! the process, so a grant made while Enbate7 runs never shows through it: the
 //! pane kept saying "Required", Allow opened System Settings on a switch
 //! already on, and a capture failed with "Screen Recording is off". Once the
-//! preflight says no, a fresh `scrawl-helper` (which macOS counts as Enbate7)
+//! preflight says no, a fresh `enbate7-helper` (which macOS counts as Enbate7)
 //! reads the grant, and a real one-frame capture tells whether this process
 //! can use it or must restart first.
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use scrawl_capture::permissions::{Permission, Status};
+use annotate_capture::permissions::{Permission, Status};
 
 unsafe extern "C" {
     fn CGPreflightScreenCaptureAccess() -> bool;
@@ -174,7 +174,7 @@ pub fn screen_access_now() -> ScreenAccess {
 }
 
 fn read() -> ScreenAccess {
-    let granted = match scrawl_capture::helper::permissions() {
+    let granted = match annotate_capture::helper::permissions() {
         Ok(statuses) => statuses.get(&Permission::ScreenRecording) == Some(&Status::Granted),
         Err(error) => {
             tracing::debug!(error = %format!("{error:#}"), "could not read Screen Recording afresh");
@@ -183,7 +183,7 @@ fn read() -> ScreenAccess {
     };
     if !granted {
         ScreenAccess::Off
-    } else if scrawl_capture::capture::screen_capture_usable(true) {
+    } else if annotate_capture::capture::screen_capture_usable(true) {
         ScreenAccess::Allowed
     } else {
         tracing::info!("Screen Recording is granted but needs Enbate7 to restart");

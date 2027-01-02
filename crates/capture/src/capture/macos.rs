@@ -16,7 +16,7 @@ use super::{
     CANDIDATE_EDGE, CANDIDATE_EDGE_NO_VIDEO, FRAME_SAMPLE_INTERVAL, Sampler, capture_size,
     clean_label, pick_display,
 };
-use crate::log::scrawl_log;
+use crate::log::annotate_log;
 use crate::model::{CaptureMode, RgbaFrame, TargetInfo};
 
 /// Recordings may hold up to twice a frame's size in points (Retina pixels).
@@ -36,7 +36,7 @@ pub(super) fn raw_windows_now() -> Vec<crate::windows::RawWindow> {
     objc2::rc::autoreleasepool(|_| crate::windows::raw_windows())
 }
 
-/// Whether `pid` runs `scrawl-helper` (the iPhone mirror), going by its executable.
+/// Whether `pid` runs `enbate7-helper` (the iPhone mirror), going by its executable.
 pub(super) fn is_helper_process(pid: i32) -> bool {
     static HELPERS: std::sync::OnceLock<Vec<PathBuf>> = std::sync::OnceLock::new();
     let helpers = HELPERS.get_or_init(|| {
@@ -228,7 +228,7 @@ pub fn screen_capture_usable(probe: bool) -> bool {
     }
     let started = Instant::now();
     let result = screen_capture_probe();
-    scrawl_log(format!(
+    annotate_log(format!(
         "screen probe after a grant, without relaunching: {} in {} ms",
         match &result {
             Ok((w, h)) => format!("captured {w}x{h}"),
@@ -775,7 +775,7 @@ pub(super) fn run_sampler(sampler: Sampler) -> Option<super::Movie> {
             && let Err(error) = rec.health()
         {
             let message = format!("The screen recording stopped: {error}");
-            scrawl_log(&message);
+            annotate_log(&message);
             record_failure(message);
             break;
         }
@@ -798,7 +798,7 @@ pub(super) fn run_sampler(sampler: Sampler) -> Option<super::Movie> {
                         && let Err(error) =
                             recording.set_exclusions(&exclusions(&content, &cur_excluded, !shown))
                     {
-                        scrawl_log(format!("Recording filter update failed: {error}"));
+                        annotate_log(format!("Recording filter update failed: {error}"));
                     }
                     if let Some(new_filter) =
                         screenshot_filter(&content, &sampler_target, &cur_excluded, !shown)
@@ -851,7 +851,7 @@ pub(super) fn run_sampler(sampler: Sampler) -> Option<super::Movie> {
 fn shareable_content() -> Option<SCShareableContent> {
     SCShareableContent::get()
         .inspect_err(|err| {
-            scrawl_log(format!(
+            annotate_log(format!(
                 "SCShareableContent::get() failed: {err:?} (screen recording granted: {})",
                 screen_capture_granted()
             ));
@@ -1008,7 +1008,7 @@ impl SystemPrompts {
         let ids = crate::windows::system_prompts_over(&raw, frame);
         let appeared = ids.iter().any(|id| !self.ids.contains(id));
         if appeared {
-            scrawl_log(format!("system prompt over the capture: windows {ids:?}"));
+            annotate_log(format!("system prompt over the capture: windows {ids:?}"));
         } else {
             self.clear_until_ms = elapsed.as_millis() as u64;
         }
@@ -1226,24 +1226,24 @@ mod tests {
 
     #[test]
     fn selectable_windows_leave_out_our_own_panels() {
-        let hex = 9;
-        let own = Some((hex, "Enbate7"));
+        let enbate7 = 9;
+        let own = Some((enbate7, "Enbate7"));
         let size = (1140.0, 760.0);
         let notes = Some((42, "Deadbolt"));
         // A normal own window (Enbate7's Settings) stays selectable.
-        assert!(selectable_window(0, (800.0, 600.0), true, own, hex));
+        assert!(selectable_window(0, (800.0, 600.0), true, own, enbate7));
         // Enbate7's own floating panels stay excluded.
-        assert!(!selectable_window(27, size, true, own, hex));
+        assert!(!selectable_window(27, size, true, own, enbate7));
         // Another app's substantive panel passes: the layer ceiling, bounds, on-screen and owner
         // still apply, and passive system owners stay out.
-        assert!(selectable_window(25, (300.0, 200.0), true, notes, hex));
-        assert!(!selectable_window(101, size, true, notes, hex));
-        assert!(!selectable_window(27, (119.0, 760.0), true, notes, hex));
-        assert!(!selectable_window(27, (1140.0, 79.0), true, notes, hex));
-        assert!(!selectable_window(27, size, false, notes, hex));
-        assert!(!selectable_window(27, size, true, None, hex));
+        assert!(selectable_window(25, (300.0, 200.0), true, notes, enbate7));
+        assert!(!selectable_window(101, size, true, notes, enbate7));
+        assert!(!selectable_window(27, (119.0, 760.0), true, notes, enbate7));
+        assert!(!selectable_window(27, (1140.0, 79.0), true, notes, enbate7));
+        assert!(!selectable_window(27, size, false, notes, enbate7));
+        assert!(!selectable_window(27, size, true, None, enbate7));
         let dock = Some((42, "Dock"));
-        assert!(!selectable_window(25, (300.0, 200.0), true, dock, hex));
+        assert!(!selectable_window(25, (300.0, 200.0), true, dock, enbate7));
     }
 
     #[test]

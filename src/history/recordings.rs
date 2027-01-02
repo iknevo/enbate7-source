@@ -94,9 +94,9 @@ pub fn copy_newest(history: Option<&super::History>) -> anyhow::Result<()> {
 /// never stores audio itself.
 pub fn copy_to_clipboard(path: &Path) -> anyhow::Result<()> {
     #[cfg(target_os = "macos")]
-    scrawl_capture::handoff::copy_file_to_clipboard(path)?;
+    annotate_capture::handoff::copy_file_to_clipboard(path)?;
     #[cfg(target_os = "windows")]
-    scrawl_capture::win::clipboard::set_file(path)?;
+    annotate_capture::win::clipboard::set_file(path)?;
     #[cfg(target_os = "linux")]
     crate::linux::paste::with_paster(|paster| paster.copy_file_uri(path))
         .map_err(|error| anyhow::anyhow!("{error:#}"))?;
@@ -249,7 +249,7 @@ mod tests {
     #[test]
     fn newest_copyable_requires_keep_recordings_and_copy_dictation_audio() {
         let directory = std::env::temp_dir().join(format!(
-            "hex-copy-newest-{}-{}",
+            "enbate7-copy-newest-{}-{}",
             std::process::id(),
             crate::history::now_ms()
         ));
@@ -315,7 +315,7 @@ mod tests {
     #[test]
     fn transcribe_again_returns_once_the_run_ends() {
         let directory = std::env::temp_dir().join(format!(
-            "hex-retranscribe-{}-{}",
+            "enbate7-retranscribe-{}-{}",
             std::process::id(),
             crate::history::now_ms()
         ));

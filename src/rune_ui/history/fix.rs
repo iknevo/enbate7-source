@@ -13,7 +13,7 @@ use crate::desktop::i18n::tr;
 use crate::dictation::text_replacements::particles::Particles;
 use crate::dictation::vocabulary::unfix::WordFix;
 use crate::dictation::vocabulary::{self, VocabularyEntry};
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 use crate::rune_ui::controls::{
     ButtonKind, METRICS, ModalWidth, Paint, button, modal_panel, modal_sheet, note,
 };
@@ -380,7 +380,7 @@ fn apply(ui: &mut Ui, id: u64, side: Side, heard: &str, term: &str) -> bool {
         }
         ui.history.copied = None;
     } else {
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         {
             changed = (in_heard && fix(subject.heard) != subject.heard)
                 || (written && fix(subject.written) != subject.written);
@@ -397,7 +397,7 @@ fn apply(ui: &mut Ui, id: u64, side: Side, heard: &str, term: &str) -> bool {
             }
             super::unified::reread(ui);
         }
-        #[cfg(not(hex_capture))]
+        #[cfg(not(enbate7_capture))]
         {
             changed = false;
         }
@@ -540,7 +540,7 @@ fn link_look(p: Paint) -> LinkPaint {
 /// The header's word action: Add word in the Words tab. A build without the
 /// tabs opens the Saved words sheet instead.
 pub(super) fn words_action(ui: &Ui, p: Paint) -> Option<El> {
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     if ui.history.unified.enabled {
         return super::unified::shows_words(ui).then(|| super::words::add(ui, p));
     }
@@ -677,7 +677,7 @@ fn field_of(ui: &mut Ui, note: bool) -> &mut TextEdit {
 /// A dictation in both languages, with words fixed before it.
 pub(in crate::rune_ui) fn fixture(ui: &mut Ui) {
     ui.history.words = true;
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     {
         ui.history.unified.enabled = true;
         // Never the person's own annotations.
@@ -769,7 +769,7 @@ mod tests {
 
     /// An annotation whose files are gone can't be changed. The word is saved
     /// all the same, and that is all the line may say.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     #[test]
     fn a_fix_that_changed_no_text_does_not_say_it_did() {
         let settings = crate::app_settings::AppSettings::default();

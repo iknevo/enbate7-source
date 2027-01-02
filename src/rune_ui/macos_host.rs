@@ -431,7 +431,7 @@ pub(super) fn validate_hotkey(
     {
         return Err(tr("Add a key"));
     }
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     if target == ShortcutTarget::Capture && binding.key.is_none() {
         return Err(tr("Add a key"));
     }
@@ -489,8 +489,8 @@ struct MacHost {
     resetting: [bool; 2],
     reset_tx: mpsc::Sender<PermissionKind>,
     reset_rx: Receiver<PermissionKind>,
-    #[cfg(hex_capture)]
-    scrawl: ScrawlHost,
+    #[cfg(enbate7_capture)]
+    annotate: AnnotateHost,
 }
 
 impl MacHost {
@@ -510,8 +510,8 @@ impl MacHost {
             resetting: [false; 2],
             reset_tx,
             reset_rx,
-            #[cfg(hex_capture)]
-            scrawl: ScrawlHost::default(),
+            #[cfg(enbate7_capture)]
+            annotate: AnnotateHost::default(),
         };
         let _ = host.request_login(LoginItemRequest::Status);
         host
@@ -541,7 +541,7 @@ impl MacHost {
                 }
             }
             PermissionKind::ScreenRecording => {
-                #[cfg(hex_capture)]
+                #[cfg(enbate7_capture)]
                 crate::capture_host::invalidate_screen_access();
                 if !crate::capture_host::screen_recording_permitted() {
                     let _ = crate::capture_host::request_screen_recording();
@@ -637,8 +637,8 @@ impl NativeHost for MacHost {
                 }
                 crate::macos_rune::quit();
             }
-            #[cfg(hex_capture)]
-            PlatformRequest::Scrawl(request) => self.scrawl.send(request),
+            #[cfg(enbate7_capture)]
+            PlatformRequest::Annotate(request) => self.annotate.send(request),
         }
         // Show the result of an action at once, not on the next refresh.
         self.refresh_at = Instant::now();
@@ -674,9 +674,9 @@ impl NativeHost for MacHost {
                 }
             }
         }
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         {
-            changed |= self.scrawl.poll(state, Instant::now() >= self.refresh_at);
+            changed |= self.annotate.poll(state, Instant::now() >= self.refresh_at);
         }
         if Instant::now() < self.refresh_at {
             return changed;
@@ -819,22 +819,22 @@ impl NativeHost for MacHost {
 
 /// The Scrawl pane's OS work: Scrawl's own app and the captures folder.
 /// Its Screen Recording Allow opens the permission guide.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 #[derive(Default)]
-struct ScrawlHost {
+struct AnnotateHost {
     folder_choice: Option<crate::desktop::file_dialog::Pending>,
     folder_error: Option<String>,
 }
 
-#[cfg(hex_capture)]
-impl ScrawlHost {
-    fn send(&mut self, request: super::platform::ScrawlRequest) {
-        use super::platform::ScrawlRequest;
+#[cfg(enbate7_capture)]
+impl AnnotateHost {
+    fn send(&mut self, request: super::platform::AnnotateRequest) {
+        use super::platform::AnnotateRequest;
         match request {
             // The pane opened or the window became key: read now.
-            ScrawlRequest::Refresh => crate::capture_host::invalidate_screen_access(),
-            ScrawlRequest::QuitScrawl => crate::capture_host::quit_scrawl(),
-            ScrawlRequest::RevealFolder => {
+            AnnotateRequest::Refresh => crate::capture_host::invalidate_screen_access(),
+            AnnotateRequest::QuitScrawl => crate::capture_host::quit_scrawl(),
+            AnnotateRequest::RevealFolder => {
                 let folder = crate::app_settings::capture_settings().captures_dir();
                 match std::fs::create_dir_all(&folder) {
                     Ok(()) => {
@@ -844,7 +844,7 @@ impl ScrawlHost {
                     Err(error) => self.folder_error = Some(error.to_string()),
                 }
             }
-            ScrawlRequest::ChooseFolder => {
+            AnnotateRequest::ChooseFolder => {
                 if self.folder_choice.is_none() {
                     use crate::desktop::file_dialog::{Dialog, Target};
                     self.folder_choice = Some(crate::desktop::file_dialog::open(
@@ -863,8 +863,8 @@ impl ScrawlHost {
     /// The pane shows while the `capture` experiment is on; `refresh` also
     /// rereads the permission and whether Scrawl runs.
     fn poll(&mut self, state: &mut PlatformState, refresh: bool) -> bool {
-        let mut changed = state.scrawl.is_none();
-        let view = state.scrawl.get_or_insert_default();
+        let mut changed = state.annotate.is_none();
+        let view = state.annotate.get_or_insert_default();
         if let Some(choice) = self.folder_choice.as_ref().and_then(|p| p.poll()) {
             self.folder_choice = None;
             match choice {
@@ -908,7 +908,7 @@ impl ScrawlHost {
 
 /// Saves one change to the settings; the runtime publishes it to the
 /// window.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub(in crate::rune_ui) fn save_settings(
     change: impl FnOnce(&mut crate::app_settings::AppSettings),
 ) -> Result<(), String> {

@@ -1071,7 +1071,7 @@ type Reloading = std::sync::mpsc::Receiver<std::result::Result<(), String>>;
 fn spawn_model_load(selection: TranscriptionSelection, cancel: Arc<AtomicBool>) -> Result<Loading> {
     let (sender, receiver) = std::sync::mpsc::channel();
     std::thread::Builder::new()
-        .name("hex-model-swap".into())
+        .name("enbate7-model-swap".into())
         .spawn(move || {
             let _ = sender.send(
                 LocalTranscriber::load_cancellable(&selection, &cancel)
@@ -1584,7 +1584,7 @@ mod gpu_start_tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        std::env::temp_dir().join(format!("hex-gpu-start-{name}-{unique}.pending"))
+        std::env::temp_dir().join(format!("enbate7-gpu-start-{name}-{unique}.pending"))
     }
 
     fn marker(text: &str) -> String {

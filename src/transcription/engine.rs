@@ -561,7 +561,7 @@ impl TranscriptionEngine {
     pub fn begin_ignoring_head(&self, head_ignored: usize) -> Option<LiveStream> {
         self.begin_where(
             head_ignored,
-            std::env::var("HEX_STREAMING").as_deref() == Ok("1"),
+            std::env::var("ENBATE7_STREAMING").as_deref() == Ok("1"),
         )
     }
 
@@ -2163,7 +2163,7 @@ mod tests {
     }
 
     #[test]
-    fn hexs_own_sounds_at_the_captures_head_are_not_a_lost_opening() {
+    fn enbate7s_own_sounds_at_the_captures_head_are_not_a_lost_opening() {
         // The pre-roll (0-0.45 s), the 272 ms Classic start tone (0.45-0.72 s),
         // and the tap's click (0.72-0.82 s) are Enbate7's own sounds; the first
         // word comes 0.8 s later. The stream lost nothing, so the clip is kept.
@@ -3438,7 +3438,7 @@ mod tests {
         ));
     }
 
-    /// `HEX_STREAMING=1` forces a live stream for diagnostics and CI even when
+    /// `ENBATE7_STREAMING=1` forces a live stream for diagnostics and CI even when
     /// live words are off.
     #[test]
     fn forced_streaming_still_opens_unified_english_without_live_text() {
@@ -3449,7 +3449,7 @@ mod tests {
         );
         let _stream = engine
             .begin_where(0, true)
-            .expect("HEX_STREAMING=1 forces the stream");
+            .expect("ENBATE7_STREAMING=1 forces the stream");
         assert!(matches!(
             commands.try_recv(),
             Ok(Command::Begin { partials: None, .. })

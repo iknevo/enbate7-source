@@ -5,7 +5,7 @@
 //! - [`gpu_stage`] & [`hud_stage`]: flat Rune UI + Enbate7's real `Dot scope`
 //!   phosphor dot-matrix HUD (`IndicatorModel` + `rune_hud::Painter` on
 //!   `rune_hud.wgsl`).
-//! - [`hex_meter`], [`pill`]: the thin progress ring, subtle Ready
+//! - [`enbate7_meter`], [`pill`]: the thin progress ring, subtle Ready
 //!   outline glow, download pill, and language capsule.
 //! - [`cards`]: example macOS notifications to answer, drawn on theme tokens.
 //! - [`field_text`]: a reply laid out by hand, for a caret mid-line and
@@ -25,6 +25,7 @@
 mod cards;
 mod composition;
 mod dictated;
+mod enbate7_meter;
 mod field_text;
 mod fireworks;
 mod first_run;
@@ -34,7 +35,6 @@ mod flight;
 mod flows;
 pub(crate) mod game;
 pub(crate) mod gpu_stage;
-mod hex_meter;
 mod high_score;
 mod hud_stage;
 mod inbox;

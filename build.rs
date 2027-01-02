@@ -5,31 +5,31 @@ fn main() {
     check_windows_split();
     x86_baseline();
     let version = build_version();
-    println!("cargo:rustc-env=HEX_BUILD_VERSION={version}");
+    println!("cargo:rustc-env=ENBATE7_BUILD_VERSION={version}");
     build_commit(&version);
     // Even --all-features must leave the inspector out of distributed builds.
-    println!("cargo::rustc-check-cfg=cfg(hex_live_knobs)");
-    println!("cargo:rerun-if-env-changed=HEX_BUILD_CHANNEL");
+    println!("cargo::rustc-check-cfg=cfg(enbate7_live_knobs)");
+    println!("cargo:rerun-if-env-changed=ENBATE7_BUILD_CHANNEL");
     if cfg!(feature = "live-knobs")
         && std::env::var_os("CARGO_CFG_DEBUG_ASSERTIONS").is_some()
-        && std::env::var_os("HEX_BUILD_CHANNEL").is_none()
+        && std::env::var_os("ENBATE7_BUILD_CHANNEL").is_none()
     {
-        println!("cargo::rustc-cfg=hex_live_knobs");
+        println!("cargo::rustc-cfg=enbate7_live_knobs");
     }
-    // `hex_dev_onboarding`: the first run's replay strip, in debug
+    // `enbate7_dev_onboarding`: the first run's replay strip, in debug
     // builds only.
-    println!("cargo::rustc-check-cfg=cfg(hex_dev_onboarding)");
+    println!("cargo::rustc-check-cfg=cfg(enbate7_dev_onboarding)");
     if std::env::var_os("CARGO_CFG_DEBUG_ASSERTIONS").is_some() {
-        println!("cargo::rustc-cfg=hex_dev_onboarding");
+        println!("cargo::rustc-cfg=enbate7_dev_onboarding");
     }
-    // `hex_capture`: the `capture` experiment's code, in every macOS, Linux,
-    // and Windows build (`scrawl-capture` is their dependency).
-    println!("cargo::rustc-check-cfg=cfg(hex_capture)");
+    // `enbate7_capture`: the `capture` experiment's code, in every macOS, Linux,
+    // and Windows build (`annotate-capture` is their dependency).
+    println!("cargo::rustc-check-cfg=cfg(enbate7_capture)");
     if matches!(
         std::env::var("CARGO_CFG_TARGET_OS").as_deref(),
         Ok("macos" | "linux" | "windows")
     ) {
-        println!("cargo::rustc-cfg=hex_capture");
+        println!("cargo::rustc-cfg=enbate7_capture");
     }
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macos") {
         if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
@@ -74,7 +74,7 @@ fn main() {
     println!("cargo:rustc-link-arg=-Wl,-weak_framework,ScreenCaptureKit");
     // Labs › Clean up what I say runs Enbate7's cleanup tagger through Core ML,
     // on the CPU.
-    compile_swift_bridge("cleanup_tagger", "HEXCleanupTaggerBridge");
+    compile_swift_bridge("cleanup_tagger", "ENBATE7CleanupTaggerBridge");
     println!("cargo:rustc-link-lib=framework=CoreML");
     compile_permission_guide();
     println!("cargo:rustc-link-arg=-Wl,-rpath,/usr/lib/swift");
@@ -118,22 +118,22 @@ fn check_windows_split() {
     );
 }
 
-/// `HEX_X86_BASELINE=ivybridge` builds ggml for Ivy Bridge (2012: SSE4.2, AVX,
-/// F16C) and `HEX_X86_BASELINE=westmere` for Westmere/Nehalem (2008-2010:
+/// `ENBATE7_X86_BASELINE=ivybridge` builds ggml for Ivy Bridge (2012: SSE4.2, AVX,
+/// F16C) and `ENBATE7_X86_BASELINE=westmere` for Westmere/Nehalem (2008-2010:
 /// SSE4.2 only) instead of the releases' x86-64-v3, for source builds below the
 /// release floor (docs/linux.md, docs/windows.md). Unset, empty, and `v3` keep
 /// the release baseline exactly as CI builds it; any other target ignores the
 /// switch.
 ///
-/// Both baselines set `hex_x86_ivybridge`, which means "below the release
+/// Both baselines set `enbate7_x86_ivybridge`, which means "below the release
 /// floor" (no published artifact would start, so the updater stays off);
-/// `westmere` also sets `hex_x86_westmere`, which lowers the startup CPU floor.
+/// `westmere` also sets `enbate7_x86_westmere`, which lowers the startup CPU floor.
 fn x86_baseline() {
-    println!("cargo::rustc-check-cfg=cfg(hex_x86_ivybridge)");
-    println!("cargo::rustc-check-cfg=cfg(hex_x86_westmere)");
-    println!("cargo:rerun-if-env-changed=HEX_X86_BASELINE");
+    println!("cargo::rustc-check-cfg=cfg(enbate7_x86_ivybridge)");
+    println!("cargo::rustc-check-cfg=cfg(enbate7_x86_westmere)");
+    println!("cargo:rerun-if-env-changed=ENBATE7_X86_BASELINE");
     println!("cargo:rerun-if-env-changed=TRANSCRIBE_CMAKE_ARGS");
-    let baseline = std::env::var("HEX_X86_BASELINE").ok();
+    let baseline = std::env::var("ENBATE7_X86_BASELINE").ok();
     // Exactly each build's baseline: the OFF flags keep newer instructions out,
     // and the ON flags stop a stale CMake cache from keeping an old setting.
     let flags: &[&str] = match baseline.as_deref() {
@@ -157,7 +157,7 @@ fn x86_baseline() {
             "-DGGML_FMA=OFF",
         ],
         Some(other) => panic!(
-            "HEX_X86_BASELINE={other} is not a baseline; use `v3` (the release baseline), `ivybridge`, `westmere`, or leave it unset"
+            "ENBATE7_X86_BASELINE={other} is not a baseline; use `v3` (the release baseline), `ivybridge`, `westmere`, or leave it unset"
         ),
     };
     let name = baseline.as_deref().unwrap_or_default();
@@ -174,29 +174,29 @@ fn x86_baseline() {
     for flag in flags {
         assert!(
             arguments.contains(flag),
-            "HEX_X86_BASELINE={name} needs `{flag}` in TRANSCRIBE_CMAKE_ARGS, or ggml keeps \
+            "ENBATE7_X86_BASELINE={name} needs `{flag}` in TRANSCRIBE_CMAKE_ARGS, or ggml keeps \
              its previous CPU baseline: Enbate7 would crash on the processor this build is for, or \
              crawl on it.\n\
              Set TRANSCRIBE_CMAKE_ARGS=\"{recommended}\""
         );
     }
-    println!("cargo::rustc-cfg=hex_x86_ivybridge");
+    println!("cargo::rustc-cfg=enbate7_x86_ivybridge");
     if name == "westmere" {
-        println!("cargo::rustc-cfg=hex_x86_westmere");
+        println!("cargo::rustc-cfg=enbate7_x86_westmere");
     }
 }
 
-/// The version Enbate7 reports (`HEX_BUILD_VERSION`): the crate version, which
+/// The version Enbate7 reports (`ENBATE7_BUILD_VERSION`): the crate version, which
 /// the Release workflow stamps (scripts/set-crate-version.sh), else, for any
 /// other build of the unstamped `0.0.0`, `0.0.0-dev-local-<commit>` with
 /// `-dirty` for uncommitted changes (`0.0.0-dev-local` without git, as in Nix).
 /// It counts as a dev build, so it follows the dev channel's current release.
 fn build_version() -> String {
-    println!("cargo:rerun-if-env-changed=HEX_VERSION");
+    println!("cargo:rerun-if-env-changed=ENBATE7_VERSION");
     let version = std::env::var("CARGO_PKG_VERSION").unwrap();
-    // CI builds name their version in HEX_VERSION and check `hex --version`
+    // CI builds name their version in ENBATE7_VERSION and check `enbate7 --version`
     // against it, test builds included (they name the crate version).
-    if let Some(named) = std::env::var("HEX_VERSION")
+    if let Some(named) = std::env::var("ENBATE7_VERSION")
         .ok()
         .filter(|named| !named.is_empty())
     {
@@ -239,11 +239,11 @@ fn build_version() -> String {
 }
 
 /// Builds name their commit in the footer; local builds can identify the
-/// exact checkout without starting the app (`hex --version`).
+/// exact checkout without starting the app (`enbate7 --version`).
 fn build_commit(version: &str) {
-    println!("cargo:rerun-if-env-changed=HEX_BUILD_CHANNEL");
-    println!("cargo:rerun-if-env-changed=HEX_LOCAL_BUILD");
-    let local = std::env::var("HEX_LOCAL_BUILD").as_deref() == Ok("1");
+    println!("cargo:rerun-if-env-changed=ENBATE7_BUILD_CHANNEL");
+    println!("cargo:rerun-if-env-changed=ENBATE7_LOCAL_BUILD");
+    let local = std::env::var("ENBATE7_LOCAL_BUILD").as_deref() == Ok("1");
     let git = |args: &[&str]| {
         Command::new("git")
             .args(args)
@@ -255,8 +255,8 @@ fn build_commit(version: &str) {
     };
     let commit = if local {
         // A remote build may have the source but not its Git checkout.
-        println!("cargo:rerun-if-env-changed=HEX_COMMIT");
-        let commit = std::env::var("HEX_COMMIT")
+        println!("cargo:rerun-if-env-changed=ENBATE7_COMMIT");
+        let commit = std::env::var("ENBATE7_COMMIT")
             .ok()
             .filter(|s| matches!(s.len(), 40 | 64) && s.bytes().all(|b| b.is_ascii_hexdigit()))
             .or_else(|| git(&["rev-parse", "HEAD"]));
@@ -265,14 +265,14 @@ fn build_commit(version: &str) {
             .map(|sha| format!(" · {sha}"))
             .unwrap_or_default();
         println!(
-            "cargo:rustc-env=HEX_LOCAL_LONG_VERSION={version} · Local build · updates off{detail}"
+            "cargo:rustc-env=ENBATE7_LOCAL_LONG_VERSION={version} · Local build · updates off{detail}"
         );
         commit
     } else {
         git(&["rev-parse", "--short=7", "HEAD"])
     };
     if let Some(commit) = commit {
-        println!("cargo:rustc-env=HEX_COMMIT={commit}");
+        println!("cargo:rustc-env=ENBATE7_COMMIT={commit}");
     }
     let reference = git(&["symbolic-ref", "-q", "HEAD"]);
     for name in ["HEAD", "packed-refs"]
@@ -333,7 +333,7 @@ END
 "#,
         icon = icon.display().to_string().replace('\\', "/"),
     );
-    let manifest = output_dir.join("hex.exe.manifest");
+    let manifest = output_dir.join("enbate7.exe.manifest");
     std::fs::write(
         &manifest,
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -366,7 +366,7 @@ END
         "{script}1 24 \"{manifest}\"\n",
         manifest = manifest.display().to_string().replace('\\', "/"),
     );
-    let resource = output_dir.join("hex.rc");
+    let resource = output_dir.join("enbate7.rc");
     std::fs::write(&resource, script).expect("write the Windows resource script");
     embed_resource::compile(&resource, embed_resource::NONE)
         .manifest_optional()
@@ -386,7 +386,7 @@ fn compile_permission_guide() {
     cc::Build::new()
         .file("native/permission_guide.m")
         .flag("-fobjc-arc")
-        .compile("hex_permission_guide");
+        .compile("enbate7_permission_guide");
 }
 
 fn compile_swift_bridge(name: &str, module: &str) {

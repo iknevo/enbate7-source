@@ -70,7 +70,7 @@ pub fn run(command: Option<&LabsCommand>) -> Result<()> {
     }
     let state = if on { "on" } else { "off" };
     // A running Enbate7 saves and applies it at once, as its Labs row would.
-    if let Some(reply) = crate::control::cli::set_in_running_hex(
+    if let Some(reply) = crate::control::cli::set_in_running_enbate7(
         feature.settings_key(),
         if on { "true" } else { "false" },
     ) {

@@ -1,6 +1,6 @@
 //! Enbate7's own GNOME custom keyboard shortcuts, for GNOME without a
 //! GlobalShortcuts portal (GNOME 46 and older, #781): entries in GNOME
-//! Settings › Keyboard › Custom Shortcuts that run `hex` commands. Enbate7 owns
+//! Settings › Keyboard › Custom Shortcuts that run `enbate7` commands. Enbate7 owns
 //! only the entries under its own paths (`…/custom-keybindings/hex-*/`) and
 //! leaves every other custom shortcut alone. GNOME runs a custom shortcut on
 //! the key press only, so dictation toggles there.
@@ -24,7 +24,7 @@ const ENTRIES: [&str; 4] = [
     "hex-model-switch",
 ];
 
-/// One custom shortcut: its path name, its name in GNOME Settings, the `hex`
+/// One custom shortcut: its path name, its name in GNOME Settings, the `enbate7`
 /// arguments it runs, and its GTK accelerator.
 #[derive(Debug, PartialEq)]
 struct Entry {
@@ -48,16 +48,16 @@ pub(crate) fn wanted(requested: bool, shortcuts: Option<DesktopShortcuts>) -> Op
     }
 }
 
-/// Writes Enbate7's entries for `settings`' shortcuts, starting `hex`, and
+/// Writes Enbate7's entries for `settings`' shortcuts, starting `enbate7`, and
 /// removes Enbate7's entries it no longer has a shortcut for. An entry already
 /// listed keeps its key, which the person may have changed in GNOME Settings.
 /// Only what differs is written: every write makes GNOME's shortcut daemon
 /// rebuild its keys, and a burst of them can leave it holding a stale key
 /// that no shortcut fires through (#3207, #3681).
-pub(crate) fn install(settings: &AppSettings, hex: &std::path::Path) -> Result<()> {
+pub(crate) fn install(settings: &AppSettings, enbate7: &std::path::Path) -> Result<()> {
     let entries = entries(settings);
     let listed = listed()?;
-    let command_path = hex.to_string_lossy();
+    let command_path = enbate7.to_string_lossy();
     for entry in &entries {
         let path = format!("{ENTRY_SCHEMA}:{BASE}{}/", entry.id);
         let command = format!("{} {}", shell_word(&command_path), entry.arguments);
@@ -183,7 +183,7 @@ fn entries(settings: &AppSettings) -> Vec<Entry> {
         "model switch",
         settings.active_model_switch_hotkey(),
     );
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     if settings.capture.enabled {
         add(
             "hex-annotate",
@@ -336,9 +336,9 @@ mod tests {
         assert_eq!(entries[0].arguments, "dictation toggle");
         assert!(entries.iter().all(|entry| entry.id != "hex-paste-last"));
         assert_eq!(
-            shell_word("/home/a/.local/bin/hex"),
-            "/home/a/.local/bin/hex"
+            shell_word("/home/a/.local/bin/enbate7"),
+            "/home/a/.local/bin/enbate7"
         );
-        assert_eq!(shell_word("/home/a b/hex"), "'/home/a b/hex'");
+        assert_eq!(shell_word("/home/a b/enbate7"), "'/home/a b/enbate7'");
     }
 }

@@ -142,7 +142,7 @@ mod tests {
 
     #[test]
     fn trashing_writes_restorable_info_and_never_overwrites() {
-        let root = std::env::temp_dir().join(format!("hex-trash-test-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("enbate7-trash-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let trash = root.join("Trash");
         let folder = root.join("my folder");
@@ -163,7 +163,7 @@ mod tests {
     #[test]
     fn trashing_skips_a_name_left_in_files_without_its_info() {
         let root =
-            std::env::temp_dir().join(format!("hex-trash-orphan-test-{}", std::process::id()));
+            std::env::temp_dir().join(format!("enbate7-trash-orphan-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let trash = root.join("Trash");
         std::fs::create_dir_all(trash.join("files")).unwrap();

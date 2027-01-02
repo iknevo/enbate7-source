@@ -196,7 +196,7 @@ struct CapabilitiesResponse {
 #[derive(Default)]
 pub struct LocalApiOptions {
     pub developer_control: Option<SyncSender<crate::control::developer_control::DeveloperCall>>,
-    /// The `hex` control commands (`POST /control`).
+    /// The `enbate7` control commands (`POST /control`).
     pub control: Option<SyncSender<crate::control::ControlCall>>,
     /// Running-app dictation (`/dictations`): the macOS recognition loop or
     /// the Linux or Windows listener.
@@ -1145,7 +1145,7 @@ fn dictation_path(path: &str) -> Option<(u64, &str)> {
     (parts.next().is_none()).then_some((id, action))
 }
 
-/// Hands one `hex` control request to the app and answers it. Refusals travel
+/// Hands one `enbate7` control request to the app and answers it. Refusals travel
 /// as a 200 `ControlReply::Error`; an HTTP error means the request never
 /// reached the app. A printing stop has no deadline, so it is answered on its
 /// own admitted thread instead of holding an HTTP worker.
@@ -1177,7 +1177,7 @@ fn control(
     }
     let request = match serde_json::from_slice::<ControlRequest>(&body) {
         Ok(request) => request,
-        // A newer `hex` may name a command this app doesn't know.
+        // A newer `enbate7` may name a command this app doesn't know.
         Err(_) => match serde_json::from_slice::<serde_json::Value>(&body)
             .ok()
             .and_then(|value| value.get("version")?.as_u64())
@@ -1422,7 +1422,7 @@ struct ModelInfo {
     languages: Vec<&'static str>,
     supports_language_detection: bool,
     /// `found: owner/name@abcdef1` (another app's download, used where it
-    /// is), `imported`, `hex`, or `download`.
+    /// is), `imported`, `enbate7`, or `download`.
     source: String,
 }
 
@@ -2604,7 +2604,7 @@ mod tests {
 
     fn temp_directory() -> PathBuf {
         let path = std::env::temp_dir().join(format!(
-            "hex-local-api-{}-{}",
+            "enbate7-local-api-{}-{}",
             std::process::id(),
             NEXT_TEMP.fetch_add(1, Ordering::Relaxed)
         ));

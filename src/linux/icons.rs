@@ -248,12 +248,12 @@ mod tests {
     }
 
     #[test]
-    fn icons_hex_did_not_write_stay() {
+    fn icons_enbate7_did_not_write_stay() {
         let unique = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let data = std::env::temp_dir().join(format!("hex-icons-own-{unique}"));
+        let data = std::env::temp_dir().join(format!("enbate7-icons-own-{unique}"));
         let own = data.join("icons/hicolor/48x48/apps/io.github.iknevo.oolha.png");
         let linked = data.join("icons/hicolor/64x64/apps/io.github.iknevo.oolha.png");
         std::fs::create_dir_all(own.parent().unwrap()).unwrap();
@@ -277,7 +277,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let data = std::env::temp_dir().join(format!("hex-icons-{unique}"));
+        let data = std::env::temp_dir().join(format!("enbate7-icons-{unique}"));
         install_in(&data).unwrap();
         let written =
             std::fs::read(data.join("icons/hicolor/48x48/apps/io.github.iknevo.oolha.png"))
@@ -291,7 +291,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        std::env::temp_dir().join(format!("hex-{name}-{unique}"))
+        std::env::temp_dir().join(format!("enbate7-{name}-{unique}"))
     }
 
     #[test]
@@ -336,7 +336,7 @@ mod tests {
     }
 
     #[test]
-    fn a_tray_icon_hex_did_not_write_stays() {
+    fn a_tray_icon_enbate7_did_not_write_stays() {
         let data = temporary("icons-tray-own");
         let path = data.join("icons/hicolor/scalable/apps/io.github.iknevo.oolha-symbolic.svg");
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();

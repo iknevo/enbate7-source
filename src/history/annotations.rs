@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime};
 
-use scrawl_capture::bundle::{MANIFEST, manifest_name, read_manifest};
+use annotate_capture::bundle::{MANIFEST, manifest_name, read_manifest};
 
 /// How long an annotation stays listed.
 const WINDOW_MS: u64 = 30 * 24 * 60 * 60 * 1_000;
@@ -82,7 +82,7 @@ pub fn read(bundle: &Path) -> Option<Annotation> {
 
 pub(crate) fn from_manifest(
     bundle: &Path,
-    manifest: scrawl_capture::model::ScrawlBundle,
+    manifest: annotate_capture::model::AnnotationBundle,
 ) -> Annotation {
     let movie = manifest.video.as_ref().map(|video| bundle.join(video));
     let present = movie.as_ref().filter(|movie| movie.is_file()).cloned();
@@ -130,16 +130,16 @@ pub(crate) fn from_manifest(
 #[derive(Clone)]
 struct Cached {
     modified: SystemTime,
-    is_hex: bool,
+    is_package: bool,
     movie_path: Option<PathBuf>,
     annotation: Option<Annotation>,
 }
 
-fn read_cached(bundle: &Path, is_hex: bool, modified: SystemTime) -> Cached {
+fn read_cached(bundle: &Path, is_package: bool, modified: SystemTime) -> Cached {
     let Ok(manifest) = read_manifest(bundle) else {
         return Cached {
             modified,
-            is_hex,
+            is_package,
             movie_path: None,
             annotation: None,
         };
@@ -147,7 +147,7 @@ fn read_cached(bundle: &Path, is_hex: bool, modified: SystemTime) -> Cached {
     let movie_path = manifest.video.as_ref().map(|v| bundle.join(v));
     Cached {
         modified,
-        is_hex,
+        is_package,
         movie_path,
         annotation: Some(from_manifest(bundle, manifest)),
     }
@@ -168,13 +168,13 @@ fn scan(folders: &[PathBuf], now_ms: u64, cache: &mut HashMap<PathBuf, Cached>) 
         let Some(name) = manifest_name(&path) else {
             continue;
         };
-        let is_hex = name == MANIFEST;
+        let is_package = name == MANIFEST;
         let Ok(modified) = fs::symlink_metadata(path.join(name)).and_then(|meta| meta.modified())
         else {
             continue;
         };
         let entry = match cache.remove(&path) {
-            Some(mut cached) if cached.modified == modified && cached.is_hex == is_hex => {
+            Some(mut cached) if cached.modified == modified && cached.is_package == is_package => {
                 if let (Some(movie), Some(a)) = (&cached.movie_path, &mut cached.annotation) {
                     let present = movie.is_file();
                     a.movie = present.then(|| movie.clone());
@@ -182,19 +182,19 @@ fn scan(folders: &[PathBuf], now_ms: u64, cache: &mut HashMap<PathBuf, Cached>) 
                 }
                 cached
             }
-            _ => read_cached(&path, is_hex, modified),
+            _ => read_cached(&path, is_package, modified),
         };
         seen.insert(path, entry);
     }
     *cache = seen;
     let mut cached: Vec<(bool, Annotation)> = cache
         .values()
-        .filter_map(|c| c.annotation.clone().map(|a| (c.is_hex, a)))
+        .filter_map(|c| c.annotation.clone().map(|a| (c.is_package, a)))
         .filter(|(_, a)| now_ms.saturating_sub(a.at_ms) < WINDOW_MS)
         .collect();
-    cached.sort_by(|(a_hex, a), (b_hex, b)| {
-        (!a_hex)
-            .cmp(&(!b_hex))
+    cached.sort_by(|(a_enbate7, a), (b_enbate7, b)| {
+        (!a_enbate7)
+            .cmp(&(!b_enbate7))
             .then_with(|| a.bundle.cmp(&b.bundle))
     });
     let mut ids = std::collections::HashSet::new();
@@ -208,7 +208,7 @@ fn scan(folders: &[PathBuf], now_ms: u64, cache: &mut HashMap<PathBuf, Cached>) 
 
 /// The Captures view's bounded annotation source across `folders`, read by the
 /// mixed History reader off the window thread. Presence here never authorizes paste.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 #[cfg(any(test, not(target_os = "macos")))]
 pub(crate) fn in_folders(folders: &[PathBuf], now: u64) -> Vec<Annotation> {
     let mut cache = shared()
@@ -262,7 +262,7 @@ pub fn refresh() {
         shared.scanning = true;
     }
     let spawned = std::thread::Builder::new()
-        .name("hex-captures-scan".into())
+        .name("enbate7-captures-scan".into())
         .spawn(|| {
             let folders = crate::app_settings::capture_settings().annotation_roots();
             let mut cache = shared()
@@ -325,7 +325,7 @@ mod tests {
 
     fn folder(name: &str) -> PathBuf {
         let folder = std::env::temp_dir().join(format!(
-            "hex-annotations-{name}-{}",
+            "enbate7-annotations-{name}-{}",
             SystemTime::now()
                 .duration_since(SystemTime::UNIX_EPOCH)
                 .unwrap()
@@ -362,7 +362,7 @@ mod tests {
         let now = 1_800_000_000_000;
         let older = write(
             &folder,
-            &format!("scrawl-{}-1-1.scrawl", now - 60_000),
+            &format!("annotation-{}-1-1.scrawl", now - 60_000),
             now - 60_000,
             r#","video":"recording.mp4","destination":{"session":"ses_1","title":"Hex","via":"chosen"}"#,
         );
@@ -407,7 +407,7 @@ mod tests {
     }
 
     #[test]
-    fn hex_annotation_mixed_roots_show_one_record_at_its_original_time() {
+    fn enbate7_annotation_mixed_roots_show_one_record_at_its_original_time() {
         let tmp = folder("mixed");
         let roots = [tmp.join("own"), tmp.join("legacy")];
         let legacy = roots[1].join("original.scrawl");
@@ -420,7 +420,7 @@ mod tests {
         )
         .unwrap();
         let b = read_manifest(&legacy).unwrap();
-        scrawl_capture::bundle::publish(&hex, &b).unwrap();
+        annotate_capture::bundle::publish(&hex, &b).unwrap();
         let listed = scan(&roots, b.created_at_ms + 1, &mut HashMap::new());
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].id, read(&legacy).unwrap().id);
@@ -440,7 +440,7 @@ mod tests {
         fs::remove_dir_all(tmp).unwrap();
     }
 
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     #[test]
     fn in_folders_persists_its_mtime_cache_across_expired_and_live_bundles() {
         let tmp = folder("cached");

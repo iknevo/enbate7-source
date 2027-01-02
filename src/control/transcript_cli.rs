@@ -317,7 +317,7 @@ fn require_history_stats(on: bool) -> Result<()> {
     }
 }
 
-/// Labs › Dictation stats' rollup for `enbate7 history stats --json`. `hex
+/// Labs › Dictation stats' rollup for `enbate7 history stats --json`. `enbate7
 /// history stats` refuses while the lab is off, so the field is always there.
 fn yearly_output(history: &Path, now: u64) -> YearlyOutput {
     let usage = crate::history::usage::Usage::load(

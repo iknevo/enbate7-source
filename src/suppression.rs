@@ -54,14 +54,14 @@ const EVENT_LEFT_MOUSE_DRAGGED: u32 = 6;
 const EVENT_RIGHT_MOUSE_DRAGGED: u32 = 7;
 const EVENT_OTHER_MOUSE_DRAGGED: u32 = 27;
 const MOUSE_EVENT_BUTTON_NUMBER: u32 = 3;
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 const EVENT_MOUSE_MOVED: u32 = 5;
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 const EVENT_SCROLL_WHEEL: u32 = 22;
 const KEYBOARD_EVENT_AUTOREPEAT: u32 = 8;
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 const SCROLL_WHEEL_DELTA_AXIS_1: u32 = 11;
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 const SCROLL_WHEEL_DELTA_AXIS_2: u32 = 12;
 const EVENT_TAP_DISABLED_BY_TIMEOUT: u32 = u32::MAX - 1;
 const EVENT_TAP_DISABLED_BY_USER_INPUT: u32 = u32::MAX;
@@ -115,7 +115,7 @@ unsafe extern "C" {
     fn CGEventGetTimestamp(event: EventRef) -> u64;
     fn CGEventGetIntegerValueField(event: EventRef, field: u32) -> i64;
     fn CGEventGetLocation(event: EventRef) -> CgPoint;
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     fn CGEventKeyboardGetUnicodeString(
         event: EventRef,
         max_length: usize,
@@ -742,15 +742,15 @@ unsafe extern "C" fn event_callback(
             event
         };
     }
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     let list_swallows = match list_tap(event_type, event) {
         ListSwallow::No => false,
         ListSwallow::Only => return ptr::null_mut(),
         ListSwallow::AfterListener => true,
     };
-    #[cfg(not(hex_capture))]
+    #[cfg(not(enbate7_capture))]
     let list_swallows = false;
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     let capture_key = if crate::capture_host::wants_input() {
         match report_capture_input(event_type, event) {
             CaptureTap::Only => return event,
@@ -873,7 +873,7 @@ unsafe extern "C" fn event_callback(
     drop(suppression);
     context.activity.observe(input, suppress);
     // A key Enbate7 consumed (its shortcuts, Escape) was never the app's chord.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     if let Some(key) = capture_key
         && !suppress
         && !list_swallows
@@ -889,7 +889,7 @@ unsafe extern "C" fn event_callback(
 
 /// What the session tap does with a key while Paste Last's picker is open
 /// (`paste::browse`).
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 enum ListSwallow {
     /// Not the list's.
     No,
@@ -902,7 +902,7 @@ enum ListSwallow {
     AfterListener,
 }
 
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 /// What a key press types in the active layout.
 fn typed_text(event: EventRef) -> String {
     let mut typed = [0u16; 8];
@@ -916,7 +916,7 @@ fn typed_text(event: EventRef) -> String {
 
 /// Hands Paste Last's open picker its keys on the tap's thread; their
 /// releases stay with it even after it closes.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 fn list_tap(event_type: u32, event: EventRef) -> ListSwallow {
     static TAKEN: Mutex<u128> = Mutex::new(0);
     if !matches!(event_type, EVENT_KEY_DOWN | EVENT_KEY_UP) {
@@ -987,7 +987,7 @@ fn list_tap(event_type: u32, event: EventRef) -> ListSwallow {
 }
 
 /// What the session tap does with an event while a capture records.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 enum CaptureTap {
     /// Reported; only a capture wants it, so the listener never sees it.
     Only,
@@ -1001,10 +1001,10 @@ enum CaptureTap {
 
 /// Reports a pointer or modifier event to a recording capture
 /// (`capture_host::report_input`) and says what else happens to the event.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 fn report_capture_input(event_type: u32, event: EventRef) -> CaptureTap {
     use crate::capture_host::{Tapped, modifiers, report_input};
-    use scrawl_capture::hosted_input::HostInput;
+    use annotate_capture::hosted_input::HostInput;
     // SAFETY: CoreGraphics supplied a valid event to this callback.
     let at = CaptureInstant::from_nanos(unsafe { CGEventGetTimestamp(event) });
     // SAFETY: CoreGraphics supplied a valid event.

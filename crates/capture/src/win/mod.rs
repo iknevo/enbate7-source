@@ -1,6 +1,6 @@
-//! Windows platform helpers: displays, top-level windows, processes, Scrawl's own window styles,
+//! Windows platform helpers: displays, top-level windows, processes, Enbate7's own window styles,
 //! the clipboard, the shell, and the media pipeline. Global coordinates are physical pixels on
-//! the virtual screen (Scrawl is per-monitor DPI aware), with the primary display's top-left at
+//! the virtual screen (Enbate7 is per-monitor DPI aware), with the primary display's top-left at
 //! the origin, like CoreGraphics' points on macOS.
 
 pub mod clipboard;
@@ -312,7 +312,7 @@ pub fn wide(text: &str) -> Vec<u16> {
 
 /// `%LOCALAPPDATA%\Scrawl`: logs and machine-local state.
 pub fn local_dir() -> PathBuf {
-    scrawl_router::user_dirs::data_local_dir()
+    annotate_router::user_dirs::data_local_dir()
         .unwrap_or_else(|| PathBuf::from("."))
         .join("Scrawl")
 }

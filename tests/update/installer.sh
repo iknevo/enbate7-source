@@ -1,10 +1,11 @@
 #!/bin/bash
 # Checks site/install.sh with small stand-ins for the app: the finished app, the
-# Nix flake, going from one to the other, and removing both.
+# Nix flake, going from one to the other, and removing both, with and without the
+# person's data.
 #
 # On Linux with Nix it uses that Nix. Anywhere else, such as on a Mac, it
-# pretends to be Linux and to have Nix. Only a Mac with Apple silicon also checks
-# installing the Mac app, in a folder of the test's own.
+# pretends to be Linux and to have Nix. Only a Mac also checks removing the Mac
+# app, and one with Apple silicon installing it, in folders of the test's own.
 #
 #   installer.sh [another install.sh to check]
 set -euo pipefail
@@ -151,6 +152,36 @@ gone() {
   [ "$(cat "$HOME/.local/share/oolha/history")" = mine ] || fail "the history is gone"
 }
 
+erase() { sh "$installer" --uninstall --delete-data >"$work/output" 2>&1; }
+# Writes each file, with the folders it needs.
+write() { for path in "$@"; do mkdir -p "$(dirname "$path")"; echo mine > "$path"; done; }
+stays() { for path in "$@"; do [ "$(cat "$path")" = mine ] || fail "$path was changed"; done; }
+deleted() {
+  for path in "$@"; do
+    if [ -e "$path" ] || [ -L "$path" ]; then fail "$path was left behind"; fi
+  done
+}
+# The data a person on Linux has, and what beside it isn't Enbate7's.
+linux_data() {
+  share="$HOME/.local/share" icons="$HOME/.local/share/icons/hicolor" id=io.github.iknevo.oolha
+  data=("$share/oolha" "$share/enbate7" "$HOME/.config/oolha")
+  write "$share/oolha/models/model" "$share/enbate7/annotations/one" "$HOME/.config/oolha/config"
+  for icon in "$here"/../../packaging/linux/icons/hicolor/*/apps/$id.png; do
+    size=$(basename "$(dirname "$(dirname "$icon")")")
+    mkdir -p "$icons/$size/apps"
+    cp "$icon" "$icons/$size/apps"
+    data+=("$icons/$size/apps/$id.png")
+  done
+  mkdir -p "$icons/scalable/apps"
+  cp "$here/../../resources/linux/tray-symbolic.svg" "$icons/scalable/apps/$id-symbolic.svg"
+  data+=("$icons/scalable/apps/$id-symbolic.svg")
+  [ "${#data[@]}" = 12 ] || fail "the app has other icons than install.sh removes"
+  others=("$share/oolha-signing/key" "$share/hex/history" "$share/scrawl/one" "$HOME/.config/hex/config"
+    "$HOME/.config/oolha-signing/key" "$HOME/.cache/huggingface/model" "$HOME/.claude/settings"
+    "$HOME/Pictures/Enbate7/one" "$icons/48x48/apps/other.png")
+  write "${others[@]}"
+}
+
 person "having Nix is not a reason to use it"
 install ENBATE7_FLAKE="path:$work/missing" || fail "it did not install"
 runs download
@@ -196,6 +227,68 @@ install ENBATE7_INSTALL=nix ENBATE7_FLAKE="$flake" || fail "it did not install"
 remove || fail "it was not removed"
 gone
 if remove; then fail "it removed nothing, and did not say so"; fi
+
+for way in download nix; do
+  person "removing it with its data: $way"
+  linux_data
+  install ENBATE7_INSTALL=$way ENBATE7_FLAKE="$flake" || fail "it did not install"
+  erase || fail "it was not removed"
+  deleted "$bin/enbate7" "$opt/enbate7" "$profile" "$entry" "${data[@]}"
+  stays "${others[@]}"
+  grep -qxF "Deleted $share/oolha" "$work/output" || fail "it did not say what it deleted"
+  if erase; then fail "it deleted nothing, and did not say so"; fi
+  grep -q "no data to delete" "$work/output" || fail "it stopped for another reason"
+done
+
+person "its data, after the app was removed"
+linux_data
+# Icons of the person's own, by the app's name.
+echo mine > "$icons/16x16/apps/$id.png"
+mv "$icons/24x24/apps/$id.png" "$HOME/icon.png"
+ln -s "$HOME/icon.png" "$icons/24x24/apps/$id.png"
+install || fail "it did not install"
+remove || fail "it was not removed"
+gone
+stays "$share/oolha/models/model" "$share/enbate7/annotations/one" "$HOME/.config/oolha/config"
+erase || fail "its data was not deleted"
+deleted "$share/oolha" "$share/enbate7" "$HOME/.config/oolha" "$icons/32x32/apps/$id.png"
+stays "$icons/16x16/apps/$id.png" "${others[@]}"
+[ -L "$icons/24x24/apps/$id.png" ] && [ -s "$HOME/icon.png" ] || fail "a link of the person's own is gone"
+
+person "its data, in another data folder"
+write "$HOME/data/oolha/history" "$HOME/data/enbate7/annotations/one" "$HOME/data/oolha-signing/key"
+XDG_DATA_HOME="$HOME/data" erase || fail "its data was not deleted"
+deleted "$HOME/data/oolha" "$HOME/data/enbate7"
+stays "$HOME/data/oolha-signing/key" "$HOME/.local/share/oolha/history"
+
+person "data behind a link"
+write "$HOME/disk/history"
+rm -r "$HOME/.local/share/oolha"
+ln -s "$HOME/disk" "$HOME/.local/share/oolha"
+erase || fail "its data was not deleted"
+deleted "$HOME/.local/share/oolha"
+stays "$HOME/disk/history"
+grep -qF "is still there: $HOME/disk" "$work/output" || fail "it did not say what stays"
+
+if [ "$(id -u)" != 0 ]; then
+  person "data that can't be deleted"
+  write "$HOME/.local/share/oolha/locked/one" "$HOME/.local/share/enbate7/annotations/one"
+  chmod a-w "$HOME/.local/share/oolha/locked"
+  if erase; then fail "it did not notice"; fi
+  grep -qxF "  $HOME/.local/share/oolha" "$work/output" || fail "it did not name what is left"
+  deleted "$HOME/.local/share/enbate7"
+fi
+
+person "options that don't go together"
+install || fail "it did not install"
+for options in --delete-data "--uninstall --delete" "--uninstall --delete-data more"; do
+  # shellcheck disable=SC2086
+  if sh "$installer" $options >"$work/output" 2>&1; then fail "it took $options"; fi
+  runs download
+done
+if HOME='' erase; then fail "it went on without a home folder"; fi
+runs download
+stays "$HOME/.local/share/oolha/history"
 
 person "NixOS uses Nix without being asked, over a finished app that can't start"
 install || fail "it did not install"
@@ -320,6 +413,100 @@ else
   echo "Not checked: installing the Mac app, which needs a Mac with Apple silicon"
 fi
 
+if [ "${computer% *}" = Darwin ]; then
+  # Stand-ins, as the real ones see and change this Mac's own Enbate7: tccutil
+  # takes no notice of HOME. What is "running" is listed in $RUNNING.
+  mkdir "$work/mac-tools"
+  printf '#!/bin/sh\necho "$*" >> "$ASKED"\nexit 1\n' > "$work/mac-tools/tccutil"
+  printf '#!/bin/sh\ncat "$RUNNING"\n' > "$work/mac-tools/ps"
+  chmod +x "$work/mac-tools/tccutil" "$work/mac-tools/ps"
+  export ASKED="$work/asked" RUNNING="$work/running"
+  # Never without the stand-ins, a home and a folder of the test's own.
+  on_mac() {
+    case "$HOME" in "$work"/*) ;; *) fail "this is a real home folder" ;; esac
+    [ "$(PATH="$work/mac-tools:$own_path" command -v tccutil ps)" = "$work/mac-tools/tccutil
+$work/mac-tools/ps" ] || fail "the stand-ins are not used"
+    env PATH="$work/mac-tools:$own_path" ENBATE7_FOLDER="$HOME/Applications" \
+      sh "$installer" "$@" >"$work/output" 2>&1
+  }
+  # A person with Enbate7 open, which quits when asked unless it is $1.
+  mac_person() {
+    person "$1"
+    app="$HOME/Applications/Enbate7.app" program="$HOME/Applications/Enbate7.app/Contents/MacOS/enbate7"
+    library="$HOME/Library" id=io.github.iknevo.oolha
+    mkdir -p "$(dirname "$program")"
+    printf '#!/bin/sh\n[ "$1" = quit ] && [ ! -e "$HOME/busy" ] && : > "$RUNNING"\n' > "$program"
+    chmod +x "$program"
+    printf '%s\n' /sbin/launchd "$program" > "$RUNNING"
+    : > "$ASKED"
+    data=("$library/Application Support/oolha" "$library/Application Support/Enbate7" "$HOME/.config/oolha"
+      "$library/Caches/$id" "$library/HTTPStorages/$id" "$library/WebKit/$id"
+      "$library/Saved Application State/$id.savedState")
+    write "${data[@]/%//one}" "$library/Preferences/$id.plist"
+    others=("$library/Application Support/oolha-signing/key" "$library/Application Support/hex/history"
+      "$library/Application Support/Scrawl/one" "$library/Caches/$id.docktest/one"
+      "$library/Preferences/$id.docktest.plist" "$HOME/.config/hex/config" "$HOME/Applications/Other.app/one"
+      "$HOME/.cache/huggingface/model" "$HOME/.claude/settings" "$HOME/Pictures/Enbate7/one"
+      "$HOME/Applications/.Other-update-1.0.0/one" "$HOME/Applications/.Oolha-update-file" "$HOME/elsewhere/one")
+    write "${others[@]}"
+    # What updates left beside the app, and a link with such a name.
+    leftovers=("$HOME/Applications/.Oolha-update-1.0.0" "$HOME/Applications/.Oolha-update-1.0.1")
+    write "${leftovers[@]/%//Enbate7.app/one}"
+    ln -s "$HOME/elsewhere" "$HOME/Applications/.Oolha-update-link"
+    others+=("$HOME/Applications/.Oolha-update-link/one")
+  }
+
+  mac_person "removing the Mac app alone"
+  on_mac --uninstall || fail "it was not removed"
+  deleted "$app" "${leftovers[@]}"
+  stays "${data[@]/%//one}" "$library/Preferences/$id.plist" "${others[@]}"
+  [ ! -s "$ASKED" ] || fail "its permissions were reset"
+
+  echo "== its data, after the app was removed"
+  write "${leftovers[@]/%//Enbate7.app/one}"
+  on_mac --uninstall --delete-data || fail "its data was not deleted"
+  deleted "${data[@]}" "$library/Preferences/$id.plist" "${leftovers[@]}"
+  stays "${others[@]}"
+  echo "== only what an update left"
+  write "${leftovers[@]/%//Enbate7.app/one}"
+  on_mac --uninstall --delete-data || fail "it was not removed"
+  deleted "${leftovers[@]}"
+  stays "${others[@]}"
+  if on_mac --uninstall --delete-data; then fail "it deleted nothing, and did not say so"; fi
+  grep -q "no data to delete" "$work/output" || fail "it stopped for another reason"
+
+  mac_person "removing the Mac app with its data"
+  on_mac --uninstall --delete-data || fail "it was not removed"
+  deleted "$app" "${data[@]}" "$library/Preferences/$id.plist" "${leftovers[@]}"
+  stays "${others[@]}"
+  [ "$(cat "$ASKED")" = "reset All $id" ] || fail "it reset other permissions: $(cat "$ASKED")"
+
+  if [ "$(id -u)" != 0 ]; then
+    mac_person "what an update left can't be removed"
+    chmod a-w "${leftovers[0]}/Enbate7.app"
+    if on_mac --uninstall --delete-data; then fail "it did not notice"; fi
+    grep -qxF "  ${leftovers[0]}" "$work/output" || fail "it did not name what is left"
+    deleted "$app" "${leftovers[1]}" "${data[@]}"
+  fi
+
+  mac_person "a Mac app that doesn't quit keeps its data"
+  touch "$HOME/busy"
+  if on_mac --uninstall --delete-data; then fail "it did not notice"; fi
+  grep -q "it is busy" "$work/output" || fail "it stopped for another reason"
+  [ -x "$program" ] || fail "the app is gone"
+  stays "${data[@]/%//one}" "$library/Preferences/$id.plist" "${others[@]}" "${leftovers[@]/%//Enbate7.app/one}"
+  [ ! -s "$ASKED" ] || fail "its permissions were reset"
+
+  mac_person "another open copy keeps its data"
+  rm -r "$app"
+  echo "$HOME/Downloads/Enbate7.app/Contents/MacOS/enbate7" > "$RUNNING"
+  if on_mac --uninstall --delete-data; then fail "it did not notice"; fi
+  grep -q "another copy is still open" "$work/output" || fail "it stopped for another reason"
+  stays "${data[@]/%//one}" "$library/Preferences/$id.plist" "${others[@]}"
+else
+  echo "Not checked: removing the Mac app, which needs a Mac"
+fi
+
 if [ -d /proc/self ]; then
   person "a failed build leaves the open app open"
   mkdir -p "$opt/enbate7"
@@ -329,5 +516,16 @@ if [ -d /proc/self ]; then
   if install ENBATE7_INSTALL=nix ENBATE7_FLAKE="path:$work/missing"; then fail "it did not notice"; fi
   kill -0 "$sleeper" || fail "it was closed"
   grep -q "could not build" "$work/output" || fail "it stopped for another reason"
+
+  echo "== an app that doesn't quit keeps its data"
+  if erase; then fail "it did not notice"; fi
+  grep -q "it is busy" "$work/output" || fail "it stopped for another reason"
+  [ -e "$opt/enbate7/enbate7" ] || fail "the app is gone"
+  stays "$HOME/.local/share/oolha/history"
+
+  person "another open copy keeps its data"
+  if erase; then fail "it did not notice"; fi
+  grep -q "another copy is still open" "$work/output" || fail "it stopped for another reason"
+  stays "$HOME/.local/share/oolha/history"
 fi
 echo "All good"

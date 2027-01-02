@@ -467,7 +467,7 @@ impl Encoder {
                 Ok(mut encoder) => {
                     encoder.modifier = modifier;
                     if !failures.is_empty() {
-                        crate::log::scrawl_log(format!(
+                        crate::log::annotate_log(format!(
                             "Hardware encoding on {} ({})",
                             node.display(),
                             failures.join("; ")

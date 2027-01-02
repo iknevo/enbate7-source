@@ -62,7 +62,7 @@ fn filter_compat_layer(value: &str) -> Option<String> {
 mod tests {
     use windows_sys::Win32::System::Console::GetConsoleWindow;
 
-    const CHILD: &str = "HEX_BACKGROUND_PROCESS_CHILD";
+    const CHILD: &str = "ENBATE7_BACKGROUND_PROCESS_CHILD";
 
     #[test]
     fn compat_layer_strips_only_detectors_app_health() {

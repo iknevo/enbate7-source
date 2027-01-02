@@ -110,7 +110,7 @@ fn capture(key: CapturedMicrophoneKey) {
 /// and the same flags the annotated-session tap uses. The cancel shortcut is
 /// not among `RuntimeHotkeys::all`, so it is read beside them like the
 /// listener's own suppression does.
-fn is_hexs_press(context: &EventTapContext, code: u16, flags: u64) -> bool {
+fn is_enbate7s_press(context: &EventTapContext, code: u16, flags: u64) -> bool {
     let mut hotkeys = crate::app_settings::runtime_hotkeys();
     hotkeys.cancel = context
         .policy
@@ -187,7 +187,7 @@ pub(super) unsafe extern "C" fn dictation_key_callback(
             crate::labs::microphone_key(),
             crate::shortcut_pause::suspended(),
             crate::app_settings::hotkey_capture_active(),
-            is_hexs_press(context, code, flags),
+            is_enbate7s_press(context, code, flags),
         );
     match decision {
         crate::app_settings::MicrophoneKeyTap::Pass => event,

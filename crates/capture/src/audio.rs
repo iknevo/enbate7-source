@@ -116,7 +116,7 @@ impl RecordedAudio {
         match std::fs::copy(streamed, &path) {
             Ok(_) => {
                 if let Err(error) = std::fs::remove_file(streamed) {
-                    crate::log::scrawl_log(format!(
+                    crate::log::annotate_log(format!(
                         "audio: copied {} but could not remove it: {error}",
                         streamed.display()
                     ));
@@ -241,7 +241,7 @@ impl RecordedAudio {
                     Ok(audio)
                 }
                 Err(error) => {
-                    crate::log::scrawl_log(format!(
+                    crate::log::annotate_log(format!(
                         "audio: could not read {}: {error:#}",
                         path.display()
                     ));
@@ -343,7 +343,7 @@ fn resample_to_16k(samples: &[f32], rate: u32) -> Vec<f32> {
     output
 }
 
-/// Reads a 16 kHz mono WAV (as written by `scrawl-helper audio`) back into a recording.
+/// Reads a 16 kHz mono WAV (as written by `enbate7-helper audio`) back into a recording.
 pub fn recorded_audio_from_wav(wav_bytes: Vec<u8>) -> Result<RecordedAudio> {
     let sample_count = wav_16k_reader(&wav_bytes)?.duration() as usize;
     Ok(RecordedAudio {
@@ -582,7 +582,8 @@ mod tests {
 
     #[test]
     fn audio_streamed_to_disk_counts_its_samples_and_can_be_read_back() {
-        let dir = std::env::temp_dir().join(format!("hex-audio-streamed-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("enbate7-audio-streamed-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join(crate::recover::PARTIAL_AUDIO);
@@ -642,7 +643,7 @@ mod tests {
     #[test]
     fn a_streamed_recording_whose_file_is_gone_has_no_samples() {
         let missing =
-            std::env::temp_dir().join(format!("hex-audio-gone-{}.wav", std::process::id()));
+            std::env::temp_dir().join(format!("enbate7-audio-gone-{}.wav", std::process::id()));
         let _ = std::fs::remove_file(&missing);
         let shifted = RecordedAudio::on_disk(&missing, 16_000, 16_000, 0, Vec::new())
             .since(500)

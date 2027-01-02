@@ -1,11 +1,11 @@
 {
   "$schema": "https://raw.githubusercontent.com/anomalyco/strobe/main/schema/strobe.v1.json",
   "build": {
-    "command": "cargo build --locked --release --bin hex",
+    "command": "cargo build --locked --release --bin enbate7",
     "output": {
-      "windows": "{cache}/cargo-target/release/hex.exe",
-      "macos": "{cache}/cargo-target/release/hex",
-      "linux": "{cache}/cargo-target/release/hex"
+      "windows": "{cache}/cargo-target/release/enbate7.exe",
+      "macos": "{cache}/cargo-target/release/enbate7",
+      "linux": "{cache}/cargo-target/release/enbate7"
     },
     "env": {
       "CARGO_TARGET_DIR": "{cache}/cargo-target",
@@ -19,24 +19,24 @@
     }
   },
   "apps": {
-    "hex": {
+    "enbate7": {
       "kind": "native",
       "exe": {
-        "windows": "target/release/hex.exe",
+        "windows": "target/release/enbate7.exe",
         "macos": "/Applications/Enbate7.app/Contents/MacOS/enbate7",
-        "linux": "~/.local/share/oolha/current/hex"
+        "linux": "~/.local/share/oolha/current/enbate7"
       },
       "args": ["app"],
       "env": {
-        "HEX_APPLICATION_SUPPORT_DIR": "{home}/hex-data",
-        "HEX_DISABLE_UPDATES": "1",
+        "ENBATE7_APPLICATION_SUPPORT_DIR": "{home}/enbate7-data",
+        "ENBATE7_DISABLE_UPDATES": "1",
         "HF_HUB_CACHE": "{home}/.cache/huggingface/hub"
       },
-      "unset": ["HEX_*", "WGPU_*", "RUNE_*", "HF_HOME", "HF_ENDPOINT", "RUST_LOG"],
+      "unset": ["ENBATE7_*", "WGPU_*", "RUNE_*", "HF_HOME", "HF_ENDPOINT", "RUST_LOG"],
       "moved": ["~/Library/Application Support/oolha"],
       "files": {
-        "hex-data/onboarding-complete": "",
-        "hex-data/settings.json": {
+        "enbate7-data/onboarding-complete": "",
+        "enbate7-data/settings.json": {
           "enable_on_launch": false,
           "history_retention": "forever",
           "migrations": ["scrawl-capture-settings", "scrawl-routing-settings", "anomaly-hex-identity"]
@@ -51,10 +51,10 @@
         { "os": "linux", "file": "~/.local/share/oolha/settings.json" }
       ]
     },
-    "hex-listening": {
-      "extends": "hex",
+    "enbate7-listening": {
+      "extends": "enbate7",
       "files": {
-        "hex-data/settings.json": {
+        "enbate7-data/settings.json": {
           "enable_on_launch": true,
           "release_microphone_while_idle": true,
           "dictation_hotkey": { "keys": [{ "code": 80, "label": "F19" }] },
@@ -65,10 +65,10 @@
         }
       }
     },
-    "hex-listening-warm": {
-      "extends": "hex",
+    "enbate7-listening-warm": {
+      "extends": "enbate7",
       "files": {
-        "hex-data/settings.json": {
+        "enbate7-data/settings.json": {
           "enable_on_launch": true,
           "release_microphone_while_idle": false,
           "dictation_hotkey": { "keys": [{ "code": 80, "label": "F19" }] },
@@ -79,11 +79,11 @@
         }
       }
     },
-    "hex-dictation": {
-      "extends": "hex",
-      "env": { "HEX_AUDIO_FIXTURE": "{home}/speech.wav" },
+    "enbate7-dictation": {
+      "extends": "enbate7",
+      "env": { "ENBATE7_AUDIO_FIXTURE": "{home}/speech.wav" },
       "files": {
-        "hex-data/settings.json": {
+        "enbate7-data/settings.json": {
           "enable_on_launch": true,
           "release_microphone_while_idle": false,
           "sound_effects": false,
@@ -96,10 +96,10 @@
         }
       }
     },
-    "hex-dictation-released": {
-      "extends": "hex-dictation",
+    "enbate7-dictation-released": {
+      "extends": "enbate7-dictation",
       "files": {
-        "hex-data/settings.json": {
+        "enbate7-data/settings.json": {
           "enable_on_launch": true,
           "release_microphone_while_idle": true,
           "sound_effects": false,

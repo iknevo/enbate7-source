@@ -17,7 +17,7 @@ use crate::transcription::models::{TranscriptionModelId, TranscriptionSelection}
 
 mod applied_hotkeys;
 mod arabic_dialect;
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 mod capture;
 mod chinese;
 mod dictation_defaults;
@@ -37,7 +37,7 @@ mod typing_speed;
 pub use applied_hotkeys::*;
 use applied_hotkeys::{AppliedHotkeys, HOTKEYS};
 pub use arabic_dialect::{ArabicDialect, arabic_dialect};
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub use capture::*;
 pub use chinese::{ChineseScript, chinese_script, cjk_spacing};
 pub(crate) use dictation_defaults::clean_up_may_run;
@@ -74,11 +74,11 @@ static INDICATOR_POSITION: AtomicU8 = AtomicU8::new(0);
 static SETTINGS_TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 static TRANSCRIPTION_SELECTION: OnceLock<RwLock<RuntimeTranscriptionSelection>> = OnceLock::new();
 static MICROPHONE_SELECTION: OnceLock<RwLock<RuntimeMicrophoneSelection>> = OnceLock::new();
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 static CAPTURE_SETTINGS: OnceLock<RwLock<CaptureSettings>> = OnceLock::new();
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 static SCRAWL_APP_RUNNING: AtomicBool = AtomicBool::new(false);
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 static CAPTURE_ON: AtomicBool = AtomicBool::new(false);
 
 #[derive(Default)]
@@ -266,10 +266,10 @@ pub struct AppSettings {
         deserialize_with = "typing_speed::deserialize"
     )]
     pub typing_wpm: u32,
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     pub capture: CaptureSettings,
     /// Capture settings from a build with captures, kept as they were.
-    #[cfg(not(hex_capture))]
+    #[cfg(not(enbate7_capture))]
     #[serde(rename = "capture", skip_serializing_if = "Option::is_none")]
     pub capture_from_other_build: Option<serde_json::Value>,
     /// The Labs features' own switches (`crate::labs`).
@@ -313,7 +313,7 @@ pub struct AppSettings {
 /// Moves English dictation to the streaming English model once.
 const STREAMING_ENGLISH_MIGRATION: &str = "streaming-english-model";
 /// Annotate became a default feature: on for everyone once.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 const ANNOTATE_DEFAULT_MIGRATION: &str = "annotate-on-by-default";
 /// Settings saved by an `anomaly.hex` build. Up to 2.3.1 Enbate7 was
 /// `com.kitlangton.hex2` and used the same folder, so a file without this
@@ -323,7 +323,7 @@ const ANNOTATE_DEFAULT_MIGRATION: &str = "annotate-on-by-default";
 const ANOMALY_IDENTITY_MIGRATION: &str = "anomaly-hex-identity";
 const MIGRATIONS: &[&str] = &[
     STREAMING_ENGLISH_MIGRATION,
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ANNOTATE_DEFAULT_MIGRATION,
     ANOMALY_IDENTITY_MIGRATION,
     labs::YEARLY_STATS_MERGE_MIGRATION,
@@ -388,9 +388,9 @@ impl Default for AppSettings {
             retired_voice_action: None,
             history_retention: crate::history::HistoryRetention::default(),
             typing_wpm: DEFAULT_TYPING_WPM,
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             capture: CaptureSettings::default(),
-            #[cfg(not(hex_capture))]
+            #[cfg(not(enbate7_capture))]
             capture_from_other_build: None,
             labs: LabsSettings::default(),
             enable_on_launch: true,
@@ -605,7 +605,7 @@ impl AppSettings {
             Ordering::Relaxed,
         );
         crate::labs::apply(&self.labs);
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         {
             *CAPTURE_SETTINGS
                 .get_or_init(Default::default)
@@ -677,7 +677,7 @@ impl AppSettings {
         }
         self.migrate_yearly_stats_lab();
         self.migrate_sidebar_search_lab();
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         if !self.has_migration(ANNOTATE_DEFAULT_MIGRATION) {
             self.capture.enabled = true;
             self.migrations.push(ANNOTATE_DEFAULT_MIGRATION.into());
@@ -820,7 +820,7 @@ impl AppSettings {
     }
 
     /// Annotate is on: the person hasn't turned it off.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     pub fn capture_on(&self) -> bool {
         self.capture.enabled
     }
@@ -970,13 +970,13 @@ mod tests {
         let gnome = HotkeyBinding::linux_dictation_default(true);
         assert_eq!(gnome.keycaps(), ["Ctrl", "Alt", "Space"]);
         assert_ne!(gnome, HotkeyBinding::paste_last_default());
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         assert_ne!(gnome, HotkeyBinding::capture_default());
     }
 
     /// Annotate is on out of the box, so its shortcut and the rest of the
     /// defaults share no key on any OS.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     #[test]
     fn annotates_default_shortcuts_share_no_key() {
         let settings = AppSettings::default();
@@ -986,7 +986,7 @@ mod tests {
 
     /// A settings file from before Annotate was on by default turns it on
     /// once.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     #[test]
     fn annotate_turns_on_once_for_older_settings() {
         let mut settings = AppSettings {
@@ -1531,7 +1531,7 @@ mod tests {
     impl TestSettingsDir {
         fn new(prefix: &str) -> Self {
             let directory = std::env::temp_dir().join(format!(
-                "hex-{prefix}-{}-{}",
+                "enbate7-{prefix}-{}-{}",
                 std::process::id(),
                 SETTINGS_TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed),
             ));
@@ -1723,7 +1723,7 @@ mod tests {
     #[test]
     fn retired_commands_settings_load_cleanly_and_survive_saves() {
         let directory = std::env::temp_dir().join(format!(
-            "hex-retired-commands-{}-{}",
+            "enbate7-retired-commands-{}-{}",
             std::process::id(),
             SETTINGS_TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed)
         ));
@@ -1760,7 +1760,7 @@ mod tests {
     #[test]
     fn retired_voice_action_settings_load_cleanly_and_survive_saves() {
         let directory = std::env::temp_dir().join(format!(
-            "hex-retired-voice-action-{}-{}",
+            "enbate7-retired-voice-action-{}-{}",
             std::process::id(),
             SETTINGS_TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed)
         ));

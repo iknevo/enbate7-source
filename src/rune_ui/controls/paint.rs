@@ -11,7 +11,7 @@ use super::{DESCRIPTION, DISPLAY, METRICS};
 /// Everything a control needs to paint itself.
 #[derive(Clone, Copy)]
 pub(crate) struct Paint {
-    #[cfg(hex_live_knobs)]
+    #[cfg(enbate7_live_knobs)]
     pub(in crate::rune_ui) tuning: Option<crate::rune_ui::knobs::Values>,
     pub(in crate::rune_ui) k: &'static Kit,
     pub(in crate::rune_ui) hair: f32,
@@ -50,7 +50,7 @@ impl Paint {
         Self {
             k: crate::rune_ui::theme::kit(dark),
             hair: 1.0 / scale,
-            #[cfg(hex_live_knobs)]
+            #[cfg(enbate7_live_knobs)]
             tuning: None,
             rows_v2: false,
             icons: true,
@@ -83,7 +83,7 @@ impl Paint {
                 (false, true) => &LIGHT_REFINED,
             },
             hair: 1.0 / scale,
-            #[cfg(hex_live_knobs)]
+            #[cfg(enbate7_live_knobs)]
             tuning: None,
             rows_v2: false,
             icons: true,

@@ -2,15 +2,15 @@
 
 pub(crate) mod clipboard_restore;
 
-#[cfg(all(target_os = "macos", hex_capture))]
+#[cfg(all(target_os = "macos", enbate7_capture))]
 pub(crate) mod browse;
-#[cfg(all(target_os = "macos", hex_capture))]
+#[cfg(all(target_os = "macos", enbate7_capture))]
 pub(crate) mod capture;
-#[cfg(all(target_os = "macos", hex_capture))]
+#[cfg(all(target_os = "macos", enbate7_capture))]
 pub(crate) mod gesture;
 #[cfg(target_os = "macos")]
 pub(crate) mod pacing;
-#[cfg(all(target_os = "macos", hex_capture))]
+#[cfg(all(target_os = "macos", enbate7_capture))]
 pub(crate) mod recent;
 #[cfg(target_os = "macos")]
 pub(crate) mod return_to_app;
@@ -19,9 +19,9 @@ pub(crate) mod settle;
 
 #[cfg(target_os = "macos")]
 mod macos;
-#[cfg(all(target_os = "macos", hex_capture, test))]
+#[cfg(all(target_os = "macos", enbate7_capture, test))]
 use macos::ClipboardFlavor;
-#[cfg(all(target_os = "macos", hex_capture))]
+#[cfg(all(target_os = "macos", enbate7_capture))]
 use macos::{
     CLIPBOARD_MANAGER_MARKERS, ClipboardRestore, ClipboardSnapshot, capture_clipboard,
     restore_clipboard, write_items,

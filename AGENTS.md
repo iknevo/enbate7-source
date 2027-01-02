@@ -20,6 +20,11 @@ to build it; [docs/README.md](docs/README.md) lists the notes on the code.
 - Enbate7 was first called Oolha. What an installed copy already uses keeps
   that name: the app ID, the data folder and the signing keys. Everything else
   says Enbate7, which `code_shape_tests.rs` checks.
+- It was forked from Hex, and Annotate from Scrawl. New names say Enbate7 or
+  Annotate. The old ones stay where something outside the code uses them: saved
+  files (`.hexannotation`, `.scrawl`), settings migrations, GNOME shortcut IDs,
+  control messages (`scrawl-capture`), the cleanup model's download, and the
+  Hex and Scrawl apps themselves.
 - For anything a user would notice, add a bullet under `## Next` at the top of
   [RELEASE_NOTES.md](RELEASE_NOTES.md), in the form that file describes.
 - Keep `LICENSE` and `THIRD_PARTY_NOTICES.md`: the MIT licence requires them.

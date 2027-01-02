@@ -139,7 +139,7 @@ fn paste_last_has_tap_and_hold_only_on_mac() {
 
 #[test]
 fn annotate_rows_follow_tap_hold_and_gate_on_enabled() {
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     {
         let mut settings = keyed_settings();
         settings.capture.hotkey = binding("s");
@@ -384,7 +384,7 @@ fn ids_are_stable_unique_and_groups_are_v3() {
         model: settings.transcription.model,
         language: "en".into(),
     });
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     {
         settings.capture.enabled = true;
     }

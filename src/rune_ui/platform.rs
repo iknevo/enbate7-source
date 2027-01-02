@@ -50,7 +50,7 @@ pub(super) struct Capabilities {
     /// Learn from corrections: watch the pasted field through Accessibility
     /// and add corrected names to Vocabulary (macOS).
     pub(super) learn_from_corrections: bool,
-    /// Enbate7 links its own `hex` onto PATH: General's Control with an agent
+    /// Enbate7 links its own `enbate7` onto PATH: General's Control with an agent
     /// installs the link and its sheet has a Command-line tool row (macOS).
     pub(super) cli_link: bool,
 }
@@ -123,9 +123,9 @@ impl Capabilities {
 }
 
 /// What the Annotate pane shows.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct ScrawlView {
+pub(super) struct AnnotateView {
     /// Screen Recording, which a capture needs to record the screen.
     pub(super) screen_recording: bool,
     /// Screen Recording is on in System Settings, but this Enbate7 can't use it
@@ -141,8 +141,8 @@ pub(super) struct ScrawlView {
     pub(super) enable_error: Option<String>,
 }
 
-#[cfg(hex_capture)]
-impl ScrawlView {
+#[cfg(enbate7_capture)]
+impl AnnotateView {
     /// Screen Recording allowed and Scrawl not running.
     pub(super) fn preview() -> Self {
         Self {
@@ -153,9 +153,9 @@ impl ScrawlView {
 }
 
 /// What the Annotate pane asks the host for.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum ScrawlRequest {
+pub(super) enum AnnotateRequest {
     /// Read Screen Recording and Scrawl's app again now (the pane opened
     /// or the window became key), not at the next once-a-second refresh.
     Refresh,
@@ -164,7 +164,7 @@ pub(super) enum ScrawlRequest {
     QuitScrawl,
     RevealFolder,
     /// Open the captures folder chooser. Linux and Windows open it from the
-    /// window (`scrawl::folder`), which saves their settings.
+    /// window (`annotate::folder`), which saves their settings.
     #[cfg(target_os = "macos")]
     ChooseFolder,
 }
@@ -230,8 +230,8 @@ pub(super) struct PlatformState {
     /// the reset flow, so a grant that never lands cannot restart forever.
     pub(super) accessibility_restart_done: bool,
     /// The Annotate and Capture panes' host state; `None` hides them.
-    #[cfg(hex_capture)]
-    pub(super) scrawl: Option<ScrawlView>,
+    #[cfg(enbate7_capture)]
+    pub(super) annotate: Option<AnnotateView>,
 }
 
 /// Whether this real Linux session is Wayland; other OSes have no row that
@@ -270,8 +270,8 @@ impl PlatformState {
             accessibility_drag_supported: true,
             accessibility_split: false,
             accessibility_restart_done: false,
-            #[cfg(hex_capture)]
-            scrawl: None,
+            #[cfg(enbate7_capture)]
+            annotate: None,
         }
     }
 
@@ -421,8 +421,8 @@ pub(super) enum PlatformRequest {
     RefreshLoginItem,
     /// Quit and reopen Enbate7 so macOS applies new permissions.
     Relaunch,
-    #[cfg(hex_capture)]
-    Scrawl(ScrawlRequest),
+    #[cfg(enbate7_capture)]
+    Annotate(AnnotateRequest),
 }
 
 /// The host that performs [`PlatformRequest`]s and refreshes
@@ -455,8 +455,8 @@ impl PlatformHost {
         match self {
             #[cfg(target_os = "linux")]
             Self::Local(_) => {
-                if let PlatformRequest::Scrawl(request) = request {
-                    scrawl_request(request);
+                if let PlatformRequest::Annotate(request) = request {
+                    annotate_request(request);
                 }
                 Ok(())
             }
@@ -477,8 +477,8 @@ impl PlatformHost {
                     crate::desktop::links::open_url("ms-settings:startupapps")
                         .map_err(|error| format!("{error:#}"))?;
                 }
-                if let PlatformRequest::Scrawl(request) = request {
-                    scrawl_request(request);
+                if let PlatformRequest::Annotate(request) = request {
+                    annotate_request(request);
                 }
                 Ok(())
             }
@@ -496,7 +496,7 @@ impl PlatformHost {
         match self {
             Self::Native(host) => host.poll(state),
             #[cfg(not(target_os = "macos"))]
-            Self::Local(_) => scrawl_poll(state),
+            Self::Local(_) => annotate_poll(state),
             _ => false,
         }
     }
@@ -532,22 +532,22 @@ impl PlatformHost {
 /// Windows asks nothing, so nothing is granted ahead of time, and Scrawl's
 /// own app is macOS's.
 #[cfg(not(target_os = "macos"))]
-fn scrawl_poll(state: &mut PlatformState) -> bool {
-    if state.scrawl.is_some() {
+fn annotate_poll(state: &mut PlatformState) -> bool {
+    if state.annotate.is_some() {
         return false;
     }
-    state.scrawl = Some(ScrawlView::preview());
+    state.annotate = Some(AnnotateView::preview());
     true
 }
 
 /// Reveals the captures folder. Choosing another is the window's own
-/// (`scrawl::folder`), since it saves the settings here.
+/// (`annotate::folder`), since it saves the settings here.
 #[cfg(not(target_os = "macos"))]
-fn scrawl_request(request: ScrawlRequest) {
-    if request == ScrawlRequest::RevealFolder {
+fn annotate_request(request: AnnotateRequest) {
+    if request == AnnotateRequest::RevealFolder {
         let folder = crate::app_settings::capture_settings().captures_dir();
         if std::fs::create_dir_all(&folder).is_ok()
-            && let Err(error) = scrawl_capture::handoff::open_path(&folder)
+            && let Err(error) = annotate_capture::handoff::open_path(&folder)
         {
             tracing::warn!(
                 error = format!("{error:#}"),
@@ -622,7 +622,7 @@ const DIFFERENCES: &[(&str, Difference)] = &[
     (
         "cli_link",
         Difference::OsPattern(
-            "hex stays inside Enbate7.app on macOS; the Linux and Windows installers put it on PATH",
+            "enbate7 stays inside Enbate7.app on macOS; the Linux and Windows installers put it on PATH",
         ),
     ),
 ];

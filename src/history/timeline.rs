@@ -1,12 +1,12 @@
 //! A projection, not a payload store. The archive has more identities than
 //! the paste command can accept. A library path is deliberately not a receipt.
 use super::{History, HistoryEntry, paste_source as words};
-use crate::capture_host::paste_source::{self as scrawls, Scope};
+use crate::capture_host::paste_source::{self as annotations, Scope};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum PasteId {
-    Capture(scrawls::Id),
+    Capture(annotations::Id),
     Dictation(words::Id),
 }
 
@@ -37,7 +37,7 @@ impl Row<Owner> {
             preview: e.final_text.chars().take(100).collect(),
         }
     }
-    pub fn file(at: u64, path: &Path, receipt: Option<&scrawls::Id>) -> Self {
+    pub fn file(at: u64, path: &Path, receipt: Option<&annotations::Id>) -> Self {
         Self {
             ready_at: at,
             id: receipt
@@ -130,7 +130,8 @@ mod tests {
     use crate::history::{HistoryRetention, HistoryStore, now_ms};
     #[test]
     fn recovery_is_text_only_and_clear_or_retention_changes_reject_late_results() {
-        let root = std::env::temp_dir().join(format!("hex-recovery-fence-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("enbate7-recovery-fence-{}", std::process::id()));
         std::fs::create_dir(&root).unwrap();
         let history = History::new(HistoryStore::open(
             root.join("history.json"),
@@ -184,7 +185,7 @@ mod tests {
     fn paste_last_stays_bounded_and_finds_uncancelled_entry_past_eight_cancels() {
         use crate::history::{HistoryDraft, HistoryKind};
         let root = std::env::temp_dir().join(format!(
-            "hex-timeline-bound-{}-{}",
+            "enbate7-timeline-bound-{}-{}",
             std::process::id(),
             now_ms()
         ));

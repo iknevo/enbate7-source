@@ -205,7 +205,7 @@ impl Meter {
     fn spawn(self) {
         let meter = self.clone();
         let handle = std::thread::Builder::new()
-            .name("hex-capsule-meter".into())
+            .name("enbate7-capsule-meter".into())
             .spawn(move || {
                 let mut t = 0.0_f64;
                 let mut last = std::time::Instant::now();
@@ -446,7 +446,7 @@ impl CapsuleState {
     fn apply(&mut self, input: Input, now: f64) {
         if matches!(
             input,
-            Input::Stage(scrawl_capture::capture::Stage::Recording)
+            Input::Stage(annotate_capture::capture::Stage::Recording)
         ) {
             self.recording_since = Some(now);
             self.live.thumb = None;
@@ -524,7 +524,7 @@ fn poll(s: &mut CapsuleState, now: f64, tx: &mut Tx) -> bool {
     for input in std::mem::take(&mut s.inbox) {
         if matches!(
             input,
-            Input::Stage(scrawl_capture::capture::Stage::Recording)
+            Input::Stage(annotate_capture::capture::Stage::Recording)
         ) {
             replaced = true;
         }
@@ -953,7 +953,7 @@ pub(crate) fn trace_channels(rt: &mut Runtime<CapsuleState>) {
     }
 }
 
-/// Draws Rune's frame and, with `HEX_CAPSULE_TRACE=<file>` set when the
+/// Draws Rune's frame and, with `ENBATE7_CAPSULE_TRACE=<file>` set when the
 /// overlay starts, writes the motion-lint trace.
 #[derive(Default)]
 struct TraceFrames {
@@ -964,11 +964,11 @@ impl Compositor<CapsuleState> for TraceFrames {
     fn render(&mut self, f: &mut Frame<'_, CapsuleState>) {
         f.draw_ui();
         if !std::mem::replace(&mut self.started, true)
-            && let Some(path) = std::env::var_os("HEX_CAPSULE_TRACE")
+            && let Some(path) = std::env::var_os("ENBATE7_CAPSULE_TRACE")
             && let Ok(file) = std::fs::File::create(path)
         {
             let header = rune_motion::TraceHeader {
-                launch: "hex-capture-capsule".into(),
+                launch: "enbate7-capture-capsule".into(),
                 width: PANEL_W,
                 height: PANEL_H,
                 hz: 120.0,

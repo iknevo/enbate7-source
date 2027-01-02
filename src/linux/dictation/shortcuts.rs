@@ -95,7 +95,7 @@ mod tests {
 
     fn event_log() -> (EventLog, std::path::PathBuf) {
         let path = std::env::temp_dir().join(format!(
-            "hex-linux-shortcuts-{}-{:?}.ndjson",
+            "enbate7-linux-shortcuts-{}-{:?}.ndjson",
             std::process::id(),
             thread::current().id()
         ));

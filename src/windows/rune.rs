@@ -136,7 +136,7 @@ type Wake = Arc<dyn Fn() + Send + Sync>;
 struct Shared {
     published: Mutex<Option<Arc<Published>>>,
     wakers: Mutex<Vec<Wake>>,
-    /// Where `hex` dictation commands go while a listener runs.
+    /// Where `enbate7` dictation commands go while a listener runs.
     listener: Mutex<Option<mpsc::Sender<crate::windows::dictation::ListenerCommand>>>,
     window_open: AtomicBool,
 }
@@ -235,7 +235,7 @@ pub fn open(event_path: PathBuf, shutdown: &'static AtomicBool, start_hidden: bo
     let adding_tray = {
         let window = window.clone();
         std::thread::Builder::new()
-            .name("hex-tray-setup".into())
+            .name("enbate7-tray-setup".into())
             .spawn(move || create_tray(window))
     };
     let hud = crate::rune_hud::install(&mut app);
@@ -297,7 +297,7 @@ pub fn open(event_path: PathBuf, shutdown: &'static AtomicBool, start_hidden: bo
     let dictations = crate::dictation::service::DictationQueue::from(dictations);
     let listener_queries = dictations.clone();
     let runtime = std::thread::Builder::new()
-        .name("hex-runtime".into())
+        .name("enbate7-runtime".into())
         .spawn(move || {
             run_runtime(
                 event_path,
@@ -371,7 +371,7 @@ fn quit_hook(_: &mut Ui, _: &mut rune::Tx) {
 /// standard library names when they start).
 fn name_ui_thread() {
     use windows_sys::Win32::System::Threading::{GetCurrentThread, SetThreadDescription};
-    let name: Vec<u16> = "hex-ui".encode_utf16().chain([0]).collect();
+    let name: Vec<u16> = "enbate7-ui".encode_utf16().chain([0]).collect();
     // SAFETY: `name` is a NUL-terminated UTF-16 string that outlives the
     // call, and the pseudo handle names the calling thread.
     unsafe { SetThreadDescription(GetCurrentThread(), name.as_ptr()) };
@@ -496,7 +496,7 @@ fn runtime_handle() -> RuntimeHandle {
         .expect("the runtime is set before control starts")
 }
 
-/// The Windows adapter `hex` control commands from the local API run
+/// The Windows adapter `enbate7` control commands from the local API run
 /// through ([`crate::control::host`]).
 struct WindowsControl {
     dictations: crate::dictation::service::DictationQueue,
@@ -675,7 +675,7 @@ impl crate::control::host::Host for WindowsControl {
         use crate::capture_host::{self as capture, CaptureControl};
         use crate::control::ControlCommand as C;
         let result = match command {
-            C::ScrawlCapture { action } => {
+            C::AnnotateCapture { action } => {
                 let (sender, receiver) = mpsc::sync_channel(1);
                 capture::send_to_listener(CaptureControl::Reply(action, sender))
                     .map_err(|error| ControlError::new("not-ready", format!("{error:#}")))
@@ -685,8 +685,8 @@ impl crate::control::host::Host for WindowsControl {
                         })
                     })
             }
-            C::ScrawlCaptureList { limit } => capture::list_captures(limit),
-            C::ScrawlCaptureShow { capture } => capture::show_capture(&capture),
+            C::AnnotateCaptureList { limit } => capture::list_captures(limit),
+            C::AnnotateCaptureShow { capture } => capture::show_capture(&capture),
             _ => unreachable!("only Annotate's commands"),
         };
         result.unwrap_or_else(ControlReply::from)

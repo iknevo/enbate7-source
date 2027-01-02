@@ -143,7 +143,7 @@ pub(crate) enum DesktopShortcuts {
     Registered,
     /// The desktop's shortcuts portal bound these, in request order.
     Portal(Vec<DesktopGrantedShortcut>),
-    /// Nothing registers shortcuts: the desktop's keybindings run `hex` commands.
+    /// Nothing registers shortcuts: the desktop's keybindings run `enbate7` commands.
     Commands,
 }
 

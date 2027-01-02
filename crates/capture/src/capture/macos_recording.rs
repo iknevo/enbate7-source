@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use screencapturekit::shareable_content::SCShareableContent;
 
-use crate::log::scrawl_log;
+use crate::log::annotate_log;
 use crate::model::{CaptureMode, TargetInfo};
 
 const RECORDING_FPS: u32 = 60;
@@ -32,18 +32,18 @@ impl FinishingMovie {
         let finished = match self.finishing.wait() {
             Ok(finished) => finished,
             Err(error) => {
-                scrawl_log(format!("The screen recording was lost: {error}"));
+                annotate_log(format!("The screen recording was lost: {error}"));
                 return None;
             }
         };
         for error in &finished.errors {
-            scrawl_log(format!(
+            annotate_log(format!(
                 "The screen recording had an ancillary error: {error}"
             ));
         }
         let source = finished.manifest.sources.first()?;
         if let Some(error) = &source.error {
-            scrawl_log(format!(
+            annotate_log(format!(
                 "The screen recording finished with an error: {error}"
             ));
             return None;
@@ -130,7 +130,7 @@ pub(super) fn start_recording(
     exclude: capture_core::Exclusions,
 ) -> Result<(capture_core::Recording, PathBuf), String> {
     let source = recording_source(content, target, region_rect).inspect_err(|error| {
-        scrawl_log(format!("Could not start the screen recording: {error}"));
+        annotate_log(format!("Could not start the screen recording: {error}"));
     })?;
     let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
         return Err("invalid recording output path".to_owned());
@@ -153,7 +153,7 @@ pub(super) fn start_recording(
         Ok(recording) => Ok((recording, path)),
         Err(error) => {
             let message = format!("Could not start the screen recording: {error}");
-            scrawl_log(&message);
+            annotate_log(&message);
             Err(message)
         }
     }

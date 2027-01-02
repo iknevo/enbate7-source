@@ -10,7 +10,7 @@ use crate::desktop::onboarding::Step;
 
 /// Every onboarding state a person can see, on macOS and on Linux and
 /// Windows. An intentional change refreshes these goldens in the same PR
-/// (`HEX_UPDATE_GOLDENS=1`).
+/// (`ENBATE7_UPDATE_GOLDENS=1`).
 pub(super) const SCENES: &[&str] = &[
     // A fresh install: setting up Enbate7, the recommended model downloading.
     "onboarding",
@@ -273,7 +273,7 @@ fn onboarding_goldens() {
 }
 
 /// A first run on Linux or Windows, in the clean data folder
-/// `HEX_APPLICATION_SUPPORT_DIR` names (no settings, no models, an empty
+/// `ENBATE7_APPLICATION_SUPPORT_DIR` names (no settings, no models, an empty
 /// Hugging Face cache): the real settings load, the real decision to open
 /// onboarding, the real download and verification of the model it picks,
 /// and every page to Enbate7 is ready. Downloads the recommended model, so only
@@ -286,8 +286,8 @@ fn onboarding_goldens() {
 fn onboarding_walkthrough() {
     let support = crate::app_paths::support_dir().unwrap();
     assert!(
-        std::env::var_os("HEX_APPLICATION_SUPPORT_DIR").is_some(),
-        "set HEX_APPLICATION_SUPPORT_DIR to a clean folder"
+        std::env::var_os("ENBATE7_APPLICATION_SUPPORT_DIR").is_some(),
+        "set ENBATE7_APPLICATION_SUPPORT_DIR to a clean folder"
     );
     assert!(
         std::fs::read_dir(&support).map_or(true, |mut entries| entries.next().is_none()),
@@ -372,7 +372,7 @@ fn onboarding_walkthrough() {
     assert!(rt.find("skip").is_some(), "Skip shows on the practice too");
     tap(&mut rt, "done");
     assert!(texts(&rt).contains(&"Enbate7 is ready".to_owned()));
-    tap(&mut rt, "start-using-hex");
+    tap(&mut rt, "start-using-enbate7");
     assert!(
         rt.state.tour.is_none(),
         "Start using Enbate7 closes onboarding"
@@ -447,7 +447,7 @@ fn a_shortcut_that_did_not_start_shows_only_reopen() {
     assert_eq!(
         rt.elements()
             .iter()
-            .filter(|e| !e.exiting && e.path.ends_with("/reopen-hex"))
+            .filter(|e| !e.exiting && e.path.ends_with("/reopen-enbate7"))
             .count(),
         1,
         "one Reopen Enbate7"

@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use scrawl_capture::capture::Stage;
+use annotate_capture::capture::Stage;
 
 use super::CaptureCapsule;
 use super::flow::{Action, Failure, Grant, Input, Mode};
@@ -347,7 +347,7 @@ fn watch_grant(capsule: CaptureCapsule, need: CaptureNeed) {
 /// the image cache's worker while this thread waits; `None` when neither
 /// reads or decodes.
 fn first_frame(images: &rune::ImageCache, bundle: &std::path::Path) -> Option<rune::Image> {
-    let loaded = scrawl_capture::handoff::load_bundle(bundle).ok()?.1;
+    let loaded = annotate_capture::handoff::load_bundle(bundle).ok()?.1;
     [
         loaded
             .keyframes
@@ -372,13 +372,13 @@ fn first_frame(images: &rune::ImageCache, bundle: &std::path::Path) -> Option<ru
 /// main thread, so it only queues the commands.
 pub(crate) fn act(action: Action) {
     use crate::capture_host::CaptureControl;
-    use crate::control::ScrawlCaptureAction;
-    let scrawl = CaptureControl::Scrawl;
+    use crate::control::AnnotateCaptureAction;
+    let annotate = CaptureControl::Annotate;
     let command = CaptureControl::Command;
     let screen = || CaptureCommand::Start(CaptureTarget::Display { at: pointer() });
     let controls: Vec<CaptureControl> = match action {
-        Action::Finish => vec![scrawl(ScrawlCaptureAction::Stop)],
-        Action::Cancel => vec![scrawl(ScrawlCaptureAction::Cancel)],
+        Action::Finish => vec![annotate(AnnotateCaptureAction::Stop)],
+        Action::Cancel => vec![annotate(AnnotateCaptureAction::Cancel)],
         // The picker opens: look for a phone cabled since the recording
         // began, as Scrawl's reveal does.
         Action::Discard => vec![
@@ -445,7 +445,7 @@ fn pointer() -> [f64; 2] {
 /// The pointer, in global physical pixels, as the engine's targets are.
 #[cfg(target_os = "windows")]
 fn pointer() -> [f64; 2] {
-    scrawl_capture::screens::pointer().unwrap_or_default()
+    annotate_capture::screens::pointer().unwrap_or_default()
 }
 
 /// The pointer, in global top-left points.

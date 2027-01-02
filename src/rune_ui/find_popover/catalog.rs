@@ -70,7 +70,7 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
     let mut c = Catalog::default();
     general(ui, &mut c);
     output(ui, &mut c);
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     annotate(ui, &mut c);
     for pane in labs::main_panes(ui) {
         c.pane(
@@ -79,7 +79,7 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
                 Pane::General => "settings preferences",
                 Pane::Output => "processing cleanup rewrite format",
                 Pane::History => "dictations transcripts past previous",
-                #[cfg(hex_capture)]
+                #[cfg(enbate7_capture)]
                 Pane::Annotate => "annotate scrawl draw narrate screen",
                 _ => "",
             },
@@ -170,8 +170,8 @@ fn general(ui: &Ui, c: &mut Catalog) {
                 .about(tr("The model and language the shortcut switches to"))
                 .keywords("other model language switch swap");
         }
-        #[cfg(hex_capture)]
-        if ui.platform.scrawl.is_some() && ui.settings.capture.enabled {
+        #[cfg(enbate7_capture)]
+        if ui.platform.annotate.is_some() && ui.settings.capture.enabled {
             c.add(g, "annotate", commands, tr_both("Annotate"))
                 .keywords("annotate shortcut hotkey keybind command capture screen");
         }
@@ -228,8 +228,8 @@ fn general(ui: &Ui, c: &mut Catalog) {
             .keywords("hotkey keybind ctrl shift v console");
         }
         // Linux lists Annotate's shortcut beside dictation's.
-        #[cfg(all(target_os = "linux", hex_capture))]
-        if ui.platform.scrawl.is_some() && ui.settings.capture.enabled {
+        #[cfg(all(target_os = "linux", enbate7_capture))]
+        if ui.platform.annotate.is_some() && ui.settings.capture.enabled {
             c.add(g, "annotate-shortcut", None, tr_both("Annotate"))
                 .keywords("annotate shortcut hotkey keybind capture screen f9");
         }
@@ -511,7 +511,7 @@ fn output(ui: &Ui, c: &mut Catalog) {
 }
 
 /// Annotate's settings, or its setup screen's while Annotate is off.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 fn annotate(ui: &Ui, c: &mut Catalog) {
     if !Pane::Annotate.shown(ui) {
         return;
@@ -529,7 +529,7 @@ fn annotate(ui: &Ui, c: &mut Catalog) {
     if on
         && ui
             .platform
-            .scrawl
+            .annotate
             .as_ref()
             .is_some_and(|view| view.screen_needs_restart || !view.screen_recording)
     {
@@ -578,11 +578,11 @@ fn annotate(ui: &Ui, c: &mut Catalog) {
     c.off = None;
 }
 
-#[cfg(all(test, target_os = "macos", hex_capture))]
+#[cfg(all(test, target_os = "macos", enbate7_capture))]
 #[test]
 fn annotate_search_tracks_visible_controls() {
     let mut ui = crate::rune_ui::mac_fixture();
-    ui.platform.scrawl = Some(crate::rune_ui::platform::ScrawlView::preview());
+    ui.platform.annotate = Some(crate::rune_ui::platform::AnnotateView::preview());
     ui.settings.capture.enabled = false;
     let has = |ui: &Ui, pane: Pane, key: &'static str| {
         entries(ui)

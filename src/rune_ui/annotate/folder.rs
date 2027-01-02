@@ -51,7 +51,7 @@ pub(in crate::rune_ui) fn apply(ui: &mut Ui, choice: Choice) -> bool {
         Ok(None) => return false,
         Err(error) => Some(error),
     };
-    if let Some(view) = ui.platform.scrawl.as_mut() {
+    if let Some(view) = ui.platform.annotate.as_mut() {
         view.folder_error = error;
     }
     true
@@ -62,7 +62,7 @@ mod tests {
     use super::*;
     use crate::app_settings::AppSettings;
     use crate::rune_ui::Service;
-    use crate::rune_ui::platform::ScrawlView;
+    use crate::rune_ui::platform::AnnotateView;
 
     /// A pick is saved as `capture.folder`, a cancel changes nothing, and a
     /// chooser that couldn't open says why under the row. The dialog itself
@@ -70,8 +70,8 @@ mod tests {
     #[test]
     fn a_chosen_captures_folder_is_saved_and_a_failed_chooser_says_why() {
         let mut ui = Ui::with(AppSettings::default(), Service::Fixture(Vec::new()));
-        ui.platform.scrawl = Some(ScrawlView::default());
-        let picked = std::env::temp_dir().join("hex-annotations");
+        ui.platform.annotate = Some(AnnotateView::default());
+        let picked = std::env::temp_dir().join("enbate7-annotations");
 
         assert!(apply(&mut ui, Ok(Some(picked.clone()))));
         assert_eq!(ui.settings.capture.folder, Some(picked.clone()));
@@ -81,12 +81,12 @@ mod tests {
         assert_eq!(ui.settings.capture.folder, Some(picked.clone()));
 
         assert!(apply(&mut ui, Err("no file chooser portal".into())));
-        let view = ui.platform.scrawl.as_ref().expect("the pane's state");
+        let view = ui.platform.annotate.as_ref().expect("the pane's state");
         assert_eq!(view.folder_error.as_deref(), Some("no file chooser portal"));
         assert_eq!(ui.settings.capture.folder, Some(picked.clone()));
 
         assert!(apply(&mut ui, Ok(Some(picked))));
-        let view = ui.platform.scrawl.as_ref().expect("the pane's state");
+        let view = ui.platform.annotate.as_ref().expect("the pane's state");
         assert_eq!(view.folder_error, None, "a saved pick clears the note");
     }
 }

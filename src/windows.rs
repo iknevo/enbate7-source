@@ -39,7 +39,7 @@ const DEFAULT_LANGUAGE: &str = "en";
 #[command(
     name = "enbate7",
     version = crate::VERSION,
-    long_version = option_env!("HEX_LOCAL_LONG_VERSION"),
+    long_version = option_env!("ENBATE7_LOCAL_LONG_VERSION"),
     about = "Local Enbate7 dictation for Windows",
     long_about = "Local Enbate7 dictation for Windows.\n\n\
         Control commands (status, dictation, settings, model, window, …) drive the one running \
@@ -235,7 +235,7 @@ pub fn run(shutdown: &'static AtomicBool) -> Result<()> {
     }
 }
 
-/// hex.exe is a GUI program, so Windows gives it no console of its own and
+/// enbate7.exe is a GUI program, so Windows gives it no console of its own and
 /// an Explorer, Start menu, or login launch shows no terminal window. Run
 /// from a terminal, it joins its parent's console, so Ctrl+C reaches it, and
 /// points any standard handle it wasn't given there, so commands, `--help`,

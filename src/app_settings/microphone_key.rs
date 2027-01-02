@@ -108,7 +108,7 @@ mod tests {
 
     /// The mic key is Enbate7's only with its lab on and a reason to take it.
     #[test]
-    fn the_microphone_key_is_hexs_only_while_its_lab_wants_it() {
+    fn the_microphone_key_is_enbate7s_only_while_its_lab_wants_it() {
         let mut key = MicrophoneKey::default();
         let mic = MICROPHONE_KEY_CODE;
         // The lab off leaves the key to macOS, whatever is still saved.

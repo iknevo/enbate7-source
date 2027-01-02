@@ -1,5 +1,5 @@
 //! Annotate (macOS, Linux, and Windows): Scrawl's capture engine, the
-//! `scrawl-capture` crate, hosted inside Enbate7 (`docs/hex-annotation.md`). Everything here is shared; what differs
+//! `annotate-capture` crate, hosted inside Enbate7 (`docs/enbate7-annotation.md`). Everything here is shared; what differs
 //! by OS is the engine's own platform adapter (ScreenCaptureKit; the portal,
 //! PipeWire and VA-API; or Windows.Graphics.Capture), where the audio
 //! timeline comes from (`DictationAudio` on macOS, the Linux and Windows
@@ -19,7 +19,7 @@
 //! and key input the session tap reports while a capture records
 //! ([`report_input`]), which the `capture-input` thread hands to the
 //! capture's `InputSink` through the engine's pure input rules
-//! (`scrawl_capture::hosted_input`).
+//! (`annotate_capture::hosted_input`).
 //!
 //! While a capture records it holds a recording-environment session with
 //! "While dictating" (`recording_audio_behavior`, read at each start),
@@ -46,21 +46,23 @@ use crate::audio::CaptureInstant;
 pub use crate::audio::recording_environment::RecordingEnvironmentController as Environment;
 #[cfg(target_os = "macos")]
 use crate::audio::recording_environment::RecordingEnvironmentSession as Quiet;
-use crate::control::{ControlReply, ScrawlCaptureAction, ScrawlCaptureReport, ScrawlCaptureState};
+use crate::control::{
+    AnnotateCaptureAction, AnnotateCaptureReport, AnnotateCaptureState, ControlReply,
+};
 #[cfg(target_os = "macos")]
 use crate::dictation::audio::DictationAudio;
 use crate::transcription::engine::TranscriptionEngine;
 use crate::transcription::models::{ModelRuntime, TranscriptionModelId};
-use color_eyre::eyre::{Result, WrapErr, eyre};
-use scrawl_capture::audio::RecordedAudio;
-use scrawl_capture::capture::{
+use annotate_capture::audio::RecordedAudio;
+use annotate_capture::capture::{
     AudioIn, ConfigSource, Event, Host, InputSink, OwnWindows, SharedCaptureTelemetry,
     SharedResources, Stage, Start, Target,
 };
-use scrawl_capture::handoff::EngineConfig;
-use scrawl_capture::hosted_input::{HostInput, HostedInput, Modifiers};
-use scrawl_capture::model::WordTiming;
-use scrawl_capture::transcribe::Transcriber;
+use annotate_capture::handoff::EngineConfig;
+use annotate_capture::hosted_input::{HostInput, HostedInput, Modifiers};
+use annotate_capture::model::WordTiming;
+use annotate_capture::transcribe::Transcriber;
+use color_eyre::eyre::{Result, WrapErr, eyre};
 
 mod capsule_keys;
 mod collector;
@@ -77,7 +79,7 @@ mod library;
 mod log_privacy_tests;
 mod outcomes;
 mod own_windows;
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub(crate) mod paste_source;
 mod permissions;
 #[cfg(target_os = "macos")]
@@ -215,14 +217,16 @@ trait CaptureEngine: Send + Sync + 'static {
     /// What the engine records for `target`. Blocking: a window or area
     /// reads ScreenCaptureKit's window list.
     fn target(&self, target: CaptureTarget) -> anyhow::Result<Target> {
-        use scrawl_capture::capture::{discover_target_at, list_selectable_windows, region_target};
+        use annotate_capture::capture::{
+            discover_target_at, list_selectable_windows, region_target,
+        };
         Ok(match target {
             CaptureTarget::Pointer => Target::ActiveDisplay,
             CaptureTarget::Display { at } => Target::Screen(discover_target_at(None, Some(at))),
             // Wayland lists no windows: the portal's own picker chooses one.
             #[cfg(target_os = "linux")]
-            CaptureTarget::Window { .. } => Target::Screen(scrawl_capture::model::TargetInfo {
-                mode: scrawl_capture::model::CaptureMode::Window,
+            CaptureTarget::Window { .. } => Target::Screen(annotate_capture::model::TargetInfo {
+                mode: annotate_capture::model::CaptureMode::Window,
                 ..discover_target_at(None, None)
             }),
             #[cfg(not(target_os = "linux"))]
@@ -248,10 +252,10 @@ trait CaptureEngine: Send + Sync + 'static {
         })
     }
 
-    /// The names of the cabled iPhones. Blocking: it runs `scrawl-helper
+    /// The names of the cabled iPhones. Blocking: it runs `enbate7-helper
     /// devices`, which reads the USB registry and asks for no permission.
     fn phones(&self) -> anyhow::Result<Vec<String>> {
-        Ok(scrawl_capture::helper::devices()?
+        Ok(annotate_capture::helper::devices()?
             .into_iter()
             .map(|phone| phone.name)
             .collect())
@@ -267,7 +271,7 @@ pub enum CaptureTarget {
     /// The whole display holding this point, in global top-left points.
     Display { at: [f64; 2] },
     /// A window, by its `CGWindowID`
-    /// (`scrawl_capture::capture::list_selectable_windows`).
+    /// (`annotate_capture::capture::list_selectable_windows`).
     Window { id: u32 },
     /// A rect in global top-left points, kept to the display holding its
     /// centre.
@@ -364,43 +368,43 @@ struct Written {
     missing_transcript: Option<String>,
 }
 
-impl CaptureEngine for scrawl_capture::capture::Engine {
+impl CaptureEngine for annotate_capture::capture::Engine {
     fn start(&self, start: Start) -> anyhow::Result<Box<dyn Recording>> {
-        Ok(Box::new(scrawl_capture::capture::Engine::start(
+        Ok(Box::new(annotate_capture::capture::Engine::start(
             self, start,
         )?))
     }
 }
 
-impl Recording for scrawl_capture::capture::Capture {
+impl Recording for annotate_capture::capture::Capture {
     fn cancel(self: Box<Self>) {
-        scrawl_capture::capture::Capture::cancel(*self);
+        annotate_capture::capture::Capture::cancel(*self);
     }
 
     fn stop(self: Box<Self>) -> Box<dyn Sealed> {
-        Box::new(scrawl_capture::capture::Capture::stop(*self))
+        Box::new(annotate_capture::capture::Capture::stop(*self))
     }
 
     fn input(&self) -> Option<InputSink> {
-        Some(scrawl_capture::capture::Capture::input(self).clone())
+        Some(annotate_capture::capture::Capture::input(self).clone())
     }
 
     fn failure(&self) -> Option<String> {
-        scrawl_capture::capture::Capture::screen_failure(self)
+        annotate_capture::capture::Capture::screen_failure(self)
     }
 }
 
-impl Sealed for scrawl_capture::capture::SealedCapture {
+impl Sealed for annotate_capture::capture::SealedCapture {
     fn set_transcriber(&mut self, transcriber: Arc<dyn Transcriber>) {
-        scrawl_capture::capture::SealedCapture::set_transcriber(self, transcriber);
+        annotate_capture::capture::SealedCapture::set_transcriber(self, transcriber);
     }
 
     fn cancel(self: Box<Self>) {
-        scrawl_capture::capture::SealedCapture::cancel(*self);
+        annotate_capture::capture::SealedCapture::cancel(*self);
     }
 
     fn finish(self: Box<Self>, audio: RecordedAudio) -> anyhow::Result<Written> {
-        let finished = scrawl_capture::capture::SealedCapture::finish(*self, Some(audio))?;
+        let finished = annotate_capture::capture::SealedCapture::finish(*self, Some(audio))?;
         tracing::info!(
             bundle = %finished.dir.display(),
             duration_ms = finished.duration_ms,
@@ -420,13 +424,16 @@ impl Sealed for scrawl_capture::capture::SealedCapture {
 /// Scrawl's engine with nothing machine-wide: no ingest server (port
 /// 47777), delivery retries, or global shortcuts. Enbate7 never calls
 /// `install_shared_resources`.
-fn scrawl_engine(
+fn annotate_engine(
     events: SyncSender<Event>,
     transcriber: Arc<dyn Transcriber>,
-) -> scrawl_capture::capture::Engine {
-    scrawl_capture::capture::Engine::new(Arc::new(HexHost { events }), Arc::new(HexConfig))
-        .with_resources(SharedResources::none())
-        .with_transcriber(transcriber)
+) -> annotate_capture::capture::Engine {
+    annotate_capture::capture::Engine::new(
+        Arc::new(Enbate7Host { events }),
+        Arc::new(Enbate7Config),
+    )
+    .with_resources(SharedResources::none())
+    .with_transcriber(transcriber)
 }
 
 /// What the capture asks for: `target`, on the clock the dictation timeline
@@ -436,13 +443,13 @@ fn start_request(t0: CaptureInstant, bundle: PathBuf, target: Target) -> Start {
     // picked each time and an iPhone never asks.
     let screen = match &target {
         Target::ActiveDisplay => true,
-        Target::Screen(info) => info.mode != scrawl_capture::model::CaptureMode::Window,
+        Target::Screen(info) => info.mode != annotate_capture::model::CaptureMode::Window,
         Target::Phone { .. } => false,
     };
     let portal_token = if screen {
         portal_token()
     } else {
-        scrawl_capture::capture::PortalToken::None
+        annotate_capture::capture::PortalToken::None
     };
     Start {
         t0_boot_ns: t0.as_nanos(),
@@ -459,8 +466,8 @@ fn start_request(t0: CaptureInstant, bundle: PathBuf, target: Target) -> Start {
 /// start: the one file, or, with Labs › Record the screen under the pointer
 /// on Wayland, the file for the output under the pointer.
 #[cfg(target_os = "linux")]
-fn portal_token() -> scrawl_capture::capture::PortalToken {
-    use scrawl_capture::capture::{OutputBounds, PortalToken};
+fn portal_token() -> annotate_capture::capture::PortalToken {
+    use annotate_capture::capture::{OutputBounds, PortalToken};
     let Ok(support) = crate::app_paths::support_dir() else {
         return PortalToken::None;
     };
@@ -492,19 +499,19 @@ fn portal_token() -> scrawl_capture::capture::PortalToken {
 }
 
 #[cfg(not(target_os = "linux"))]
-fn portal_token() -> scrawl_capture::capture::PortalToken {
-    scrawl_capture::capture::PortalToken::None
+fn portal_token() -> annotate_capture::capture::PortalToken {
+    annotate_capture::capture::PortalToken::None
 }
 
 /// Forwards events to a bounded channel (the `capture-events` thread logs
 /// them) and logs through tracing. Never blocks: a full channel drops the
 /// event. `Engine::new` also makes it the crate's process-wide log sink, so
 /// the engine's own log lines arrive here once, never in Scrawl's log file.
-struct HexHost {
+struct Enbate7Host {
     events: SyncSender<Event>,
 }
 
-impl Host for HexHost {
+impl Host for Enbate7Host {
     fn emit(&self, event: Event) {
         if let Err(TrySendError::Full(event)) = self.events.try_send(event) {
             tracing::warn!(?event, "capture event queue is full; dropping an event");
@@ -516,7 +523,7 @@ impl Host for HexHost {
     }
 
     fn metric(&self, name: &str, ms: f64) {
-        tracing::debug!(target: "hex::capture", name, ms, "capture metric");
+        tracing::debug!(target: "enbate7::capture", name, ms, "capture metric");
     }
 
     fn own_windows(&self) -> OwnWindows {
@@ -532,15 +539,15 @@ impl Host for HexHost {
 /// captures folder, retention, and transcriber are Enbate7's `capture.*`
 /// settings, applied by [`CaptureHost`]; the rest are Scrawl's defaults,
 /// chosen here: auto-crop on (it applies to display captures).
-struct HexConfig;
+struct Enbate7Config;
 
-impl ConfigSource for HexConfig {
+impl ConfigSource for Enbate7Config {
     fn engine_config(&self) -> anyhow::Result<EngineConfig> {
-        Ok(hex_engine_config())
+        Ok(enbate7_engine_config())
     }
 }
 
-fn hex_engine_config() -> EngineConfig {
+fn enbate7_engine_config() -> EngineConfig {
     let mut config = EngineConfig::default();
     config.captures_dir = Some(
         crate::app_settings::capture_settings()
@@ -568,9 +575,9 @@ pub fn use_engine(engine: &Arc<TranscriptionEngine>) {
 /// the first time captures turn on.
 fn shared_engine(
     dictation: Option<&Arc<TranscriptionEngine>>,
-) -> Result<Arc<scrawl_capture::capture::Engine>> {
-    scrawl_capture::capture::set_clock(|| CaptureInstant::now().as_nanos());
-    static ENGINE: Mutex<Option<Arc<scrawl_capture::capture::Engine>>> = Mutex::new(None);
+) -> Result<Arc<annotate_capture::capture::Engine>> {
+    annotate_capture::capture::set_clock(|| CaptureInstant::now().as_nanos());
+    static ENGINE: Mutex<Option<Arc<annotate_capture::capture::Engine>>> = Mutex::new(None);
     *DICTATION_ENGINE
         .lock()
         .unwrap_or_else(|error| error.into_inner()) = dictation.map(Arc::downgrade);
@@ -582,7 +589,7 @@ fn shared_engine(
     thread::Builder::new()
         .name("capture-events".into())
         .spawn(move || log_events(received))?;
-    let made = Arc::new(scrawl_engine(events, ChosenTranscriber::arc()));
+    let made = Arc::new(annotate_engine(events, ChosenTranscriber::arc()));
     *engine = Some(made.clone());
     Ok(made)
 }
@@ -702,7 +709,7 @@ fn new_bundle_dir(captures_dir: &Path) -> Result<PathBuf> {
         let name = format!(
             "{stamp}-{:032x}.{}",
             u128::from_be_bytes(random),
-            scrawl_capture::bundle::EXTENSION
+            annotate_capture::bundle::EXTENSION
         );
         let dir = captures_dir.join(name);
         #[cfg_attr(not(unix), allow(unused_mut))]
@@ -922,7 +929,7 @@ impl CaptureHost {
         captures_dir: Option<PathBuf>,
         outcomes: SharedOutcomes,
     ) -> Result<Self> {
-        scrawl_capture::capture::set_clock(|| CaptureInstant::now().as_nanos());
+        annotate_capture::capture::set_clock(|| CaptureInstant::now().as_nanos());
         *LIVE_OUTCOMES
             .lock()
             .unwrap_or_else(|error| error.into_inner()) = Arc::downgrade(&outcomes);
@@ -982,8 +989,8 @@ impl CaptureHost {
     /// error tone when it does nothing.
     pub fn shortcut(&mut self, action: ShortcutAction, audio: &impl AudioTimeline) -> ControlReply {
         let action = match action {
-            ShortcutAction::Record => ScrawlCaptureAction::Start,
-            ShortcutAction::Finish => ScrawlCaptureAction::Stop,
+            ShortcutAction::Record => AnnotateCaptureAction::Start,
+            ShortcutAction::Finish => AnnotateCaptureAction::Stop,
             ShortcutAction::Pick => {
                 capsule_key(CapsuleKey::Shortcut);
                 return self.report(false, None);
@@ -1055,7 +1062,7 @@ impl CaptureHost {
         }
         #[cfg(not(target_os = "linux"))]
         {
-            scrawl_capture::retention::trash(path)
+            annotate_capture::retention::trash(path)
         }
     }
 
@@ -1082,7 +1089,7 @@ impl CaptureHost {
                     let settings = crate::app_settings::capture_settings();
                     for captures in settings.annotation_roots() {
                         if captures.is_dir() {
-                            scrawl_capture::retention::clean_annotations(
+                            annotate_capture::retention::clean_annotations(
                                 &captures,
                                 &settings.retention(),
                                 &Self::retention_trasher,
@@ -1098,20 +1105,20 @@ impl CaptureHost {
 
     pub fn control(
         &mut self,
-        action: ScrawlCaptureAction,
+        action: AnnotateCaptureAction,
         audio: &impl AudioTimeline,
     ) -> ControlReply {
         let now = CaptureInstant::now();
         self.reap(now, audio);
         let result = match action {
-            ScrawlCaptureAction::Start => self.begin(now, audio, CaptureTarget::Pointer, None),
-            ScrawlCaptureAction::Stop => self.end(now, audio, End::Finish),
-            ScrawlCaptureAction::Cancel => self.end(now, audio, End::Cancel),
-            ScrawlCaptureAction::Toggle if self.recording_since(audio).is_some() => {
+            AnnotateCaptureAction::Start => self.begin(now, audio, CaptureTarget::Pointer, None),
+            AnnotateCaptureAction::Stop => self.end(now, audio, End::Finish),
+            AnnotateCaptureAction::Cancel => self.end(now, audio, End::Cancel),
+            AnnotateCaptureAction::Toggle if self.recording_since(audio).is_some() => {
                 self.end(now, audio, End::Finish)
             }
-            ScrawlCaptureAction::Toggle => self.begin(now, audio, CaptureTarget::Pointer, None),
-            ScrawlCaptureAction::Status => Ok(self.report(false, None)),
+            AnnotateCaptureAction::Toggle => self.begin(now, audio, CaptureTarget::Pointer, None),
+            AnnotateCaptureAction::Status => Ok(self.report(false, None)),
         };
         result.unwrap_or_else(|error| ControlReply::error("failed", format!("{error:#}")))
     }
@@ -1448,13 +1455,13 @@ impl CaptureHost {
         let outcomes = lock(&self.outcomes);
         let (state, bundle, elapsed_ms) = match &self.active {
             Some(Active { bundle, t0, .. }) => (
-                ScrawlCaptureState::Recording,
+                AnnotateCaptureState::Recording,
                 Some(bundle.clone()),
                 Some(CaptureInstant::now().duration_since(*t0).as_millis() as u64),
             ),
-            None => (ScrawlCaptureState::Idle, ended, None),
+            None => (AnnotateCaptureState::Idle, ended, None),
         };
-        ControlReply::ScrawlCapture(Box::new(ScrawlCaptureReport {
+        ControlReply::AnnotateCapture(Box::new(AnnotateCaptureReport {
             changed,
             state,
             bundle,
@@ -1494,7 +1501,7 @@ fn watch_scrawl() {
 /// main thread.
 pub fn scrawl_running() -> bool {
     #[cfg(target_os = "macos")]
-    return objc2::rc::autoreleasepool(|_| scrawl_capture::capture::is_scrawl_app_running());
+    return objc2::rc::autoreleasepool(|_| annotate_capture::capture::is_scrawl_app_running());
     // Scrawl's app is macOS's.
     #[cfg(not(target_os = "macos"))]
     false
@@ -1507,7 +1514,7 @@ pub fn quit_scrawl() {
     use objc2_foundation::NSString;
     objc2::rc::autoreleasepool(|_| {
         for app in NSRunningApplication::runningApplicationsWithBundleIdentifier(
-            &NSString::from_str(scrawl_capture::capture::SCRAWL_BUNDLE_ID),
+            &NSString::from_str(annotate_capture::capture::SCRAWL_BUNDLE_ID),
         ) {
             if !app.terminate() {
                 tracing::warn!("Scrawl did not agree to quit");
@@ -1781,7 +1788,7 @@ impl LiveInput {
                 Tapped::Pointer(input) => input,
                 #[cfg(target_os = "macos")]
                 Tapped::Key { code, flags } => HostInput::Key {
-                    name: scrawl_capture::hosted_input::key_name(
+                    name: annotate_capture::hosted_input::key_name(
                         code,
                         crate::keyboard::command_character,
                     ),
@@ -1797,8 +1804,8 @@ impl LiveInput {
             if on_capsule_pill
                 && matches!(
                     raw_event,
-                    scrawl_capture::capture::InputEvent::ButtonDown { .. }
-                        | scrawl_capture::capture::InputEvent::Scroll { .. }
+                    annotate_capture::capture::InputEvent::ButtonDown { .. }
+                        | annotate_capture::capture::InputEvent::Scroll { .. }
                 )
             {
                 continue;
@@ -1808,8 +1815,8 @@ impl LiveInput {
             };
             let worked = matches!(
                 event,
-                scrawl_capture::capture::InputEvent::ButtonDown { .. }
-                    | scrawl_capture::capture::InputEvent::Scroll { .. }
+                annotate_capture::capture::InputEvent::ButtonDown { .. }
+                    | annotate_capture::capture::InputEvent::Scroll { .. }
             )
             .then(|| {
                 target
@@ -1842,7 +1849,7 @@ pub enum ShortcutActivity {
 /// A capture command from the capsule, for the listener that owns the host.
 #[derive(Debug)]
 pub enum CaptureControl {
-    Scrawl(ScrawlCaptureAction),
+    Annotate(AnnotateCaptureAction),
     Command(CaptureCommand),
     /// Drawing on or off, or a recording that draws (`enbate7 annotate draw`).
     #[cfg(target_os = "linux")]
@@ -1850,7 +1857,7 @@ pub enum CaptureControl {
     /// A `enbate7 annotate start|stop|cancel|status` that waits for the host's
     /// answer on the sender.
     #[cfg(not(target_os = "macos"))]
-    Reply(ScrawlCaptureAction, SyncSender<ControlReply>),
+    Reply(AnnotateCaptureAction, SyncSender<ControlReply>),
 }
 
 /// Hands `control` to the listener without waiting for it.
@@ -1861,7 +1868,9 @@ pub fn send_to_listener(control: CaptureControl) -> Result<()> {
     let (reply, _) = mpsc::sync_channel(1);
     runtime
         .recognition(match control {
-            CaptureControl::Scrawl(action) => RecognitionControl::ScrawlCapture { action, reply },
+            CaptureControl::Annotate(action) => {
+                RecognitionControl::AnnotateCapture { action, reply }
+            }
             CaptureControl::Command(command) => {
                 RecognitionControl::CaptureCommand { command, reply }
             }
@@ -2135,8 +2144,8 @@ fn log_events(events: Receiver<Event>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use scrawl_capture::audio::{GapSpan, pcm16};
-    use scrawl_capture::model::TranscriptData;
+    use annotate_capture::audio::{GapSpan, pcm16};
+    use annotate_capture::model::TranscriptData;
 
     /// A pen release on the `capture-input` thread ends its stroke while
     /// that thread holds the input target's lock; reading the ink must not
@@ -2223,7 +2232,7 @@ mod tests {
     /// the pill is Enbate7's and never reaches the engine.
     #[test]
     fn only_the_capsules_pill_and_not_its_panel_takes_clicks() {
-        use scrawl_capture::windows::RawWindow;
+        use annotate_capture::windows::RawWindow;
         let own = std::process::id() as i32;
         let window = |id, pid, bounds, layer| RawWindow {
             id,
@@ -2251,8 +2260,8 @@ mod tests {
             ..
         } = own_windows_of(&roles);
         assert_eq!(excluded, [capsule, ink]);
-        let engine_says_hex = |x, y| {
-            scrawl_capture::capture::on_own_window(
+        let engine_says_enbate7 = |x, y| {
+            annotate_capture::capture::on_own_window(
                 &windows,
                 (x, y),
                 &passthrough,
@@ -2264,7 +2273,7 @@ mod tests {
         let pill = [160.0, 14.0, 320.0, 44.0];
         let origin = panel_origin(&windows, capsule).unwrap();
         assert_eq!(origin, [544.0, 0.0]);
-        let hex_takes = |x, y| on_pill(origin, pill, 1.0, x, y) || engine_says_hex(x, y);
+        let enbate7_takes = |x, y| on_pill(origin, pill, 1.0, x, y) || engine_says_enbate7(x, y);
         // At 150% DPI on Windows, origin and pointer are physical pixels while pill is logical points.
         assert!(on_pill(
             [100.0, 200.0],
@@ -2281,10 +2290,10 @@ mod tests {
             280.0
         ));
 
-        assert!(hex_takes(864.0, 36.0), "the pill");
-        assert!(!hex_takes(600.0, 300.0), "the panel's empty part");
-        assert!(!hex_takes(864.0, 100.0), "just under the pill");
-        assert!(!hex_takes(1500.0, 900.0), "under the ink overlay only");
+        assert!(enbate7_takes(864.0, 36.0), "the pill");
+        assert!(!enbate7_takes(600.0, 300.0), "the panel's empty part");
+        assert!(!enbate7_takes(864.0, 100.0), "just under the pill");
+        assert!(!enbate7_takes(1500.0, 900.0), "under the ink overlay only");
         assert_eq!(panel_origin(&windows, 99), None, "a panel not on screen");
     }
 
@@ -2323,7 +2332,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        std::env::temp_dir().join(format!("hex-capture-{name}-{unique}"))
+        std::env::temp_dir().join(format!("enbate7-capture-{name}-{unique}"))
     }
 
     /// A temp `audio.wav` in its own folder, with the folder made.
@@ -2398,7 +2407,7 @@ mod tests {
         assert!(samples[..1_600].iter().all(|&sample| sample == 0));
         assert!(
             !path
-                .with_file_name(scrawl_capture::recover::PARTIAL_AUDIO)
+                .with_file_name(annotate_capture::recover::PARTIAL_AUDIO)
                 .exists(),
             "the streamed file is renamed, never left partial"
         );
@@ -2621,7 +2630,7 @@ mod tests {
             }
         }
 
-        /// No `scrawl-helper`.
+        /// No `enbate7-helper`.
         fn phones(&self) -> anyhow::Result<Vec<String>> {
             Ok(self.phones.clone())
         }
@@ -2650,7 +2659,7 @@ mod tests {
         }
 
         fn finish(self: Box<Self>, audio: RecordedAudio) -> anyhow::Result<Written> {
-            use scrawl_capture::model::{CaptureMode, TargetFrame, TargetInfo};
+            use annotate_capture::model::{CaptureMode, TargetFrame, TargetInfo};
             self.steps
                 .lock()
                 .unwrap()
@@ -2672,13 +2681,13 @@ mod tests {
                     scale: 2.0,
                 },
             };
-            let recording = scrawl_capture::capture::ScreenRecording {
+            let recording = annotate_capture::capture::ScreenRecording {
                 frames: Vec::new(),
                 video: None,
                 duration_ms,
                 no_screen: None,
             };
-            let (_, bundle, _) = scrawl_capture::pipeline::finalize_capture_bundle_with_flags(
+            let (_, bundle, _) = annotate_capture::pipeline::finalize_capture_bundle_with_flags(
                 &self.dir,
                 target,
                 recording,
@@ -2691,7 +2700,7 @@ mod tests {
                 Some(&*self.transcriber),
             )?;
             Ok(Written {
-                words: scrawl_capture::transcribe::word_count(&bundle.transcript),
+                words: annotate_capture::transcribe::word_count(&bundle.transcript),
                 gaps,
                 audio_stopped_at_ms: None,
                 missing_transcript: bundle.transcript.missing.map(|missing| missing.reason),
@@ -2705,9 +2714,9 @@ mod tests {
         fs::metadata(path).unwrap().permissions().mode() & 0o777
     }
 
-    pub(super) fn report(reply: ControlReply) -> ScrawlCaptureReport {
+    pub(super) fn report(reply: ControlReply) -> AnnotateCaptureReport {
         match reply {
-            ControlReply::ScrawlCapture(report) => *report,
+            ControlReply::AnnotateCapture(report) => *report,
             other => panic!("unexpected reply {other:?}"),
         }
     }
@@ -2717,9 +2726,9 @@ mod tests {
         audio: &FakeTimeline,
         bundle: &Path,
         idle: bool,
-    ) -> crate::control::ScrawlCaptureOutcome {
+    ) -> crate::control::AnnotateCaptureOutcome {
         for _ in 0..1_000 {
-            let status = report(host.control(ScrawlCaptureAction::Status, audio));
+            let status = report(host.control(AnnotateCaptureAction::Status, audio));
             if (!idle || status.finishing.is_empty())
                 && let Some(last) = status.last
                 && last.bundle == bundle
@@ -2732,7 +2741,7 @@ mod tests {
     }
 
     #[test]
-    fn controls_are_idempotent_and_stop_writes_a_hex_annotation() {
+    fn controls_are_idempotent_and_stop_writes_a_enbate7_annotation() {
         // Paste Last lists an annotation finished while Annotate is on.
         crate::app_settings::set_capture_on(true);
         let dir = temp_dir("control");
@@ -2740,20 +2749,20 @@ mod tests {
         let engine = FakeEngine::new(Arc::new(FakeTranscriber));
         let mut host = CaptureHost::with(engine.clone(), Some(dir.clone())).unwrap();
 
-        let idle = report(host.control(ScrawlCaptureAction::Stop, &audio));
+        let idle = report(host.control(AnnotateCaptureAction::Stop, &audio));
         assert!(!idle.changed && idle.bundle.is_none());
         // Paste and Inspect need a written capture.
         assert!(matches!(
             host.command(CaptureCommand::Inspect, &audio),
             ControlReply::Error { .. }
         ));
-        assert!(!report(host.control(ScrawlCaptureAction::Cancel, &audio)).changed);
+        assert!(!report(host.control(AnnotateCaptureAction::Cancel, &audio)).changed);
 
-        let started = report(host.control(ScrawlCaptureAction::Start, &audio));
+        let started = report(host.control(AnnotateCaptureAction::Start, &audio));
         assert!(started.changed);
-        assert_eq!(started.state, ScrawlCaptureState::Recording);
+        assert_eq!(started.state, AnnotateCaptureState::Recording);
         let bundle = started.bundle.unwrap();
-        let again = report(host.control(ScrawlCaptureAction::Start, &audio));
+        let again = report(host.control(AnnotateCaptureAction::Start, &audio));
         assert!(!again.changed);
         assert_eq!(again.bundle.as_ref(), Some(&bundle));
         let recording = lock(&host.outcomes).snapshot().recording.unwrap();
@@ -2766,11 +2775,11 @@ mod tests {
         while CaptureInstant::now() < t0 + Duration::from_millis(820) {
             thread::sleep(Duration::from_millis(10));
         }
-        let stopped = report(host.control(ScrawlCaptureAction::Stop, &audio));
+        let stopped = report(host.control(AnnotateCaptureAction::Stop, &audio));
         assert!(stopped.changed);
-        assert_eq!(stopped.state, ScrawlCaptureState::Idle);
+        assert_eq!(stopped.state, AnnotateCaptureState::Idle);
         assert_eq!(stopped.bundle.as_ref(), Some(&bundle));
-        assert!(!report(host.control(ScrawlCaptureAction::Stop, &audio)).changed);
+        assert!(!report(host.control(AnnotateCaptureAction::Stop, &audio)).changed);
 
         let last = wait_for_last(&mut host, &audio, &bundle, true);
         assert_eq!(last.stage, "done");
@@ -2842,10 +2851,10 @@ mod tests {
         }
 
         // Cancel discards the bundle.
-        let started = report(host.control(ScrawlCaptureAction::Start, &audio));
+        let started = report(host.control(AnnotateCaptureAction::Start, &audio));
         let cancelled_bundle = started.bundle.unwrap();
-        assert!(report(host.control(ScrawlCaptureAction::Cancel, &audio)).changed);
-        assert!(!report(host.control(ScrawlCaptureAction::Cancel, &audio)).changed);
+        assert!(report(host.control(AnnotateCaptureAction::Cancel, &audio)).changed);
+        assert!(!report(host.control(AnnotateCaptureAction::Cancel, &audio)).changed);
         let last = wait_for_last(&mut host, &audio, &cancelled_bundle, true);
         assert_eq!(last.stage, "cancelled");
         assert!(!cancelled_bundle.exists());
@@ -2865,17 +2874,17 @@ mod tests {
             phones: Vec::new(),
         });
         let mut host = CaptureHost::with(engine, Some(dir.clone())).unwrap();
-        let bundle = report(host.control(ScrawlCaptureAction::Start, &audio))
+        let bundle = report(host.control(AnnotateCaptureAction::Start, &audio))
             .bundle
             .unwrap();
         let last = wait_for_last(&mut host, &audio, &bundle, true);
         assert_eq!(last.stage, "failed");
         assert!(!bundle.exists());
-        let status = report(host.control(ScrawlCaptureAction::Status, &audio));
-        assert_eq!(status.state, ScrawlCaptureState::Idle);
+        let status = report(host.control(AnnotateCaptureAction::Status, &audio));
+        assert_eq!(status.state, AnnotateCaptureState::Idle);
         assert!(audio.open.lock().unwrap().is_none(), "the sink is closed");
         // The next start is a fresh capture.
-        assert!(report(host.control(ScrawlCaptureAction::Start, &audio)).changed);
+        assert!(report(host.control(AnnotateCaptureAction::Start, &audio)).changed);
         host.shutdown(&audio);
         fs::remove_dir_all(dir).unwrap();
     }
@@ -2917,7 +2926,7 @@ mod tests {
         let dir = temp_dir("gave-up");
         let audio = FakeTimeline::default();
         let mut host = CaptureHost::with(Arc::new(GivesUp), Some(dir.clone())).unwrap();
-        let bundle = report(host.control(ScrawlCaptureAction::Start, &audio))
+        let bundle = report(host.control(AnnotateCaptureAction::Start, &audio))
             .bundle
             .unwrap();
         let last = wait_for_last(&mut host, &audio, &bundle, true);
@@ -2981,7 +2990,7 @@ mod tests {
         let dir = temp_dir("finish-fails");
         let audio = FakeTimeline::default();
         let mut host = CaptureHost::with(Arc::new(FinishFails), Some(dir.clone())).unwrap();
-        let bundle = report(host.control(ScrawlCaptureAction::Start, &audio))
+        let bundle = report(host.control(AnnotateCaptureAction::Start, &audio))
             .bundle
             .unwrap();
         lock(&host.outcomes).progress(&bundle, Stage::Recording);
@@ -2990,7 +2999,7 @@ mod tests {
             follow.next(&lock(&host.outcomes).snapshot()),
             [Input::Stage(Stage::Recording)]
         );
-        assert!(report(host.control(ScrawlCaptureAction::Stop, &audio)).changed);
+        assert!(report(host.control(AnnotateCaptureAction::Stop, &audio)).changed);
         let last = wait_for_last(&mut host, &audio, &bundle, true);
         assert_eq!(last.stage, "failed");
 
@@ -3014,17 +3023,17 @@ mod tests {
     }
 
     #[test]
-    fn scrawls_engine_claims_nothing_machine_wide() {
+    fn the_engine_claims_nothing_machine_wide() {
         let (events, _received) = mpsc::sync_channel(1);
-        let engine = scrawl_engine(events, Arc::new(FakeTranscriber));
+        let engine = annotate_engine(events, Arc::new(FakeTranscriber));
         assert_eq!(engine.resources(), SharedResources::none());
     }
 
     #[test]
-    fn the_engine_config_comes_from_hex() {
-        let config = HexConfig.engine_config().unwrap();
+    fn the_engine_config_comes_from_enbate7() {
+        let config = Enbate7Config.engine_config().unwrap();
         assert_eq!(
-            scrawl_capture::autocrop::Settings::from_engine_config(&config),
+            annotate_capture::autocrop::Settings::from_engine_config(&config),
             Some(Default::default()),
             "display captures crop with Scrawl's defaults"
         );
@@ -3157,7 +3166,7 @@ mod tests {
         let mut host = CaptureHost::with(engine.clone(), Some(dir.clone())).unwrap();
         let mut bundles = Vec::new();
         for _ in 0..MAX_FINISHING {
-            let started = report(host.control(ScrawlCaptureAction::Start, &audio));
+            let started = report(host.control(AnnotateCaptureAction::Start, &audio));
             let bundle = started.bundle.unwrap();
             // Some audio, so each capture has something to transcribe.
             audio.feed(
@@ -3165,17 +3174,17 @@ mod tests {
                 host.active.as_ref().unwrap().t0 + Duration::from_millis(10),
             );
             thread::sleep(Duration::from_millis(20));
-            host.control(ScrawlCaptureAction::Stop, &audio);
+            host.control(AnnotateCaptureAction::Stop, &audio);
             if bundles.is_empty() {
                 wait_until_writing(&engine, &bundle);
             }
             bundles.push(bundle);
         }
         assert_eq!(
-            report(host.control(ScrawlCaptureAction::Status, &audio)).finishing,
+            report(host.control(AnnotateCaptureAction::Status, &audio)).finishing,
             bundles
         );
-        let ControlReply::Error { code, .. } = host.control(ScrawlCaptureAction::Start, &audio)
+        let ControlReply::Error { code, .. } = host.control(AnnotateCaptureAction::Start, &audio)
         else {
             panic!("a start past the bound must be refused");
         };
@@ -3185,7 +3194,7 @@ mod tests {
         let first = wait_for_last(&mut host, &audio, &bundles[0], false);
         assert_eq!(first.stage, "done");
         assert_eq!(
-            report(host.control(ScrawlCaptureAction::Status, &audio)).finishing,
+            report(host.control(AnnotateCaptureAction::Status, &audio)).finishing,
             bundles[1..]
         );
         gate.send(()).unwrap();
@@ -3193,7 +3202,7 @@ mod tests {
             wait_for_last(&mut host, &audio, &bundles[1], true).stage,
             "done"
         );
-        assert!(report(host.control(ScrawlCaptureAction::Start, &audio)).changed);
+        assert!(report(host.control(AnnotateCaptureAction::Start, &audio)).changed);
         host.shutdown(&audio);
         fs::remove_dir_all(dir).unwrap();
     }
@@ -3208,14 +3217,14 @@ mod tests {
         let steps = |engine: &FakeEngine| engine.steps.lock().unwrap().clone();
         let mut bundles = Vec::new();
         for _ in 0..2 {
-            let bundle = report(host.control(ScrawlCaptureAction::Start, &audio))
+            let bundle = report(host.control(AnnotateCaptureAction::Start, &audio))
                 .bundle
                 .unwrap();
             audio.feed(
                 160,
                 host.active.as_ref().unwrap().t0 + Duration::from_millis(10),
             );
-            host.control(ScrawlCaptureAction::Stop, &audio);
+            host.control(AnnotateCaptureAction::Stop, &audio);
             if bundles.is_empty() {
                 wait_until_writing(&engine, &bundle);
             }
@@ -3242,7 +3251,7 @@ mod tests {
         }
         assert_eq!(sorted(steps(&engine)), expected);
         assert_eq!(
-            report(host.control(ScrawlCaptureAction::Status, &audio)).finishing,
+            report(host.control(AnnotateCaptureAction::Status, &audio)).finishing,
             bundles
         );
         gate.send(()).unwrap();
@@ -3289,7 +3298,7 @@ mod tests {
         // So the next press starts a capture instead of stopping one.
         let second = report(host.shortcut(ShortcutAction::Record, &audio));
         assert!(second.changed);
-        assert_eq!(second.state, ScrawlCaptureState::Recording);
+        assert_eq!(second.state, AnnotateCaptureState::Recording);
         assert_ne!(second.bundle.as_ref(), Some(&first));
         release.send(()).unwrap();
         host.shutdown(&audio);
@@ -3307,7 +3316,7 @@ mod tests {
         )
         .unwrap();
         for _ in 0..3 {
-            let bundle = report(host.control(ScrawlCaptureAction::Start, &audio))
+            let bundle = report(host.control(AnnotateCaptureAction::Start, &audio))
                 .bundle
                 .unwrap();
             // The engine fails and its collector settles inside the stop,
@@ -3324,8 +3333,8 @@ mod tests {
                     thread::sleep(Duration::from_millis(5));
                 }
             }));
-            assert!(report(host.control(ScrawlCaptureAction::Stop, &audio)).changed);
-            let status = report(host.control(ScrawlCaptureAction::Status, &audio));
+            assert!(report(host.control(AnnotateCaptureAction::Stop, &audio)).changed);
+            let status = report(host.control(AnnotateCaptureAction::Status, &audio));
             assert!(status.finishing.is_empty(), "{:?}", status.finishing);
             assert_eq!(status.last.unwrap().stage, "failed");
             assert!(!bundle.exists());
@@ -3343,17 +3352,17 @@ mod tests {
             Some(dir.clone()),
         )
         .unwrap();
-        let bundle = report(host.control(ScrawlCaptureAction::Start, &audio))
+        let bundle = report(host.control(AnnotateCaptureAction::Start, &audio))
             .bundle
             .unwrap();
         assert!(bundle.exists());
         host.shutdown(&audio);
         assert!(!bundle.exists());
-        let last = report(host.control(ScrawlCaptureAction::Status, &audio))
+        let last = report(host.control(AnnotateCaptureAction::Status, &audio))
             .last
             .unwrap();
         assert_eq!((last.bundle, last.stage.as_str()), (bundle, "cancelled"));
-        let ControlReply::Error { code, .. } = host.control(ScrawlCaptureAction::Start, &audio)
+        let ControlReply::Error { code, .. } = host.control(AnnotateCaptureAction::Start, &audio)
         else {
             panic!("a stopped host starts nothing");
         };
@@ -3392,7 +3401,7 @@ mod tests {
         );
         let stopped = report(host.shortcut(ShortcutAction::Finish, &audio));
         assert!(stopped.changed);
-        assert_eq!(stopped.state, ScrawlCaptureState::Idle);
+        assert_eq!(stopped.state, AnnotateCaptureState::Idle);
         host.shutdown(&audio);
         fs::remove_dir_all(dir).ok();
     }
@@ -3432,7 +3441,7 @@ mod tests {
         assert!(discarded.changed);
         assert_eq!(
             (discarded.state, discarded.bundle),
-            (ScrawlCaptureState::Idle, None)
+            (AnnotateCaptureState::Idle, None)
         );
         // Views see nothing at once: no recording, nothing finishing, no
         // outcome, so the capsule can turn into the picker.
@@ -3446,7 +3455,7 @@ mod tests {
         );
         assert_eq!(lock(&host.outcomes).snapshot(), CaptureSnapshot::default());
         assert!(
-            report(host.control(ScrawlCaptureAction::Status, &audio))
+            report(host.control(AnnotateCaptureAction::Status, &audio))
                 .last
                 .is_none()
         );
@@ -3471,7 +3480,7 @@ mod tests {
     }
 
     #[test]
-    fn an_iphone_capture_narrates_with_hex_audio_and_finishes_when_its_mirror_ends() {
+    fn an_iphone_capture_narrates_with_enbate7_audio_and_finishes_when_its_mirror_ends() {
         let dir = temp_dir("phone");
         let audio = FakeTimeline::default();
         let engine = Arc::new(FakeEngine {
@@ -3504,7 +3513,9 @@ mod tests {
         assert_eq!(last.stage, "done");
         assert!(bundle.join("audio.wav").is_file());
         assert!(
-            !bundle.join(scrawl_capture::recover::PARTIAL_AUDIO).exists(),
+            !bundle
+                .join(annotate_capture::recover::PARTIAL_AUDIO)
+                .exists(),
             "a finished iPhone bundle keeps no streamed partial"
         );
         host.shutdown(&audio);
@@ -3596,7 +3607,7 @@ mod tests {
         let switched = report(host.command(CaptureCommand::Switch(pick), &audio));
         let second = switched.bundle.unwrap();
         assert_ne!(first, second);
-        assert_eq!(switched.state, ScrawlCaptureState::Recording);
+        assert_eq!(switched.state, AnnotateCaptureState::Recording);
         // One publish: the new recording, never the gap before it.
         let seen = watch.changed().unwrap();
         let recording = seen.recording.unwrap();
@@ -3614,7 +3625,7 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     #[test]
-    fn a_capture_stays_quiet_until_it_stops_is_cancelled_or_hex_quits() {
+    fn a_capture_stays_quiet_until_it_stops_is_cancelled_or_enbate7_quits() {
         use crate::audio::recording_environment::Effect::Mute;
         use crate::audio::recording_environment::observed::{
             self,
@@ -3633,7 +3644,7 @@ mod tests {
         let settled = || observed::settled(&environment, &events);
 
         let start = |host: &mut CaptureHost| {
-            report(host.control(ScrawlCaptureAction::Start, &audio))
+            report(host.control(AnnotateCaptureAction::Start, &audio))
                 .bundle
                 .unwrap()
         };
@@ -3643,13 +3654,13 @@ mod tests {
         let switch = CaptureCommand::Switch(CaptureTarget::Pointer);
         let bundle = report(host.command(switch, &audio)).bundle.unwrap();
         assert_eq!(settled(), []);
-        report(host.control(ScrawlCaptureAction::Stop, &audio));
+        report(host.control(AnnotateCaptureAction::Stop, &audio));
         assert_eq!(settled(), [Restored(Mute)]);
         wait_for_last(&mut host, &audio, &bundle, true);
 
         let bundle = start(&mut host);
         assert_eq!(settled(), [Held(Mute)]);
-        report(host.control(ScrawlCaptureAction::Cancel, &audio));
+        report(host.control(AnnotateCaptureAction::Cancel, &audio));
         assert_eq!(settled(), [Restored(Mute)]);
         wait_for_last(&mut host, &audio, &bundle, true);
 
@@ -3704,7 +3715,7 @@ mod tests {
             Some(dir.clone()),
         )
         .unwrap();
-        let recording = report(host.control(ScrawlCaptureAction::Start, &audio))
+        let recording = report(host.control(AnnotateCaptureAction::Start, &audio))
             .bundle
             .unwrap();
         {
@@ -3736,7 +3747,7 @@ mod tests {
             Some(dir.clone()),
         )
         .unwrap();
-        let first = report(host.control(ScrawlCaptureAction::Start, &audio))
+        let first = report(host.control(AnnotateCaptureAction::Start, &audio))
             .bundle
             .unwrap();
         // No captures folder can be made: the new bundle fails.
@@ -3945,8 +3956,8 @@ mod tests {
         // Capture ending while the Annotate key is held resets drawing so the
         // next capture's tap finishes cleanly instead of reading as Drew.
         let live = LiveInput::shared().expect("capture-input thread");
-        let first = PathBuf::from("/tmp/hex-draw-reset-1");
-        let second = PathBuf::from("/tmp/hex-draw-reset-2");
+        let first = PathBuf::from("/tmp/enbate7-draw-reset-1");
+        let second = PathBuf::from("/tmp/enbate7-draw-reset-2");
         live.recording(Some(&first));
         assert_eq!(
             shortcut.input(key(true, chord), hotkeys, recording(3_000)),
@@ -4215,7 +4226,7 @@ mod tests {
                 word_lag(*model),
                 Some(lag),
                 "{} has a new pinned file: measure its word lag again \
-                 (docs/hex-annotation.md) before keeping the correction",
+                 (docs/enbate7-annotation.md) before keeping the correction",
                 model.as_str()
             );
         }

@@ -382,12 +382,12 @@ fn point_at(rt: &mut Runtime<CapsuleState>, key: &str) {
     settle(rt);
 }
 
-/// `HEX_CAPSULE_HOVER_SNAPS=<folder>` writes the live capsule with the
+/// `ENBATE7_CAPSULE_HOVER_SNAPS=<folder>` writes the live capsule with the
 /// pointer resting on each of the finished line's controls, and Paste held
 /// down, light and dark.
 #[test]
 fn capture_capsule_hover_snapshots() {
-    let Some(folder) = std::env::var_os("HEX_CAPSULE_HOVER_SNAPS") else {
+    let Some(folder) = std::env::var_os("ENBATE7_CAPSULE_HOVER_SNAPS") else {
         return;
     };
     let Ok(gpu) = rune::render::Gpu::try_new(rune::render::Gpu::instance(), None) else {
@@ -458,19 +458,19 @@ fn clicks_on_the_capsule_do_what_they_say() {
     assert_eq!(rt.state.surface.pres, Pres::Hidden);
 }
 
-/// `HEX_CAPSULE_MOTION=<folder>` plays every script, light and dark, calm
+/// `ENBATE7_CAPSULE_MOTION=<folder>` plays every script, light and dark, calm
 /// and under Reduce Motion: motion-lint traces in
 /// `<folder>/runs/<script>-<variant>/trace.jsonl` (`motion-lint analyze
-/// <folder>`), and with `HEX_CAPSULE_FRAMES=1` each frame as a PNG in
-/// `<folder>/frames/<script>-<variant>-<theme>/`. `HEX_CAPSULE_SCRIPTS`
+/// <folder>`), and with `ENBATE7_CAPSULE_FRAMES=1` each frame as a PNG in
+/// `<folder>/frames/<script>-<variant>-<theme>/`. `ENBATE7_CAPSULE_SCRIPTS`
 /// picks scripts by name.
 #[test]
 fn capture_capsule_motion() {
-    let Some(folder) = std::env::var_os("HEX_CAPSULE_MOTION") else {
+    let Some(folder) = std::env::var_os("ENBATE7_CAPSULE_MOTION") else {
         return;
     };
     let folder = std::path::PathBuf::from(folder);
-    let frames = std::env::var_os("HEX_CAPSULE_FRAMES").is_some();
+    let frames = std::env::var_os("ENBATE7_CAPSULE_FRAMES").is_some();
     let gpu = if frames {
         rune::render::Gpu::try_new(rune::render::Gpu::instance(), None).ok()
     } else {
@@ -483,9 +483,9 @@ fn capture_capsule_motion() {
             crate::rune_ui::offscreen::target(&gpu.device, w, h),
         )
     });
-    let only = std::env::var("HEX_CAPSULE_SCRIPTS").ok();
-    // `HEX_CAPSULE_FRAMES=all` writes Reduce Motion's frames too.
-    let reduced_frames = std::env::var("HEX_CAPSULE_FRAMES").is_ok_and(|v| v == "all");
+    let only = std::env::var("ENBATE7_CAPSULE_SCRIPTS").ok();
+    // `ENBATE7_CAPSULE_FRAMES=all` writes Reduce Motion's frames too.
+    let reduced_frames = std::env::var("ENBATE7_CAPSULE_FRAMES").is_ok_and(|v| v == "all");
     let mut report = Vec::new();
     for script in scripts() {
         if only
@@ -500,9 +500,9 @@ fn capture_capsule_motion() {
             let frames = frames && (reduced_frames || matches!(variant, Variant::Calm));
             for dark in [true, false] {
                 let theme = if dark { "dark" } else { "light" };
-                // `HEX_CAPSULE_THEME=light|dark` writes one theme's frames.
+                // `ENBATE7_CAPSULE_THEME=light|dark` writes one theme's frames.
                 let frames = frames
-                    && std::env::var("HEX_CAPSULE_THEME")
+                    && std::env::var("ENBATE7_CAPSULE_THEME")
                         .ok()
                         .is_none_or(|t| t == theme);
                 // One trace per script and variant: the motion is the same
@@ -597,10 +597,10 @@ fn ink_on_screen(s: &super::ink::InkState, cx: &mut rune::Cx<super::ink::InkStat
 /// A full-screen capture as it plays out: the start glow, ink drawn with
 /// Shift held and lifted, then a laser sweep.
 fn ink_at(now: u64) -> super::ink::Scene {
-    use scrawl_capture::capture::InkSnapshot;
+    use annotate_capture::capture::InkSnapshot;
 
     use super::ink::tests::{frame, stroke, wave};
-    let until = |mut stroke: scrawl_capture::model::Stroke| {
+    let until = |mut stroke: annotate_capture::model::Stroke| {
         let t0 = stroke.t0;
         let pts: Vec<i32> = stroke
             .pts
@@ -637,14 +637,14 @@ fn ink_at(now: u64) -> super::ink::Scene {
     super::ink::Scene::at(&snapshot, now, tip)
 }
 
-/// `HEX_CAPSULE_SNAPS=<folder>` writes the ink overlay's moments as stills,
-/// and with `HEX_CAPSULE_FRAMES=1` and `HEX_CAPSULE_MOTION=<folder>` the
+/// `ENBATE7_CAPSULE_SNAPS=<folder>` writes the ink overlay's moments as stills,
+/// and with `ENBATE7_CAPSULE_FRAMES=1` and `ENBATE7_CAPSULE_MOTION=<folder>` the
 /// whole capture as frames in `<folder>/frames/ink-<theme>/`.
 #[test]
 fn ink_overlay_stills_and_frames() {
-    let snaps = std::env::var_os("HEX_CAPSULE_SNAPS").map(std::path::PathBuf::from);
-    let motion = std::env::var_os("HEX_CAPSULE_MOTION")
-        .filter(|_| std::env::var_os("HEX_CAPSULE_FRAMES").is_some())
+    let snaps = std::env::var_os("ENBATE7_CAPSULE_SNAPS").map(std::path::PathBuf::from);
+    let motion = std::env::var_os("ENBATE7_CAPSULE_MOTION")
+        .filter(|_| std::env::var_os("ENBATE7_CAPSULE_FRAMES").is_some())
         .map(std::path::PathBuf::from);
     if snaps.is_none() && motion.is_none() {
         return;
@@ -1118,18 +1118,18 @@ fn a_pick_that_goes_nowhere_brings_the_picker_back() {
     assert_eq!(rt.state.aim().unwrap().mode, Mode::Area);
 }
 
-/// `HEX_CAPSULE_SNAPS=<folder>` writes the picker's stills, light and dark;
-/// `HEX_CAPSULE_MOTION=<folder>` its motion-lint traces in
-/// `<folder>/runs/<script>-<variant>/`, and with `HEX_CAPSULE_FRAMES=1` its
+/// `ENBATE7_CAPSULE_SNAPS=<folder>` writes the picker's stills, light and dark;
+/// `ENBATE7_CAPSULE_MOTION=<folder>` its motion-lint traces in
+/// `<folder>/runs/<script>-<variant>/`, and with `ENBATE7_CAPSULE_FRAMES=1` its
 /// calm frames in `<folder>/frames/<script>-calm-<theme>/`.
 #[test]
 fn picker_stills_and_motion() {
-    let snaps = std::env::var_os("HEX_CAPSULE_SNAPS").map(std::path::PathBuf::from);
-    let motion = std::env::var_os("HEX_CAPSULE_MOTION").map(std::path::PathBuf::from);
+    let snaps = std::env::var_os("ENBATE7_CAPSULE_SNAPS").map(std::path::PathBuf::from);
+    let motion = std::env::var_os("ENBATE7_CAPSULE_MOTION").map(std::path::PathBuf::from);
     if snaps.is_none() && motion.is_none() {
         return;
     }
-    let frames = std::env::var_os("HEX_CAPSULE_FRAMES").is_some();
+    let frames = std::env::var_os("ENBATE7_CAPSULE_FRAMES").is_some();
     let gpu = rune::render::Gpu::try_new(rune::render::Gpu::instance(), None).ok();
     let (w, h) = ((DISPLAY[0] * 2.0) as u32, (DISPLAY[1] * 2.0) as u32);
     let mut parts = gpu.as_ref().map(|gpu| {

@@ -20,7 +20,7 @@ use crate::linux::media::{FPS, Writer};
 use crate::linux::pipewire::{self, Frame, PixelFormat, Stream, VideoFormat};
 use crate::linux::portal::{self, Source};
 use crate::linux::vaapi::Encoder;
-use crate::log::scrawl_log;
+use crate::log::annotate_log;
 use crate::model::{CaptureMode, RgbaFrame, TargetFrame, TargetInfo};
 
 pub const MAX_CAPTURE_SCALE: f64 = 1.0;
@@ -215,7 +215,7 @@ pub(super) fn run_sampler(sampler: Sampler) -> Option<super::Movie> {
     match recorded {
         Ok(movie) => movie,
         Err(error) => {
-            scrawl_log(format!("Screen capture failed: {error:#}"));
+            annotate_log(format!("Screen capture failed: {error:#}"));
             *sampler
                 .failure
                 .lock()
@@ -262,7 +262,7 @@ fn record(sampler: &Sampler) -> Result<Option<super::Movie>> {
                 && refused_buffers(&why)
             {
                 shared_memory_offered = true;
-                scrawl_log(format!(
+                annotate_log(format!(
                     "The screen stream could not allocate DMA-BUFs ({why}); offering shared memory only"
                 ));
                 stream.offer_shared_memory()?;
@@ -275,15 +275,15 @@ fn record(sampler: &Sampler) -> Result<Option<super::Movie>> {
                 match egl::tiled_modifiers() {
                     Ok(tiled) if tiled.iter().any(|(_, modifiers)| !modifiers.is_empty()) => {
                         let layouts: usize = tiled.iter().map(|(_, m)| m.len()).sum();
-                        scrawl_log(format!(
+                        annotate_log(format!(
                             "The screen stream refused linear and shared-memory buffers ({why}); offering {layouts} tiled layouts the GPU reads back"
                         ));
                         stream.offer_tiled(&tiled)?;
                         asked = Instant::now();
                         continue;
                     }
-                    Ok(_) => scrawl_log("No GPU reads back tiled screen buffers"),
-                    Err(error) => scrawl_log(format!("GPU readback unavailable: {error:#}")),
+                    Ok(_) => annotate_log("No GPU reads back tiled screen buffers"),
+                    Err(error) => annotate_log(format!("GPU readback unavailable: {error:#}")),
                 }
             }
             bail!("{why}");
@@ -310,7 +310,7 @@ fn record(sampler: &Sampler) -> Result<Option<super::Movie>> {
             .unwrap_or_else(std::sync::PoisonError::into_inner) =
             Some((format.width, format.height));
         let points = logical_screen(cast.size, (format.width, format.height));
-        scrawl_log(format!(
+        annotate_log(format!(
             "Screen size from the portal: {:?}, in points: {points:?}, output: {:?}",
             cast.size, cast.mapping_id
         ));
@@ -329,7 +329,7 @@ fn record(sampler: &Sampler) -> Result<Option<super::Movie>> {
     let out = fit(format.width, format.height, edge, 2);
     let small_edge = (CANDIDATE_EDGE as u32).max(out.0.max(out.1).div_ceil(4));
     let small = fit(out.0, out.1, small_edge, 2);
-    scrawl_log(format!(
+    annotate_log(format!(
         "Recording {}x{} of {}x{} ({:?}, {:?}, {})",
         out.0,
         out.1,
@@ -356,7 +356,7 @@ fn record(sampler: &Sampler) -> Result<Option<super::Movie>> {
     let mut failed = false;
     while !sampler.stopping.load(Ordering::Acquire) {
         if let Some(why) = stream.ended() {
-            scrawl_log(format!("The screen stream stopped: {why}"));
+            annotate_log(format!("The screen stream stopped: {why}"));
             break;
         }
         follow_format(
@@ -382,7 +382,7 @@ fn record(sampler: &Sampler) -> Result<Option<super::Movie>> {
                 _ => None,
             };
             if let Some(why) = refused {
-                scrawl_log(format!(
+                annotate_log(format!(
                     "Hardware encoding refused the screen buffer, encoding on the CPU: {why}"
                 ));
                 drop(std::mem::replace(
@@ -406,7 +406,7 @@ fn record(sampler: &Sampler) -> Result<Option<super::Movie>> {
                     return Err(error.context("could not record the screen"));
                 }
                 Err(error) if !failed => {
-                    scrawl_log(format!("Recording frame failed: {error:#}"));
+                    annotate_log(format!("Recording frame failed: {error:#}"));
                     failed = true;
                 }
                 Err(_) => {}
@@ -430,7 +430,7 @@ fn record(sampler: &Sampler) -> Result<Option<super::Movie>> {
                     }
                     while written < due && !sampler.stopping.load(Ordering::Acquire) {
                         if let Err(error) = encode(&mut encoding) {
-                            scrawl_log(format!("Encoding failed: {error:#}"));
+                            annotate_log(format!("Encoding failed: {error:#}"));
                             failed = true;
                             break;
                         }
@@ -439,7 +439,7 @@ fn record(sampler: &Sampler) -> Result<Option<super::Movie>> {
                 }
                 Encoding::Software { .. } if fresh_frame => {
                     if let Err(error) = encode(&mut encoding) {
-                        scrawl_log(format!("Encoding failed: {error:#}"));
+                        annotate_log(format!("Encoding failed: {error:#}"));
                         failed = true;
                     } else {
                         written += 1;
@@ -471,7 +471,7 @@ fn record(sampler: &Sampler) -> Result<Option<super::Movie>> {
         let _ = encode(&mut encoding);
     }
     if let Some((start, _)) = first {
-        scrawl_log(format!(
+        annotate_log(format!(
             "Recorded {written} frames in {} ms",
             start.elapsed().as_millis()
         ));
@@ -488,7 +488,7 @@ fn record(sampler: &Sampler) -> Result<Option<super::Movie>> {
     };
     let no_frames = first.is_none();
     if no_frames && path.is_some() {
-        scrawl_log("The screen stream gave no frame to record");
+        annotate_log("The screen stream gave no frame to record");
     }
     let (Some(movie), Some(path), Some((_, offset_ms))) = (movie, path, first) else {
         if no_frames {
@@ -525,13 +525,13 @@ fn follow_format(
     let same_frames = (now.pixel, now.width, now.height, now.dmabuf)
         == (format.pixel, format.width, format.height, format.dmabuf);
     if same_frames && software {
-        scrawl_log(format!(
+        annotate_log(format!(
             "The screen's buffers changed layout: modifier {:#x}",
             now.modifier
         ));
         *format = now;
     } else {
-        scrawl_log(format!(
+        annotate_log(format!(
             "The screen stream changed format mid-recording ({now:?}); keeping {format:?}"
         ));
     }
@@ -574,7 +574,7 @@ fn record_x11(sampler: &Sampler) -> Result<Option<super::Movie>> {
         ),
         None => None,
     };
-    scrawl_log(format!(
+    annotate_log(format!(
         "Recording {}x{} of {}x{} at {},{} (X11)",
         out.0, out.1, format.width, format.height, rect.x, rect.y
     ));
@@ -620,7 +620,7 @@ fn record_x11(sampler: &Sampler) -> Result<Option<super::Movie>> {
         let _ = std::io::Write::write_all(movie, pixels);
         grabs += 1;
     }
-    scrawl_log(format!(
+    annotate_log(format!(
         "Recorded {grabs} frames in {} ms (X11)",
         start.elapsed().as_millis()
     ));
@@ -659,7 +659,7 @@ fn start_encoding(
                 };
             }
             Err(error) => {
-                scrawl_log(format!("Hardware encoding unavailable: {error:#}"));
+                annotate_log(format!("Hardware encoding unavailable: {error:#}"));
                 unavailable = Some(format!("{error:#}"));
             }
         }
@@ -681,7 +681,7 @@ fn software_encoding(
     };
     let movie = path.and_then(|path| {
         Writer::x264(path, pixel, (format.width, format.height), out)
-            .inspect_err(|error| scrawl_log(format!("Software encoding unavailable: {error:#}")))
+            .inspect_err(|error| annotate_log(format!("Software encoding unavailable: {error:#}")))
             .ok()
     });
     Encoding::Software {

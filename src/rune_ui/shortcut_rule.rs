@@ -34,7 +34,7 @@ pub(super) fn slot_of(target: ShortcutTarget) -> HotkeySlot {
         ShortcutTarget::PasteLast => HotkeySlot::PasteLast,
         ShortcutTarget::RawDictation => HotkeySlot::RawDictation,
         ShortcutTarget::Cancel => HotkeySlot::Cancel,
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         ShortcutTarget::Capture => HotkeySlot::Capture,
         ShortcutTarget::SecondDictation => HotkeySlot::SecondDictation,
         ShortcutTarget::ModelSwitch => HotkeySlot::ModelSwitch,
@@ -51,7 +51,7 @@ pub(crate) fn shortcut_rule(slot: HotkeySlot, binding: &HotkeyBinding) -> Result
         HotkeySlot::PasteLast => ShortcutTarget::PasteLast,
         HotkeySlot::RawDictation => ShortcutTarget::RawDictation,
         HotkeySlot::Cancel => ShortcutTarget::Cancel,
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         HotkeySlot::Capture => ShortcutTarget::Capture,
         // Labs › Second dictation shortcut: its own shortcut's rules on every
         // OS, so Windows and Linux require a key and macOS keeps accepting a

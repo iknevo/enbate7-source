@@ -216,7 +216,7 @@ pub(super) mod tests {
 
     pub(in crate::local_api) fn start(processing: Processing) -> LocalApi {
         let directory = std::env::temp_dir().join(format!(
-            "hex-api-processing-{}-{}",
+            "enbate7-api-processing-{}-{}",
             std::process::id(),
             NEXT_DIRECTORY.fetch_add(1, Ordering::Relaxed)
         ));

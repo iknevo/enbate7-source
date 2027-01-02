@@ -27,7 +27,7 @@ fn only_its_own_keys_are_this_models() {
 
 /// Runs the downloaded model over made-up dictations, so only when asked for.
 /// `ENBATE7_CASES` is a JSON file of `[kind, said, [[any of], …], [never]]`:
-/// `cargo test --bin hex -- --ignored --nocapture live_gemma`.
+/// `cargo test --bin enbate7 -- --ignored --nocapture live_gemma`.
 #[test]
 #[ignore = "runs the downloaded model"]
 fn live_gemma_writes_english() {
@@ -93,12 +93,12 @@ fn live_gemma_writes_english() {
     engine::stop();
 }
 
-/// Downloads what is missing into `HEX_APPLICATION_SUPPORT_DIR`, so only when
-/// asked for: `cargo test --bin hex -- --ignored --nocapture live_download`.
+/// Downloads what is missing into `ENBATE7_APPLICATION_SUPPORT_DIR`, so only when
+/// asked for: `cargo test --bin enbate7 -- --ignored --nocapture live_download`.
 #[test]
 #[ignore = "downloads the model"]
 fn live_download_gets_ready() {
-    assert!(std::env::var_os("HEX_APPLICATION_SUPPORT_DIR").is_some());
+    assert!(std::env::var_os("ENBATE7_APPLICATION_SUPPORT_DIR").is_some());
     download();
     let mut last = Status::Missing;
     loop {

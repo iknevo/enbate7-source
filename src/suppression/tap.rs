@@ -176,14 +176,14 @@ pub(super) fn reads_held(code: u16, down: impl Fn(u32, u16) -> bool) -> bool {
 /// drags already reach one of the session taps (`tap_masks`). The callback drops
 /// them at once unless a capture records (`capture_host::wants_input`); they
 /// never reach the listener.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub(super) const CAPTURE_POINTER_MASK: u64 =
     (1_u64 << EVENT_MOUSE_MOVED) | (1_u64 << EVENT_SCROLL_WHEEL);
 
 pub(super) fn observation_mask() -> u64 {
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     return OBSERVATION_MASK | CAPTURE_POINTER_MASK;
-    #[cfg(not(hex_capture))]
+    #[cfg(not(enbate7_capture))]
     OBSERVATION_MASK
 }
 

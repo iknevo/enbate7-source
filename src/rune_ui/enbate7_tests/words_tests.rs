@@ -393,7 +393,7 @@ fn enbate7_undo_is_only_for_the_latest_fix_of_the_open_dictation() {
 }
 
 /// An annotation's files keep no earlier text, so its fix offers no Undo.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 #[test]
 fn enbate7_offers_no_undo_in_an_annotation() {
     let mut rt = runtime("history-annotation");

@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use crate::dictation::caret_text::{Keep, bounded_units};
 
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub(crate) mod paste_target;
 
 type CfTypeRef = *const c_void;
@@ -113,7 +113,7 @@ pub fn focused_document_names(pid: i32) -> Vec<String> {
 /// field of the same app, even when that field changed without any user
 /// input. The one content read is [`Self::field_text`], for Labs › Learn
 /// from corrections, from exactly the field this identity names.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub(crate) struct PasteFocus {
     application: CfObject,
     window: CfObject,
@@ -123,16 +123,16 @@ pub(crate) struct PasteFocus {
 // SAFETY: these three immutable Core Foundation references are owned by
 // one target token. Moving it transfers ownership to the output worker;
 // no AppKit object or thread-affine UI state is used, and it isn't Sync.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 unsafe impl Send for PasteFocus {}
 
 /// Longest field text Labs › Learn from corrections reads, in UTF-16 units.
 /// A longer field is a document, not a correction, so it is skipped rather
 /// than truncated.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 const MAX_FIELD_CHARS: usize = 20_000;
 
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 impl PasteFocus {
     pub(crate) fn capture(pid: i32) -> Option<Self> {
         let application = foreign_application(pid)?;
@@ -673,7 +673,7 @@ mod tests {
     /// foreground-context poller and Smart spacing must never ask for it
     /// (#1402).
     #[test]
-    fn hex_never_reads_its_own_accessibility_tree() {
+    fn enbate7_never_reads_its_own_accessibility_tree() {
         let own_pid = std::process::id() as i32;
         assert!(foreign_application(own_pid).is_none());
         assert!(focused_document_names(own_pid).is_empty());

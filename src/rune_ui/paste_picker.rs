@@ -54,7 +54,7 @@ impl Panel {
 static PASTE_PICKER: std::sync::OnceLock<rune::OverlayHandle<Panel>> = std::sync::OnceLock::new();
 
 /// Follows `capture.show_overlays_in_recordings` on the Paste Last picker overlay.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub(crate) fn show_in_recordings(shown: bool) {
     if let Some(panel) = PASTE_PICKER.get() {
         panel.set_exclude_from_capture(!shown);
@@ -75,11 +75,11 @@ pub(crate) fn install<S: 'static>(app: &mut rune::App<S>) {
             display: DisplayTarget::UnderPointer,
             level: OverlayLevel::AboveOverlays,
             exclude_from_capture: {
-                #[cfg(hex_capture)]
+                #[cfg(enbate7_capture)]
                 {
                     !crate::capture_host::own_windows_recorded()
                 }
-                #[cfg(not(hex_capture))]
+                #[cfg(not(enbate7_capture))]
                 {
                     true
                 }
@@ -196,10 +196,10 @@ fn shown_text<'a>(view: &View, entry: &'a Entry) -> &'a str {
 /// Copies a capture as Annotate does, off the panel's thread.
 fn copy_capture(bundle: PathBuf) {
     let spawned = std::thread::Builder::new()
-        .name("hex-paste-copy".into())
+        .name("enbate7-paste-copy".into())
         .spawn(move || {
             let copied = objc2::rc::autoreleasepool(|_| {
-                scrawl_capture::handoff::copy_bundle_to_clipboard(&bundle)
+                annotate_capture::handoff::copy_bundle_to_clipboard(&bundle)
             });
             if let Err(error) = copied {
                 tracing::warn!(error = format!("{error:#}"), "could not copy the capture");

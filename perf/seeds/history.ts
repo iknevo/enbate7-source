@@ -24,9 +24,9 @@ function sentence(seed: number): string {
 
 export function historySeed(): string {
   const folder = join(import.meta.dir, ".generated", "history")
-  const file = join(folder, "hex-data", "history.json")
+  const file = join(folder, "enbate7-data", "history.json")
   if (existsSync(file)) return folder
-  mkdirSync(join(folder, "hex-data"), { recursive: true })
+  mkdirSync(join(folder, "enbate7-data"), { recursive: true })
   const now = Date.now()
   const entries = Array.from({ length: HISTORY_ENTRIES }, (_, index) => {
     const id = index + 1

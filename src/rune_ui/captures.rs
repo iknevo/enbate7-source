@@ -55,7 +55,7 @@ pub(super) struct CapturesPane {
     cache: Option<rune::ImageCache>,
     /// Larger pictures for the unified History's detail, decoded from the
     /// files; a fixture fills them directly.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     pictures: RefCell<HashMap<u64, rune::Image>>,
     /// The entry whose Copy was pressed last.
     copied: Option<u64>,
@@ -70,7 +70,7 @@ impl CapturesPane {
 
     /// `annotation`'s picture at `width` points, for unified History's
     /// detail.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     pub(super) fn picture(&self, annotation: &Annotation, width: f32) -> Option<rune::Pixels> {
         if let Some(image) = self.pictures.borrow().get(&annotation.id)
             && image.is_ready()
@@ -99,7 +99,7 @@ impl CapturesPane {
     }
 
     /// Puts a word right in annotation `id`, in its files and in the list.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     pub(super) fn fix_annotation(
         &mut self,
         id: u64,
@@ -119,7 +119,7 @@ impl CapturesPane {
     }
 
     /// Puts a word right in what was heard in annotation `id`.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     pub(super) fn fix_heard(
         &mut self,
         id: u64,
@@ -142,7 +142,7 @@ impl CapturesPane {
     }
 
     /// Shows annotation `id`'s words as they were written again.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     pub(super) fn rewritten(&mut self, id: u64, words: String) {
         if let Some(annotation) = self.entries.iter_mut().find(|entry| entry.id == id) {
             annotation.words = words;
@@ -177,7 +177,7 @@ impl CapturesPane {
             ..Self::default()
         };
         let cache = rune::ImageCache::new(std::sync::Arc::new(|| {}));
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         pane.pictures.borrow_mut().insert(
             4,
             cache.rgba(720, 450, fixture_thumbnail(720, 450, [190, 110, 50])),
@@ -274,7 +274,7 @@ pub(super) fn copy(ui: &mut Ui, id: u64) {
     let bundle = annotation.bundle.clone();
     ui.captures.copied = None;
     let spawned = std::thread::Builder::new()
-        .name("hex-capture-copy".into())
+        .name("enbate7-capture-copy".into())
         .spawn(move || {
             #[cfg(target_os = "macos")]
             let outcome =
@@ -296,7 +296,7 @@ pub(super) fn copy(ui: &mut Ui, id: u64) {
 
 /// Copies only annotation `id`'s words, or only its picture, for an app that
 /// takes one thing from a full copy.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub(super) fn copy_part(ui: &mut Ui, id: u64, picture: bool) {
     let Some(annotation) = ui.captures.annotation(id) else {
         return;
@@ -306,12 +306,12 @@ pub(super) fn copy_part(ui: &mut Ui, id: u64, picture: bool) {
         return;
     }
     let spawned = std::thread::Builder::new()
-        .name("hex-capture-copy".into())
+        .name("enbate7-capture-copy".into())
         .spawn(move || {
             let copied = if picture {
-                scrawl_capture::handoff::copy_picture(&bundle)
+                annotate_capture::handoff::copy_picture(&bundle)
             } else {
-                scrawl_capture::handoff::copy_words(&bundle)
+                annotate_capture::handoff::copy_words(&bundle)
             };
             if let Err(error) = copied {
                 tracing::warn!(error = format!("{error:#}"), "could not copy the capture");
@@ -364,7 +364,7 @@ pub(super) fn trash(ui: &mut Ui, id: u64) {
 /// it was read into.
 fn move_to_trash(path: PathBuf) {
     let spawned = std::thread::Builder::new()
-        .name("hex-card-trash".into())
+        .name("enbate7-card-trash".into())
         .spawn(move || {
             #[cfg(target_os = "macos")]
             let moved =
@@ -372,7 +372,7 @@ fn move_to_trash(path: PathBuf) {
             #[cfg(not(target_os = "macos"))]
             let moved = crate::desktop::files::move_to_trash(&path).is_ok();
             if moved {
-                #[cfg(hex_capture)]
+                #[cfg(enbate7_capture)]
                 crate::history::annotations::forget(&path);
             } else {
                 tracing::warn!("could not trash the capture");
@@ -380,13 +380,13 @@ fn move_to_trash(path: PathBuf) {
             }
         });
     if let Err(error) = spawned {
-        tracing::warn!(%error, "could not start hex-card-trash");
+        tracing::warn!(%error, "could not start enbate7-card-trash");
     }
 }
 
 /// The Copy action a unified History row shows in its hover, in the age's
 /// place.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub(super) fn copy_action(ui: &Ui, p: Paint, id: u64, in_row: bool) -> El {
     let copied = ui.captures.copied == Some(id);
     ld::row_action(

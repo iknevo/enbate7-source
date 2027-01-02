@@ -10,8 +10,8 @@ use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 
-use scrawl_capture::bundle::{MANIFEST, manifest_name, read_manifest_bounded};
-use scrawl_capture::model::ScrawlBundle;
+use annotate_capture::bundle::{MANIFEST, manifest_name, read_manifest_bounded};
+use annotate_capture::model::AnnotationBundle;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -62,7 +62,7 @@ fn compute_binding(
     meta: &fs::Metadata,
     generation: &[u8; 16],
     ready_at: u64,
-    bundle: &ScrawlBundle,
+    bundle: &AnnotationBundle,
 ) -> [u8; 32] {
     let mut h = Sha256::new();
     h.update(b"hex-annotate-ready-v1\0");
@@ -217,7 +217,7 @@ impl FileStamp {
 #[derive(Clone)]
 struct StampedEntry {
     name: OsString,
-    is_hex: bool,
+    is_package: bool,
     stamp: Stamp,
 }
 
@@ -232,7 +232,7 @@ struct RootCache {
 struct SourceCache {
     roots: HashMap<PathBuf, RootCache>,
     stamps: HashMap<PathBuf, (FileStamp, Stamp)>,
-    manifests: HashMap<PathBuf, (FileStamp, Arc<ScrawlBundle>)>,
+    manifests: HashMap<PathBuf, (FileStamp, Arc<AnnotationBundle>)>,
 }
 
 static CACHE: LazyLock<Mutex<SourceCache>> = LazyLock::new(|| Mutex::new(SourceCache::default()));
@@ -262,7 +262,7 @@ fn read_stamp_cached(dir: &Path) -> Option<Stamp> {
     Some(stamp)
 }
 
-fn read_manifest_cached(dir: &Path) -> Option<ScrawlBundle> {
+fn read_manifest_cached(dir: &Path) -> Option<AnnotationBundle> {
     let name = manifest_name(dir)?;
     let path = dir.join(name);
     let meta = fs::symlink_metadata(&path).ok()?;
@@ -332,11 +332,11 @@ fn scan_root(raw_root: &Path, canonical_root: &Path) -> Vec<StampedEntry> {
             unstamped.push((name, FileStamp::from_meta(&dir_meta)));
             continue;
         };
-        let is_hex = mname == MANIFEST;
+        let is_package = mname == MANIFEST;
         match read_stamp_cached(&child_canon) {
             Some(stamp) => stamped.push(StampedEntry {
                 name,
-                is_hex,
+                is_package,
                 stamp,
             }),
             None => unstamped.push((name, FileStamp::from_meta(&dir_meta))),
@@ -447,7 +447,7 @@ impl<'a> Scope<'a> {
             for entry in scan_root(raw_root, canon_root) {
                 if self.within_window(entry.stamp.ready_at, now) {
                     candidates.push((
-                        entry.is_hex,
+                        entry.is_package,
                         Id {
                             dir: raw_root.join(entry.name),
                             stamp: entry.stamp,
@@ -456,11 +456,11 @@ impl<'a> Scope<'a> {
                 }
             }
         }
-        candidates.sort_unstable_by(|(a_hex, a), (b_hex, b)| {
+        candidates.sort_unstable_by(|(a_package, a), (b_package, b)| {
             b.stamp
                 .ready_at
                 .cmp(&a.stamp.ready_at)
-                .then_with(|| (!a_hex).cmp(&(!b_hex)))
+                .then_with(|| (!a_package).cmp(&(!b_package)))
                 .then_with(|| b.cmp(a))
         });
         let mut seen_manifest_ids = HashSet::new();
@@ -495,7 +495,7 @@ impl<'a> Scope<'a> {
     /// first keyframe, else its contact sheet. Only a plain relative name
     /// inside the bundle is followed, as `resolve` follows no other.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub(crate) fn picture(dir: &Path, bundle: &ScrawlBundle) -> Option<PathBuf> {
+    pub(crate) fn picture(dir: &Path, bundle: &AnnotationBundle) -> Option<PathBuf> {
         let inside = |name: &str| {
             let path = Path::new(name);
             let plain = !name.is_empty()
@@ -513,7 +513,7 @@ impl<'a> Scope<'a> {
     }
 
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub(crate) fn resolve(&self, id: &Id, now: u64) -> Option<(PathBuf, ScrawlBundle)> {
+    pub(crate) fn resolve(&self, id: &Id, now: u64) -> Option<(PathBuf, AnnotationBundle)> {
         let allowed: HashSet<PathBuf> =
             self.canonical_roots().into_iter().map(|(_, c)| c).collect();
         self.resolve_in_roots(id, now, &allowed)
@@ -524,7 +524,7 @@ impl<'a> Scope<'a> {
         id: &Id,
         now: u64,
         allowed_roots: &HashSet<PathBuf>,
-    ) -> Option<(PathBuf, ScrawlBundle)> {
+    ) -> Option<(PathBuf, AnnotationBundle)> {
         if !self.within_window(id.stamp.ready_at, now) {
             return None;
         }
@@ -593,20 +593,20 @@ mod tests {
 
     #[test]
     fn ready_captures_resolve_legacy_png_and_webp_sheets() {
-        let root = std::env::temp_dir().join(scrawl_capture::pipeline::make_bundle_id());
+        let root = std::env::temp_dir().join(annotate_capture::pipeline::make_bundle_id());
         fs::create_dir_all(&root).unwrap();
         let scope = Scope::new(&root, Some(7));
         for name in ["contact-sheet.png", "contact-sheet.webp"] {
             let dir = root.join(format!("{name}.hexannotation"));
             fs::create_dir_all(&dir).unwrap();
-            let mut bundle: ScrawlBundle = serde_json::from_slice(include_bytes!(
+            let mut bundle: AnnotationBundle = serde_json::from_slice(include_bytes!(
                 "../../tests/fixtures/annotations/marked-v1.json"
             ))
             .unwrap();
             bundle.contact_sheet = name.into();
             bundle.id = name.into();
             fs::write(dir.join(name), b"image fixture").unwrap();
-            scrawl_capture::bundle::publish(&dir, &bundle).unwrap();
+            annotate_capture::bundle::publish(&dir, &bundle).unwrap();
             mark_ready(&dir, 5_000).unwrap();
         }
         let rows = scope.rows(2, 6_000);
@@ -624,14 +624,14 @@ mod tests {
     #[test]
     fn rows_sorts_ready_stamps_before_resolving_and_caches_root_scans() {
         let root = std::env::temp_dir().join(format!(
-            "hex-paste-source-scale-{}-{}",
+            "enbate7-paste-source-scale-{}-{}",
             std::process::id(),
             crate::history::now_ms()
         ));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
 
-        let make_bundle = |id: &str, at: u64, text: &str| -> ScrawlBundle {
+        let make_bundle = |id: &str, at: u64, text: &str| -> AnnotationBundle {
             serde_json::from_value(serde_json::json!({
                 "version": 1,
                 "id": id,
@@ -655,13 +655,13 @@ mod tests {
             let dir = root.join(format!("old-{i}.hexannotation"));
             fs::create_dir_all(&dir).unwrap();
             let b = make_bundle(&format!("old-{i}"), 1_000 + i, &format!("old {i}"));
-            scrawl_capture::bundle::publish(&dir, &b).unwrap();
+            annotate_capture::bundle::publish(&dir, &b).unwrap();
             mark_ready(&dir, 1_000 + i).unwrap();
         }
         let newest = root.join("newest.hexannotation");
         fs::create_dir_all(&newest).unwrap();
         let b_newest = make_bundle("newest", 5_000, "latest ready capture");
-        scrawl_capture::bundle::publish(&newest, &b_newest).unwrap();
+        annotate_capture::bundle::publish(&newest, &b_newest).unwrap();
         mark_ready(&newest, 5_000).unwrap();
 
         let scope = Scope::new(&root, Some(7));

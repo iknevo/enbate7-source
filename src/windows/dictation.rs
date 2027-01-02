@@ -51,7 +51,7 @@ const IDLE_RELEASED_WAIT: Duration = Duration::from_millis(50);
 static LISTENER: Mutex<Option<thread::Thread>> = Mutex::new(None);
 
 /// Ends the listener's idle wait at once: the keyboard hook calls it for
-/// each shortcut event, and the tray and `hex` commands after sending one.
+/// each shortcut event, and the tray and `enbate7` commands after sending one.
 pub fn wake() {
     if let Some(listener) = LISTENER
         .lock()
@@ -145,7 +145,7 @@ pub struct WindowsDictationConfig {
     pub dictations: DictationQueue,
 }
 
-/// A request from outside the keyboard hook, from the tray or a `hex`
+/// A request from outside the keyboard hook, from the tray or an `enbate7`
 /// command (`crate::control::host`), handled as its shortcut would be.
 #[derive(Debug)]
 pub enum ListenerCommand {
@@ -479,7 +479,7 @@ pub fn run(
         );
         while let Ok(control) = capture_controls.try_recv() {
             let reply = match (&mut capture_host, control) {
-                (Some(host), crate::capture_host::CaptureControl::Scrawl(action)) => {
+                (Some(host), crate::capture_host::CaptureControl::Annotate(action)) => {
                     host.control(action, &timeline)
                 }
                 (Some(host), crate::capture_host::CaptureControl::Command(command)) => {
@@ -627,7 +627,7 @@ pub fn run(
         for (id, result) in service_finished.try_iter() {
             service.complete(id, result);
         }
-        // A tray or `hex` command acts as its shortcut would, at once; a
+        // A tray or `enbate7` command acts as its shortcut would, at once; a
         // printing stop's reply rides with the capture it finishes.
         let mut print = None;
         while !phase.is_finishing()
@@ -648,7 +648,7 @@ pub fn run(
                 None
             };
             match action {
-                // A client's dictation records: the shortcut and `hex
+                // A client's dictation records: the shortcut and `enbate7
                 // dictation` neither start nor end anything.
                 HotkeyAction::Start | HotkeyAction::Finish | HotkeyAction::Cancel
                     if service.is_active() => {}
@@ -686,7 +686,7 @@ pub fn run(
                             occurred_at,
                             crate::dictation::hotkey_pre_roll(while_dictating),
                         );
-                        // A toggle press or a `hex` command is deliberate, so
+                        // A toggle press or an `enbate7` command is deliberate, so
                         // it streams at once.
                         let feedback_started = toggle_mode || deliberate;
                         if feedback_started {

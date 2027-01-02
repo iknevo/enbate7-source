@@ -122,7 +122,7 @@ fn every_choice_key_matches_its_enum_serde_names() {
             "arabic_dialect" => serde_names(&crate::app_settings::ArabicDialect::ALL),
             "transcription_device" => serde_names(&TranscriptionDevice::ALL),
             "indicator_position" => serde_names(&IndicatorPosition::ALL),
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             "capture.transcriber" => serde_names(&crate::app_settings::CaptureTranscriber::ALL),
             other => panic!(
                 "Kind::Choice key `{other}` is missing from every_choice_key_matches_its_enum_serde_names"

@@ -1017,11 +1017,12 @@ mod tests {
 
     #[test]
     fn a_missing_wl_copy_names_the_package_to_install() {
-        let missing = missing_wl_copy(Some(OsStr::new("/hex-test-no-such-directory")));
+        let missing = missing_wl_copy(Some(OsStr::new("/enbate7-test-no-such-directory")));
         assert_eq!(missing, Some(WL_COPY_MISSING));
 
         // A `wl-copy` on PATH that is executable is enough.
-        let directory = std::env::temp_dir().join(format!("hex-paste-path-{}", std::process::id()));
+        let directory =
+            std::env::temp_dir().join(format!("enbate7-paste-path-{}", std::process::id()));
         std::fs::create_dir_all(&directory).unwrap();
         let helper = directory.join("wl-copy");
         std::fs::write(&helper, b"").unwrap();
@@ -1039,12 +1040,13 @@ mod tests {
 
     #[test]
     fn a_missing_wtype_is_named_only_where_nothing_else_pastes() {
-        let nowhere = Some(OsStr::new("/hex-test-no-such-directory"));
+        let nowhere = Some(OsStr::new("/enbate7-test-no-such-directory"));
         assert_eq!(missing_wtype(nowhere, || true), Some(WTYPE_MISSING));
         // A RemoteDesktop portal or no virtual keyboard: the portal pastes.
         assert_eq!(missing_wtype(nowhere, || false), None);
 
-        let directory = std::env::temp_dir().join(format!("hex-wtype-path-{}", std::process::id()));
+        let directory =
+            std::env::temp_dir().join(format!("enbate7-wtype-path-{}", std::process::id()));
         std::fs::create_dir_all(&directory).unwrap();
         let helper = directory.join("wtype");
         std::fs::write(&helper, b"").unwrap();
@@ -1142,7 +1144,7 @@ mod tests {
     fn helper_can_read_a_large_transcript_without_argv_or_files() {
         let text = b"--help\nplain text\n".repeat(32_768);
         let mut command = shell("test \"$(wc -c)\" -eq \"$1\"");
-        command.args(["hex-paste-test", &text.len().to_string()]);
+        command.args(["enbate7-paste-test", &text.len().to_string()]);
         assert!(run_helper(command, &text, &AtomicBool::new(false), HELPER_TIMEOUT).is_ok());
     }
 
@@ -1178,9 +1180,10 @@ mod tests {
 
     #[test]
     fn a_clipboard_daemon_inheriting_stderr_does_not_block_parent_completion() {
-        let path = std::env::temp_dir().join(format!("hex-paste-daemon-{}", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("enbate7-paste-daemon-{}", std::process::id()));
         let mut command = shell("cat >/dev/null; sleep 10 >&2 & echo $! >\"$1\"");
-        command.arg("hex-paste-test").arg(&path);
+        command.arg("enbate7-paste-test").arg(&path);
         let result = run_helper(
             command,
             b"example",
@@ -1249,7 +1252,7 @@ mod tests {
     #[ignore = "run scripts/test-wayland-paste.sh with the compiled test executable"]
     fn native_wayland_clipboard_shortcut() {
         assert!(LinuxSession::detect().is_wayland());
-        let path = std::env::var_os("HEX_WAYLAND_PASTE_OUTPUT")
+        let path = std::env::var_os("ENBATE7_WAYLAND_PASTE_OUTPUT")
             .expect("the isolated Wayland test runner must supply its output file");
         let expected = "Example dictation: --flags, punctuation, \u{6f22}\u{5b57}.\nSecond line.";
         let wait_for = |what: &str, done: &mut dyn FnMut() -> bool| {

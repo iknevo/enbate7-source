@@ -14,7 +14,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 use super::modifiers::{LeftControl, altgr_only, note_left_control};
 use super::{
-    CAPTURE_NAMED_KEYS, HEX_INJECTED, MOUSE_KEYS, ModifierState, NUMPAD_DOWN, NUMPAD_ENTER,
+    CAPTURE_NAMED_KEYS, ENBATE7_INJECTED, MOUSE_KEYS, ModifierState, NUMPAD_DOWN, NUMPAD_ENTER,
     VK_CAPITAL, WindowsHotkey, key_down, track_numpad,
 };
 use crate::app_settings::{HotkeyModifiers, ModifierSide};
@@ -89,7 +89,7 @@ unsafe extern "system" fn numpad_hook(code: i32, wparam: WPARAM, lparam: LPARAM)
             // the poll reads.
             note_left_control(LeftControl::of(event.vkCode, event.scanCode), is_down);
             track_numpad(event, is_down);
-            if event.vkCode == u32::from(VK_CAPITAL) && event.dwExtraInfo != HEX_INJECTED {
+            if event.vkCode == u32::from(VK_CAPITAL) && event.dwExtraInfo != ENBATE7_INJECTED {
                 let held = CAPS_LOCK_DOWN.load(Ordering::Relaxed);
                 if keeps_caps_lock(is_down, held, super::app_is_foreground) {
                     CAPS_LOCK_DOWN.store(is_down, Ordering::Relaxed);
@@ -326,7 +326,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_recorder_keeps_a_whole_caps_lock_press_made_in_hexs_window() {
+    fn the_recorder_keeps_a_whole_caps_lock_press_made_in_enbate7s_window() {
         let front = || true;
         let behind = || false;
         // A press in Enbate7's window is kept, so the lock does not flip.

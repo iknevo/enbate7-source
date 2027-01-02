@@ -3,7 +3,7 @@ use super::*;
 const LEGACY: &[u8] = include_bytes!("../../../../tests/fixtures/annotations/marked-v1.json");
 
 #[test]
-fn hex_annotation_preserves_identity_geometry_times_and_media_without_migrating() {
+fn enbate7_annotation_preserves_identity_geometry_times_and_media_without_migrating() {
     let root = std::env::temp_dir().join(crate::util::make_bundle_id());
     let old = root.join("original.scrawl");
     let new = root.join("chart-note.hexannotation");
@@ -51,7 +51,7 @@ fn hex_annotation_preserves_identity_geometry_times_and_media_without_migrating(
 }
 
 #[test]
-fn hex_annotation_ignores_unpublished_and_future_packages_even_with_a_legacy_decoy() {
+fn enbate7_annotation_ignores_unpublished_and_future_packages_even_with_a_legacy_decoy() {
     let root = std::env::temp_dir().join(crate::util::make_bundle_id());
     let dir = root.join("partial.hexannotation");
     fs::create_dir_all(&dir).unwrap();
@@ -59,7 +59,7 @@ fn hex_annotation_ignores_unpublished_and_future_packages_even_with_a_legacy_dec
     assert!(read_manifest(&dir).is_err());
     fs::write(dir.join(MANIFEST), b"{").unwrap();
     assert!(newest_bundle(&root).is_err());
-    let mut b: ScrawlBundle = serde_json::from_slice(LEGACY).unwrap();
+    let mut b: AnnotationBundle = serde_json::from_slice(LEGACY).unwrap();
     fs::write(
         dir.join(MANIFEST),
         serde_json::to_vec(&Package {
@@ -78,14 +78,14 @@ fn hex_annotation_ignores_unpublished_and_future_packages_even_with_a_legacy_dec
 }
 
 #[test]
-fn hex_annotation_preserves_unknown_v1_fields_and_clean_frames_across_republish() {
+fn enbate7_annotation_preserves_unknown_v1_fields_and_clean_frames_across_republish() {
     let root = std::env::temp_dir().join(crate::util::make_bundle_id());
     let dir = root.join("editable.hexannotation");
     fs::create_dir_all(dir.join("frames-clean")).unwrap();
     let base: serde_json::Value = serde_json::from_slice(LEGACY).unwrap();
     let future_v1 = serde_json::json!({
         "formatVersion": 1,
-        "producer": "hex-future-1.x",
+        "producer": "enbate7-future-1.x",
         "annotation": {
             "version": 1,
             "id": base["id"],
@@ -117,7 +117,7 @@ fn hex_annotation_preserves_unknown_v1_fields_and_clean_frames_across_republish(
 
     let raw: serde_json::Value =
         serde_json::from_slice(&fs::read(dir.join(MANIFEST)).unwrap()).unwrap();
-    assert_eq!(raw["producer"], "hex-future-1.x");
+    assert_eq!(raw["producer"], "enbate7-future-1.x");
     assert_eq!(raw["annotation"]["cleanFrames"], "frames-clean");
     assert_eq!(raw["annotation"]["inkEdits"][0]["dx"], 120);
     assert_eq!(raw["annotation"]["note"], "Updated");

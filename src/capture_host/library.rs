@@ -3,12 +3,13 @@
 
 use std::path::{Path, PathBuf};
 
-use scrawl_capture::bundle::PENDING;
-use scrawl_capture::bundle::{MANIFEST, manifest_name, read_manifest, resolve_bundle_dir_in};
-use scrawl_capture::model::{CaptureMode, ScrawlBundle};
+use annotate_capture::bundle::PENDING;
+use annotate_capture::bundle::{MANIFEST, manifest_name, read_manifest, resolve_bundle_dir_in};
+use annotate_capture::model::{AnnotationBundle, CaptureMode};
 
 use crate::control::{
-    ControlError, ControlReply, ScrawlCaptureDetail, ScrawlCaptureSession, ScrawlCaptureSummary,
+    AnnotateCaptureDetail, AnnotateCaptureSession, AnnotateCaptureSummary, ControlError,
+    ControlReply,
 };
 
 /// How many captures `enbate7 capture list` shows unless told.
@@ -17,10 +18,10 @@ const LIST: usize = 20;
 pub fn list(limit: Option<usize>) -> Result<ControlReply, ControlError> {
     let mut found = listed(&crate::app_settings::capture_settings().annotation_roots())?;
     found.truncate(limit.unwrap_or(LIST));
-    Ok(ControlReply::ScrawlCaptures { captures: found })
+    Ok(ControlReply::AnnotateCaptures { captures: found })
 }
 
-fn listed(roots: &[PathBuf]) -> Result<Vec<ScrawlCaptureSummary>, ControlError> {
+fn listed(roots: &[PathBuf]) -> Result<Vec<AnnotateCaptureSummary>, ControlError> {
     let mut found = Vec::new();
     for root in roots {
         let entries = match std::fs::read_dir(root) {
@@ -62,8 +63,8 @@ pub fn show(capture: &str) -> Result<ControlReply, ControlError> {
             .map(|name| dir.join(name))
             .filter(|p| p.is_file())
     };
-    Ok(ControlReply::ScrawlCaptureDetail(Box::new(
-        ScrawlCaptureDetail {
+    Ok(ControlReply::AnnotateCaptureDetail(Box::new(
+        AnnotateCaptureDetail {
             summary: summary(&dir, &bundle),
             window_title: bundle.target.window_title.clone(),
             transcript: bundle.transcript.text.clone(),
@@ -101,8 +102,8 @@ pub(super) fn resolve(capture: &str) -> Result<PathBuf, ControlError> {
         .ok_or_else(|| ControlError::new("not-found", format!("Annotation not found: {capture}")))
 }
 
-pub(super) fn load(dir: &Path) -> Option<ScrawlBundle> {
-    scrawl_capture::bundle::load_bundle_in(None, dir)
+pub(super) fn load(dir: &Path) -> Option<AnnotationBundle> {
+    annotate_capture::bundle::load_bundle_in(None, dir)
         .ok()
         .map(|(_, bundle)| bundle)
 }
@@ -117,7 +118,7 @@ pub(super) fn unreadable(dir: &Path) -> ControlError {
     )
 }
 
-fn summary(dir: &Path, bundle: &ScrawlBundle) -> ScrawlCaptureSummary {
+fn summary(dir: &Path, bundle: &AnnotationBundle) -> AnnotateCaptureSummary {
     let mode = if bundle.source.as_deref() == Some("iphone") {
         "iphone"
     } else {
@@ -128,7 +129,7 @@ fn summary(dir: &Path, bundle: &ScrawlBundle) -> ScrawlCaptureSummary {
             CaptureMode::Device => "iphone",
         }
     };
-    ScrawlCaptureSummary {
+    AnnotateCaptureSummary {
         id: dir
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
@@ -138,11 +139,11 @@ fn summary(dir: &Path, bundle: &ScrawlBundle) -> ScrawlCaptureSummary {
         duration_ms: bundle.duration_ms,
         mode: mode.into(),
         app: bundle.target.app.clone(),
-        words: scrawl_capture::transcribe::word_count(&bundle.transcript),
+        words: annotate_capture::transcribe::word_count(&bundle.transcript),
         sent_to: bundle
             .destination
             .as_ref()
-            .map(|dest| ScrawlCaptureSession {
+            .map(|dest| AnnotateCaptureSession {
                 session: dest.session.clone(),
                 title: dest.title.clone(),
             }),
@@ -155,22 +156,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn hex_annotation_cli_resolves_both_packages_but_lists_a_copied_identity_once() {
-        let root = std::env::temp_dir().join(format!("hex-library-{}", std::process::id()));
+    fn enbate7_annotation_cli_resolves_both_packages_but_lists_a_copied_identity_once() {
+        let root = std::env::temp_dir().join(format!("enbate7-library-{}", std::process::id()));
         let legacy = root.join("leftover.scrawl");
-        let hex = root.join("chosen.hexannotation");
-        for dir in [&legacy, &hex] {
+        let enbate7 = root.join("chosen.hexannotation");
+        for dir in [&legacy, &enbate7] {
             std::fs::create_dir_all(dir).unwrap();
         }
         let bytes = include_bytes!("../../tests/fixtures/annotations/marked-v1.json");
         std::fs::write(legacy.join("scrawl.json"), bytes).unwrap();
         let b = read_manifest(&legacy).unwrap();
-        scrawl_capture::bundle::publish(&hex, &b).unwrap();
+        annotate_capture::bundle::publish(&enbate7, &b).unwrap();
         let found = listed(std::slice::from_ref(&root)).unwrap();
         assert_eq!(found.len(), 1);
-        assert_eq!(found[0].bundle, hex);
-        for dir in [&legacy, &hex] {
-            let ControlReply::ScrawlCaptureDetail(detail) = show(dir.to_str().unwrap()).unwrap()
+        assert_eq!(found[0].bundle, enbate7);
+        for dir in [&legacy, &enbate7] {
+            let ControlReply::AnnotateCaptureDetail(detail) = show(dir.to_str().unwrap()).unwrap()
             else {
                 panic!("wrong projection")
             };
@@ -186,7 +187,7 @@ mod tests {
     #[test]
     fn a_capture_on_disk_summarizes_its_mode_words_and_send() {
         let root = std::env::temp_dir().join(format!(
-            "hex-capture-library-{}",
+            "enbate7-capture-library-{}",
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
@@ -217,7 +218,7 @@ mod tests {
         assert_eq!(summary.words, 3);
         assert_eq!(
             summary.sent_to,
-            Some(ScrawlCaptureSession {
+            Some(AnnotateCaptureSession {
                 session: "ses_1".into(),
                 title: "Enbate7".into()
             })
@@ -237,7 +238,7 @@ mod tests {
     #[test]
     fn a_capture_without_word_times_counts_the_words_it_says() {
         let root = std::env::temp_dir().join(format!(
-            "hex-capture-untimed-{}",
+            "enbate7-capture-untimed-{}",
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()

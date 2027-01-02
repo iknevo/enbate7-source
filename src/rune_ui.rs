@@ -13,15 +13,15 @@
 // build carries the per-frame overrides.
 macro_rules! tune {
     ($p:expr, $field:ident, $default:expr) => {{
-        #[cfg(hex_live_knobs)]
+        #[cfg(enbate7_live_knobs)]
         let value = $p.tuning.and_then(|v| v.$field).unwrap_or($default);
-        #[cfg(not(hex_live_knobs))]
+        #[cfg(not(enbate7_live_knobs))]
         let value = $default;
         value
     }};
     ($p:expr, $field:ident, $method:ident, $default:expr) => {{
         let value = $default;
-        #[cfg(hex_live_knobs)]
+        #[cfg(enbate7_live_knobs)]
         let value = $p
             .tuning
             .and_then(|v| v.$field)
@@ -34,18 +34,20 @@ macro_rules! tune {
 macro_rules! pickable {
     ($part:ident, $element:expr) => {{
         let element = $element;
-        #[cfg(hex_live_knobs)]
+        #[cfg(enbate7_live_knobs)]
         let element = element.data(crate::rune_ui::knobs::Part::$part);
         element
     }};
 }
 
+#[cfg(enbate7_capture)]
+mod annotate;
 mod applications;
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 mod capture;
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub(crate) mod capture_capsule;
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 mod captures;
 mod compositor;
 mod controls;
@@ -65,7 +67,7 @@ mod host;
 #[cfg(target_os = "macos")]
 mod hotkey_keys;
 mod icons;
-#[cfg(hex_live_knobs)]
+#[cfg(enbate7_live_knobs)]
 mod knobs;
 mod labs;
 mod list_detail;
@@ -79,15 +81,13 @@ mod onboarding_kit;
 mod output;
 mod overlays;
 mod paste_access;
-#[cfg(all(hex_capture, target_os = "macos"))]
+#[cfg(all(enbate7_capture, target_os = "macos"))]
 pub(crate) mod paste_picker;
 mod picker;
 mod platform;
 mod platform_settings;
 mod practice;
 mod scenes;
-#[cfg(hex_capture)]
-mod scrawl;
 mod settings;
 mod shortcut_mode;
 mod shortcut_rule;
@@ -184,7 +184,7 @@ pub(crate) fn run_app(
     let quit = app.handle();
     let window = app.handle();
     std::thread::Builder::new()
-        .name("hex-window-requests".into())
+        .name("enbate7-window-requests".into())
         .spawn(move || {
             // Here, not before `try_run`: fitting waits on the event loop.
             if let Some(activation) = first {
@@ -249,7 +249,7 @@ fn managed_note() -> &'static str {
     tr("Managed by your organization")
 }
 
-/// A `hex://` link the system opened with Enbate7; anything else is ignored.
+/// An `enbate7://` link the system opened with Enbate7; anything else is ignored.
 #[cfg(target_os = "macos")]
 fn on_open_url(ui: &mut Ui, link: &str, tx: &mut Tx) {
     let Some(target) = deep_link::parse(link, deep_link::scheme()) else {
@@ -267,9 +267,9 @@ fn on_open_url(ui: &mut Ui, link: &str, tx: &mut Tx) {
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) fn render_app(rune_args: Vec<String>) -> rune::App<Ui> {
     onboarding_kit::set_live_window(false);
-    // A render is in English unless `HEX_RENDER_LANGUAGE` names an
+    // A render is in English unless `ENBATE7_RENDER_LANGUAGE` names an
     // interface language (`ru`, `pl`, …) to check its copy in.
-    if let Ok(code) = std::env::var("HEX_RENDER_LANGUAGE") {
+    if let Ok(code) = std::env::var("ENBATE7_RENDER_LANGUAGE") {
         crate::desktop::i18n::apply(Some(&code));
     }
     // Fixtures only: a render never reads, migrates, or saves the user's
@@ -343,7 +343,7 @@ pub(crate) fn show(ui: &mut Ui, destination: Destination, tx: &mut Tx) {
     }
 }
 
-#[cfg(all(target_os = "macos", hex_capture))]
+#[cfg(all(target_os = "macos", enbate7_capture))]
 pub(crate) use history::unified::show_all_history;
 pub(crate) use platform::{capabilities, capability};
 
@@ -444,9 +444,9 @@ struct ServiceView {
 }
 
 pub(crate) struct Ui {
-    #[cfg(hex_live_knobs)]
+    #[cfg(enbate7_live_knobs)]
     knobs: rune_knobs::Knobs,
-    #[cfg(hex_live_knobs)]
+    #[cfg(enbate7_live_knobs)]
     knob_target: Option<knobs::Target>,
     settings: AppSettings,
     /// A test's preferred system language, instead of the host locale.
@@ -494,14 +494,14 @@ pub(crate) struct Ui {
     /// The Labs page shows in place of a pane.
     labs_open: bool,
     /// Annotate's collapsible groups (its folds).
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     capture_folds: capture::Folds,
     /// The Labs store's search, tab, and chip.
     lab_store: labs::Store,
     /// A scene previewing the badge of a build kind this binary is not.
     build_preview: Option<BuildKind>,
     /// A scene showing the Paste Last picker over the window.
-    #[cfg(all(target_os = "macos", hex_capture))]
+    #[cfg(all(target_os = "macos", enbate7_capture))]
     paste_preview: paste_picker::Preview,
     capture: Capture,
     vocabulary: vocabulary::VocabularyEditor,
@@ -512,9 +512,9 @@ pub(crate) struct Ui {
     duck_volume_drag: Option<f32>,
     models: models::Models,
     history: history::HistoryPane,
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     captures: captures::CapturesPane,
-    #[cfg(all(hex_capture, not(target_os = "macos")))]
+    #[cfg(all(enbate7_capture, not(target_os = "macos")))]
     capture_folder: Option<crate::desktop::file_dialog::Pending>,
     applications: applications::Applications,
     /// Wakes the window from another thread; set in `setup`.
@@ -601,9 +601,9 @@ impl Ui {
     fn with(settings: AppSettings, service: Service) -> Self {
         let vocabulary = vocabulary::VocabularyEditor::new(&settings.vocabulary);
         Self {
-            #[cfg(hex_live_knobs)]
+            #[cfg(enbate7_live_knobs)]
             knobs: Default::default(),
-            #[cfg(hex_live_knobs)]
+            #[cfg(enbate7_live_knobs)]
             knob_target: None,
             settings,
             #[cfg(test)]
@@ -626,11 +626,11 @@ impl Ui {
             shortcuts: Default::default(),
             pared_down: crate::app_paths::is_enbate7(),
             labs_open: false,
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             capture_folds: capture::Folds::default(),
             lab_store: labs::Store::default(),
             build_preview: None,
-            #[cfg(all(target_os = "macos", hex_capture))]
+            #[cfg(all(target_os = "macos", enbate7_capture))]
             paste_preview: paste_picker::Preview::default(),
             capture: Capture::Idle,
             vocabulary,
@@ -639,9 +639,9 @@ impl Ui {
             duck_volume_drag: None,
             models: models::Models::default(),
             history: history::HistoryPane::default(),
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             captures: captures::CapturesPane::default(),
-            #[cfg(all(hex_capture, not(target_os = "macos")))]
+            #[cfg(all(enbate7_capture, not(target_os = "macos")))]
             capture_folder: None,
             applications: applications::Applications::default(),
             waker: None,
@@ -679,7 +679,7 @@ impl Ui {
     /// panes like General, the window falls back to `IDLE_WINDOW_TICK`.
     fn needs_fast_tick(&self) -> bool {
         let live_pane = matches!(self.pane, Pane::History | Pane::Output);
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         let live_pane = live_pane || self.pane == Pane::Annotate;
         self.preparing.is_some()
             || self.microphones_listing.is_some()
@@ -819,11 +819,11 @@ impl Ui {
                 crate::desktop::onboarding::PermissionAction::ShowGuide(kind),
             ) => {
                 // Previews grant Screen Recording on the second ask.
-                #[cfg(hex_capture)]
+                #[cfg(enbate7_capture)]
                 if *kind == crate::desktop::onboarding::PermissionKind::ScreenRecording
                     && self.host.is_fixture()
                     && self.platform.asked(*kind)
-                    && let Some(view) = self.platform.scrawl.as_mut()
+                    && let Some(view) = self.platform.annotate.as_mut()
                 {
                     view.screen_recording = true;
                 }
@@ -836,10 +836,10 @@ impl Ui {
                 self.platform.clear_stale(*kind);
                 self.platform.note_asked(*kind);
             }
-            #[cfg(hex_capture)]
-            platform::PlatformRequest::Scrawl(platform::ScrawlRequest::QuitScrawl) => {
+            #[cfg(enbate7_capture)]
+            platform::PlatformRequest::Annotate(platform::AnnotateRequest::QuitScrawl) => {
                 let fixture = self.host.is_fixture();
-                if let Some(view) = self.platform.scrawl.as_mut() {
+                if let Some(view) = self.platform.annotate.as_mut() {
                     view.quitting_scrawl = true;
                     if fixture {
                         view.scrawl_running = false;
@@ -1014,7 +1014,7 @@ impl Ui {
         self.history.delete_armed = None;
         history::words::leave(self);
         self.history.selection.delete_armed = false;
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         {
             self.captures.confirm_trash = None;
         }
@@ -1033,10 +1033,10 @@ impl Ui {
         match pane {
             Pane::General => self.host.refresh_login_item(&mut self.platform),
             Pane::History => self.history.reload(self.settings.labs.history_stats),
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             Pane::Annotate => {
-                self.ask(platform::PlatformRequest::Scrawl(
-                    platform::ScrawlRequest::Refresh,
+                self.ask(platform::PlatformRequest::Annotate(
+                    platform::AnnotateRequest::Refresh,
                 ));
             }
             _ => {}
@@ -1047,7 +1047,7 @@ impl Ui {
 /// Recording and search get first refusal before Command-1 through 9 switch
 /// panes or Escape closes the active sheet, menu or confirmation.
 fn on_key(ui: &mut Ui, event: &rune::KeyEvent, tx: &mut Tx) -> bool {
-    #[cfg(hex_live_knobs)]
+    #[cfg(enbate7_live_knobs)]
     if knobs::key(ui, event, tx) {
         return true;
     }
@@ -1116,7 +1116,7 @@ fn on_key(ui: &mut Ui, event: &rune::KeyEvent, tx: &mut Tx) -> bool {
 fn setup(ui: &mut Ui, waker: Waker) {
     ui.waker = Some(waker.clone());
     ui.applications.icon_cache = Some(rune::ImageCache::new(waker.clone()));
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ui.captures.set_cache(rune::ImageCache::new(waker.clone()));
     if let Service::Pending(connect) = &mut ui.service {
         let connect = std::mem::take(connect);
@@ -1158,9 +1158,9 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
         .models
         .poll(ui.live() && ui.pane == Pane::Output && output::english::shown(ui) && on_screen);
     changed |= history::poll(ui);
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     let mut changed = capture::poll(ui) | changed;
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     {
         changed |= history::unified::poll(ui);
     }
@@ -1249,7 +1249,7 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
         ui,
     )
     .landing(find_popover::landing(ui));
-    #[cfg(hex_live_knobs)]
+    #[cfg(enbate7_live_knobs)]
     let p = knobs::paint(p, ui);
     // The native title bar takes the window's background and light/dark mode,
     // so its text and buttons stay readable while Labs › Appearance forces a
@@ -1273,14 +1273,14 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
         Pane::Shortcuts => shortcuts::pane(ui, p),
         Pane::Output => (Vec::new(), output::pane(ui, p, &mut layer)),
         Pane::History => history::pane(ui, p, &mut layer),
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         Pane::Annotate => (Vec::new(), capture::annotate_pane(ui, p, &mut layer)),
     };
     // A feature that is off names itself on its setup screen: no pane
     // header sits above it.
     let setup = !ui.labs_open
         && match ui.pane {
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             Pane::Annotate => capture::annotate_setup_shown(ui),
             _ => false,
         };
@@ -1334,15 +1334,15 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
         }
         None => {}
     }
-    #[cfg(all(target_os = "macos", hex_capture))]
+    #[cfg(all(target_os = "macos", enbate7_capture))]
     layer.extend(paste_picker::preview(ui, p));
     if let Some(first_run) = onboarding_kit::live::overlay(ui, p, cx.is_reduced_motion()) {
         layer.push(first_run);
     }
     find_popover::layer(ui, p, window_lifecycle::viewport_size(cx), &mut layer);
-    #[cfg(hex_live_knobs)]
+    #[cfg(enbate7_live_knobs)]
     let root = knobs::root(ui, p, cx.window_size().0, window, layer);
-    #[cfg(not(hex_live_knobs))]
+    #[cfg(not(enbate7_live_knobs))]
     let root = rune_kit::root(window, layer);
     root.on_window_focus(window_focused)
 }
@@ -1359,10 +1359,10 @@ fn window_focused(ui: &mut Ui, focused: bool, tx: &mut Tx) {
     }
     // Screen Recording is often switched on in System Settings, so the
     // Annotate pane reads it again as soon as Enbate7 comes back.
-    #[cfg(hex_capture)]
-    if focused && ui.pane == Pane::Annotate && ui.platform.scrawl.is_some() {
-        ui.ask(platform::PlatformRequest::Scrawl(
-            platform::ScrawlRequest::Refresh,
+    #[cfg(enbate7_capture)]
+    if focused && ui.pane == Pane::Annotate && ui.platform.annotate.is_some() {
+        ui.ask(platform::PlatformRequest::Annotate(
+            platform::AnnotateRequest::Refresh,
         ));
     }
 }

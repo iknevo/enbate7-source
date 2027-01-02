@@ -81,11 +81,11 @@ mod tests {
 
     #[test]
     fn only_plain_paths_go_to_the_portal() {
-        assert!(plain("/home/a/.local/share/hex/current/hex"));
-        assert!(plain("/usr/bin/hex"));
-        assert!(!plain("/home/a b/hex"));
-        assert!(!plain("/tmp/100%/hex"));
-        assert!(!plain("hex"));
+        assert!(plain("/home/a/.local/share/enbate7/current/enbate7"));
+        assert!(plain("/usr/bin/enbate7"));
+        assert!(!plain("/home/a b/enbate7"));
+        assert!(!plain("/tmp/100%/enbate7"));
+        assert!(!plain("enbate7"));
         assert!(!plain(&format!("/{}", "a".repeat(300))));
     }
 }

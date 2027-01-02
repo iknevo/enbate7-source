@@ -569,7 +569,7 @@ mod tests {
     #[test]
     fn a_file_over_the_limit_not_utf8_a_folder_or_unclosed_is_refused() {
         let directory =
-            std::env::temp_dir().join(format!("hex-vocabulary-csv-{}", std::process::id()));
+            std::env::temp_dir().join(format!("enbate7-vocabulary-csv-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).unwrap();
         let path = directory.join("terms.csv");

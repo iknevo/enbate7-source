@@ -13,12 +13,12 @@ use std::sync::mpsc;
 #[cfg(not(target_os = "macos"))]
 use std::time::Duration;
 
-use color_eyre::eyre::{Result, eyre};
-use scrawl_capture::audio::RecordedAudio;
-use scrawl_capture::model::TranscriptData;
+use annotate_capture::audio::RecordedAudio;
+use annotate_capture::model::TranscriptData;
 #[cfg(target_os = "macos")]
-use scrawl_capture::transcribe::AppleTranscriber;
-use scrawl_capture::transcribe::Transcriber;
+use annotate_capture::transcribe::AppleTranscriber;
+use annotate_capture::transcribe::Transcriber;
+use color_eyre::eyre::{Result, eyre};
 
 use super::{DICTATION_ENGINE, SAMPLE_RATE, TimedWord, corrected_words, word_lag};
 use crate::transcription::engine::TranscriptionEngine;
@@ -60,8 +60,8 @@ impl ChosenTranscriber {
         Arc::new(Self)
     }
 
-    fn hex(&self) -> HexTranscriber {
-        HexTranscriber {
+    fn enbate7(&self) -> Enbate7Transcriber {
+        Enbate7Transcriber {
             engine: DICTATION_ENGINE
                 .lock()
                 .unwrap_or_else(|error| error.into_inner())
@@ -73,14 +73,14 @@ impl ChosenTranscriber {
 impl Transcriber for ChosenTranscriber {
     fn transcribe(&self, audio: &RecordedAudio) -> anyhow::Result<Option<TranscriptData>> {
         match crate::app_settings::capture_settings().transcriber {
-            crate::app_settings::CaptureTranscriber::Parakeet => self.hex().transcribe(audio),
+            crate::app_settings::CaptureTranscriber::Parakeet => self.enbate7().transcribe(audio),
             #[cfg(target_os = "macos")]
             crate::app_settings::CaptureTranscriber::Apple => {
                 AppleTranscriber::default().transcribe(audio)
             }
             // Apple's SpeechAnalyzer is macOS's; elsewhere it is Enbate7's model.
             #[cfg(not(target_os = "macos"))]
-            crate::app_settings::CaptureTranscriber::Apple => self.hex().transcribe(audio),
+            crate::app_settings::CaptureTranscriber::Apple => self.enbate7().transcribe(audio),
         }
     }
 
@@ -91,7 +91,7 @@ impl Transcriber for ChosenTranscriber {
     ) -> anyhow::Result<Option<TranscriptData>> {
         match crate::app_settings::capture_settings().transcriber {
             crate::app_settings::CaptureTranscriber::Parakeet => {
-                self.hex().transcribe_wav(wav_path, duration_ms)
+                self.enbate7().transcribe_wav(wav_path, duration_ms)
             }
             #[cfg(target_os = "macos")]
             crate::app_settings::CaptureTranscriber::Apple => {
@@ -99,7 +99,7 @@ impl Transcriber for ChosenTranscriber {
             }
             #[cfg(not(target_os = "macos"))]
             crate::app_settings::CaptureTranscriber::Apple => {
-                self.hex().transcribe_wav(wav_path, duration_ms)
+                self.enbate7().transcribe_wav(wav_path, duration_ms)
             }
         }
     }
@@ -107,11 +107,11 @@ impl Transcriber for ChosenTranscriber {
 
 /// Word-timed transcription on the dictation engine's loaded model. It holds
 /// the engine weakly, so a capture still writing never keeps it alive.
-struct HexTranscriber {
+struct Enbate7Transcriber {
     engine: Option<Weak<TranscriptionEngine>>,
 }
 
-impl Transcriber for HexTranscriber {
+impl Transcriber for Enbate7Transcriber {
     /// Word times are milliseconds from `audio.samples[0]`; the engine moves
     /// them onto the capture's clock and builds the segments.
     fn transcribe(&self, audio: &RecordedAudio) -> anyhow::Result<Option<TranscriptData>> {
@@ -193,14 +193,14 @@ fn transcript(
     // A model that gives no word times (GigaAM v3 asks for none) still said
     // the text: `transcribe_pieces` spreads each untimed piece over its own
     // audio, and a clip held in memory is spread over the whole of it, as
-    // `hex` does out of process. Both are estimates, never the model's times.
+    // `enbate7` does out of process. Both are estimates, never the model's times.
     let (words, estimated) = if !words.is_empty() {
         let lag = (!spread).then(|| word_lag(model_id)).flatten();
         (corrected_words(words, lag), spread)
     } else if text.trim().is_empty() {
         (Vec::new(), false)
     } else {
-        let (_, whole) = scrawl_capture::transcribe::spread_words(&text, 0, duration_ms);
+        let (_, whole) = annotate_capture::transcribe::spread_words(&text, 0, duration_ms);
         (whole, true)
     };
     TranscriptData {
@@ -279,7 +279,7 @@ impl TranscribedPieces {
         }
         if heard.words.is_empty() && !text.is_empty() {
             self.words.extend(
-                scrawl_capture::transcribe::spread_words(text, 0, (next_ms - offset_ms) as u64)
+                annotate_capture::transcribe::spread_words(text, 0, (next_ms - offset_ms) as u64)
                     .1
                     .into_iter()
                     .map(|word| TimedWord {
@@ -356,7 +356,7 @@ fn words_from_segments(segments: &[TranscriptSegment]) -> Vec<TimedWord> {
         }
         let start = seg.start_ms.max(0) as u64;
         let end = seg.end_ms.max(seg.start_ms.max(0)) as u64;
-        let (_, spread) = scrawl_capture::transcribe::spread_words(text, start, end);
+        let (_, spread) = annotate_capture::transcribe::spread_words(text, start, end);
         out.extend(spread.into_iter().map(|word| TimedWord {
             start_ms: word.t0 as i64,
             end_ms: word.t1 as i64,
@@ -437,7 +437,7 @@ mod tests {
 
     fn wav(name: &str, samples: &[f32]) -> std::path::PathBuf {
         let path = std::env::temp_dir().join(format!(
-            "hex-capture-words-{name}-{}.wav",
+            "enbate7-capture-words-{name}-{}.wav",
             std::process::id()
         ));
         let mut writer = hound::WavWriter::create(
@@ -452,7 +452,7 @@ mod tests {
         .unwrap();
         for sample in samples {
             writer
-                .write_sample(scrawl_capture::audio::pcm16(*sample))
+                .write_sample(annotate_capture::audio::pcm16(*sample))
                 .unwrap();
         }
         writer.finalize().unwrap();

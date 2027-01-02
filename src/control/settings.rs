@@ -73,7 +73,7 @@ fn keys() -> impl Iterator<Item = &'static Key> {
 #[cfg(test)]
 const INTERNAL: &[&str] = &["migrations", "mouse_shortcut_notice", "labs.groups"];
 
-/// Settings another `hex` command edits instead (`enbate7 vocabulary`).
+/// Settings another `enbate7` command edits instead (`enbate7 vocabulary`).
 #[cfg(test)]
 const OWN_COMMAND: &[&str] = &["vocabulary"];
 
@@ -367,7 +367,7 @@ pub fn apply(
                     .map_err(|error| invalid(name, &error.to_string()))?;
             }
         }
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         "capture.enabled"
             if candidate.capture.enabled
                 && candidate.hotkey_in_use(HotkeySlot::Capture, &candidate.capture.hotkey) =>
@@ -699,7 +699,7 @@ mod tests {
 
     /// Fails when a persisted setting has no `enbate7 settings` key: add one to
     /// `KEYS` (or to `INTERNAL` if it is Enbate7's own bookkeeping, or to
-    /// `OWN_COMMAND` if another `hex` command edits it).
+    /// `OWN_COMMAND` if another `enbate7` command edits it).
     #[test]
     fn every_persisted_setting_has_a_cli_key() {
         // Lists left empty and unchosen options are left out of the file;

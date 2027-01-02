@@ -10,8 +10,8 @@ use crate::handoff;
 use crate::helper;
 use crate::keyframes::select_keyframes;
 use crate::model::{
-    self, CaptureMode, DeviceInfo, InteractionEvent, Mark, RgbaFrame, ScrawlBundle, Shape, Stroke,
-    TargetInfo, TranscriptData, keyframe_budget,
+    self, AnnotationBundle, CaptureMode, DeviceInfo, InteractionEvent, Mark, RgbaFrame, Shape,
+    Stroke, TargetInfo, TranscriptData, keyframe_budget,
 };
 use crate::render;
 use crate::sketch::{marks_of, summary_markdown};
@@ -33,8 +33,8 @@ pub fn make_bundle_id() -> String {
     let ms = now_epoch_ms();
     let pid = std::process::id();
     match COUNT.fetch_add(1, Ordering::Relaxed) {
-        0 => format!("scrawl-{ms}-{pid:x}"),
-        n => format!("scrawl-{ms}-{pid:x}-{n}"),
+        0 => format!("annotation-{ms}-{pid:x}"),
+        n => format!("annotation-{ms}-{pid:x}-{n}"),
     }
 }
 
@@ -272,7 +272,7 @@ pub fn finalize_capture_bundle(
     recorded_audio: Option<RecordedAudio>,
     note: Option<String>,
     activity: windows::ActivityLog,
-) -> Result<(PathBuf, ScrawlBundle, String)> {
+) -> Result<(PathBuf, AnnotationBundle, String)> {
     finalize_capture_bundle_with(
         bundle_dir,
         target,
@@ -297,7 +297,7 @@ pub fn finalize_capture_bundle_with(
     note: Option<String>,
     activity: windows::ActivityLog,
     transcriber: Option<&dyn transcribe::Transcriber>,
-) -> Result<(PathBuf, ScrawlBundle, String)> {
+) -> Result<(PathBuf, AnnotationBundle, String)> {
     finalize_capture_bundle_with_flags(
         bundle_dir,
         target,
@@ -324,7 +324,7 @@ pub fn finalize_capture_bundle_with_flags(
     note: Option<String>,
     activity: windows::ActivityLog,
     transcriber: Option<&dyn transcribe::Transcriber>,
-) -> Result<(PathBuf, ScrawlBundle, String)> {
+) -> Result<(PathBuf, AnnotationBundle, String)> {
     finalize_capture_bundle_for_config(
         bundle_dir,
         target,
@@ -353,7 +353,7 @@ pub fn finalize_capture_bundle_for_config(
     activity: windows::ActivityLog,
     transcriber: Option<&dyn transcribe::Transcriber>,
     engine_cfg: Option<&handoff::EngineConfig>,
-) -> Result<(PathBuf, ScrawlBundle, String)> {
+) -> Result<(PathBuf, AnnotationBundle, String)> {
     let started_at = activity
         .stop_started
         .unwrap_or_else(std::time::Instant::now);
@@ -542,7 +542,7 @@ fn settle_streamed_audio(
     if audio.publish_audio(bundle_dir) {
         return Ok(Some(audio));
     }
-    crate::log::scrawl_log(format!(
+    crate::log::annotate_log(format!(
         "audio: could not give {} its final name; writing it from memory",
         wav_path.display()
     ));
@@ -585,7 +585,7 @@ fn settle_streamed_audio(
 }
 
 /// A bundle without its transcript yet (the speech model was still downloading) gets it later.
-fn mark_transcript_pending(bundle_dir: &Path, bundle: &ScrawlBundle) {
+fn mark_transcript_pending(bundle_dir: &Path, bundle: &AnnotationBundle) {
     if bundle.transcript.missing.as_ref().is_some_and(|m| m.retry) {
         speech_model::mark_pending(bundle_dir);
     }
@@ -719,7 +719,7 @@ pub fn build_bundle_from_parts(
     video_path: Option<PathBuf>,
     note: Option<String>,
     extras: SourceExtras,
-) -> Result<(PathBuf, ScrawlBundle, String)> {
+) -> Result<(PathBuf, AnnotationBundle, String)> {
     let total_started = extras
         .timings
         .started_at
@@ -744,7 +744,7 @@ pub fn build_bundle_from_parts(
     // Ink drawn on a floating panel names that panel's app (Deadbolt's card), not whatever app
     // was frontmost when the display capture began.
     promote_display_target(&mut target, &marks, &events, &extras.activity.windows);
-    let bench = std::env::var_os("SCRAWL_BENCH").is_some();
+    let bench = std::env::var_os("ENBATE7_BENCH").is_some();
     let started = std::time::Instant::now();
     let selected = select_keyframes(
         &frames,
@@ -806,14 +806,16 @@ pub fn build_bundle_from_parts(
                         let total = selected.len();
                         let (merged, matched) = merge_full_keyframes(selected, full);
                         if matched < total {
-                            crate::log::scrawl_log(format!(
+                            crate::log::annotate_log(format!(
                                 "Full-quality keyframes: decoded {matched} of {total}"
                             ));
                         }
                         merged
                     }
                     Err(error) => {
-                        crate::log::scrawl_log(format!("Full-quality keyframes failed: {error:#}"));
+                        crate::log::annotate_log(format!(
+                            "Full-quality keyframes failed: {error:#}"
+                        ));
                         selected
                     }
                 }
@@ -863,7 +865,7 @@ pub fn build_bundle_from_parts(
     let id = bundle_dir
         .file_stem()
         .and_then(|s| s.to_str())
-        .unwrap_or("scrawl-bundle")
+        .unwrap_or("annotation")
         .to_string();
     let video_rel = video_path.and_then(|p| {
         p.exists()
@@ -875,7 +877,7 @@ pub fn build_bundle_from_parts(
         .exists()
         .then(|| "audio.wav".to_string());
 
-    let bundle = ScrawlBundle {
+    let bundle = AnnotationBundle {
         version: 1,
         id,
         created_at_ms: now_epoch_ms(),
@@ -965,7 +967,7 @@ pub fn build_bundle_from_parts(
         format!("write {write_ms}ms"),
         format!("total {total_ms}ms"),
     ]);
-    crate::log::scrawl_log(format!("finish timings: {}", parts.join(" · ")));
+    crate::log::annotate_log(format!("finish timings: {}", parts.join(" · ")));
     if bench && !matches_prepared {
         for (name, elapsed) in [
             ("selection_ms", selected_at - started),
@@ -989,7 +991,8 @@ mod tests {
 
     #[test]
     fn a_streamed_audio_takes_its_final_name_only_when_its_build_settles_it() {
-        let dir = std::env::temp_dir().join(format!("hex-pipeline-publish-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("enbate7-pipeline-publish-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let partial = dir.join(crate::recover::PARTIAL_AUDIO);
@@ -1052,7 +1055,7 @@ mod tests {
     fn artifact_failures_do_not_publish_a_manifest() {
         let root = std::env::temp_dir().join(make_bundle_id());
         std::fs::create_dir_all(&root).unwrap();
-        let mut bundle: ScrawlBundle = serde_json::from_slice(include_bytes!(
+        let mut bundle: AnnotationBundle = serde_json::from_slice(include_bytes!(
             "../../../tests/fixtures/annotations/marked-v1.json"
         ))
         .unwrap();

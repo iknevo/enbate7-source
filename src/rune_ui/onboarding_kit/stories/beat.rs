@@ -49,7 +49,7 @@ pub(crate) struct DemoBeat {
     /// How many `"Without Enbate7"` bubbles have flown out of the field so far.
     pub(crate) sent_seen: usize,
     /// Whether `"With Enbate7"`'s reply has flown out of the field.
-    pub(crate) hex_seen: bool,
+    pub(crate) enbate7_seen: bool,
 }
 
 impl DemoBeat {
@@ -59,7 +59,7 @@ impl DemoBeat {
             typing: None,
             phase: DemoPhase::Parked,
             sent_seen: 0,
-            hex_seen: false,
+            enbate7_seen: false,
         }
     }
 

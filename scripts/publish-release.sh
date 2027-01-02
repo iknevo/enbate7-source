@@ -48,8 +48,8 @@ trap 'rm -rf "$work"' EXIT HUP INT TERM
 gh repo clone "$repo" "$work/public" -- --quiet --branch gh-pages --single-branch
 cp "$root/site/index.html" "$root/site/icon.svg" "$root"/site/*.png \
   "$root"/site/*.webp "$root"/site/*.woff2 "$root"/site/*-license.txt \
-  "$root/site/install.sh" "$root/site/install.ps1" "$root/LICENSE" \
-  "$root/THIRD_PARTY_NOTICES.md" "$work/public/"
+  "$root/site/install.sh" "$root/site/install.ps1" "$root/site/uninstall.ps1" \
+  "$root/LICENSE" "$root/THIRD_PARTY_NOTICES.md" "$work/public/"
 # GitHub Pages serves the files as they are.
 : > "$work/public/.nojekyll"
 echo "Written by scripts/publish-release.sh from site/ on main. Don't edit it here." > "$work/public/README.md"

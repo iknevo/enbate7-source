@@ -37,7 +37,7 @@ const UPDATE_INTERVAL: Duration = Duration::from_millis(20);
 /// a model swap waits it out.
 const RELEASED_WAIT: Duration = Duration::from_millis(100);
 
-/// The idle wait of this process's one listener (the service's or `hex
+/// The idle wait of this process's one listener (the service's or `enbate7
 /// dictate`'s). A ring before the wait starts is kept, so work queued after
 /// the listener last looked is never missed.
 static WAKE: LazyLock<ListenerWake> = LazyLock::new(ListenerWake::default);
@@ -406,7 +406,7 @@ pub(crate) fn run(
                     host.draw_shortcut(&timeline);
                     crate::control::ControlReply::done("drawing")
                 }
-                (Some(host), crate::capture_host::CaptureControl::Scrawl(action)) => {
+                (Some(host), crate::capture_host::CaptureControl::Annotate(action)) => {
                     host.control(action, &timeline)
                 }
                 (Some(host), crate::capture_host::CaptureControl::Command(command)) => {
@@ -575,7 +575,7 @@ pub(crate) fn run(
                 action => (action, None, None),
             };
             match action {
-                // A client's dictation records: the shortcut and `hex
+                // A client's dictation records: the shortcut and `enbate7
                 // dictation` neither start nor end anything.
                 HotkeyEvent::Start { .. } | HotkeyEvent::Finish | HotkeyEvent::Cancel
                     if service.is_active() =>
@@ -1088,7 +1088,7 @@ mod tests {
 
     fn event_log() -> (EventLog, std::path::PathBuf) {
         let path = std::env::temp_dir().join(format!(
-            "hex-linux-dictation-{}-{}.ndjson",
+            "enbate7-linux-dictation-{}-{}.ndjson",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1127,7 +1127,7 @@ mod tests {
 
         let foreground = readiness_message("Yeti", "Alt+Space", &DesktopShortcuts::Commands, false);
         assert!(foreground.contains("No shortcut is bound"));
-        assert!(foreground.contains("can't receive `hex` commands"));
+        assert!(foreground.contains("can't receive `enbate7` commands"));
         assert!(foreground.contains("run `enbate7 start`"));
         assert!(foreground.contains("`enbate7 dictation toggle`"));
         assert!(!foreground.contains("Hold"));

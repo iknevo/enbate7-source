@@ -29,7 +29,7 @@ pub fn set_sink(sink: Option<Arc<dyn Sink>>) {
 }
 
 /// Installs `sink` only if no sink is currently set. Used by `Engine::new` so a host's `Host::log`
-/// and `Host::metric` receive `scrawl_log` and `scrawl_metric` automatically unless an explicit
+/// and `Host::metric` receive `annotate_log` and `scrawl_metric` automatically unless an explicit
 /// [`set_sink`] was installed first.
 pub fn set_sink_if_unset(sink: Arc<dyn Sink>) {
     let mut guard = SINK.write().unwrap_or_else(|e| e.into_inner());
@@ -59,12 +59,12 @@ pub fn file_log_enabled() -> bool {
 pub fn log_dir() -> Option<PathBuf> {
     #[cfg(target_os = "macos")]
     {
-        scrawl_router::user_dirs::home_dir().map(|home| home.join("Library/Logs/Scrawl"))
+        annotate_router::user_dirs::home_dir().map(|home| home.join("Library/Logs/Scrawl"))
     }
     #[cfg(target_os = "windows")]
     {
         Some(
-            scrawl_router::user_dirs::data_local_dir()
+            annotate_router::user_dirs::data_local_dir()
                 .unwrap_or_else(|| PathBuf::from("."))
                 .join("scrawl")
                 .join("Logs"),
@@ -87,7 +87,7 @@ impl Drop for SinkGuard {
     }
 }
 
-pub fn scrawl_log(msg: impl AsRef<str>) {
+pub fn annotate_log(msg: impl AsRef<str>) {
     use std::io::Write;
     let msg = msg.as_ref();
     let already_in_sink = IN_SINK.with(|in_sink| in_sink.replace(true));
@@ -132,7 +132,7 @@ pub fn record_metric(name: &str, ms: f64) {
             sink.metric(name, ms);
         }
     }
-    if std::env::var_os("SCRAWL_BENCH_START").is_some() {
+    if std::env::var_os("ENBATE7_BENCH_START").is_some() {
         eprintln!("START_METRIC {name}={ms:.6}");
     }
 }
@@ -167,7 +167,7 @@ mod tests {
             metrics: Mutex::new(Vec::new()),
         });
         set_sink(Some(sink.clone()));
-        scrawl_log("test_pluggable_sink_marker");
+        annotate_log("test_pluggable_sink_marker");
         start_metric("test_metric_marker", Instant::now());
         set_sink(None);
 

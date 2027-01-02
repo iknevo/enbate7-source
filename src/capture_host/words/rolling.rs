@@ -6,10 +6,10 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
+use annotate_capture::audio::RecordedAudio;
+use annotate_capture::model::TranscriptData;
+use annotate_capture::transcribe::Transcriber;
 use color_eyre::eyre::{Result, eyre};
-use scrawl_capture::audio::RecordedAudio;
-use scrawl_capture::model::TranscriptData;
-use scrawl_capture::transcribe::Transcriber;
 use transcribe_cpp::CancelToken;
 
 use super::{ChosenTranscriber, HeardPiece, TranscribedPieces, heard_words, words_from_transcript};
@@ -45,7 +45,7 @@ pub(in crate::capture_host) struct Rolling {
 
 impl Rolling {
     pub(in crate::capture_host) fn start(cancel: CancelToken) -> Option<Self> {
-        if !uses_hex() {
+        if !uses_enbate7() {
             return None;
         }
         let (_, selection) = crate::app_settings::transcription_selection();
@@ -95,7 +95,7 @@ impl Rolling {
             self.samples.extend(
                 samples[..take]
                     .iter()
-                    .map(|&sample| f32::from(scrawl_capture::audio::pcm16(sample)) / 32768.0),
+                    .map(|&sample| f32::from(annotate_capture::audio::pcm16(sample)) / 32768.0),
             );
             samples = &samples[take..];
             if self.samples.len() == WINDOW {
@@ -247,14 +247,15 @@ impl Transcriber for Finished {
     ) -> anyhow::Result<Option<TranscriptData>> {
         self.complete(
             |rolling| {
-                uses_hex() && crate::app_settings::transcription_selection().1 == rolling.selection
+                uses_enbate7()
+                    && crate::app_settings::transcription_selection().1 == rolling.selection
             },
             || ChosenTranscriber.transcribe_wav(path, duration_ms),
         )
     }
 }
 
-fn uses_hex() -> bool {
+fn uses_enbate7() -> bool {
     #[cfg(target_os = "macos")]
     {
         crate::app_settings::capture_settings().transcriber

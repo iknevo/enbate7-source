@@ -4,7 +4,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 
-use scrawl_capture::capture::OwnWindows;
+use annotate_capture::capture::OwnWindows;
 
 /// Enbate7's windows a capture leaves out of its recording, one per role. A
 /// capture reads them when it starts.
@@ -151,7 +151,7 @@ pub fn capsule_margin() -> Option<f32> {
 /// targets, windows, and pointer are physical pixels; elsewhere both are points.
 pub fn pixels_per_point() -> f64 {
     #[cfg(target_os = "windows")]
-    return scrawl_capture::win::primary_monitor().map_or(1.0, |monitor| monitor.scale);
+    return annotate_capture::win::primary_monitor().map_or(1.0, |monitor| monitor.scale);
     #[cfg(not(target_os = "windows"))]
     1.0
 }
@@ -200,7 +200,7 @@ impl DisplaySpace {
 /// display, whose top-left is the global origin.
 pub fn display_space_at(x: f64, y: f64) -> DisplaySpace {
     #[cfg(target_os = "windows")]
-    if let Some(monitor) = scrawl_capture::win::monitor_at(x, y)
+    if let Some(monitor) = annotate_capture::win::monitor_at(x, y)
         && monitor.scale.is_finite()
         && monitor.scale > 0.0
     {
@@ -256,7 +256,7 @@ impl CapsulePill {
             }
             _ => {
                 let placement =
-                    panel_origin_and_scale(&scrawl_capture::windows::raw_windows(), window);
+                    panel_origin_and_scale(&annotate_capture::windows::raw_windows(), window);
                 self.panel = Some(CachedPanel {
                     at: std::time::Instant::now(),
                     window,
@@ -271,14 +271,14 @@ impl CapsulePill {
 
 #[cfg(test)]
 pub(super) fn panel_origin(
-    windows: &[scrawl_capture::windows::RawWindow],
+    windows: &[annotate_capture::windows::RawWindow],
     window: u32,
 ) -> Option<[f64; 2]> {
     panel_origin_and_scale(windows, window).map(|(origin, _)| origin)
 }
 
 fn panel_origin_and_scale(
-    windows: &[scrawl_capture::windows::RawWindow],
+    windows: &[annotate_capture::windows::RawWindow],
     window: u32,
 ) -> Option<([f64; 2], f64)> {
     let w = windows.iter().find(|w| w.id == window)?;
@@ -293,7 +293,7 @@ fn panel_origin_and_scale(
 fn scale_at_point(x: f64, y: f64) -> f64 {
     #[cfg(target_os = "windows")]
     {
-        scrawl_capture::screens::displays()
+        annotate_capture::screens::displays()
             .into_iter()
             .find(|d| {
                 x >= d.frame[0]

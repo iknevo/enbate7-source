@@ -6,7 +6,7 @@ use super::{Entry, Ui};
 use crate::app_settings::{HotkeyBinding, MAX_EXTRA_DICTATION_SHORTCUTS};
 use crate::desktop::host::DesktopShortcuts;
 use crate::labs::Feature;
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 use crate::policy::{Lock, Policy};
 use crate::rune_ui::platform::Os;
 
@@ -30,7 +30,7 @@ const EXTRA_ACTIONS: [&str; MAX_EXTRA_DICTATION_SHORTCUTS] = [
 
 pub(super) fn append(ui: &Ui, rows: &mut Vec<Entry>) {
     // Without a shortcuts portal, Enbate7 registers no global keys at all: the
-    // desktop runs its `hex` commands. Local keys still work.
+    // desktop runs its `enbate7` commands. Local keys still work.
     if !ui.records_shortcuts() {
         return;
     }
@@ -211,7 +211,7 @@ pub(super) fn append(ui: &Ui, rows: &mut Vec<Entry>) {
     }
 
     // Annotate
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     if annotate_on(ui) {
         let keys = keys_for(ui, Some("Annotate"), Some(&settings.capture.hotkey));
         rows.push(Entry::new(
@@ -319,7 +319,7 @@ fn enabled(ui: &Ui, feature: Feature) -> bool {
         }
 }
 
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 fn annotate_on(ui: &Ui) -> bool {
     ui.settings.capture_on() && !Policy::current().locks(Lock::Annotate)
 }

@@ -17,7 +17,7 @@ use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 
 use crate::bundle::MEDIA_SENDING;
-use crate::log::scrawl_log;
+use crate::log::annotate_log;
 
 /// Marks a bundle to keep forever.
 pub const PINNED: &str = ".pinned";
@@ -414,7 +414,7 @@ fn recover_staging(captures: &Path, trasher: Trasher, now: SystemTime) -> usize 
         } else if !bundle.exists()
             && let Err(error) = trasher(&staging)
         {
-            scrawl_log(format!(
+            annotate_log(format!(
                 "retention: staged media for {} kept: {error:#}",
                 bundle.display()
             ));
@@ -460,7 +460,7 @@ pub fn apply(actions: &[Action], policy: &Policy, trasher: Trasher) -> Report {
         };
         if let Err(error) = result {
             report.errors += 1;
-            scrawl_log(format!("retention: {}: {error:#}", bundle.display()));
+            annotate_log(format!("retention: {}: {error:#}", bundle.display()));
         }
     }
     report
@@ -483,7 +483,7 @@ mod tests {
     impl TempDir {
         fn new(tag: &str) -> Self {
             let dir = std::env::temp_dir().join(format!(
-                "scrawl-retention-{tag}-{}-{}",
+                "annotate-retention-{tag}-{}-{}",
                 std::process::id(),
                 crate::pipeline::make_bundle_id()
             ));
@@ -509,7 +509,7 @@ mod tests {
     fn bundle(captures: &Path, name: &str, days: f64) -> PathBuf {
         let dir = captures.join(format!("{name}.{}", crate::bundle::EXTENSION));
         std::fs::create_dir_all(dir.join("frames")).unwrap();
-        let mut b: crate::model::ScrawlBundle = serde_json::from_slice(include_bytes!(
+        let mut b: crate::model::AnnotationBundle = serde_json::from_slice(include_bytes!(
             "../../../tests/fixtures/annotations/marked-v1.json"
         ))
         .unwrap();
@@ -531,9 +531,9 @@ mod tests {
     }
 
     #[test]
-    fn hex_annotation_retention_never_claims_a_legacy_partial_or_future_package() {
-        let tmp = TempDir::new("hex-owners");
-        let b: crate::model::ScrawlBundle = serde_json::from_slice(include_bytes!(
+    fn enbate7_annotation_retention_never_claims_a_legacy_partial_or_future_package() {
+        let tmp = TempDir::new("enbate7-owners");
+        let b: crate::model::AnnotationBundle = serde_json::from_slice(include_bytes!(
             "../../../tests/fixtures/annotations/marked-v1.json"
         ))
         .unwrap();

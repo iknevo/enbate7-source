@@ -9,11 +9,11 @@ use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
-use scrawl_capture::capture::Stage;
+use annotate_capture::capture::Stage;
 
 use super::{End, TargetKind, Written};
 use crate::audio::CaptureInstant;
-use crate::control::ScrawlCaptureOutcome;
+use crate::control::AnnotateCaptureOutcome;
 
 /// Every capture Enbate7 knows about, as one value. A view (the capture
 /// capsule, the menu bar, `enbate7 capture`) reads it whole instead of reaching
@@ -118,8 +118,8 @@ impl SettledCapture {
         }
     }
 
-    pub(super) fn outcome(&self) -> ScrawlCaptureOutcome {
-        ScrawlCaptureOutcome {
+    pub(super) fn outcome(&self) -> AnnotateCaptureOutcome {
+        AnnotateCaptureOutcome {
             bundle: self.bundle.clone(),
             stage: self.stage.label().into(),
             words: self.words,

@@ -151,7 +151,7 @@ fn leaks(source: &str) -> Vec<String> {
         let call = format!("{level}!(");
         inspect_call(source, &call, &mut found);
     }
-    inspect_call(source, "scrawl_log(", &mut found);
+    inspect_call(source, "annotate_log(", &mut found);
     found
 }
 
@@ -189,7 +189,7 @@ fn the_lint_sees_fields_shorthands_and_format_arguments() {
         tracing::debug!("routed {prompt}");
         tracing::error!("routed {}", body);
         tracing::info!(small = count < 10, window_title = %w, "checked");
-        scrawl_log(format!("deliver: sent to {}", pending.title));
+        annotate_log(format!("deliver: sent to {}", pending.title));
         tracing::info!(ocr_text = %text, "local OCR");
     "#;
     let mut found = leaks(leaky);

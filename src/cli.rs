@@ -8,7 +8,7 @@ use std::path::PathBuf;
 #[command(
     name = "enbate7",
     version = crate::VERSION,
-    long_version = option_env!("HEX_LOCAL_LONG_VERSION"),
+    long_version = option_env!("ENBATE7_LOCAL_LONG_VERSION"),
     about = "Local, observable voice control",
     long_about = "Local, observable voice control.\n\n\
         Control commands (status, dictation, settings, model, window, …) drive \

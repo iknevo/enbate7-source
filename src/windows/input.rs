@@ -189,7 +189,7 @@ impl WindowsHotkey {
 
 /// `dwExtraInfo` on every event Enbate7 injects, so its own hook skips them: a
 /// paste's Ctrl must never press a Ctrl-alone shortcut.
-pub(crate) const HEX_INJECTED: usize = 0x4845_5821;
+pub(crate) const ENBATE7_INJECTED: usize = 0x4845_5821;
 
 /// Unassigned, so pressing it between an Alt or Windows press and release
 /// keeps the menu bar and Start closed, as AutoHotkey and PowerToys do.
@@ -716,7 +716,7 @@ unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARA
         return unsafe { CallNextHookEx(ptr::null_mut(), code, wparam, lparam) };
     }
     let event = unsafe { &*(lparam as *const KBDLLHOOKSTRUCT) };
-    if event.dwExtraInfo == HEX_INJECTED {
+    if event.dwExtraInfo == ENBATE7_INJECTED {
         return unsafe { CallNextHookEx(ptr::null_mut(), code, wparam, lparam) };
     }
     let left_control = LeftControl::of(event.vkCode, event.scanCode);
@@ -761,7 +761,7 @@ fn replay_masked_release(release: &KBDLLHOOKSTRUCT) -> bool {
                 wScan: scan,
                 dwFlags: flags,
                 time: 0,
-                dwExtraInfo: HEX_INJECTED,
+                dwExtraInfo: ENBATE7_INJECTED,
             },
         },
     };
@@ -838,7 +838,7 @@ unsafe extern "system" fn mouse_hook(code: i32, wparam: WPARAM, lparam: LPARAM) 
 /// target frames are. The event still reaches the app beneath.
 fn report_pointer(message: u32, event: &MSLLHOOKSTRUCT) {
     use crate::capture_host::{Tapped, report_input};
-    use scrawl_capture::hosted_input::HostInput;
+    use annotate_capture::hosted_input::HostInput;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         LLMHF_INJECTED, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL,
         WM_RBUTTONDOWN, WM_RBUTTONUP,
@@ -880,7 +880,7 @@ fn report_pointer(message: u32, event: &MSLLHOOKSTRUCT) {
 /// `held` includes the change, which the async key state does not yet.
 fn report_modifiers(held: &ModifierState) {
     use crate::capture_host::{Tapped, report_input};
-    use scrawl_capture::hosted_input::HostInput;
+    use annotate_capture::hosted_input::HostInput;
     let mut point = windows_sys::Win32::Foundation::POINT { x: 0, y: 0 };
     // SAFETY: `point` is a valid POINT to fill.
     unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut point) };
@@ -889,7 +889,7 @@ fn report_modifiers(held: &ModifierState) {
         Tapped::Pointer(HostInput::ModifiersChanged {
             x: f64::from(point.x),
             y: f64::from(point.y),
-            modifiers: scrawl_capture::hosted_input::Modifiers {
+            modifiers: annotate_capture::hosted_input::Modifiers {
                 command: held.left_windows || held.right_windows,
                 control: held.left_control || held.right_control,
                 option: held.left_alt || held.right_alt,
@@ -901,8 +901,8 @@ fn report_modifiers(held: &ModifierState) {
 
 /// The modifiers held now, as the engine names them: the Windows key is its
 /// Command, Alt its Option.
-fn held_modifiers() -> scrawl_capture::hosted_input::Modifiers {
-    scrawl_capture::hosted_input::Modifiers {
+fn held_modifiers() -> annotate_capture::hosted_input::Modifiers {
+    annotate_capture::hosted_input::Modifiers {
         command: key_down(VK_LWIN) || key_down(VK_RWIN),
         control: key_down(VK_CONTROL),
         option: key_down(VK_MENU),
@@ -1372,7 +1372,7 @@ mod tests {
         let control = u32::from(VK_LCONTROL);
         assert!(!Handled::PASS.ends_continuation(true, ModifierState::is_modifier(control), 0));
         // Enbate7's own synthetic paste or chord carries its marker.
-        assert!(!Handled::PASS.ends_continuation(true, false, HEX_INJECTED));
+        assert!(!Handled::PASS.ends_continuation(true, false, ENBATE7_INJECTED));
     }
 
     /// A key chord, Ctrl+Space, for the tests that drive a trigger key; the

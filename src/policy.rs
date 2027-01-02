@@ -144,7 +144,7 @@ impl Policy {
                 feature.set_field(settings, false);
             }
         }
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         if self.locks(Lock::Annotate) {
             settings.capture.enabled = false;
         }
@@ -158,7 +158,7 @@ impl Policy {
                 feature.set_field(settings, feature.on(saved));
             }
         }
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         if self.locks(Lock::Annotate) {
             settings.capture.enabled = saved.capture.enabled;
         }
@@ -321,7 +321,7 @@ mod tests {
                 feature.name()
             );
         }
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         assert!(!loaded.capture.enabled);
 
         let mut written = loaded.clone();
@@ -333,7 +333,7 @@ mod tests {
                 feature.name()
             );
         }
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         assert_eq!(written.capture.enabled, saved.capture.enabled);
     }
 

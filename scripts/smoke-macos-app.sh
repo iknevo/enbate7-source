@@ -10,8 +10,8 @@ if [ "$#" -ne 1 ]; then
 fi
 
 bundle=$1
-seconds=${HEX_SMOKE_SECONDS:-15}
-support=$(mktemp -d "${TMPDIR:-/tmp}/hex-smoke.XXXXXX")
+seconds=${ENBATE7_SMOKE_SECONDS:-15}
+support=$(mktemp -d "${TMPDIR:-/tmp}/enbate7-smoke.XXXXXX")
 pid=
 trap '[ -z "$pid" ] || kill -KILL "$pid" 2>/dev/null || true; rm -rf "$support"' EXIT HUP INT TERM
 
@@ -21,7 +21,7 @@ fail() {
   exit 1
 }
 
-HEX_APPLICATION_SUPPORT_DIR="$support" "$bundle/Contents/MacOS/enbate7" > "$support/output.log" 2>&1 &
+ENBATE7_APPLICATION_SUPPORT_DIR="$support" "$bundle/Contents/MacOS/enbate7" > "$support/output.log" 2>&1 &
 pid=$!
 sleep "$seconds"
 if ! kill -0 "$pid" 2>/dev/null; then

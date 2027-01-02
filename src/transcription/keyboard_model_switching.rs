@@ -346,7 +346,7 @@ mod tests {
     }
 
     #[test]
-    fn keyboard_source_ignores_hexs_own_window() {
+    fn keyboard_source_ignores_enbate7s_own_window() {
         assert_eq!(source_from_window(7, 7, 0x0419_0419), None);
     }
 

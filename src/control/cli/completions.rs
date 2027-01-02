@@ -1,4 +1,4 @@
-//! `enbate7 completions <shell>`: a completion script for `hex`, generated at
+//! `enbate7 completions <shell>`: a completion script for `enbate7`, generated at
 //! runtime from the same clap definitions the CLI parses, so it stays in sync
 //! with every command and flag instead of being written out by hand. It works
 //! with Enbate7 running or stopped.
@@ -22,7 +22,7 @@ pub(super) fn run(shell: Shell, mut top_level: Command) -> u8 {
 }
 
 /// The completion script `shell` runs for `command`'s tree, whose binary is
-/// `hex`.
+/// `enbate7`.
 fn script(shell: Shell, command: &mut Command) -> Vec<u8> {
     let mut script = Vec::new();
     clap_complete::generate(shell, command, "enbate7", &mut script);
@@ -34,7 +34,7 @@ mod tests {
     use super::*;
     use clap::{CommandFactory, Parser, Subcommand};
 
-    /// The shape every OS's top-level `Cli` has: a `hex` command whose
+    /// The shape every OS's top-level `Cli` has: an `enbate7` command whose
     /// subcommands are the flattened [`super::super::ControlCli`] beside that
     /// OS's own.
     #[derive(Parser)]

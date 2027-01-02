@@ -3,9 +3,9 @@
 //! into a [`Script`] that [`typing::Scene`](super::typing::Scene) plays.
 //!
 //! [`parse`] reports every mistake with its line number. Renders pick a
-//! scene with `HEX_ONBOARDING_SCENE` (a path) or `HEX_ONBOARDING_VARIANT`
+//! scene with `ENBATE7_ONBOARDING_SCENE` (a path) or `ENBATE7_ONBOARDING_VARIANT`
 //! (`C`, `C+`); everyone else gets `default.scene`. Test and debug builds
-//! (`hex_dev_onboarding`) also switch scenes as they run, from the first
+//! (`enbate7_dev_onboarding`) also switch scenes as they run, from the first
 //! run's replay strip.
 
 use std::fmt;
@@ -208,11 +208,11 @@ pub(crate) enum Cheer<'a> {
 pub(crate) struct Triumph<'a> {
     /// What lands in the field: what you say holding the shortcut, or its
     /// English when you say [`said`](Self::said).
-    pub(crate) hex: &'a str,
+    pub(crate) enbate7: &'a str,
     /// What you say, when it isn't the words that land.
     pub(crate) said: Option<&'a str>,
     pub(crate) cheers: Vec<Cheer<'a>>,
-    /// The score's title; `{hex}` is how long you spoke.
+    /// The score's title; `{enbate7}` is how long you spoke.
     pub(crate) score: &'a str,
     /// The line under it; `{secs}` and `{typos}` come from the run.
     pub(crate) typed: &'a str,
@@ -308,7 +308,7 @@ impl Script<'static> {
         }
         static CHOSEN: OnceLock<Script<'static>> = OnceLock::new();
         CHOSEN.get_or_init(|| {
-            if let Ok(path) = std::env::var("HEX_ONBOARDING_SCENE")
+            if let Ok(path) = std::env::var("ENBATE7_ONBOARDING_SCENE")
                 && !path.is_empty()
             {
                 match std::fs::read_to_string(&path) {
@@ -319,7 +319,7 @@ impl Script<'static> {
                     Err(error) => tracing::warn!(path, %error, "onboarding scene"),
                 }
             }
-            let name = match std::env::var("HEX_ONBOARDING_VARIANT").as_deref() {
+            let name = match std::env::var("ENBATE7_ONBOARDING_VARIANT").as_deref() {
                 Ok("C" | "c" | "v3") => "C-v3.scene",
                 Ok("C+" | "c+" | "C-plus" | "plus") => "C-plus.scene",
                 _ => "default.scene",
@@ -392,12 +392,12 @@ impl Script<'_> {
         self.take.get_or_init(|| {
             if let Some(said) = self.said() {
                 let release = said.release;
-                return timed(self.with.hex, release, release + WRITING, WRITTEN_STEP);
+                return timed(self.with.enbate7, release, release + WRITING, WRITTEN_STEP);
             }
-            if self.with.hex == ANSWER_KARIM.text() {
+            if self.with.enbate7 == ANSWER_KARIM.text() {
                 return &ANSWER_KARIM;
             }
-            spoken(self.with.hex)
+            spoken(self.with.enbate7)
         })
     }
 }
@@ -418,10 +418,10 @@ pub(crate) fn counted(n: usize, one: &str, many: &str) -> String {
     }
 }
 
-/// Fills `{hex}`, `{secs}` and `{typos}` in a score line.
-pub(crate) fn fill(template: &str, hex: f64, secs: f64, typos: usize) -> String {
+/// Fills `{enbate7}`, `{secs}` and `{typos}` in a score line.
+pub(crate) fn fill(template: &str, enbate7: f64, secs: f64, typos: usize) -> String {
     template
-        .replace("{hex}", &format!("{hex:.1} seconds"))
+        .replace("{enbate7}", &format!("{enbate7:.1} seconds"))
         .replace("{secs}", &format!("{} seconds", secs.round()))
         .replace("{typos}", &counted(typos, "typo", "typos"))
 }
@@ -446,7 +446,7 @@ struct Parser<'a> {
     pill: Option<&'a str>,
     lead: Option<&'a str>,
     ops: Vec<Op<'a>>,
-    hex: Option<&'a str>,
+    enbate7: Option<&'a str>,
     said: Option<&'a str>,
     cheers: Vec<Cheer<'a>>,
     score: Option<&'a str>,
@@ -480,7 +480,7 @@ fn parse_as(src: &str, sketch: bool) -> Result<Script<'_>, ParseErrors> {
         pill: None,
         lead: None,
         ops: Vec::new(),
-        hex: None,
+        enbate7: None,
         said: None,
         cheers: Vec::new(),
         score: None,
@@ -653,7 +653,7 @@ const COMMANDS: [&str; 27] = [
     "end",
     "with",
     "said",
-    "hex",
+    "enbate7",
     "effect",
     "score",
 ];
@@ -1041,7 +1041,7 @@ impl<'a> Parser<'a> {
                 }
                 self.part = Part::With;
             }
-            "said" | "hex" | "effect" | "score" | "typed" => {
+            "said" | "enbate7" | "effect" | "score" | "typed" => {
                 if self.part != Part::With {
                     return Err(format!("`{word}` belongs after `with`"));
                 }
@@ -1050,17 +1050,17 @@ impl<'a> Parser<'a> {
                     "said" if self.said.is_some() => {
                         return Err("you speak once: one `said` line".into());
                     }
-                    "said" if self.hex.is_some() => {
-                        return Err("`said` comes before `hex`, its English".into());
+                    "said" if self.enbate7.is_some() => {
+                        return Err("`said` comes before `enbate7`, its English".into());
                     }
                     "said" => self.said = Some(rest),
-                    "hex" if self.hex.is_some() => {
-                        return Err("you speak once: one `hex` line".into());
+                    "enbate7" if self.enbate7.is_some() => {
+                        return Err("you speak once: one `enbate7` line".into());
                     }
-                    "hex" if !self.cheers.is_empty() => {
-                        return Err("`hex` comes first after `with`".into());
+                    "enbate7" if !self.cheers.is_empty() => {
+                        return Err("`enbate7` comes first after `with`".into());
                     }
-                    "hex" => self.hex = Some(rest),
+                    "enbate7" => self.enbate7 = Some(rest),
                     "effect" => self.cheers.push(Cheer::Effect(match rest {
                         "confetti" => Effect::Confetti,
                         "fireworks" => Effect::Fireworks,
@@ -1071,7 +1071,7 @@ impl<'a> Parser<'a> {
                         }
                     })),
                     "score" => {
-                        placeholders(rest, &["hex"])?;
+                        placeholders(rest, &["enbate7"])?;
                         self.score = Some(rest);
                     }
                     _ => {
@@ -1170,8 +1170,8 @@ impl<'a> Parser<'a> {
             if self.part < Part::With {
                 missing("`with`");
             }
-            if self.hex.is_none() {
-                missing("`hex` line");
+            if self.enbate7.is_none() {
+                missing("`enbate7` line");
             }
             if self.score.is_none() {
                 missing("`score`");
@@ -1193,7 +1193,7 @@ impl<'a> Parser<'a> {
             lead: self.lead.unwrap_or("One quick reply by hand."),
             ops: self.ops,
             with: Triumph {
-                hex: self.hex.unwrap_or_default(),
+                enbate7: self.enbate7.unwrap_or_default(),
                 said: self.said,
                 cheers: self.cheers,
                 score: self.score.unwrap_or_default(),
@@ -1230,7 +1230,7 @@ mod tests {
         }
     }
 
-    const TINY: &str = "title Dinner\nboss Sam coral\nSam: so?\nstart\nSam: well [0.4 #well]\ntype ys omw [panic 0.3-0.6]\nsend slip meant yes omw\ntap @well ?\nend blocked\nwith\nhex Yes, on my way.\ntap ❤ ❤ 0.5\nSam: wow\nstatus Sam pinned your message\neffect confetti\nscore {hex}, no typos\ntyped Typing: {secs}, {typos}\n";
+    const TINY: &str = "title Dinner\nboss Sam coral\nSam: so?\nstart\nSam: well [0.4 #well]\ntype ys omw [panic 0.3-0.6]\nsend slip meant yes omw\ntap @well ?\nend blocked\nwith\nenbate7 Yes, on my way.\ntap ❤ ❤ 0.5\nSam: wow\nstatus Sam pinned your message\neffect confetti\nscore {enbate7}, no typos\ntyped Typing: {secs}, {typos}\n";
 
     #[test]
     fn every_bundled_scene_parses() {
@@ -1302,7 +1302,7 @@ mod tests {
     fn a_scene_has_to_be_whole() {
         let found = errors("title X\nboss Jo\nstart\n");
         assert!(found.iter().any(|e| e.contains("no `end`")), "{found:?}");
-        assert!(found.iter().any(|e| e.contains("no `hex` line")));
+        assert!(found.iter().any(|e| e.contains("no `enbate7` line")));
         assert!(
             errors("title X\nstart\n")
                 .iter()
@@ -1329,7 +1329,10 @@ mod tests {
             fill("Typing: {secs}, {typos}.", 1.5, 26.6, 1),
             "Typing: 27 seconds, 1 typo."
         );
-        assert_eq!(fill("{hex}, {typos}", 1.5, 0.0, 0), "1.5 seconds, no typos");
+        assert_eq!(
+            fill("{enbate7}, {typos}", 1.5, 0.0, 0),
+            "1.5 seconds, no typos"
+        );
     }
 
     #[test]
@@ -1384,6 +1387,6 @@ mod tests {
         assert!(take.updates[0].0 > said.release, "nothing lands before");
         assert!(bundled("C-v3.scene").said().is_none());
         let late = errors(&TINY.replace("effect confetti", "said أيوه"));
-        assert!(late[0].contains("before `hex`"), "{late:?}");
+        assert!(late[0].contains("before `enbate7`"), "{late:?}");
     }
 }

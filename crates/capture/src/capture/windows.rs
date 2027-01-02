@@ -16,7 +16,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows::Win32::UI::WindowsAndMessaging::SetForegroundWindow;
 
 use super::{Sampler, clean_label, pick_display};
-use crate::log::scrawl_log;
+use crate::log::annotate_log;
 use crate::model::{CaptureMode, TargetFrame, TargetInfo};
 use crate::win;
 
@@ -309,7 +309,7 @@ pub fn post_synthetic_cmd_v() {
         inputs.push(keyboard_input(VK_CONTROL.0, KEYEVENTF_KEYUP));
     }
     if !send(&inputs) {
-        scrawl_log("Ctrl+V was refused (an elevated app in front ignores Enbate7's input)");
+        annotate_log("Ctrl+V was refused (an elevated app in front ignores Enbate7's input)");
     }
 }
 

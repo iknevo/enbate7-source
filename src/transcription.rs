@@ -127,7 +127,7 @@ impl Transcriber {
     }
 
     /// Transcribe normalized 16 kHz audio. Backend padding is applied once here,
-    /// before GGUF chunking or any hex retranscription.
+    /// before GGUF chunking or any enbate7 retranscription.
     pub fn transcribe(&mut self, samples: Vec<f32>) -> Result<String> {
         self.transcribe_with_language(samples)
             .map(|heard| heard.text)

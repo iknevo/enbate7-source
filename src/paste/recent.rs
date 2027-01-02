@@ -5,7 +5,7 @@
 use crate::capture_host::paste_source as captures;
 use crate::capture_host::paste_source::Scope;
 use crate::history::History;
-use scrawl_capture::model::ScrawlBundle;
+use annotate_capture::model::AnnotationBundle;
 use std::path::PathBuf;
 
 pub(crate) use crate::history::timeline::{PasteId as Id, Row, latest, snapshot};
@@ -81,7 +81,7 @@ fn detail(history: &History, captures: Option<&Scope<'_>>, row: &Row, now: u64) 
 
 pub(crate) enum Output {
     Text(String),
-    Capture(PathBuf, Box<ScrawlBundle>),
+    Capture(PathBuf, Box<AnnotationBundle>),
 }
 
 /// What `id` pastes now: a dictation's text (its transcript before
@@ -222,7 +222,7 @@ impl Request {
                 let payload = super::capture::Payload::prepare(
                     &dir,
                     &bundle,
-                    scrawl_capture::capture::is_frontmost_terminal(),
+                    annotate_capture::capture::is_frontmost_terminal(),
                 )?;
                 paster.paste_capture(&payload, &self.target)?;
                 Ok(String::new())
@@ -239,7 +239,7 @@ mod tests {
 
     #[test]
     fn mixed_tap_and_picker_revalidate_the_same_ready_item_without_promoting_it() {
-        let root = std::env::temp_dir().join(format!("hex-paste-model-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("enbate7-paste-model-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
         let mut history = HistoryStore::open(root.join("history.json"), HistoryRetention::Day, 10);
         history
@@ -300,7 +300,7 @@ mod tests {
     /// text, the first rows the same items in the same order.
     #[test]
     fn the_first_rows_open_and_the_deep_list_reaches_far_back() {
-        let root = std::env::temp_dir().join(format!("hex-paste-deep-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("enbate7-paste-deep-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir(&root).unwrap();
         let mut store = HistoryStore::open(root.join("history.json"), HistoryRetention::Week, 0);
@@ -346,12 +346,12 @@ mod tests {
     }
 
     #[test]
-    fn hex_annotation_and_legacy_receipts_coexist_across_roots_while_rejecting_copies() {
-        let tmp = std::env::temp_dir().join(format!("hex-paste-roots-{}", std::process::id()));
+    fn enbate7_annotation_and_legacy_receipts_coexist_across_roots_while_rejecting_copies() {
+        let tmp = std::env::temp_dir().join(format!("enbate7-paste-roots-{}", std::process::id()));
         let _ = fs::remove_dir_all(&tmp);
-        let hex_root = tmp.join("annotations");
+        let enbate7_root = tmp.join("annotations");
         let legacy_root = tmp.join("legacy");
-        fs::create_dir_all(&hex_root).unwrap();
+        fs::create_dir_all(&enbate7_root).unwrap();
         fs::create_dir_all(&legacy_root).unwrap();
 
         let mut store = HistoryStore::open(tmp.join("history.json"), HistoryRetention::Day, 10);
@@ -377,17 +377,17 @@ mod tests {
         // 1. Pre-cutover two-field `.scrawl` receipt in legacy root, plus an unmarked newer `.scrawl`.
         let old_marked = legacy_root.join("old-1.scrawl");
         fs::create_dir_all(&old_marked).unwrap();
-        let mut b_old: ScrawlBundle = serde_json::from_slice(include_bytes!(
+        let mut b_old: AnnotationBundle = serde_json::from_slice(include_bytes!(
             "../../tests/fixtures/annotations/marked-v1.json"
         ))
         .unwrap();
         b_old.id = "old-1".into();
         b_old.transcript.text = "older scrawl receipt".into();
         b_old.keyframes.clear();
-        scrawl_capture::bundle::publish(&old_marked, &b_old).unwrap();
+        annotate_capture::bundle::publish(&old_marked, &b_old).unwrap();
         fs::write(
             old_marked.join("summary.md"),
-            scrawl_capture::sketch::summary_markdown(&b_old, &old_marked),
+            annotate_capture::sketch::summary_markdown(&b_old, &old_marked),
         )
         .unwrap();
         fs::write(
@@ -396,8 +396,8 @@ mod tests {
         )
         .unwrap();
 
-        // Copying that legacy `.scrawl` (receipt and summary included) to `hex_root` must not resolve.
-        let copied_legacy = hex_root.join("old-1.scrawl");
+        // Copying that legacy `.scrawl` (receipt and summary included) to `enbate7_root` must not resolve.
+        let copied_legacy = enbate7_root.join("old-1.scrawl");
         fs::create_dir_all(&copied_legacy).unwrap();
         for name in ["scrawl.json", "summary.md", ".hex-annotate-v1"] {
             fs::copy(old_marked.join(name), copied_legacy.join(name)).unwrap();
@@ -408,32 +408,36 @@ mod tests {
         let mut b_unmarked = b_old.clone();
         b_unmarked.id = "unmarked".into();
         b_unmarked.transcript.text = "unmarked standalone capture".into();
-        scrawl_capture::bundle::publish(&unmarked_legacy, &b_unmarked).unwrap();
+        annotate_capture::bundle::publish(&unmarked_legacy, &b_unmarked).unwrap();
 
         // 2. Fresh `.hexannotation` receipt, and a full copy with `.hex-annotate-v1`.
-        let fresh = hex_root.join("fresh.hexannotation");
+        let fresh = enbate7_root.join("fresh.hexannotation");
         fs::create_dir_all(fresh.join("frames")).unwrap();
         rune::render::write_png(&fresh.join("contact-sheet.png"), 4, 4, &[255; 64]).unwrap();
         rune::render::write_png(&fresh.join("frames/frame-01.png"), 4, 4, &[255; 64]).unwrap();
         let mut b_fresh = b_old.clone();
         b_fresh.id = "fresh-1".into();
-        b_fresh.transcript.text = "fresh hex annotation".into();
-        scrawl_capture::bundle::publish(&fresh, &b_fresh).unwrap();
+        b_fresh.transcript.text = "fresh enbate7 annotation".into();
+        annotate_capture::bundle::publish(&fresh, &b_fresh).unwrap();
         captures::mark_ready(&fresh, 25).unwrap();
 
-        let copied_hex = hex_root.join("copied.hexannotation");
-        fs::create_dir_all(&copied_hex).unwrap();
+        let copied_enbate7 = enbate7_root.join("copied.hexannotation");
+        fs::create_dir_all(&copied_enbate7).unwrap();
         for name in ["annotation.json", "contact-sheet.png", ".hex-annotate-v1"] {
-            fs::copy(fresh.join(name), copied_hex.join(name)).unwrap();
+            fs::copy(fresh.join(name), copied_enbate7.join(name)).unwrap();
         }
 
-        let roots = [hex_root.clone(), legacy_root.clone()];
+        let roots = [enbate7_root.clone(), legacy_root.clone()];
         let scope = Scope::in_roots(&roots, Some(7));
         let rows = snapshot(&history, Some(&scope), 8, 30);
         let previews: Vec<_> = rows.iter().map(|r| r.preview.as_str()).collect();
         assert_eq!(
             previews,
-            ["fresh hex annotation", "dictated", "older scrawl receipt"]
+            [
+                "fresh enbate7 annotation",
+                "dictated",
+                "older scrawl receipt"
+            ]
         );
         assert!(matches!(
             resolve(&history, Some(&scope), &rows[0].id, Version::Cleaned, 30),

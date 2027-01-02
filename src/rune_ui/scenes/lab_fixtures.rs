@@ -43,10 +43,10 @@ pub(super) fn shortcuts(ui: &mut Ui, query: &str) {
             label: "M".into(),
         }),
     });
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     {
         settings.capture.enabled = true;
-        ui.platform.scrawl = Some(platform::ScrawlView::preview());
+        ui.platform.annotate = Some(platform::AnnotateView::preview());
     }
     crate::labs::apply(&settings.labs);
     if Pane::Shortcuts.shown(ui) {
@@ -76,9 +76,9 @@ pub(super) fn labs_with_some_on(ui: &mut Ui) {
     ] {
         feature.set(&mut ui.settings, true);
     }
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     {
-        ui.platform.scrawl = Some(platform::ScrawlView::preview());
+        ui.platform.annotate = Some(platform::AnnotateView::preview());
     }
     ui.labs_open = true;
 }

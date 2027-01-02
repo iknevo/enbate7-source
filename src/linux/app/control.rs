@@ -1,4 +1,4 @@
-//! The Linux adapter `hex` control commands from the local API run through
+//! The Linux adapter `enbate7` control commands from the local API run through
 //! ([`crate::control::host`]).
 
 use std::sync::Arc;
@@ -208,12 +208,12 @@ impl crate::control::host::Host for LinuxControl {
 
     fn annotate(&self, command: crate::control::ControlCommand) -> ControlReply {
         match command {
-            crate::control::ControlCommand::ScrawlCapture {
-                action: crate::control::ScrawlCaptureAction::Status,
+            crate::control::ControlCommand::AnnotateCapture {
+                action: crate::control::AnnotateCaptureAction::Status,
             } => linux_service::capture_status(),
-            crate::control::ControlCommand::ScrawlCapture { action } => {
+            crate::control::ControlCommand::AnnotateCapture { action } => {
                 match crate::capture_host::send_to_listener(
-                    crate::capture_host::CaptureControl::Scrawl(action),
+                    crate::capture_host::CaptureControl::Annotate(action),
                 ) {
                     Ok(()) => ControlReply::done("Sent to Enbate7"),
                     Err(error) => ControlReply::error("failed", format!("{error:#}")),

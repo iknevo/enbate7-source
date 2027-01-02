@@ -357,7 +357,7 @@ pub(super) mod tests {
     impl Scratch {
         pub(in crate::dictation::cleanup) fn new(name: &str) -> Self {
             let path = std::env::temp_dir().join(format!(
-                "hex-cleanup-{name}-{}-{:?}",
+                "enbate7-cleanup-{name}-{}-{:?}",
                 std::process::id(),
                 std::thread::current().id()
             ));

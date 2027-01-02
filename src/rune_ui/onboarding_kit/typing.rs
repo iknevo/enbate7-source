@@ -37,9 +37,9 @@ pub(crate) struct Timing {
     /// How long the removal holds before `"With Enbate7"`.
     pub(crate) fired: f64,
     /// `"With Enbate7"`: from the words landing to the reply sending.
-    pub(crate) hex_send: f64,
+    pub(crate) enbate7_send: f64,
     /// `"With Enbate7"`: from the send to a first reply that types first.
-    pub(crate) hex_reply: f64,
+    pub(crate) enbate7_reply: f64,
 }
 
 impl Default for Timing {
@@ -54,8 +54,8 @@ impl Default for Timing {
             freeze: 1.5,
             cheer: 0.35,
             fired: 2.0,
-            hex_send: 0.7,
-            hex_reply: 1.3,
+            enbate7_send: 0.7,
+            enbate7_reply: 1.3,
         }
     }
 }
@@ -1182,7 +1182,7 @@ mod tests {
     #[test]
     fn a_tapback_stays_on_the_line_above_it() {
         // The second haha lands after Karim's next line, still on yours.
-        let src = "title Room\nboss Karim coral\nKarim: so?\nstart\ntype ok\nsend\ntap haha 0.2 haha 0.8\nwait 0.3\nKarim: STOP [0.5]\nend removed\nwith\nhex Yes, on my way.\nscore {hex}\ntyped {secs}\n";
+        let src = "title Room\nboss Karim coral\nKarim: so?\nstart\ntype ok\nsend\ntap haha 0.2 haha 0.8\nwait 0.3\nKarim: STOP [0.5]\nend removed\nwith\nenbate7 Yes, on my way.\nscore {enbate7}\ntyped {secs}\n";
         let script: &'static Script = Box::leak(Box::new(scene_script::parse(src).unwrap()));
         let scene = Scene::play(&Timing::default(), script);
         let mine = scene.lines().iter().position(|l| l.text == "ok").unwrap();
@@ -1242,12 +1242,12 @@ mod tests {
         }
     }
 
-    /// `HEX_VALIDATE_SCENES=<folder> scripts/check validate_scene_folder
+    /// `ENBATE7_VALIDATE_SCENES=<folder> scripts/check validate_scene_folder
     /// -- --nocapture` checks every `.scene` in a folder and prints a verdict
     /// each; without it, nothing runs.
     #[test]
     fn validate_scene_folder() {
-        let Ok(dir) = std::env::var("HEX_VALIDATE_SCENES") else {
+        let Ok(dir) = std::env::var("ENBATE7_VALIDATE_SCENES") else {
             return;
         };
         let mut paths: Vec<_> = std::fs::read_dir(&dir)
@@ -1354,7 +1354,7 @@ mod tests {
     fn tapbacks_land_on_lines_already_there() {
         // The shipping scene taps only in its payoff, so this one taps a line
         // in "Without Enbate7".
-        let src = "title Room\nboss Karim coral\nKarim: so?\nstart\ntype ok\nsend\ntap haha 0.15 haha 0.3\nwait 0.3\nKarim: STOP [0.5]\nend removed\nwith\nhex Yes, on my way.\nscore {hex}\ntyped {secs}\n";
+        let src = "title Room\nboss Karim coral\nKarim: so?\nstart\ntype ok\nsend\ntap haha 0.15 haha 0.3\nwait 0.3\nKarim: STOP [0.5]\nend removed\nwith\nenbate7 Yes, on my way.\nscore {enbate7}\ntyped {secs}\n";
         let script: &'static Script = Box::leak(Box::new(scene_script::parse(src).unwrap()));
         let scene = Scene::play(&Timing::default(), script);
         assert!(!scene.all_taps().is_empty());

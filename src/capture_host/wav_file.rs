@@ -7,7 +7,7 @@ use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use scrawl_capture::audio::pcm16;
+use annotate_capture::audio::pcm16;
 
 use super::SAMPLE_RATE;
 
@@ -186,7 +186,10 @@ mod tests {
     use super::*;
 
     fn temp(name: &str) -> PathBuf {
-        std::env::temp_dir().join(format!("hex-capture-wav-{name}-{}.wav", std::process::id()))
+        std::env::temp_dir().join(format!(
+            "enbate7-capture-wav-{name}-{}.wav",
+            std::process::id()
+        ))
     }
 
     #[test]

@@ -19,7 +19,7 @@ The code is `src/local_api/streams.rs` (routes) and `src/transcription/stream.rs
 - The running Enbate7 app on macOS, Linux, and Windows, with a GGUF model loaded
   by dictation (on Linux and Windows, once the listener is on, even while it
   waits for a microphone).
-- `hex service` (including `--embedded`) has no dictation engine: it reports
+- `enbate7 service` (including `--embedded`) has no dictation engine: it reports
   `"streams": false` and creating a stream answers `503 engine-unavailable`.
   Use `/transcriptions` there.
 - `GET /capabilities` reports `"streams": true` when this process can serve
@@ -33,7 +33,7 @@ The code is `src/local_api/streams.rs` (routes) and `src/transcription/stream.rs
 ## Discovery and auth
 
 Read the owner-only discovery file `local-api.json` in Enbate7's data folder
-(`~/Library/Application Support/oolha` on macOS, `$XDG_DATA_HOME/hex` or
+(`~/Library/Application Support/oolha` on macOS, `$XDG_DATA_HOME/oolha` or
 `~/.local/share/oolha` on Linux, `%APPDATA%\oolha` on Windows) (`port`, `token`,
 `apiVersion`), then call `http://127.0.0.1:<port>` with:
 
@@ -148,7 +148,7 @@ as above.
 `processed` is the paste-ready text. Processing is best-effort and follows
 the paste path: a failed stage keeps its input, so the call still succeeds.
 It never pastes, saves History, updates Paste Last, or touches the clipboard.
-Without an installed processor (for example `hex service`) the answer is `409
+Without an installed processor (for example `enbate7 service`) the answer is `409
 processing-unavailable`, even while the lab is off; with a processor installed
 and the lab off it is `403 processing-disabled`. Processing runs one at a time
 across the local API; while another holds the slot the answer is `429
@@ -229,12 +229,12 @@ has no body.
 | 403 | `processing-disabled` | `process` was asked for with a processor installed but Labs › Process API transcripts off. |
 | 404 | `stream-not-found` | Unknown id, replaced stream, or wrong stream token. |
 | 409 | `model-mismatch` | Requested model/language isn't the held one. |
-| 409 | `processing-unavailable` | `process` was asked for and no processor is installed (for example `hex service`). |
+| 409 | `processing-unavailable` | `process` was asked for and no processor is installed (for example `enbate7 service`). |
 | 409 | `stream-busy` | Another stream is live. |
 | 409 | `stream-ended` | Audio or heartbeat after the end. |
 | 409 | `stream-finishing` | Audio after `finish`. |
 | 409 | `stream-cancelled` | `finish` on a cancelled stream. |
-| 409 | `lease-expired`, `model-changed`, `transcription-failed`, `hex-quitting` | `finish` on a stream that failed that way (same codes as the `error` event). |
+| 409 | `lease-expired`, `model-changed`, `transcription-failed`, `enbate7-quitting` | `finish` on a stream that failed that way (same codes as the `error` event). |
 | 411 | `length-required` | No `Content-Length`. |
 | 413 | `request-too-large`, `audio-too-large` | Over the limits. |
 | 415 | `unsupported-content-type` | Wrong `Content-Type`. |
@@ -246,4 +246,4 @@ has no body.
 | 504 | `stream-finish-timeout` | `finish` waited 120 s; the stream continues. |
 
 `model-changed` means the user switched dictation's model during the stream;
-start a new one. `hex-quitting` means Enbate7 quit.
+start a new one. `enbate7-quitting` means Enbate7 quit.

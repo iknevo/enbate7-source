@@ -3,7 +3,7 @@ import ApplicationServices
 import CoreGraphics
 import Speech
 
-// `scrawl-helper permissions`: what macOS has granted Scrawl.
+// `enbate7-helper permissions`: what macOS has granted Enbate7.
 
 enum SpeechModel {
   /// SpeechAnalyzer (macOS 26, built with its SDK); otherwise `Recognizer`.

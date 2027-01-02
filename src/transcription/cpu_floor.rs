@@ -7,7 +7,7 @@
 //!
 //! An opt-in source build can target Ivy Bridge (2012: SSE4.2, AVX, F16C) or
 //! Westmere (2010: SSE4.2 only) instead of x86-64-v3, with
-//! `HEX_X86_BASELINE=ivybridge` or `HEX_X86_BASELINE=westmere` and the matching
+//! `ENBATE7_X86_BASELINE=ivybridge` or `ENBATE7_X86_BASELINE=westmere` and the matching
 //! `TRANSCRIBE_CMAKE_ARGS` (`build.rs` refuses either baseline unless
 //! `TRANSCRIBE_CMAKE_ARGS` carries its flags; docs/linux.md and
 //! docs/windows.md). Such a build is not an official release, is slower on
@@ -29,24 +29,24 @@ const V3: Floor = Floor {
     message: "Enbate7 needs a 2013 or newer processor (Intel Haswell / AMD Excavator or later) with AVX2. This PC's processor isn't supported.",
 };
 
-/// `HEX_X86_BASELINE=ivybridge`: Ivy Bridge (2012) and newer, with AVX and F16C.
+/// `ENBATE7_X86_BASELINE=ivybridge`: Ivy Bridge (2012) and newer, with AVX and F16C.
 const IVYBRIDGE: Floor = Floor {
     features: &["sse4.2", "avx", "f16c"],
     message: "Enbate7 needs a 2012 or newer processor (Intel Ivy Bridge / AMD Piledriver or later) with AVX and F16C. This PC's processor isn't supported.",
 };
 
-/// `HEX_X86_BASELINE=westmere`: Westmere/Nehalem and newer, with SSE4.2 only.
+/// `ENBATE7_X86_BASELINE=westmere`: Westmere/Nehalem and newer, with SSE4.2 only.
 const WESTMERE: Floor = Floor {
     features: &["sse4.2"],
     message: "Enbate7 needs a 2010 or newer processor (Intel Westmere / AMD Bulldozer or later) with SSE4.2. This PC's processor isn't supported.",
 };
 
 /// The floor this build detects; every list stays visible to the test below.
-/// A `westmere` build also sets `hex_x86_ivybridge`, so it is checked first.
+/// A `westmere` build also sets `enbate7_x86_ivybridge`, so it is checked first.
 const fn floor() -> &'static Floor {
-    if cfg!(hex_x86_westmere) {
+    if cfg!(enbate7_x86_westmere) {
         &WESTMERE
-    } else if cfg!(hex_x86_ivybridge) {
+    } else if cfg!(enbate7_x86_ivybridge) {
         &IVYBRIDGE
     } else {
         &V3
@@ -160,11 +160,11 @@ mod tests {
         assert!(WESTMERE.message.contains("SSE4.2"));
         assert_ne!(V3.message, IVYBRIDGE.message);
         assert_ne!(IVYBRIDGE.message, WESTMERE.message);
-        #[cfg(hex_x86_westmere)]
+        #[cfg(enbate7_x86_westmere)]
         assert_eq!(floor().features, WESTMERE.features);
-        #[cfg(all(hex_x86_ivybridge, not(hex_x86_westmere)))]
+        #[cfg(all(enbate7_x86_ivybridge, not(enbate7_x86_westmere)))]
         assert_eq!(floor().features, IVYBRIDGE.features);
-        #[cfg(not(hex_x86_ivybridge))]
+        #[cfg(not(enbate7_x86_ivybridge))]
         assert_eq!(floor().features, V3.features);
     }
 
@@ -175,10 +175,10 @@ mod tests {
                 .map(std::ffi::OsString::from)
                 .collect::<Vec<_>>()
         };
-        assert!(exempt(&args(&["hex", "--version"])));
-        assert!(exempt(&args(&["hex", "--help"])));
-        assert!(!exempt(&args(&["hex"])));
-        assert!(!exempt(&args(&["hex", "--version", "app"])));
-        assert!(!exempt(&args(&["hex", "transcribe", "a.wav"])));
+        assert!(exempt(&args(&["enbate7", "--version"])));
+        assert!(exempt(&args(&["enbate7", "--help"])));
+        assert!(!exempt(&args(&["enbate7"])));
+        assert!(!exempt(&args(&["enbate7", "--version", "app"])));
+        assert!(!exempt(&args(&["enbate7", "transcribe", "a.wav"])));
     }
 }

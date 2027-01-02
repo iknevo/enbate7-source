@@ -1,10 +1,10 @@
-//! Annotate's capture settings and their live values (`cfg(hex_capture)`).
+//! Annotate's capture settings and their live values (`cfg(enbate7_capture)`).
 
 use super::*;
 
 /// Annotate: Scrawl's captures inside Enbate7, on macOS, Linux, and Windows
 /// (`capture_host`). On by default; off means no capture work at all.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default)]
 pub struct CaptureSettings {
@@ -26,10 +26,10 @@ pub struct CaptureSettings {
     pub show_overlays_in_recordings: bool,
 }
 
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 impl Default for CaptureSettings {
     fn default() -> Self {
-        let week = scrawl_capture::retention::Preset::Week.policy();
+        let week = annotate_capture::retention::Preset::Week.policy();
         Self {
             enabled: true,
             hotkey: HotkeyBinding::capture_default(),
@@ -42,7 +42,7 @@ impl Default for CaptureSettings {
     }
 }
 
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 impl CaptureSettings {
     /// The folder new captures go to.
     pub fn captures_dir(&self) -> PathBuf {
@@ -62,21 +62,21 @@ impl CaptureSettings {
         std::iter::once(self.captures_dir()).chain(former).collect()
     }
 
-    pub fn retention(&self) -> scrawl_capture::retention::Policy {
-        scrawl_capture::retention::Policy {
+    pub fn retention(&self) -> annotate_capture::retention::Policy {
+        annotate_capture::retention::Policy {
             media_days: self.media_days,
             bundle_days: self.bundle_days,
         }
     }
 
-    pub fn set_retention(&mut self, policy: scrawl_capture::retention::Policy) {
+    pub fn set_retention(&mut self, policy: annotate_capture::retention::Policy) {
         self.media_days = policy.media_days;
         self.bundle_days = policy.bundle_days;
     }
 }
 
 /// What turns a capture's narration into words.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CaptureTranscriber {
@@ -87,13 +87,13 @@ pub enum CaptureTranscriber {
     Apple,
 }
 
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 impl CaptureTranscriber {
     pub const ALL: [Self; 2] = [Self::Parakeet, Self::Apple];
 }
 
-/// The saved capture settings (`cfg(hex_capture)` builds).
-#[cfg(hex_capture)]
+/// The saved capture settings (`cfg(enbate7_capture)` builds).
+#[cfg(enbate7_capture)]
 pub fn capture_settings() -> CaptureSettings {
     CAPTURE_SETTINGS
         .get_or_init(Default::default)
@@ -104,7 +104,7 @@ pub fn capture_settings() -> CaptureSettings {
 
 /// The capture shortcut's keycaps (`capture.hotkey`), without cloning the
 /// capture settings.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub fn capture_hotkey_keycaps() -> Vec<String> {
     CAPTURE_SETTINGS
         .get_or_init(Default::default)
@@ -115,31 +115,31 @@ pub fn capture_hotkey_keycaps() -> Vec<String> {
 }
 
 /// Annotate is on (`capture.enabled`).
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub fn capture_on() -> bool {
     CAPTURE_ON.load(Ordering::Acquire)
 }
 
-#[cfg(all(test, hex_capture))]
+#[cfg(all(test, enbate7_capture))]
 pub(crate) fn set_capture_on(on: bool) {
     CAPTURE_ON.store(on, Ordering::Release);
 }
 
 /// Scrawl's own app is running, so it owns the capture shortcut and Enbate7
 /// doesn't match it.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub fn scrawl_app_running() -> bool {
     SCRAWL_APP_RUNNING.load(Ordering::Acquire)
 }
 
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub fn set_scrawl_app_running(running: bool) {
     SCRAWL_APP_RUNNING.store(running, Ordering::Release);
 }
 
-#[cfg(all(test, hex_capture))]
+#[cfg(all(test, enbate7_capture))]
 #[test]
-fn hex_annotation_location_respects_the_hex_data_root_and_an_explicit_folder() {
+fn enbate7_annotation_location_respects_the_enbate7_data_root_and_an_explicit_folder() {
     let mut settings = CaptureSettings::default();
     let owned = crate::app_paths::annotations_dir().unwrap();
     assert_eq!(settings.captures_dir(), owned);
@@ -150,7 +150,7 @@ fn hex_annotation_location_respects_the_hex_data_root_and_an_explicit_folder() {
     assert_eq!(settings.annotation_roots(), [chosen]);
 }
 
-#[cfg(all(test, hex_capture))]
+#[cfg(all(test, enbate7_capture))]
 #[test]
 fn a_retired_capsule_flow_still_loads() {
     // The prototype flows were retired; an old settings file naming one

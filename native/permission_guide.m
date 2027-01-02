@@ -6,16 +6,16 @@
 #import <QuartzCore/QuartzCore.h>
 #import <dlfcn.h>
 
-typedef NS_ENUM(NSInteger, HexPermission) {
-    HexPermissionAccessibility = 1,
-    HexPermissionMicrophone = 2,
-    HexPermissionScreenRecording = 3,
+typedef NS_ENUM(NSInteger, Enbate7Permission) {
+    Enbate7PermissionAccessibility = 1,
+    Enbate7PermissionMicrophone = 2,
+    Enbate7PermissionScreenRecording = 3,
 };
 
 static NSPanel *guidePanel;
 static NSTimer *guideTimer;
 static BOOL sawSettingsWindow;
-static HexPermission activePermission;
+static Enbate7Permission activePermission;
 /// The pane the guide points at, opened again when Settings is closed under
 /// it, at most `guideReopenLimit` times before the guide gives up.
 static NSURL *guideSettingsURL;
@@ -23,7 +23,7 @@ static NSUInteger guideReopens;
 static const NSUInteger guideReopenLimit = 2;
 static NSView *guideTile;
 
-/// The tile flies on its own from the click in Hex's window to its place in
+/// The tile flies on its own from the click in Enbate7's window to its place in
 /// the guide, so the eye can follow it to System Settings.
 static NSPanel *flightPanel;
 static CALayer *flightLayer;
@@ -37,7 +37,7 @@ static const CFTimeInterval flightDuration = 0.62;
 /// Settings that has not opened by then gets no flight.
 static const CFTimeInterval flightPatience = 4;
 
-@interface HexDragView : NSView <NSDraggingSource>
+@interface Enbate7DragView : NSView <NSDraggingSource>
 @property(nonatomic, strong) NSURL *bundleURL;
 @property(nonatomic, strong) NSImage *appIcon;
 @property(nonatomic, copy) NSString *appName;
@@ -45,12 +45,12 @@ static const CFTimeInterval flightPatience = 4;
 @end
 
 /// The name System Settings lists the app under.
-static NSString *hexAppName(NSURL *bundleURL) {
+static NSString *enbate7AppName(NSURL *bundleURL) {
     NSString *name = [[NSFileManager defaultManager] displayNameAtPath:bundleURL.path];
     if ([name.pathExtension.lowercaseString isEqualToString:@"app"]) {
         name = name.stringByDeletingPathExtension;
     }
-    return name.length > 0 ? name : @"Hex";
+    return name.length > 0 ? name : @"Enbate7";
 }
 
 /// macOS 27 renamed the Accessibility list to Device Control and Data Access.
@@ -71,39 +71,39 @@ static BOOL accessibilityProtected(void) {
 /// Accessibility list holds assistive technologies; apps that control other
 /// apps (posting ⌘V included) need System & App Protection Override instead,
 /// and the Accessibility grant no longer stands in for that.
-bool hex_permission_split_accessibility(void) {
+bool enbate7_permission_split_accessibility(void) {
     return accessibilityProtected();
 }
 
 /// The name of the Privacy & Security list each permission lives in.
-const char *hex_permission_list_name(int permission) {
-    switch ((HexPermission)permission) {
-        case HexPermissionAccessibility:
+const char *enbate7_permission_list_name(int permission) {
+    switch ((Enbate7Permission)permission) {
+        case Enbate7PermissionAccessibility:
             if (accessibilityProtected()) {
                 return "System & App Protection Override";
             }
             return accessibilityRenamed() ? "Device Control and Data Access" : "Accessibility";
-        case HexPermissionMicrophone:
+        case Enbate7PermissionMicrophone:
             return "Microphone";
-        case HexPermissionScreenRecording:
+        case Enbate7PermissionScreenRecording:
             return "Screen & System Audio Recording";
     }
     return "Privacy & Security";
 }
 
-/// Whether Hex's guide can offer a tile for `permission` to drop into its
-/// list. System Settings' Microphone list only holds apps that asked, so Hex
+/// Whether Enbate7's guide can offer a tile for `permission` to drop into its
+/// list. System Settings' Microphone list only holds apps that asked, so Enbate7
 /// switches it on instead, and macOS 27.3's System & App Protection Override
 /// refuses dropped tiles: it asks for a click on the Privacy & Security
 /// notification and adds apps with the pane's own + control. macOS 27.0
 /// through 27.2 still takes the dragged tile.
-bool hex_permission_drag_supported(int permission) {
-    switch ((HexPermission)permission) {
-        case HexPermissionAccessibility:
+bool enbate7_permission_drag_supported(int permission) {
+    switch ((Enbate7Permission)permission) {
+        case Enbate7PermissionAccessibility:
             return !accessibilityProtected();
-        case HexPermissionMicrophone:
+        case Enbate7PermissionMicrophone:
             return NO;
-        case HexPermissionScreenRecording:
+        case Enbate7PermissionScreenRecording:
             return YES;
     }
     return NO;
@@ -111,14 +111,14 @@ bool hex_permission_drag_supported(int permission) {
 
 /// Asks macOS to register this running binary in Accessibility and show its
 /// prompt when untrusted.
-bool hex_prompt_accessibility_trust(void) {
+bool enbate7_prompt_accessibility_trust(void) {
     NSDictionary *options = @{(__bridge NSString *)kAXTrustedCheckOptionPrompt: @YES};
     return AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)options);
 }
 
 /// Writes the running `.app` bundle's identifier as UTF-8 into `buf`,
 /// returning its byte length, or 0 outside a `.app` bundle.
-size_t hex_running_app_bundle_id(char *buf, size_t cap) {
+size_t enbate7_running_app_bundle_id(char *buf, size_t cap) {
     if (buf == NULL || cap == 0) {
         return 0;
     }
@@ -166,7 +166,7 @@ static void drawTile(NSRect bounds, NSImage *icon, NSString *name, BOOL dark) {
     [name drawAtPoint:NSMakePoint(52, 14) withAttributes:attributes];
 }
 
-@implementation HexDragView
+@implementation Enbate7DragView
 
 - (instancetype)initWithFrame:(NSRect)frame bundleURL:(NSURL *)bundleURL {
     self = [super initWithFrame:frame];
@@ -174,7 +174,7 @@ static void drawTile(NSRect bounds, NSImage *icon, NSString *name, BOOL dark) {
         _bundleURL = bundleURL;
         _appIcon = [[NSWorkspace sharedWorkspace] iconForFile:bundleURL.path];
         _appIcon.size = NSMakeSize(32, 32);
-        _appName = hexAppName(bundleURL);
+        _appName = enbate7AppName(bundleURL);
     }
     return self;
 }
@@ -291,8 +291,8 @@ static BOOL settingsHasWindow(void) {
 
 /// Bit 0: System Settings has an open window.
 /// Bit 1: System Settings is the frontmost application.
-/// Bit 2: Hex is the active application.
-int hex_permission_settings_state(void) {
+/// Bit 2: Enbate7 is the active application.
+int enbate7_permission_settings_state(void) {
     NSCAssert(NSThread.isMainThread, @"settings state must run on the main thread");
     BOOL open = settingsHasWindow();
     BOOL frontmost = settingsFrontmost();
@@ -335,7 +335,7 @@ static void openSettingsPaneMayQuit(NSURL *url, BOOL mayQuit) {
     BOOL cold = running.count == 0;
     NSUInteger request = ++settingsRequest;
     // A Settings window left on another Space would pull the whole screen
-    // there, away from Hex. Quit it so it opens fresh on this Space.
+    // there, away from Enbate7. Quit it so it opens fresh on this Space.
     if (mayQuit && !cold && !settingsHasWindow() && settingsWindowExists()) {
         NSRunningApplication *settings = running.firstObject;
         [settings terminate];
@@ -414,32 +414,32 @@ static int tccPreflight(CFStringRef service) {
 
 /// Screen Recording, read from TCC: `CGPreflightScreenCaptureAccess` keeps
 /// the answer it read first for the life of the process, so a grant made in
-/// System Settings while Hex runs never reached the guide and it hung there
-/// until Hex restarted. TCC's preflight reads it now; the CoreGraphics one
+/// System Settings while Enbate7 runs never reached the guide and it hung there
+/// until Enbate7 restarted. TCC's preflight reads it now; the CoreGraphics one
 /// remains only for a system where that preflight is unavailable.
 static BOOL screenRecordingGranted(void) {
     int status = tccPreflight(CFSTR("kTCCServiceScreenCapture"));
     return status >= 0 ? status == 0 : CGPreflightScreenCaptureAccess();
 }
 
-/// AVFoundation keeps the microphone answer it read first until Hex itself
+/// AVFoundation keeps the microphone answer it read first until Enbate7 itself
 /// asks, so a grant that came another way (macOS prompting when CoreAudio
 /// opened an input, or the switch in System Settings) reads from TCC.
-int hex_microphone_preflight(void) {
+int enbate7_microphone_preflight(void) {
     return tccPreflight(CFSTR("kTCCServiceMicrophone"));
 }
 
 static BOOL permissionGranted(void) {
     switch (activePermission) {
         // What System Settings shows now: the preflights keep their launch
-        // answer until Hex restarts.
-        case HexPermissionAccessibility:
+        // answer until Enbate7 restarts.
+        case Enbate7PermissionAccessibility:
             return AXIsProcessTrusted();
-        case HexPermissionMicrophone:
+        case Enbate7PermissionMicrophone:
             return [AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeAudio] ==
                        AVAuthorizationStatusAuthorized ||
-                   hex_microphone_preflight() == 0;
-        case HexPermissionScreenRecording:
+                   enbate7_microphone_preflight() == 0;
+        case Enbate7PermissionScreenRecording:
             return screenRecordingGranted();
     }
     return NO;
@@ -468,17 +468,17 @@ static void closeGuide(void) {
 
 /// Whether the guide for `permission` is open, in front or waiting behind
 /// another app for System Settings to come back.
-bool hex_permission_guide_active(int permission) {
+bool enbate7_permission_guide_active(int permission) {
     NSCAssert(NSThread.isMainThread, @"permission guide must run on the main thread");
-    return guidePanel != nil && activePermission == (HexPermission)permission;
+    return guidePanel != nil && activePermission == (Enbate7Permission)permission;
 }
 
-/// Closes the guide for `permission`: Hex read the grant itself (Screen
+/// Closes the guide for `permission`: Enbate7 read the grant itself (Screen
 /// Recording through a fresh helper, since this process's own preflight keeps
 /// the launch answer), so there is nothing left for the tile to point at.
-void hex_close_permission_guide(int permission) {
+void enbate7_close_permission_guide(int permission) {
     NSCAssert(NSThread.isMainThread, @"permission guide must run on the main thread");
-    if (guidePanel == nil || activePermission != (HexPermission)permission) {
+    if (guidePanel == nil || activePermission != (Enbate7Permission)permission) {
         return;
     }
     closeGuide();
@@ -545,8 +545,8 @@ static void stepFlight(void) {
     }
 }
 
-/// The click that asked for the guide, when it was in one of Hex's windows.
-static BOOL clickInHexWindow(NSPoint point) {
+/// The click that asked for the guide, when it was in one of Enbate7's windows.
+static BOOL clickInEnbate7Window(NSPoint point) {
     for (NSWindow *window in NSApp.windows) {
         if (window.visible && window != guidePanel && window != flightPanel &&
             NSPointInRect(point, window.frame)) {
@@ -556,14 +556,14 @@ static BOOL clickInHexWindow(NSPoint point) {
     return NO;
 }
 
-/// Lifts a copy of the tile out of Hex's window at `origin`.
+/// Lifts a copy of the tile out of Enbate7's window at `origin`.
 static void beginFlight(NSPoint origin, NSURL *bundleURL, NSSize tileSize) {
     flightOrigin = origin;
     flightShownAt = CACurrentMediaTime();
     flightStartedAt = 0;
     NSImage *icon = [[NSWorkspace sharedWorkspace] iconForFile:bundleURL.path];
     icon.size = NSMakeSize(32, 32);
-    NSString *name = hexAppName(bundleURL);
+    NSString *name = enbate7AppName(bundleURL);
     BOOL dark = isDark(NSApp.effectiveAppearance);
     NSImage *image = [NSImage imageWithSize:tileSize
                                     flipped:NO
@@ -663,7 +663,7 @@ static void updateGuidePosition(void) {
         screen = NSScreen.mainScreen;
     }
     NSRect visible = screen != nil ? screen.visibleFrame : settings;
-    if (activePermission == HexPermissionAccessibility && accessibilityProtected()) {
+    if (activePermission == Enbate7PermissionAccessibility && accessibilityProtected()) {
         // macOS 27.3's System & App Protection Override keeps its own + and
         // list controls at the bottom of the window, so the bar sits outside
         // the window: below it when there is room, above it when there is not,
@@ -692,37 +692,37 @@ static void updateGuidePosition(void) {
     [guidePanel orderFrontRegardless];
 }
 
-void hex_show_permission_guide(int permission) {
+void enbate7_show_permission_guide(int permission) {
     NSCAssert(NSThread.isMainThread, @"permission guide must run on the main thread");
     NSPoint click = NSEvent.mouseLocation;
-    BOOL fly = clickInHexWindow(click) &&
+    BOOL fly = clickInEnbate7Window(click) &&
                !NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
     closeGuide();
-    activePermission = (HexPermission)permission;
+    activePermission = (Enbate7Permission)permission;
     guideReopens = 0;
 
     NSURL *bundleURL = NSBundle.mainBundle.bundleURL.standardizedURL;
-    NSString *listName = [NSString stringWithUTF8String:hex_permission_list_name(permission)];
-    NSString *appName = hexAppName(bundleURL);
+    NSString *listName = [NSString stringWithUTF8String:enbate7_permission_list_name(permission)];
+    NSString *appName = enbate7AppName(bundleURL);
     NSString *pane;
     switch (activePermission) {
-        case HexPermissionAccessibility:
+        case Enbate7PermissionAccessibility:
             pane = @"Privacy_Accessibility";
             break;
-        case HexPermissionMicrophone:
+        case Enbate7PermissionMicrophone:
             pane = @"Privacy_Microphone";
             break;
-        case HexPermissionScreenRecording:
+        case Enbate7PermissionScreenRecording:
             pane = @"Privacy_ScreenCapture";
             break;
     }
     // The Microphone list only holds apps that asked, so a refused
     // microphone is switched on rather than dragged in; macOS 27.3's
     // Accessibility pane no longer takes a dropped tile at all.
-    BOOL draggable = hex_permission_drag_supported(permission);
-    // macOS 27.3 gets a compact bar that says where Hex is added instead of a
+    BOOL draggable = enbate7_permission_drag_supported(permission);
+    // macOS 27.3 gets a compact bar that says where Enbate7 is added instead of a
     // drag tile and its flight.
-    BOOL protected = activePermission == HexPermissionAccessibility && accessibilityProtected();
+    BOOL protected = activePermission == Enbate7PermissionAccessibility && accessibilityProtected();
     NSURL *settingsURL = [NSURL URLWithString:[NSString stringWithFormat:
         @"x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?%@", pane]];
     openSettingsPane(settingsURL);
@@ -785,7 +785,7 @@ void hex_show_permission_guide(int permission) {
     [content addSubview:instruction];
 
     if (draggable) {
-        HexDragView *dragView = [[HexDragView alloc]
+        Enbate7DragView *dragView = [[Enbate7DragView alloc]
             initWithFrame:NSMakeRect(18, 17, panelSize.width - 36, 44)
                  bundleURL:bundleURL];
         [content addSubview:dragView];

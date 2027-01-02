@@ -23,7 +23,7 @@ pub(super) fn collect(
         let t0 = CaptureInstant::from_nanos(start.t0_boot_ns);
         let capture = engine.start(start)?;
         if let Some(sink) = capture.input() {
-            let mods = scrawl_capture::capture::held_modifiers();
+            let mods = annotate_capture::capture::held_modifiers();
             let shift = drawing::await_shift_on_attach(mods);
             input.attach(&bundle, sink, t0, shift, outcomes);
         }

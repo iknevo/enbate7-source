@@ -521,8 +521,10 @@ mod tests {
     }
 
     fn temp_history(tag: &str) -> (History, std::path::PathBuf) {
-        let dir =
-            std::env::temp_dir().join(format!("hex-output-policy-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "enbate7-output-policy-{tag}-{}",
+            std::process::id()
+        ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let history = History::new(crate::history::HistoryStore::open(

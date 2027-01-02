@@ -490,11 +490,11 @@ pub(crate) struct Over {
 
 impl Over {
     /// Whether the picker takes `event`, so the capture never sees it.
-    pub(crate) fn takes(&mut self, event: &scrawl_capture::capture::InputEvent) -> bool {
+    pub(crate) fn takes(&mut self, event: &annotate_capture::capture::InputEvent) -> bool {
         self.decide(event, open())
     }
-    fn decide(&mut self, event: &scrawl_capture::capture::InputEvent, open: bool) -> bool {
-        use scrawl_capture::capture::InputEvent as E;
+    fn decide(&mut self, event: &annotate_capture::capture::InputEvent, open: bool) -> bool {
+        use annotate_capture::capture::InputEvent as E;
         match event {
             E::ButtonDown { .. } => {
                 self.press = open;
@@ -661,7 +661,7 @@ mod tests {
     /// them. The click that closes it keeps its release; moves always pass.
     #[test]
     fn an_open_picker_keeps_its_clicks_scrolls_and_keys_out_of_a_capture() {
-        use scrawl_capture::capture::InputEvent as E;
+        use annotate_capture::capture::InputEvent as E;
         let down = E::ButtonDown {
             t_ms: 0,
             x: 1.0,

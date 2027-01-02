@@ -97,7 +97,7 @@ final class Mirror: NSObject, NSApplicationDelegate, NSWindowDelegate, AVCapture
   var narration = true
   lazy var session = AVCaptureSession()
   lazy var movieOutput = AVCaptureMovieFileOutput()
-  let queue = DispatchQueue(label: "dev.kitlangton.scrawl.helper.session")
+  let queue = DispatchQueue(label: "io.github.iknevo.enbate7.helper.session")
   var phoneInput: AVCaptureDeviceInput?
   var window: MirrorPanel?
   var caseView: PhoneCaseView?
@@ -362,7 +362,7 @@ final class Mirror: NSObject, NSApplicationDelegate, NSWindowDelegate, AVCapture
   }
 
   /// The picture's frame in global display coordinates with a top-left origin, the space
-  /// `CGEventGetLocation` reports, so Scrawl can normalize pointer and pen positions into it.
+  /// `CGEventGetLocation` reports, so Enbate7 can normalize pointer and pen positions into it.
   private func emitRect() {
     guard let window, let primary = NSScreen.screens.first else { return }
     let frame = window.frame

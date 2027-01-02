@@ -51,7 +51,7 @@ mod tests {
 
     #[test]
     fn the_best_score_round_trips_owner_only() {
-        let dir = std::env::temp_dir().join(format!("hex-game-best-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("enbate7-game-best-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         assert_eq!(load_at(&dir), 0);
         save_at(&dir, 12).unwrap();

@@ -740,7 +740,7 @@ impl Stream {
     /// Connects to `node` on the portal's PipeWire remote.
     pub fn connect(remote: OwnedFd, node: u32) -> Result<Self> {
         let pw = pw()?;
-        let name = c"hex-capture";
+        let name = c"enbate7-capture";
         let thread_loop = unsafe { (pw.pw_thread_loop_new)(name.as_ptr(), ptr::null()) };
         if thread_loop.is_null() {
             bail!("could not make a PipeWire loop");
@@ -795,7 +795,7 @@ impl Stream {
         let stream = unsafe {
             (pw.pw_stream_new)(
                 self.core,
-                c"hex-capture".as_ptr(),
+                c"enbate7-capture".as_ptr(),
                 (pw.pw_properties_new_string)(props.as_ptr()),
             )
         };

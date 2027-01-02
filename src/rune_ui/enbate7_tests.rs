@@ -409,7 +409,7 @@ fn enbate7_an_old_dictation_is_written_again_after_a_fix() {
 }
 
 /// The same in an annotation, whose sentence shows once it is written.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 #[test]
 fn enbate7_a_word_fixed_in_what_an_annotation_heard_updates_it() {
     let mut rt = runtime("history-annotation");
@@ -430,7 +430,7 @@ fn enbate7_a_word_fixed_in_what_an_annotation_heard_updates_it() {
 }
 
 /// An annotation's words are fixed the way a dictation's are.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 #[test]
 fn enbate7_fixes_a_word_from_an_annotation() {
     let mut rt = runtime("history-annotation");
@@ -467,7 +467,7 @@ fn enbate7_fixes_a_word_from_an_annotation() {
 }
 
 /// Annotations are only copied: nothing offers to send one to a coding agent.
-#[cfg(all(hex_capture, target_os = "macos"))]
+#[cfg(all(enbate7_capture, target_os = "macos"))]
 #[test]
 fn enbate7_never_offers_to_send_an_annotation() {
     let mut rt = runtime("mac-annotate");
@@ -520,7 +520,7 @@ fn enbate7_leaves_out_labs() {
 }
 
 /// No page Enbate7 keeps still shows a Labs option or speaks of meetings.
-#[cfg(all(hex_capture, target_os = "macos"))]
+#[cfg(all(enbate7_capture, target_os = "macos"))]
 #[test]
 fn enbate7s_pages_show_nothing_from_labs_or_meetings() {
     let mut rt = runtime("mac-annotate");

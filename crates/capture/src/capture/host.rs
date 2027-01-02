@@ -21,7 +21,7 @@ pub struct OwnWindows {
 pub trait Host: Send + Sync + 'static {
     fn emit(&self, event: Event);
     fn log(&self, line: &str) {
-        crate::log::scrawl_log(line);
+        crate::log::annotate_log(line);
     }
     fn metric(&self, name: &str, ms: f64) {
         crate::log::record_metric(name, ms);

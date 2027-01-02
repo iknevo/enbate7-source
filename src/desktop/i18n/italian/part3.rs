@@ -365,7 +365,7 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("Needs a shortcut with a key, like {}", "Serve una scorciatoia con un tasto, come {}"),
     ("How it works", "Come funziona"),
     ("Turn Enbate7 on in every app whenever it opens", "Attiva Enbate7 in ogni app ogni volta che si apre"),
-    ("Configure mouse shortcuts in your Wayland desktop using the enbate7 commands", "Configura le scorciatoie del mouse nel tuo desktop Wayland usando i comandi hex"),
+    ("Configure mouse shortcuts in your Wayland desktop using the enbate7 commands", "Configura le scorciatoie del mouse nel tuo desktop Wayland usando i comandi enbate7"),
     ("Accessibility", "Accessibilità"),
     ("Allow", "Consenti"),
     ("Enbate7 cannot recognize the dictation shortcut or paste into other apps.", "Enbate7 non può riconoscere la scorciatoia di dettatura né incollare in altre app."),

@@ -35,7 +35,7 @@ pub enum PermissionState {
 pub enum PermissionKind {
     Microphone,
     Accessibility,
-    /// Screen Recording, asked only from the Scrawl pane or at a first
+    /// Screen Recording, asked only from the Enbate7 pane or at a first
     /// capture, never in the tour.
     ScreenRecording,
 }
@@ -693,7 +693,7 @@ pub const STALE_SIDE_BY_SIDE_DELAY: std::time::Duration = std::time::Duration::f
 pub struct SettingsFocus {
     pub settings_open: bool,
     pub settings_frontmost: bool,
-    pub hex_active: bool,
+    pub enbate7_active: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -741,7 +741,7 @@ impl StalePermissionTracker {
         // during Touch ID / password sheets or dragging from Finder), the
         // person has not returned to Enbate7 yet.
         let away_in_settings =
-            focus.settings_open && (focus.settings_frontmost || !focus.hex_active);
+            focus.settings_open && (focus.settings_frontmost || !focus.enbate7_active);
         match self.state {
             PermissionAsk::Idle => false,
             PermissionAsk::Stale => true,
@@ -749,7 +749,7 @@ impl StalePermissionTracker {
                 if away_in_settings {
                     self.state = PermissionAsk::SeenSettings { returned_at: None };
                     false
-                } else if focus.hex_active
+                } else if focus.enbate7_active
                     && now.saturating_duration_since(at) >= STALE_SIDE_BY_SIDE_DELAY
                 {
                     self.state = PermissionAsk::Stale;
@@ -807,7 +807,7 @@ impl ReturnFromSettings {
         let Some(granted_at) = self.granted_at else {
             return false;
         };
-        if focus.hex_active
+        if focus.enbate7_active
             || now.saturating_duration_since(granted_at) > RETURN_FROM_SETTINGS_WINDOW
         {
             self.granted_at = None;
@@ -1314,7 +1314,7 @@ pub fn request_microphone() {
 
 /// Reopens the installed app once this process exits. Returns false outside
 /// an app bundle (a development binary), where the person reopens Enbate7.
-/// The relaunch keeps this process's `HEX_*` environment.
+/// The relaunch keeps this process's `ENBATE7_*` environment.
 #[cfg(target_os = "macos")]
 pub fn spawn_relaunch() -> bool {
     let Ok(executable) = std::env::current_exe() else {
@@ -1352,7 +1352,7 @@ fn relaunch_arguments(
         "pid=$1; shift; while kill -0 \"$pid\" 2>/dev/null; do sleep 0.1; done; \
          exec /usr/bin/open \"$@\""
             .into(),
-        "hex-relaunch".into(),
+        "enbate7-relaunch".into(),
         pid.to_string().into(),
     ];
     arguments.extend(open_env_arguments(vars));
@@ -1360,8 +1360,8 @@ fn relaunch_arguments(
     arguments
 }
 
-/// `open --env` arguments for every `HEX_*` variable in `vars`
-/// (HEX_RETAIN_DICTATION_AUDIO, HEX_DISABLE_UPDATES, …), sorted.
+/// `open --env` arguments for every `ENBATE7_*` variable in `vars`
+/// (ENBATE7_RETAIN_DICTATION_AUDIO, ENBATE7_DISABLE_UPDATES, …), sorted.
 /// LaunchServices starts apps without the caller's environment, so a
 /// relaunch or `enbate7 start` passes these explicitly. Values go only to
 /// `open`'s arguments; never log them.
@@ -1371,7 +1371,7 @@ pub fn open_env_arguments(
 ) -> Vec<std::ffi::OsString> {
     let mut forwarded = vars
         .into_iter()
-        .filter(|(key, _)| key.to_str().is_some_and(|key| key.starts_with("HEX_")))
+        .filter(|(key, _)| key.to_str().is_some_and(|key| key.starts_with("ENBATE7_")))
         .collect::<Vec<_>>();
     forwarded.sort();
     forwarded
@@ -1399,12 +1399,12 @@ pub(crate) fn microphone_state() -> PermissionState {
     if status == 3 {
         return PermissionState::Ready;
     }
-    microphone_authorization_state(status, unsafe { hex_microphone_preflight() })
+    microphone_authorization_state(status, unsafe { enbate7_microphone_preflight() })
 }
 
 #[cfg(target_os = "macos")]
 unsafe extern "C" {
-    fn hex_microphone_preflight() -> i32;
+    fn enbate7_microphone_preflight() -> i32;
 }
 
 /// Accessibility reaches a running Enbate7: `AXIsProcessTrusted` follows the
@@ -1486,7 +1486,7 @@ mod tests {
         use crate::transcription::custom_models::{self, CustomModelId, FallbackReason};
         use crate::transcription::models::{self, ModelRuntime, TranscriptionModelId};
         let directory =
-            std::env::temp_dir().join(format!("hex-lost-import-{}", std::process::id()));
+            std::env::temp_dir().join(format!("enbate7-lost-import-{}", std::process::id()));
         let _ = fs::remove_dir_all(&directory);
         fs::create_dir_all(&directory).unwrap();
         models::set_test_models_dir(Some(directory.clone()));
@@ -1527,12 +1527,12 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     #[test]
-    fn relaunch_forwards_only_the_hex_environment() {
+    fn relaunch_forwards_only_the_enbate7_environment() {
         let vars = [
             ("PATH", "/usr/bin"),
-            ("HEX_RETAIN_DICTATION_AUDIO", "1"),
-            ("HEX_DISABLE_UPDATES", "1"),
-            ("HEX_NO_AUDIO", "a=b,c"),
+            ("ENBATE7_RETAIN_DICTATION_AUDIO", "1"),
+            ("ENBATE7_DISABLE_UPDATES", "1"),
+            ("ENBATE7_NO_AUDIO", "a=b,c"),
             ("HEXAGON", "no"),
         ]
         .map(|(key, value)| (key.into(), value.into()));
@@ -1546,14 +1546,14 @@ mod tests {
         assert_eq!(
             arguments[2..],
             [
-                "hex-relaunch",
+                "enbate7-relaunch",
                 "42",
                 "--env",
-                "HEX_DISABLE_UPDATES=1",
+                "ENBATE7_DISABLE_UPDATES=1",
                 "--env",
-                "HEX_NO_AUDIO=a=b,c",
+                "ENBATE7_NO_AUDIO=a=b,c",
                 "--env",
-                "HEX_RETAIN_DICTATION_AUDIO=1",
+                "ENBATE7_RETAIN_DICTATION_AUDIO=1",
                 "/Applications/Enbate7.app",
             ]
         );
@@ -1647,8 +1647,10 @@ mod tests {
 
     #[test]
     fn existing_rust_settings_migrate_onboarding_completion() {
-        let directory =
-            std::env::temp_dir().join(format!("hex-onboarding-migration-{}", std::process::id()));
+        let directory = std::env::temp_dir().join(format!(
+            "enbate7-onboarding-migration-{}",
+            std::process::id()
+        ));
         let _ = fs::remove_dir_all(&directory);
         fs::create_dir_all(&directory).unwrap();
         fs::write(directory.join("settings.json"), b"{}").unwrap();
@@ -1668,7 +1670,7 @@ mod tests {
     #[test]
     fn reset_replays_onboarding_and_keeps_data() {
         let directory =
-            std::env::temp_dir().join(format!("hex-onboarding-reset-{}", std::process::id()));
+            std::env::temp_dir().join(format!("enbate7-onboarding-reset-{}", std::process::id()));
         let _ = fs::remove_dir_all(&directory);
         fs::create_dir_all(directory.join("models")).unwrap();
         fs::write(
@@ -1700,7 +1702,7 @@ mod tests {
     #[test]
     fn the_chosen_model_is_kept_only_until_onboarding_finishes() {
         let directory =
-            std::env::temp_dir().join(format!("hex-onboarding-model-{}", std::process::id()));
+            std::env::temp_dir().join(format!("enbate7-onboarding-model-{}", std::process::id()));
         let _ = fs::remove_dir_all(&directory);
         fs::create_dir_all(&directory).unwrap();
         let tiny = TranscriptionModelId::TinyAsrArabic;
@@ -1724,8 +1726,10 @@ mod tests {
 
     #[test]
     fn a_tour_quit_part_way_stays_unfinished_until_it_finishes() {
-        let directory =
-            std::env::temp_dir().join(format!("hex-onboarding-unfinished-{}", std::process::id()));
+        let directory = std::env::temp_dir().join(format!(
+            "enbate7-onboarding-unfinished-{}",
+            std::process::id()
+        ));
         let _ = fs::remove_dir_all(&directory);
         fs::create_dir_all(&directory).unwrap();
         // Settings the tour saved, with no pending marker (Linux and Windows).
@@ -1750,7 +1754,7 @@ mod tests {
     #[test]
     fn fresh_install_does_not_skip_onboarding() {
         let directory =
-            std::env::temp_dir().join(format!("hex-onboarding-fresh-{}", std::process::id()));
+            std::env::temp_dir().join(format!("enbate7-onboarding-fresh-{}", std::process::id()));
         let _ = fs::remove_dir_all(&directory);
         fs::create_dir_all(&directory).unwrap();
 
@@ -1763,7 +1767,7 @@ mod tests {
     #[cfg(target_os = "macos")]
     fn identity_directory(name: &str) -> std::path::PathBuf {
         let directory = std::env::temp_dir().join(format!(
-            "hex-onboarding-identity-{name}-{}",
+            "enbate7-onboarding-identity-{name}-{}",
             std::process::id()
         ));
         let _ = fs::remove_dir_all(&directory);
@@ -2298,8 +2302,10 @@ mod tests {
 
     #[test]
     fn relaunch_guard_and_resume_marker() {
-        let directory =
-            std::env::temp_dir().join(format!("hex-onboarding-relaunch-{}", std::process::id()));
+        let directory = std::env::temp_dir().join(format!(
+            "enbate7-onboarding-relaunch-{}",
+            std::process::id()
+        ));
         let _ = fs::remove_dir_all(&directory);
         fs::create_dir_all(&directory).unwrap();
 
@@ -2472,7 +2478,7 @@ mod tests {
     #[test]
     fn the_one_restart_marker_clears_with_a_setup_reset() {
         let directory =
-            std::env::temp_dir().join(format!("hex-post-event-restart-{}", std::process::id()));
+            std::env::temp_dir().join(format!("enbate7-post-event-restart-{}", std::process::id()));
         let _ = fs::remove_dir_all(&directory);
         assert!(!post_event_restart_recorded_at(&directory));
         record_post_event_restart_at(&directory).unwrap();
@@ -2520,7 +2526,7 @@ mod tests {
     #[test]
     fn the_tour_step_is_saved_for_the_next_launch() {
         let directory =
-            std::env::temp_dir().join(format!("hex-onboarding-step-{}", std::process::id()));
+            std::env::temp_dir().join(format!("enbate7-onboarding-step-{}", std::process::id()));
         let _ = fs::remove_dir_all(&directory);
         assert_eq!(saved_step_at(&directory), None);
         record_step_at(&directory, Step::Setup).unwrap();
@@ -2578,25 +2584,25 @@ mod tests {
         let in_settings = SettingsFocus {
             settings_open: true,
             settings_frontmost: true,
-            hex_active: false,
+            enbate7_active: false,
         };
         let touch_id_over_settings = SettingsFocus {
             settings_open: true,
             settings_frontmost: false,
-            hex_active: false,
+            enbate7_active: false,
         };
-        let back_in_hex = SettingsFocus {
+        let back_in_enbate7 = SettingsFocus {
             settings_open: true,
             settings_frontmost: false,
-            hex_active: true,
+            enbate7_active: true,
         };
         let settings_closed = SettingsFocus {
             settings_open: false,
             settings_frontmost: false,
-            hex_active: false,
+            enbate7_active: false,
         };
 
-        assert!(!tracker.poll(t0, true, back_in_hex));
+        assert!(!tracker.poll(t0, true, back_in_enbate7));
         tracker.note_asked(t0);
         assert!(tracker.is_waiting());
 
@@ -2606,10 +2612,10 @@ mod tests {
         assert!(!tracker.poll(t0 + Duration::from_secs(12), true, touch_id_over_settings));
 
         // Returning to Enbate7 starts the 2 s grace window; granting clears it.
-        assert!(!tracker.poll(t0 + Duration::from_secs(13), true, back_in_hex));
-        assert!(!tracker.poll(t0 + Duration::from_millis(14_900), true, back_in_hex));
-        assert!(tracker.poll(t0 + Duration::from_secs(15), true, back_in_hex));
-        assert!(!tracker.poll(t0 + Duration::from_secs(16), false, back_in_hex));
+        assert!(!tracker.poll(t0 + Duration::from_secs(13), true, back_in_enbate7));
+        assert!(!tracker.poll(t0 + Duration::from_millis(14_900), true, back_in_enbate7));
+        assert!(tracker.poll(t0 + Duration::from_secs(15), true, back_in_enbate7));
+        assert!(!tracker.poll(t0 + Duration::from_secs(16), false, back_in_enbate7));
         assert!(!tracker.is_waiting());
 
         // Closing System Settings without granting also triggers after 2 s.
@@ -2621,28 +2627,28 @@ mod tests {
         // Tiling window managers where Enbate7 stays active beside System Settings
         // fall back after STALE_SIDE_BY_SIDE_DELAY.
         tracker.note_asked(t0);
-        assert!(!tracker.poll(t0 + Duration::from_secs(5), true, back_in_hex));
-        assert!(tracker.poll(t0 + STALE_SIDE_BY_SIDE_DELAY, true, back_in_hex));
+        assert!(!tracker.poll(t0 + Duration::from_secs(5), true, back_in_enbate7));
+        assert!(tracker.poll(t0 + STALE_SIDE_BY_SIDE_DELAY, true, back_in_enbate7));
     }
 
     #[test]
-    fn hex_returns_after_a_grant_only_while_system_settings_is_in_front() {
+    fn enbate7_returns_after_a_grant_only_while_system_settings_is_in_front() {
         use std::time::{Duration, Instant};
         let t0 = Instant::now();
         let in_settings = SettingsFocus {
             settings_open: true,
             settings_frontmost: true,
-            hex_active: false,
+            enbate7_active: false,
         };
         let sheet_closing = SettingsFocus {
             settings_open: true,
             settings_frontmost: false,
-            hex_active: false,
+            enbate7_active: false,
         };
-        let back_in_hex = SettingsFocus {
+        let back_in_enbate7 = SettingsFocus {
             settings_open: true,
             settings_frontmost: false,
-            hex_active: true,
+            enbate7_active: true,
         };
         let mut returning = ReturnFromSettings::default();
         assert!(!returning.poll(t0, in_settings));
@@ -2666,7 +2672,7 @@ mod tests {
 
         // Already back in Enbate7: nothing to do.
         returning.note_granted(t0);
-        assert!(!returning.poll(t0, back_in_hex));
+        assert!(!returning.poll(t0, back_in_enbate7));
         assert!(!returning.is_pending());
     }
 
@@ -2754,17 +2760,17 @@ mod tests {
         let in_settings = SettingsFocus {
             settings_open: true,
             settings_frontmost: true,
-            hex_active: false,
+            enbate7_active: false,
         };
-        let back_in_hex = SettingsFocus {
+        let back_in_enbate7 = SettingsFocus {
             settings_open: true,
             settings_frontmost: false,
-            hex_active: true,
+            enbate7_active: true,
         };
         let another_app = SettingsFocus {
             settings_open: false,
             settings_frontmost: false,
-            hex_active: false,
+            enbate7_active: false,
         };
 
         // Another app in front before Settings was ever seen never triggers the
@@ -2775,22 +2781,22 @@ mod tests {
         // Returning to Enbate7 briefly, then going back to System Settings before
         // STALE_RETURN_DELAY resets the return grace clock.
         assert!(!tracker.poll(t0 + Duration::from_secs(21), true, in_settings));
-        assert!(!tracker.poll(t0 + Duration::from_secs(22), true, back_in_hex));
+        assert!(!tracker.poll(t0 + Duration::from_secs(22), true, back_in_enbate7));
         assert!(!tracker.poll(t0 + Duration::from_millis(23_500), true, in_settings));
-        assert!(!tracker.poll(t0 + Duration::from_secs(24), true, back_in_hex));
+        assert!(!tracker.poll(t0 + Duration::from_secs(24), true, back_in_enbate7));
         assert!(
-            !tracker.poll(t0 + Duration::from_millis(25_900), true, back_in_hex),
+            !tracker.poll(t0 + Duration::from_millis(25_900), true, back_in_enbate7),
             "grace clock restarted on the second return"
         );
-        assert!(tracker.poll(t0 + Duration::from_secs(26), true, back_in_hex));
+        assert!(tracker.poll(t0 + Duration::from_secs(26), true, back_in_enbate7));
 
         // Once stale, switching back to Settings keeps stale until trusted or re-asked.
         assert!(tracker.poll(t0 + Duration::from_secs(27), true, in_settings));
         assert!(tracker.is_waiting());
         tracker.note_asked(t0 + Duration::from_secs(28));
-        assert!(!tracker.poll(t0 + Duration::from_secs(29), true, back_in_hex));
+        assert!(!tracker.poll(t0 + Duration::from_secs(29), true, back_in_enbate7));
         tracker.clear();
         assert!(!tracker.is_waiting());
-        assert!(!tracker.poll(t0 + Duration::from_secs(40), true, back_in_hex));
+        assert!(!tracker.poll(t0 + Duration::from_secs(40), true, back_in_enbate7));
     }
 }

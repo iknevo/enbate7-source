@@ -9,14 +9,14 @@ pub fn now_epoch_ms() -> u64 {
         .as_millis() as u64
 }
 
-/// `scrawl-<ms>-<pid>[-n]`: unique within this process even in the same millisecond.
+/// `annotation-<ms>-<pid>[-n]`: unique within this process even in the same millisecond.
 pub fn make_bundle_id() -> String {
     use std::sync::atomic::{AtomicU64, Ordering};
     static COUNT: AtomicU64 = AtomicU64::new(0);
     let ms = now_epoch_ms();
     let pid = std::process::id();
     match COUNT.fetch_add(1, Ordering::Relaxed) {
-        0 => format!("scrawl-{ms}-{pid:x}"),
-        n => format!("scrawl-{ms}-{pid:x}-{n}"),
+        0 => format!("annotation-{ms}-{pid:x}"),
+        n => format!("annotation-{ms}-{pid:x}-{n}"),
     }
 }

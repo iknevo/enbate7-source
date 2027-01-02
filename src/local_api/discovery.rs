@@ -66,7 +66,7 @@ pub fn call_developer(
     serde_json::from_slice(&body).wrap_err("Enbate7 developer response is invalid")
 }
 
-/// Sends one `hex` control request to the running app.
+/// Sends one `enbate7` control request to the running app.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn call_control(
     request: &crate::control::ControlRequest,
@@ -735,7 +735,7 @@ mod tests {
     #[test]
     fn a_leftover_file_naming_a_live_pid_and_port_does_not_stop_the_lock_holder() {
         let directory = std::env::temp_dir().join(format!(
-            "hex-discovery-leftover-{}-{}",
+            "enbate7-discovery-leftover-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -767,7 +767,7 @@ mod tests {
     }
 
     #[test]
-    fn only_a_stopped_hex_counts_as_absent() {
+    fn only_a_stopped_enbate7_counts_as_absent() {
         assert_eq!(
             classify(&document("1", "bad"), false),
             Discovery::Absent,
@@ -787,7 +787,7 @@ mod tests {
     #[test]
     fn discovery_files_preserve_absence_incompatibility_and_read_errors() {
         let directory = std::env::temp_dir().join(format!(
-            "hex-discovery-fixtures-{}-{}",
+            "enbate7-discovery-fixtures-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -981,7 +981,7 @@ mod exit_watch_tests {
 
     use super::ExitWatch;
 
-    const CHILD: &str = "HEX_EXIT_WATCH_CHILD";
+    const CHILD: &str = "ENBATE7_EXIT_WATCH_CHILD";
     const CHILD_TEST: &str = "local_api::discovery::exit_watch_tests::stdin_child";
 
     /// The child half: ends when its stdin closes. The parent holds the pipe

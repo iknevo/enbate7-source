@@ -6,10 +6,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use color_eyre::eyre::{Result, eyre};
 use tracing_subscriber::fmt::writer::MakeWriterExt;
 
-/// Whether this is a local build (`HEX_LOCAL_BUILD=1`): made from a checkout
+/// Whether this is a local build (`ENBATE7_LOCAL_BUILD=1`): made from a checkout
 /// for its owner's own machine, so it never checks for or offers updates.
 pub fn is_local_build() -> bool {
-    option_env!("HEX_LOCAL_BUILD") == Some("1")
+    option_env!("ENBATE7_LOCAL_BUILD") == Some("1")
 }
 
 /// Whether Enbate7's own defaults apply: in every build but the unit tests, many
@@ -25,7 +25,7 @@ pub fn app_name() -> &'static str {
 }
 
 pub fn support_dir() -> Result<PathBuf> {
-    if let Some(path) = std::env::var_os("HEX_APPLICATION_SUPPORT_DIR") {
+    if let Some(path) = std::env::var_os("ENBATE7_APPLICATION_SUPPORT_DIR") {
         return Ok(path.into());
     }
     let data =
@@ -37,7 +37,11 @@ pub fn support_dir() -> Result<PathBuf> {
 /// first called Oolha, and keeps that folder so nobody loses settings, history
 /// or models.
 pub fn data_folder_name() -> &'static str {
-    if is_enbate7() { "oolha" } else { "hex" }
+    if is_enbate7() {
+        "oolha"
+    } else {
+        "enbate7-test"
+    }
 }
 
 pub fn logs_dir() -> Result<PathBuf> {
@@ -54,10 +58,10 @@ pub fn models_dir() -> Result<PathBuf> {
 /// Where Enbate7 Annotate writes new `.hexannotation` packages by default:
 /// `Enbate7/annotations` in the system's application data folder (`enbate7` on
 /// Linux; `%LOCALAPPDATA%` on Windows, which keeps large screen recordings out
-/// of Roaming Profiles). With `HEX_APPLICATION_SUPPORT_DIR` it is
+/// of Roaming Profiles). With `ENBATE7_APPLICATION_SUPPORT_DIR` it is
 /// `<support>/annotations`.
 pub fn annotations_dir() -> Result<PathBuf> {
-    if !is_enbate7() || std::env::var_os("HEX_APPLICATION_SUPPORT_DIR").is_some() {
+    if !is_enbate7() || std::env::var_os("ENBATE7_APPLICATION_SUPPORT_DIR").is_some() {
         return support_annotations_dir();
     }
     let data = if cfg!(windows) {
@@ -98,8 +102,8 @@ fn support_annotations_dir() -> Result<PathBuf> {
 }
 
 /// `name` in the support folder, except on Windows, where logs and models
-/// belong to this computer: `%LOCALAPPDATA%\hex`, not the Roaming
-/// `%APPDATA%\hex`, which managed networks copy to a server at every sign-in.
+/// belong to this computer: `%LOCALAPPDATA%\oolha`, not the Roaming
+/// `%APPDATA%\oolha`, which managed networks copy to a server at every sign-in.
 /// An older Enbate7's Roaming copy moves over once. While it can't (a running Enbate7
 /// holds its files), the Roaming copy keeps being used, so nothing downloads
 /// again.
@@ -115,10 +119,10 @@ fn machine_local(cell: &std::sync::OnceLock<PathBuf>, name: &str) -> Result<Path
     Ok(cell.get_or_init(|| path).clone())
 }
 
-/// `%LOCALAPPDATA%\hex` on Windows, unless a data folder is chosen for this
-/// run (`HEX_APPLICATION_SUPPORT_DIR`); elsewhere none.
+/// `%LOCALAPPDATA%\oolha` on Windows, unless a data folder is chosen for this
+/// run (`ENBATE7_APPLICATION_SUPPORT_DIR`); elsewhere none.
 fn local_support_dir() -> Option<PathBuf> {
-    if !cfg!(windows) || std::env::var_os("HEX_APPLICATION_SUPPORT_DIR").is_some() {
+    if !cfg!(windows) || std::env::var_os("ENBATE7_APPLICATION_SUPPORT_DIR").is_some() {
         return None;
     }
     std::env::var_os("LOCALAPPDATA")
@@ -183,7 +187,7 @@ pub fn init_process_logging(shutdown: &'static AtomicBool) -> Result<PathBuf> {
     create_private_dir(&log_dir)?;
     let process_log = open_private_append(&log_dir.join("process.log"))?;
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("hex=info"));
+        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("enbate7=info"));
     tracing_subscriber::fmt()
         .with_env_filter(filter)
         .with_writer(std::io::stderr.and(Mutex::new(process_log)))
@@ -230,7 +234,7 @@ pub fn correction_pairs_file() -> Result<PathBuf> {
 /// isolated benchmark) reads that folder's config; `dirs::home_dir` asks the
 /// shell for the signed-in user's own folder instead. Every path Enbate7 derives
 /// from the user's folders goes through these, as Annotate's engine does
-/// (`scrawl_router::user_dirs`).
+/// (`annotate_router::user_dirs`).
 pub fn home_dir() -> Option<PathBuf> {
     #[cfg(windows)]
     if let Some(profile) = std::env::var_os("USERPROFILE").filter(|profile| !profile.is_empty()) {
@@ -281,9 +285,9 @@ mod tests {
 
     #[test]
     fn an_older_roaming_folder_moves_to_the_local_one_once() {
-        let root = std::env::temp_dir().join(format!("hex-local-move-{}", std::process::id()));
-        let roaming = root.join("Roaming").join("hex").join("models");
-        let local = root.join("Local").join("hex").join("models");
+        let root = std::env::temp_dir().join(format!("enbate7-local-move-{}", std::process::id()));
+        let roaming = root.join("Roaming").join("enbate7").join("models");
+        let local = root.join("Local").join("enbate7").join("models");
         fs::create_dir_all(&roaming).unwrap();
         fs::write(roaming.join("model.gguf"), b"weights").unwrap();
 
@@ -300,7 +304,7 @@ mod tests {
 
     #[test]
     fn a_move_that_fails_keeps_the_roaming_folder_in_use() {
-        let root = std::env::temp_dir().join(format!("hex-local-stay-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("enbate7-local-stay-{}", std::process::id()));
         let roaming = root.join("Roaming").join("models");
         fs::create_dir_all(&roaming).unwrap();
         // A file where the local parent folder should be makes the move fail.
@@ -318,7 +322,7 @@ mod tests {
     #[test]
     fn the_logs_folder_is_private() {
         use std::os::unix::fs::PermissionsExt;
-        let root = std::env::temp_dir().join(format!("hex-private-dir-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("enbate7-private-dir-{}", std::process::id()));
         let logs = root.join("logs");
         fs::create_dir_all(&logs).unwrap();
         fs::set_permissions(&logs, fs::Permissions::from_mode(0o755)).unwrap();

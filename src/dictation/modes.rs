@@ -147,7 +147,7 @@ mod tests {
 
     #[test]
     fn saved_post_processing_enables_the_global_rewrite() {
-        let path = std::env::temp_dir().join(format!("hex-970-{}.json", std::process::id()));
+        let path = std::env::temp_dir().join(format!("enbate7-970-{}.json", std::process::id()));
         std::fs::write(
             &path,
             br#"{"dictation_processing":{"default_mode":{"post_processing":{"enabled":true,"prompt":"Fix it.","model":"opencode/big-pickle","deadline_seconds":30}}}}"#,

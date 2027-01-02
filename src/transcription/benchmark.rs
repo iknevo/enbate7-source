@@ -595,7 +595,7 @@ mod tests {
             .unwrap()
             .as_nanos();
         let directory = std::env::temp_dir().join(format!(
-            "hex-transcription-benchmark-{}-{unique}",
+            "enbate7-transcription-benchmark-{}-{unique}",
             std::process::id()
         ));
         fs::create_dir(&directory).unwrap();

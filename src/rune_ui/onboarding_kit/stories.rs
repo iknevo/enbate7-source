@@ -22,10 +22,10 @@ use rune::{TextEdit, Tx};
 #[cfg(test)]
 use super::super::controls::Paint;
 use super::dictated::Dictated;
+use super::enbate7_meter::BUILD_SECS;
 use super::fixture::{ANSWER_TRY, Download, EXAMPLE_REPLIES, Language, Speech, Take, downloaded};
 #[cfg(test)]
 use super::flows;
-use super::hex_meter::BUILD_SECS;
 use super::hud_stage::{FlowHud, LiveHud};
 use super::live::Live;
 use super::scene_script::Script;
@@ -519,7 +519,7 @@ impl Onboard {
         });
         self.manual_override = true;
         self.sfx.on_opened(self.now);
-        self.sfx.on_without_hex(from, &self.scene);
+        self.sfx.on_without_enbate7(from, &self.scene);
         self.auto_due_at = Some(from + self.scene.duration());
     }
 
@@ -539,7 +539,7 @@ impl Onboard {
             in_place: true,
         });
         self.sfx.on_arrivals(from, &self.scene);
-        self.sfx.on_without_hex(from, &self.scene);
+        self.sfx.on_without_enbate7(from, &self.scene);
         self.auto_due_at = Some(from + self.scene.duration());
     }
 
@@ -806,8 +806,8 @@ fn hear(s: &mut Onboard, now: f64) {
         versus::launches(s.streams()).into_iter().map(|at| now + at),
         &mut super::sfx::WordHits::default(),
     );
-    let beats = versus::hex_beats(s.streams(), &s.timing);
-    s.sfx.on_hex_reply(now, &beats);
+    let beats = versus::enbate7_beats(s.streams(), &s.timing);
+    s.sfx.on_enbate7_reply(now, &beats);
 }
 
 /// The first run: `"Without Enbate7"` and a scripted `"With Enbate7"` play while
@@ -872,7 +872,7 @@ pub(super) fn first_run_next(s: &mut Onboard, now: f64) -> Option<f64> {
                 .beat
                 .demo()
                 .and_then(DemoBeat::take_from)
-                .map_or(now, |from| from + versus::hex_done_secs(s));
+                .map_or(now, |from| from + versus::enbate7_done_secs(s));
             let left = done + ENDING_HOLD - now;
             if left > 1e-3 {
                 return Some(left);
@@ -1059,20 +1059,20 @@ pub(super) fn advance_to(s: &mut Onboard, now: f64, tx: &mut Tx) -> bool {
     tx.trace_channel("onboarding.mic", "level", s.listening_peak().unwrap_or(0.0));
     if let Some(demo) = s.beat.demo() {
         let sent_seen = demo.sent_seen;
-        let hex_seen = demo.hex_seen;
+        let enbate7_seen = demo.enbate7_seen;
         // A sent `"Without Enbate7"` reply lifts out of the field into its bubble.
         let sent = versus::sent_count(s);
         for i in sent_seen..sent {
             tx.launch("typed/line0", format!("sent-bubble-{i}"));
         }
         // `"With Enbate7"`'s answer lifts out of the field from its first word.
-        let hex_sent = versus::hex_sent(s);
-        if hex_sent && !hex_seen {
-            tx.launch("w0", "hex-bubble");
+        let enbate7_sent = versus::enbate7_sent(s);
+        if enbate7_sent && !enbate7_seen {
+            tx.launch("w0", "enbate7-bubble");
         }
         if let Some(demo) = s.beat.demo_mut() {
             demo.sent_seen = sent;
-            demo.hex_seen = hex_sent;
+            demo.enbate7_seen = enbate7_sent;
         }
     }
     super::sketches::advance(s, now, tx);
@@ -1367,7 +1367,7 @@ mod tests {
     }
 
     #[test]
-    fn with_hex_plays_itself_after_without_hex_then_asks_for_the_microphone() {
+    fn with_enbate7_plays_itself_after_without_enbate7_then_asks_for_the_microphone() {
         use crate::feedback::{OnboardingTone, Tone};
         let mut s = Onboard::new(Flow::FirstRun);
         s.had_model = true;
@@ -1400,13 +1400,16 @@ mod tests {
         );
         // From `⌥` going down to the microphone, polled every 0.05 s: the
         // demo, then the end of the scene held for a beat.
-        let with_hex = now - shortcut.unwrap();
+        let with_enbate7 = now - shortcut.unwrap();
         assert!(
-            with_hex <= super::super::triumph::MAX_SECS + ENDING_HOLD + 0.1,
-            "{with_hex:.1} s"
+            with_enbate7 <= super::super::triumph::MAX_SECS + ENDING_HOLD + 0.1,
+            "{with_enbate7:.1} s"
         );
-        let demo = versus::hex_done_secs(&s);
-        assert!(with_hex >= demo + ENDING_HOLD - 0.1, "{with_hex:.1} s");
+        let demo = versus::enbate7_done_secs(&s);
+        assert!(
+            with_enbate7 >= demo + ENDING_HOLD - 0.1,
+            "{with_enbate7:.1} s"
+        );
         let fired = |tone: Tone| s.sfx.fired_cues().iter().any(|&(_, t, _)| t == tone);
         assert!(fired(Tone::Onboarding(OnboardingTone::ShortcutDown)));
         assert!(
@@ -1575,7 +1578,7 @@ mod tests {
     }
 
     #[test]
-    fn skip_leaves_with_hex_too() {
+    fn skip_leaves_with_enbate7_too() {
         let mut s = Onboard::new(Flow::FirstRun);
         s.had_model = true;
         s.begin_live(0.0);
@@ -1663,7 +1666,7 @@ mod tests {
             demo.enter_your_turn(12.0);
             demo.enter_hearing(13.0);
             demo.sent_seen = 3;
-            demo.hex_seen = true;
+            demo.enbate7_seen = true;
         }
         assert!(s.typing_from().is_some());
         assert!(s.beat.active_take_from().is_some());

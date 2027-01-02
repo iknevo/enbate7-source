@@ -30,7 +30,7 @@ mod heatmap;
 pub(super) mod rewrite;
 mod selection;
 mod stats;
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub(super) mod unified;
 mod versions;
 pub(super) mod words;
@@ -42,7 +42,7 @@ use self::versions::{model_label, versions_section};
 
 #[derive(Default)]
 pub(super) struct HistoryPane {
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     pub(super) unified: unified::Pane,
     pub(super) store: Option<History>,
     /// Enbate7: dictations' words can be fixed here, and Saved words opens
@@ -141,7 +141,7 @@ impl HistoryPane {
     /// The host's store; `None` when it could not open one.
     pub(super) fn shared(store: Option<History>) -> Self {
         Self {
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             unified: unified::Pane::live(),
             error: store
                 .is_none()
@@ -660,7 +660,7 @@ fn transcribe_again(
     let (sender, receiver) = channel();
     let waker = ui.waker.clone();
     let started = std::thread::Builder::new()
-        .name("hex-transcribe-again".into())
+        .name("enbate7-transcribe-again".into())
         .spawn(move || {
             let _ = sender.send(crate::history::recordings::retranscribe(&path, selection));
             if let Some(waker) = &waker {
@@ -788,7 +788,7 @@ pub(super) fn poll(ui: &mut Ui) -> bool {
 
 /// The header's actions and the list + detail body.
 pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> (Vec<El>, El) {
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     if dispatch::use_unified(ui, p) {
         return unified::view(ui, p, layer);
     }
@@ -1418,7 +1418,7 @@ mod tests {
     #[test]
     fn search_keystrokes_filter_entries_without_recomputing_store_stats() {
         let dir = std::env::temp_dir().join(format!(
-            "hex-ui-history-search-stats-{}-{}",
+            "enbate7-ui-history-search-stats-{}-{}",
             std::process::id(),
             crate::history::now_ms()
         ));

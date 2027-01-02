@@ -3,8 +3,8 @@
 #   irm https://iknevo.github.io/enbate7/install.ps1 | iex
 #
 # Running it again updates Enbate7, and it replaces a copy from when Enbate7 was
-# called Oolha. Remove it from Settings > Apps, like any other app. Settings,
-# history and models are never touched.
+# called Oolha. Remove it from Settings > Apps, like any other app, which keeps
+# settings, history, annotations and models; uninstall.ps1 deletes those too.
 
 function Install-Enbate7 {
   $ErrorActionPreference = 'Stop'
