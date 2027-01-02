@@ -82,7 +82,6 @@ const PANES: &[(&str, Pane)] = &[
     ("history", Pane::History),
     #[cfg(hex_capture)]
     ("annotate", Pane::Annotate),
-    ("voice-filter", Pane::VoiceFilter),
 ];
 
 /// Reads `scheme://labs[/<feature>][?…]` and `scheme://settings/<pane>`. `None`

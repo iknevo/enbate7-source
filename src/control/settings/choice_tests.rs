@@ -8,8 +8,8 @@ use serde_json::Value;
 use super::{Kind, ShortcutRules, apply, get, keys};
 use crate::app_settings::{
     AppSettings, AppearanceTheme, CapsLockLight, ChineseScript, DictationStyle, HotkeyKey,
-    HotkeySlot, IndicatorPosition, KEEP_MICROPHONE_OPEN_SECONDS, RecordingAudioBehavior,
-    TranscriptionDevice, UNLOAD_IDLE_MINUTES,
+    HotkeySlot, IndicatorPosition, RecordingAudioBehavior, TranscriptionDevice,
+    UNLOAD_IDLE_MINUTES,
 };
 
 fn test_rules() -> ShortcutRules {
@@ -120,9 +120,6 @@ fn every_choice_key_matches_its_enum_serde_names() {
                 .iter()
                 .map(|target| (*target).to_owned())
                 .collect(),
-            "experimental.hex_microphone_mode" => {
-                serde_names(&crate::audio::voice_filter::VoiceFilterMode::ALL)
-            }
             "ui_language" => crate::desktop::i18n::LANGUAGE_CHOICES
                 .iter()
                 .filter_map(|(code, _)| code.map(str::to_owned))
@@ -159,7 +156,6 @@ fn every_number_choice_key_matches_its_backing_constant() {
             .collect();
         let expected: Vec<u32> = match key.key {
             "labs.unload_idle_minutes" => UNLOAD_IDLE_MINUTES.to_vec(),
-            "labs.keep_microphone_open_seconds" => KEEP_MICROPHONE_OPEN_SECONDS.to_vec(),
             other => panic!(
                 "Kind::NumberChoice key `{other}` is missing from every_number_choice_key_matches_its_backing_constant"
             ),

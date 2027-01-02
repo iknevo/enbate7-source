@@ -23,7 +23,6 @@ static CLOSE: &rune::Icon = &rune_theme_opencode::icons::CLOSE;
 pub(super) enum Tone {
     Neutral,
     Accent,
-    Success,
     /// Only the Paste Last picker, which is macOS only, wears it.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     Warning,
@@ -37,7 +36,6 @@ impl Tone {
         let state = match self {
             Self::Neutral => return (c.layer_02, c.border_base, c.text_muted),
             Self::Accent => &c.info,
-            Self::Success => &c.success,
             Self::Warning => &c.warning,
             Self::Danger => &c.danger,
         };

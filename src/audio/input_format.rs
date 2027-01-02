@@ -13,7 +13,7 @@ use cpal::{
 };
 
 use super::CaptureInstant;
-use super::stream::{StreamError, StreamErrorReporter, build_stream};
+use super::stream::{StreamErrorReporter, build_stream};
 
 /// A running microphone stream; dropping it stops capture.
 pub(super) enum InputStream {
@@ -24,36 +24,13 @@ pub(super) enum InputStream {
     Wasapi {
         _capture: super::wasapi_capture::WasapiCapture,
     },
-    #[cfg(target_os = "macos")]
-    VoiceProcessing {
-        _stream: super::voice_processing::VoiceProcessingStream,
-    },
-    #[cfg(target_os = "linux")]
-    Doap {
-        _stream: crate::linux::airpods::AirPodsDoapStream,
-    },
-}
-
-impl InputStream {
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-    pub(super) const fn has_hardware_pre_roll(&self) -> bool {
-        #[cfg(target_os = "linux")]
-        {
-            matches!(self, Self::Doap { .. })
-        }
-        #[cfg(not(target_os = "linux"))]
-        {
-            false
-        }
-    }
 }
 
 /// A started microphone stream and the channels its callback feeds.
 pub(super) struct StartedStream {
     pub stream: InputStream,
     pub chunks: Receiver<(Vec<f32>, CaptureInstant)>,
-    pub stream_errors: Receiver<StreamError>,
-    pub hex_microphone: crate::audio::hex_microphone::CaptureFeedSwitch,
+    pub stream_errors: Receiver<String>,
     pub sample_rate: u32,
 }
 
@@ -383,30 +360,6 @@ pub(super) fn start_stream_with_fallback(
     Err(error)
 }
 
-/// Starts a stream through Apple's voice processing on the device with
-/// `uid` (Labs › Voice isolation). The engine sets the device itself from
-/// that UID, so cpal's handle only supplies it; `device_name` names the open
-/// in the log.
-#[cfg(target_os = "macos")]
-pub(super) fn start_voice_processing(uid: &str, device_name: &str) -> Result<StartedStream> {
-    let started = super::voice_processing::start(uid)?;
-    tracing::info!(
-        device = %device_name,
-        sample_rate = started.sample_rate,
-        channels = started.channels,
-        "opened the microphone through voice processing"
-    );
-    Ok(StartedStream {
-        stream: InputStream::VoiceProcessing {
-            _stream: started.stream,
-        },
-        chunks: started.chunks,
-        stream_errors: started.stream_errors,
-        hex_microphone: started.hex_microphone,
-        sample_rate: started.sample_rate,
-    })
-}
-
 /// Explicit buffers to try at `rate`: about 20 ms within the range the
 /// device reports, then 20 ms and 100 ms as they are. The reported range
 /// can top out at the device's short default period, which the Intel Smart
@@ -530,7 +483,6 @@ fn start_stream(
         sender: error_sender,
         default_name,
     };
-    let (feed, hex_microphone) = crate::audio::hex_microphone::capture_feed(sample_rate);
     let stream = match sample_format {
         SampleFormat::F32 => build_stream(
             device,
@@ -538,7 +490,6 @@ fn start_stream(
             channels,
             sender,
             reporter,
-            feed,
             |sample: f32| sample,
         ),
         SampleFormat::I16 => build_stream(
@@ -547,7 +498,6 @@ fn start_stream(
             channels,
             sender,
             reporter,
-            feed,
             |sample: i16| sample as f32 / i16::MAX as f32,
         ),
         SampleFormat::U16 => build_stream(
@@ -556,7 +506,6 @@ fn start_stream(
             channels,
             sender,
             reporter,
-            feed,
             |sample: u16| sample as f32 / 32768.0 - 1.0,
         ),
         SampleFormat::I32 => build_stream(
@@ -565,7 +514,6 @@ fn start_stream(
             channels,
             sender,
             reporter,
-            feed,
             |sample: i32| sample as f32 / i32::MAX as f32,
         ),
         format => Err(eyre!("unsupported microphone sample format: {format:?}")),
@@ -588,7 +536,6 @@ fn start_stream(
         stream: InputStream::Cpal { _stream: stream },
         chunks,
         stream_errors,
-        hex_microphone,
         sample_rate,
     })
 }

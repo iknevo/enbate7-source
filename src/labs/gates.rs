@@ -392,63 +392,12 @@ pub fn voice_remote() -> bool {
     feature_on(Feature::VoiceRemote)
 }
 
-/// Dictation's microphone opens through Apple's voice processing, so Control
-/// Center's Mic Mode can offer Voice Isolation (macOS; read as each dictation
-/// stream opens, and when an idle one may be replaced).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn voice_isolation() -> bool {
-    feature_on(Feature::VoiceIsolation)
-}
-
-/// Keep a Bluetooth dictation microphone warm across dictations on macOS
-/// instead of closing it on media playback or after the 20 s burst window
-/// (macOS; read at startup and on every owner reconcile pass).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn keep_bluetooth_mic_warm() -> bool {
-    feature_on(Feature::KeepBluetoothMicWarm)
-}
-
 /// Labs › Pick the microphone from the CLI: `enbate7 dictation --mic` records
 /// one dictation from the microphone named (macOS; read by each control
 /// request that names one).
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn dictation_mic() -> bool {
     feature_on(Feature::DictationMic)
-}
-
-/// Labs › Backup microphone: a saved microphone that opens but delivers only
-/// silence hands that dictation to [`backup_microphone_device`] (macOS; read
-/// as each dictation stream opens).
-pub fn backup_microphone() -> bool {
-    feature_on(Feature::BackupMicrophone)
-}
-
-/// The backup by name, or System default while `None` (read with
-/// [`backup_microphone`]).
-pub fn backup_microphone_device() -> Option<String> {
-    ensure_loaded();
-    BACKUP_MICROPHONE_DEVICE
-        .read()
-        .unwrap_or_else(|error| error.into_inner())
-        .clone()
-}
-
-/// Capture dictation audio directly from connected AirPods over Bluetooth
-/// L2CAP/DoAP on Linux without switching stereo A2DP output into hands-free
-/// call audio (Linux; read where `AirPodsService` starts and on each audio
-/// open and device list).
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-pub fn airpods_direct_capture() -> bool {
-    feature_on(Feature::AirPodsDirectCapture)
-}
-
-/// Keep supported AirPods in 48 kHz stereo with faster microphone startup
-/// while Enbate7 uses them to dictate on macOS 26 or later, instead of switching
-/// to call-quality mono (macOS; read where the AirPods audio session opens
-/// and on each owner reconcile pass).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn airpods_stereo() -> bool {
-    feature_on(Feature::AirpodsStereo)
 }
 
 /// A paste on a Wayland desktop without data-control (GNOME) snapshots and
@@ -756,18 +705,4 @@ pub fn drop_transcribe() -> bool {
 pub fn unload_idle() -> Option<std::time::Duration> {
     feature_on(Feature::UnloadIdle)
         .then(|| std::time::Duration::from_secs(UNLOAD_IDLE_MINUTES.load(Ordering::Acquire) * 60))
-}
-
-/// How long a capture's microphone keeps open after it ends, while Labs ›
-/// Keep mic open after dictating is on: read as each capture ends and
-/// on every pass that would release the microphone, so turning the lab off
-/// releases it. `None` leaves Release microphone while idle exactly as it was.
-pub fn microphone_linger() -> Option<std::time::Duration> {
-    if !feature_on(Feature::KeepMicrophoneOpen) {
-        return None;
-    }
-    match MICROPHONE_LINGER_SECONDS.load(Ordering::Acquire) {
-        0 => None,
-        seconds => Some(std::time::Duration::from_secs(seconds)),
-    }
 }

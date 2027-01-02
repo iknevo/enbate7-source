@@ -493,7 +493,7 @@ fn enbate7_leaves_out_labs() {
         settle(&mut rt);
         let general = texts(&rt);
         let has = |shown: &[String], text: &str| shown.iter().any(|t| t == text);
-        for gone in ["Labs", "Voice Filter", "Keep recordings"] {
+        for gone in ["Labs", "Keep recordings"] {
             assert_eq!(has(&general, gone), !enbate7, "{gone}: {general:?}");
         }
         for kept in [

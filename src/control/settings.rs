@@ -561,9 +561,7 @@ fn parse(key: &Key, raw: &str, shortcuts: &ShortcutRules) -> Result<Value, Contr
     if key.optional && matches!(trimmed.to_ascii_lowercase().as_str(), "none" | "null" | "") {
         return Ok(Value::Null);
     }
-    if matches!(name, "microphone" | "labs.backup_microphone_device")
-        && trimmed.eq_ignore_ascii_case("system-default")
-    {
+    if name == "microphone" && trimmed.eq_ignore_ascii_case("system-default") {
         return Ok(Value::Null);
     }
     match key.kind {
@@ -896,48 +894,6 @@ mod tests {
     }
 
     #[test]
-    fn a_microphone_linger_window_is_seconds_in_settings_json() {
-        let settings = apply(
-            &AppSettings::default(),
-            "labs.keep_microphone_open",
-            "on",
-            &rules(),
-        )
-        .unwrap()
-        .settings;
-        assert!(settings.labs.keep_microphone_open);
-        assert_eq!(
-            settings.labs.keep_microphone_open_for(),
-            Some(std::time::Duration::from_secs(60)),
-            "the default window"
-        );
-        let change = apply(
-            &settings,
-            "labs.keep_microphone_open_seconds",
-            "180",
-            &rules(),
-        )
-        .unwrap();
-        assert_eq!(change.settings.labs.keep_microphone_open_seconds, 180);
-        assert_eq!(
-            get(&change.settings, "labs.keep_microphone_open_seconds").unwrap()[0].value,
-            Value::String("180".into()),
-            "shown as its choice"
-        );
-        assert_eq!(
-            apply(
-                &settings,
-                "labs.keep_microphone_open_seconds",
-                "45",
-                &rules()
-            )
-            .unwrap_err()
-            .code,
-            "invalid-value"
-        );
-    }
-
-    #[test]
     fn a_voice_prompt_phrase_needs_two_words_and_six_letters() {
         let change = apply(&AppSettings::default(), "labs.voice_prompt", "on", &rules()).unwrap();
         assert!(change.settings.labs.voice_prompt);
@@ -1243,7 +1199,7 @@ mod tests {
             ("sound_effects", "maybe"),
             ("sound_effect_volume", "2"),
             ("shortcut_mode", "tap"),
-            ("labs.keep_microphone_open_seconds", "3"),
+            ("labs.unload_idle_minutes", "3"),
             ("capture.folder", "relative/path"),
             ("labs.caps_lock_light", "fast"),
             ("labs.appearance_theme", "sepia"),
@@ -1530,10 +1486,6 @@ mod tests {
         assert_eq!(
             choices("labs.unload_idle_minutes"),
             crate::app_settings::UNLOAD_IDLE_MINUTES
-        );
-        assert_eq!(
-            choices("labs.keep_microphone_open_seconds"),
-            crate::app_settings::KEEP_MICROPHONE_OPEN_SECONDS
         );
     }
 

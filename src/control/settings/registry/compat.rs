@@ -16,7 +16,6 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// `rune_ui::capabilities` name), the same one that shows their row in the
 /// window. The first matching prefix decides.
 pub const NEEDS: &[(&str, &str)] = &[
-    ("experimental.hex_microphone", "fun"),
     ("typed_text_hotkey", "typed_text"),
     ("show_dock_icon", "dock_icon"),
     ("screen_vocabulary", "screen_vocabulary"),

@@ -394,10 +394,6 @@ Click the target and pick any of these gaps or a card edge.
 For example, pick the space between General and Shortcut. Picking the
 heading itself opens **Section headings** for its type, color and inset.
 
-In `mac-voice-filter`, pick an effect tile, the waveform or the Example /
-Your voice switch. Open Adjust effect before picking a slider. These controls
-change the layout while leaving the audio settings alone.
-
 In History, pick a list item for List rows, or the search row
 or document for Reading panes. Pick an empty state’s badge to adjust its
 size and spacing. Pick a settings description for its type, color and gap,

@@ -15,14 +15,12 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("Apple Intelligence is unavailable", ["Apple Intelligence jest niedostępne", "Apple 智能不可用", "Apple Intelligence は利用できません", "Apple Intelligence ist nicht verfügbar", "Apple Intelligence no está disponible", "Немає доступу до Apple Intelligence"]),
     ("Still grey? Fix it", ["Nadal szare? Napraw", "还是灰色的？修复", "まだグレーのまま？修復", "Noch grau? Beheben", "¿Sigue gris? Reparar", "Ще сіре? Виправити"]),
     ("An older Enbate7 entry can keep this off", ["Starszy wpis Enbate7 może to blokować", "旧版 Enbate7 条目可能会导致此项无法开启", "古い Enbate7 の項目が妨げになっている場合があります", "Ein älterer Enbate7-Eintrag kann dies blockieren", "Una entrada anterior de Enbate7 puede impedirlo", "Старий запис Enbate7 може блокувати це"]),
-    ("Connected", ["Połączono", "已连接", "接続済み", "Verbunden", "Conectado", "Підключено"]),
     ("3 steps", ["3 kroki", "3 个步骤", "3 ステップ", "3 Schritte", "3 pasos", "3 кроки"]),
     ("Copy text", ["Kopiuj tekst", "复制文本", "テキストをコピー", "Text kopieren", "Copiar texto", "Копіювати текст"]),
 ];
 
 #[rustfmt::skip]
 pub(super) const FRENCH: &[(&str, &str)] = &[
-    ("Connected", "Connecté"),
     ("3 steps", "3 étapes"),
     ("Windows wants your OK in Startup Apps first.", "Windows veut d'abord votre accord dans Applications au démarrage."),
     ("Copy text", "Copier le texte"),
@@ -30,7 +28,6 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
 
 #[rustfmt::skip]
 pub(super) const PORTUGUESE: &[(&str, &str)] = &[
-    ("Connected", "Conectado"),
     ("3 steps", "3 etapas"),
     ("Windows wants your OK in Startup Apps first.", "O Windows quer seu OK primeiro em Aplicativos de inicialização."),
     ("Copy text", "Copiar texto"),
@@ -38,7 +35,6 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
 
 #[rustfmt::skip]
 pub(super) const RUSSIAN: &[(&str, &str)] = &[
-    ("Connected", "Подключено"),
     ("3 steps", "3 шага"),
     ("Windows wants your OK in Startup Apps first.", "Windows сначала хочет вашего согласия в Приложениях автозагрузки."),
     ("Copy text", "Скопировать текст"),
@@ -46,7 +42,6 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
 
 #[rustfmt::skip]
 pub(super) const HUNGARIAN: &[(&str, &str)] = &[
-    ("Connected", "Csatlakoztatva"),
     ("3 steps", "3 lépés"),
     ("Windows wants your OK in Startup Apps first.", "A Windows előbb az Ön jóváhagyását kéri az Indítópult alkalmazásoknál."),
     ("Copy text", "Szöveg másolása"),
@@ -54,7 +49,6 @@ pub(super) const HUNGARIAN: &[(&str, &str)] = &[
 
 #[rustfmt::skip]
 pub(super) const TURKISH: &[(&str, &str)] = &[
-    ("Connected", "Bağlandı"),
     ("3 steps", "3 adım"),
     ("Windows wants your OK in Startup Apps first.", "Windows önce Başlangıç Uygulamaları'nda onayınızı istiyor."),
     ("Copy text", "Metni kopyala"),

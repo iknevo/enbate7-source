@@ -141,7 +141,6 @@ macro_rules! define_features {
 }
 
 define_features! {
-    VoiceFilter => app(experimental.hex_microphone), "voice-filter", Dictation, Dev, MACOS_LINUX, 20261030;
     LiveText => labs(live_text), "live-text", Dictation, Everyone, EVERY, 20261030;
     FasterLiveText => labs(faster_live_text), "faster-live-text", Dictation, Everyone, EVERY, 20261120;
     LiveTyping => labs(live_typing), "live-typing", Dictation, Everyone, LINUX, 20261107;
@@ -152,7 +151,6 @@ define_features! {
     PauseBrowser => app(pause_browser_media), "pause-browser", Dictation, Everyone, MACOS, 20261030;
     ShareShortcut => app(share_dictation_shortcut), "share-shortcut", Shortcuts, Everyone, WINDOWS, 20261030;
     UnloadIdle => labs(unload_idle), "unload-idle", Models, Everyone, EVERY, 20261031, extra: ["labs.unload_idle_minutes"];
-    KeepMicrophoneOpen => labs(keep_microphone_open), "keep-microphone-open", Dictation, Everyone, EVERY, 20261111, extra: ["labs.keep_microphone_open_seconds"];
     KeepOnClipboard => labs(keep_on_clipboard), "keep-on-clipboard", Output, Everyone, EVERY, 20261031;
     PasteDictationAudio => labs(paste_dictation_audio), "paste-dictation-audio", Output, Everyone, MACOS, 20261212;
     CopyOnly => labs(copy_only), "copy-only", Output, Everyone, MACOS_WINDOWS, 20261031;
@@ -217,7 +215,6 @@ define_features! {
     DictationStyle => labs(dictation_style), "dictation-style", Output, Everyone, EVERY, 20261122, extra: ["labs.dictation_style_choice"];
     HudHeight => labs(hud_height), "hud-height", Dictation, Everyone, MACOS, 20261122, extra: ["labs.hud_bottom_gap"];
     IndicatorFollowsMouse => labs(indicator_follows_mouse), "indicator-follows-mouse", Dictation, Everyone, MACOS, 20261125;
-    VoiceIsolation => labs(voice_isolation), "voice-isolation", Dictation, Everyone, MACOS, 20261122;
     ClipboardPhrase => labs(clipboard_phrase), "clipboard-phrase", Output, Everyone, EVERY, 20261124, extra: ["labs.clipboard_phrase_text"];
     MiddleMouseDictation => labs(middle_mouse_dictation), "middle-mouse-dictation", Shortcuts, Everyone, MACOS, 20261125;
     DictationMenu => labs(dictation_menu), "dictation-menu", Shortcuts, Everyone, MACOS, 20261130;
@@ -225,11 +222,7 @@ define_features! {
     VoiceRemote => labs(voice_remote), "voice-remote", Dictation, Dev, MACOS, 20261201;
     ClassicIndicator => labs(classic_indicator), "classic-indicator", Dictation, Everyone, EVERY, 20261202;
     RiseAndFallSounds => labs(rise_and_fall_sounds), "rise-and-fall-sounds", Dictation, Everyone, EVERY, 20261204;
-    KeepBluetoothMicWarm => labs(keep_bluetooth_mic_warm), "keep-bluetooth-mic-warm", Dictation, Everyone, MACOS, 20261203;
     DictationMic => labs(dictation_mic), "dictation-mic", Dictation, Everyone, MACOS, 20261210;
-    BackupMicrophone => labs(backup_microphone), "backup-microphone", Dictation, Everyone, MACOS, 20261210, extra: ["labs.backup_microphone_device"];
-    AirPodsDirectCapture => labs(airpods_direct_capture), "airpods-direct-capture", Dictation, Everyone, LINUX, 20261203;
-    AirpodsStereo => labs(airpods_stereo), "airpods-stereo", Dictation, Everyone, MACOS, 20261204;
     HorizonTyping => labs(horizon_typing), "horizon-typing", Output, Everyone, MACOS, 20261208;
     VocabularySpellings => labs(vocabulary_spellings), "vocabulary-spellings", Dictation, Everyone, EVERY, 20261209;
     SoundAlikeVocabulary => labs(sound_alike_vocabulary), "sound-alike-vocabulary", Dictation, Everyone, EVERY, 20261210;

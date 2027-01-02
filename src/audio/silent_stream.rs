@@ -1,28 +1,20 @@
 //! A digital-silence finish on the Linux and Windows listeners: the
-//! microphone runs but delivered only zeros, and must be reopened (or, while
-//! lingering, closed so the next press opens a fresh stream). On Windows the
-//! device's next open also tries the other capture path (#3228).
-
-use std::time::Duration;
+//! microphone runs but delivered only zeros, and must be reopened. On Windows
+//! the device's next open also tries the other capture path (#3228).
 
 use super::RecoveringAudioInput;
-use super::linger::MicrophoneLinger;
 
 /// A warm microphone whose finished dictation was exactly zero: the stream
 /// runs but its device was handed to another app (#1122), or, on Windows, its
 /// driver fills the format Enbate7 opened with zeros (#3228), and it stays silent
 /// until reopened. Reopen it as after a stream failure. A microphone released
-/// while idle already opens fresh for the next press, unless Labs › Keep mic
-/// open after dictating keeps it lingering (`window`): then it closes now, so
-/// the next press opens a fresh stream instead of the dead one. On Windows
-/// the device's next open tries the other capture path either way.
-/// Returns whether the stream went away, recovering or closed; the caller
-/// must treat it as unavailable until it reopens or opens again.
+/// while idle already opens fresh for the next press. On Windows the device's
+/// next open tries the other capture path either way.
+/// Returns whether the stream went away to recover; the caller must treat it
+/// as unavailable until it reopens.
 pub(crate) fn reopen_silent_stream(
     input: &mut RecoveringAudioInput,
     release_while_idle: bool,
-    linger: &mut MicrophoneLinger,
-    window: Option<Duration>,
 ) -> bool {
     if !input.is_open() || input.is_recovering() {
         return false;
@@ -32,17 +24,7 @@ pub(crate) fn reopen_silent_stream(
     #[cfg(not(target_os = "windows"))]
     let direct = false;
     if release_while_idle {
-        if window.is_none() {
-            return false;
-        }
-        tracing::warn!(
-            device = %input.device_name(),
-            direct,
-            "dictation audio was digital silence; closing the lingering microphone"
-        );
-        linger.clear();
-        input.close();
-        return true;
+        return false;
     }
     tracing::warn!(
         device = %input.device_name(),
@@ -55,6 +37,8 @@ pub(crate) fn reopen_silent_stream(
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
     use crate::audio::{RecoveringAudioInput, RecoveringAudioInputEvent};
 
@@ -83,49 +67,21 @@ mod tests {
     fn a_warm_silent_stream_reopens_once_unless_released() {
         let mut input = open_input();
         let device = input.device_name().to_owned();
-        let mut linger = MicrophoneLinger::default();
         assert!(!direct_first(&device));
-        assert!(reopen_silent_stream(&mut input, false, &mut linger, None));
+        assert!(reopen_silent_stream(&mut input, false));
         assert!(input.is_recovering());
         // Windows: the reopen tries the direct WASAPI path first (#3228).
         assert_eq!(direct_first(&device), cfg!(target_os = "windows"));
         // A second finish cannot queue another replacement, nor switch the
         // device back to the path that was silent.
-        assert!(!reopen_silent_stream(&mut input, false, &mut linger, None));
+        assert!(!reopen_silent_stream(&mut input, false));
         assert_eq!(direct_first(&device), cfg!(target_os = "windows"));
 
-        // Release while idle with the lab off keeps the open stream: no
+        // Release while idle keeps the open stream: no
         // reopen, and it stays open for the next press.
         let mut released = open_input();
-        assert!(!reopen_silent_stream(
-            &mut released,
-            true,
-            &mut linger,
-            None
-        ));
+        assert!(!reopen_silent_stream(&mut released, true));
         assert!(released.is_open(), "the stream stays open");
         assert!(!released.is_recovering(), "and is not reopened");
-    }
-
-    #[test]
-    fn a_lingering_silent_stream_closes_instead_of_reopening() {
-        let mut input = open_input();
-        assert!(input.is_open());
-        let device = input.device_name().to_owned();
-        let mut linger = MicrophoneLinger::default();
-        assert!(reopen_silent_stream(
-            &mut input,
-            true,
-            &mut linger,
-            Some(Duration::from_secs(60)),
-        ));
-        assert!(!input.is_open(), "the lingering microphone closes");
-        assert!(!input.is_recovering(), "nothing is reopened");
-        assert!(!linger.armed(), "the window ends with the stream");
-        // Its next open on Windows still tries the other path.
-        assert_eq!(direct_first(&device), cfg!(target_os = "windows"));
-        // A closed microphone has nothing to reopen and switches nothing.
-        assert!(!reopen_silent_stream(&mut input, false, &mut linger, None));
-        assert_eq!(direct_first(&device), cfg!(target_os = "windows"));
     }
 }

@@ -55,7 +55,6 @@ mod explainer;
 mod find_popover;
 mod found;
 mod found_choice;
-mod fun;
 mod general;
 pub(crate) mod glass;
 mod history;
@@ -502,8 +501,6 @@ pub(crate) struct Ui {
     /// Settings search in the sidebar and command palette.
     find: find_popover::Find,
     shortcuts: TextEdit,
-    /// The panes whose Advanced fold is open.
-    advanced: Vec<Pane>,
     /// Enbate7's shorter window: no Labs, agent card,
     /// updates, or credit line.
     pared_down: bool,
@@ -650,7 +647,6 @@ impl Ui {
             mic_level: general::MicLevel::default(),
             find: Default::default(),
             shortcuts: Default::default(),
-            advanced: Vec::new(),
             pared_down: crate::app_paths::is_enbate7(),
             labs_open: false,
             #[cfg(hex_capture)]
@@ -1241,10 +1237,7 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
         !crate::audio::watching_endpoints() && clock >= ui.microphones_listed_at + 3.0;
     #[cfg(not(target_os = "windows"))]
     let windows_fallback = false;
-    // Labs › Backup microphone's menu names the inputs too.
-    let lists_microphones =
-        ui.pane == Pane::General || (ui.labs_open && ui.settings.labs.backup_microphone);
-    if lists_microphones
+    if ui.pane == Pane::General
         && ui.live()
         && on_screen
         && (settings::microphones_outdated(ui) || windows_fallback)
@@ -1341,7 +1334,6 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
         Pane::History => history::pane(ui, p, &mut layer),
         #[cfg(hex_capture)]
         Pane::Annotate => (Vec::new(), capture::annotate_pane(ui, p, &mut layer)),
-        Pane::VoiceFilter => (Vec::new(), fun::pane(ui, p)),
     };
     // A feature that is off names itself on its setup screen: no pane
     // header sits above it.

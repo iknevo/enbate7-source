@@ -379,21 +379,6 @@ default) helps only part of the way:
 
 To avoid the switch entirely, use the recommended setup above.
 
-With **Labs › AirPods direct microphone** on (`labs.airpods_direct_capture`,
-off by default), Enbate7 captures wideband 16 kHz speech directly from paired Apple
-AirPods over Bluetooth L2CAP/DoAP without opening the hands-free `bluez_input.*`
-source, so stereo A2DP playback stays untouched while dictating. Between
-dictations the L2CAP channels stay armed with microphone streaming off, keeping
-AirPods stem media and noise-control gestures intact and capturing pre-press
-words from AirPods' hardware ring buffer on shortcut press. **System default**
-uses connected AirPods unless an external USB or FireWire microphone is the
-system default, and General › **Microphone** also lists `<Name> (AirPods Direct)`
-for explicit selection. If the AirPods refuse, cancel, or time out a microphone
-start on every retry, Enbate7 fails that start and routes dictation to the regular
-PipeWire input for the next two minutes (or until the AirPods reconnect), so
-dictation keeps working over the hands-free profile instead of failing every
-take. Turning the lab off closes every socket and background worker immediately.
-
 ## Shortcuts
 
 Enbate7 gets its shortcuts one of three ways, and all of them drive the same

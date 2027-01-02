@@ -464,7 +464,6 @@ pub(crate) fn run(
     // Once: a Wayland session without wl-copy can't copy or paste, and one without
     // wtype may leave Ctrl+V to the person. Settings and `enbate7 status` say so too.
     crate::linux::paste::missing_wayland_helper().inspect(|warning| tracing::warn!("{warning}"));
-    crate::audio::hex_microphone::host_service();
     let launch = AppSettings::load_for_launch();
     crate::linux::dictation::initialize_feedback(&launch.settings);
     // Before any thread can load a model or the window can create its GPU.

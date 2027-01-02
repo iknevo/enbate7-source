@@ -163,14 +163,11 @@ fn tap_option(rt: &mut Runtime<Ui>, index: usize) {
     tap(rt, &key);
 }
 
-/// A window tall enough for General with its Advanced fold open.
+/// A window tall enough for the whole of General.
 const TALL_SIZE: (f32, f32) = (980.0, 2800.0);
 
-/// Opens a pane's Advanced fold, as its toggle does.
-fn open_advanced(rt: &mut Runtime<Ui>, pane: Pane) {
-    if !rt.state.advanced.contains(&pane) {
-        rt.state.advanced.push(pane);
-    }
+/// Draws the window again after a test changed its state.
+fn redraw(rt: &mut Runtime<Ui>) {
     rt.invalidate();
     rt.settle_all();
     rt.frame(0.0);
@@ -185,7 +182,7 @@ fn key(rt: &mut Runtime<Ui>, key: Key, mods: Mods) {
 #[test]
 fn portal_desktops_show_what_they_granted_beside_each_recorder() {
     let mut rt = runtime("portal", true, TALL_SIZE);
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     let shown = texts(&rt);
     for expected in [
         "Dictation shortcut",
@@ -242,7 +239,7 @@ fn a_refused_portal_shortcut_says_how_to_free_it() {
     assert!(shown.iter().any(|text| text.contains("config.kdl")));
     assert!(rt.find("dictation-hotkey").is_some());
     assert!(rt.find("basics/refused").is_some());
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     assert!(rt.find("output/card/refused").is_none());
 }
 
@@ -347,7 +344,7 @@ fn a_refused_note_sits_with_the_shortcut_the_desktop_kept() {
     }
     rt.invalidate();
     rt.frame(0.0);
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     assert!(rt.find("output/card/refused").is_some());
     assert!(rt.find("basics/refused").is_none());
 }
@@ -375,7 +372,7 @@ fn desktops_without_a_portal_list_commands_instead_of_recording_rows() {
 fn toggles_save_through_the_host() {
     let mut rt = runtime("portal", true, TALL_SIZE);
     assert!(rt.state.settings.paste_with_shift);
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     tap(&mut rt, "terminal-paste");
     assert!(!rt.state.settings.paste_with_shift);
     assert_eq!(saved(&rt), 1);
@@ -385,7 +382,7 @@ fn toggles_save_through_the_host() {
 #[test]
 fn gnome_desktops_point_to_the_clipboard_lab_until_it_is_on() {
     let mut rt = runtime("portal", true, TALL_SIZE);
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     assert!(
         rt.find("clipboard-restore-note").is_none(),
         "only desktops without data-control"
@@ -407,7 +404,7 @@ fn reset_brings_back_paste_lasts_default() {
     use crate::app_settings::HotkeyBinding;
     let default = HotkeyBinding::paste_last_default();
     let mut rt = runtime("portal", true, TALL_SIZE);
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     rt.state.settings.paste_last_hotkey = None;
     rt.invalidate();
     settle(&mut rt);
@@ -447,7 +444,7 @@ fn reset_brings_back_paste_lasts_default() {
 fn backspace_in_an_optional_recorder_turns_the_shortcut_off() {
     let hint = "Press Backspace to turn it off";
     let mut rt = runtime("portal", true, TALL_SIZE);
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     assert!(rt.state.settings.paste_last_hotkey.is_some());
     assert!(!texts(&rt).iter().any(|text| text == hint));
     tap(&mut rt, "paste-last-hotkey");
@@ -479,7 +476,7 @@ fn the_new_layout_turns_a_shortcut_off_from_its_recorder_key() {
     let hint = "Press Backspace to turn it off";
     let mut rt = runtime("portal", true, TALL_SIZE);
     rt.state.settings.labs.new_settings_window = true;
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     assert!(rt.state.settings.paste_last_hotkey.is_some());
     tap(&mut rt, "paste-last-hotkey");
     assert!(!texts(&rt).iter().any(|text| text == hint));
@@ -1235,11 +1232,6 @@ fn grouped_sidebar() -> Runtime<Ui> {
     rt.state.labs_open = true;
     rt.invalidate();
     settle(&mut rt);
-    assert!(
-        nav_items(&rt)
-            .iter()
-            .any(|(pane, _)| *pane == Pane::VoiceFilter)
-    );
     rt
 }
 
@@ -1286,7 +1278,7 @@ fn a_press_in_a_sidebar_gap_selects_the_nearest_item() {
 #[test]
 fn a_settings_row_shows_no_hover_or_press_of_its_own() {
     let mut rt = runtime("portal", true, TALL_SIZE);
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     let before = rt.state.settings.avoid_bluetooth_microphone;
     let (x, y) = rt
         .find("avoid-bluetooth-microphone/lead/copy")
@@ -1336,7 +1328,7 @@ fn assert_hover_is_binary(rt: &Runtime<Ui>, what: &str) {
 #[test]
 fn segments_and_switch_tracks_hover_at_once() {
     let mut rt = runtime("portal", true, TALL_SIZE);
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     let targets = [
         rt.find("speech-engine-control-trigger"),
         rt.find("avoid-bluetooth-microphone/switch"),
@@ -2996,23 +2988,22 @@ fn escape_cancels_a_transformation_reorder_without_saving() {
 
 #[test]
 fn escape_restores_a_slider_dragged_from_its_press() {
-    let mut rt = runtime("mac-voice-filter", true, (980.0, 1300.0));
-    open_advanced(&mut rt, Pane::VoiceFilter);
-    let strength = |rt: &Runtime<Ui>| rt.state.platform.tuning.strength;
-    let before = strength(&rt);
+    let mut rt = runtime("sound-sets", true, (980.0, 1500.0));
+    let volume = |rt: &Runtime<Ui>| rt.state.settings.sound_effect_volume;
+    let before = volume(&rt);
     let saves = saved(&rt);
-    let (x, y) = rt.find("fun-slider-strength/track").expect("a slider");
+    let (x, y) = rt.find("sound-volume-slider/track").expect("a slider");
     rt.pointer_move(x, y);
     rt.pointer_down(x, y);
     rt.pointer_move(x + 60.0, y);
     rt.frame(1.0 / 60.0);
-    assert_ne!(strength(&rt), before);
+    assert_ne!(volume(&rt), before);
     key(&mut rt, Key::Escape, Mods::default());
     rt.frame(1.0 / 60.0);
-    assert_eq!(strength(&rt), before);
+    assert_eq!(volume(&rt), before);
     rt.pointer_up(x + 60.0, y);
     rt.frame(1.0 / 60.0);
-    assert_eq!(strength(&rt), before);
+    assert_eq!(volume(&rt), before);
     assert_eq!(saved(&rt), saves);
 }
 
@@ -3572,7 +3563,7 @@ fn the_sound_sets_sheet_plays_and_chooses_sets() {
     rt.state.settings.sound_effects = false;
     rt.state.settings.sound_effect_volume = 0.23;
     assert_eq!(rt.state.settings.sound_theme, SoundSet::Classic);
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     assert!(texts(&rt).iter().any(|text| text == "Off"));
     tap(&mut rt, "sound-set-control");
     assert!(rt.state.is_modal(Modal::SoundSets));
@@ -3680,7 +3671,7 @@ fn the_sidebar_moves_with_arrows_and_command_numbers() {
 fn toggle_rows_take_focus_and_flip_on_space() {
     let mut rt = runtime("portal", true, GOLDEN_SIZE);
     assert!(rt.state.settings.paste_with_shift);
-    open_advanced(&mut rt, Pane::General);
+    redraw(&mut rt);
     tab_to(&mut rt, "terminal-paste");
     key(&mut rt, Key::Text(" ".into()), Mods::default());
     assert!(!rt.state.settings.paste_with_shift);

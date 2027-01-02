@@ -29,13 +29,11 @@ use windows::Win32::System::Com::{
     StringFromIID,
 };
 
-use super::stream::StreamError;
 use windows::Win32::System::Threading::{CreateEventW, WaitForSingleObject};
 use windows::core::{HRESULT, HSTRING, IUnknown, Interface, PCWSTR, Ref, implement};
 
 use super::CaptureInstant;
 use super::downmix::Downmix;
-use super::hex_microphone::{CaptureFeed, CaptureFeedSwitch, capture_feed};
 use super::input_format::{InputStream, StartedStream};
 use super::instant::CaptureClock;
 use super::mix_format::{MixFormat, float_format_bytes};
@@ -150,7 +148,7 @@ impl Path {
     }
 }
 
-type Ready = std::result::Result<(u32, CaptureFeedSwitch), String>;
+type Ready = std::result::Result<u32, String>;
 
 /// Opens `device` through WASAPI directly and starts capture.
 pub(super) fn start(device: &Device, device_name: &str) -> Result<StartedStream> {
@@ -178,7 +176,7 @@ pub(super) fn start(device: &Device, device_name: &str) -> Result<StartedStream>
             run(&id, &name, &worker_stop, &ready_sender, &streams);
         })
         .map_err(|error| eyre!("could not start the microphone thread: {error}"))?;
-    let (sample_rate, hex_microphone) = match ready.recv_timeout(OPEN_TIMEOUT) {
+    let sample_rate = match ready.recv_timeout(OPEN_TIMEOUT) {
         Ok(Ok(opened)) => opened,
         Ok(Err(error)) => {
             let _ = worker.join();
@@ -199,14 +197,13 @@ pub(super) fn start(device: &Device, device_name: &str) -> Result<StartedStream>
         },
         chunks,
         stream_errors,
-        hex_microphone,
         sample_rate,
     })
 }
 
 struct Streams {
     chunks: Sender<(Vec<f32>, CaptureInstant)>,
-    errors: SyncSender<StreamError>,
+    errors: SyncSender<String>,
 }
 
 /// An initialized, started client and how to wait for its packets.
@@ -234,13 +231,12 @@ fn run(id: &str, name: &str, stop: &AtomicBool, ready: &SyncSender<Ready>, strea
             return;
         }
     };
-    let (mut feed, switch) = capture_feed(opened.format.sample_rate);
-    if ready.send(Ok((opened.format.sample_rate, switch))).is_err() {
+    if ready.send(Ok(opened.format.sample_rate)).is_err() {
         let _ = unsafe { opened.client.Stop() };
         return;
     }
-    if let Err(error) = capture(&opened, stop, &mut feed, &streams.chunks) {
-        let _ = streams.errors.try_send(StreamError::Failed(error));
+    if let Err(error) = capture(&opened, stop, &streams.chunks) {
+        let _ = streams.errors.try_send(error);
     }
     let _ = unsafe { opened.client.Stop() };
 }
@@ -618,7 +614,6 @@ fn is_format_supported(client: &IAudioClient, format: *const WAVEFORMATEX) -> St
 fn capture(
     opened: &Opened,
     stop: &AtomicBool,
-    feed: &mut CaptureFeed,
     chunks: &Sender<(Vec<f32>, CaptureInstant)>,
 ) -> std::result::Result<(), String> {
     let block = usize::from(opened.format.block_align);
@@ -670,7 +665,6 @@ fn capture(
             // timeline by the audio it delivers instead (#3228).
             let captured_at = CaptureInstant::from_nanos(qpc_position.saturating_mul(100));
             let captured_through = clock.captured_through(captured_at, samples.len(), rate);
-            feed.push(&samples);
             if chunks.send((samples, captured_through)).is_err() {
                 return Ok(());
             }

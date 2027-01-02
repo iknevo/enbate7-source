@@ -7,7 +7,6 @@ use std::time::{Duration, Instant};
 
 use color_eyre::eyre::{Result, eyre};
 
-use crate::audio::linger::MicrophoneLinger;
 use crate::audio::silent_stream::reopen_silent_stream;
 use crate::audio::{CaptureInstant, RecoveringAudioInput, RecoveringAudioInputEvent};
 use crate::continuation::InputActivity;
@@ -266,9 +265,6 @@ pub fn run(
         tracing::warn!(%error, "Windows recording feedback is unavailable");
     }
     let mut release_while_idle = release_microphone_while_idle;
-    // Labs › Keep mic open after dictating: a finished capture's
-    // microphone stays open for its window before release.
-    let mut linger = MicrophoneLinger::default();
     let mut device = device;
     let mut input = create_input(
         device.as_deref(),
@@ -376,17 +372,15 @@ pub fn run(
         device_label, hotkey_label
     );
 
-    // Labs › Keep mic open after dictating: the one release check the pass and
-    // its event sites share, so a press handled in the same pass still sees a
-    // closed microphone at once when the lab is off.
+    // The one release check the pass and its event sites share, so a press
+    // handled in the same pass still sees a closed microphone at once.
     macro_rules! release_microphone {
         () => {
             if release_while_idle
                 && input.is_active()
-                && linger.may_close(
-                    Instant::now(),
-                    phase.is_active() || service.is_active() || timeline.wants_audio(),
-                )
+                && !phase.is_active()
+                && !service.is_active()
+                && !timeline.wants_audio()
             {
                 input.close();
                 audio_ready = false;
@@ -556,14 +550,7 @@ pub fn run(
                 stop_phrase,
                 return_to,
             )?;
-            if submitted.digital_silence
-                && reopen_silent_stream(
-                    &mut input,
-                    release_while_idle,
-                    &mut linger,
-                    crate::audio::linger::window(),
-                )
-            {
+            if submitted.digital_silence && reopen_silent_stream(&mut input, release_while_idle) {
                 // Recovery blocks audio until a reopened stream arrives, so a
                 // press waits for it rather than start on the dead stream.
                 timeline.restart();

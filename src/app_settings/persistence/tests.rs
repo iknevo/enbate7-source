@@ -494,7 +494,6 @@ fn saved_keys_are_sorted_at_every_level() {
     for (key, value) in [
         ("sound_effect_volume", "0.37"),
         ("recording_duck_volume", "0.2"),
-        ("hex_microphone_strength", "1.0"),
     ] {
         let line = format!("\"{key}\": {value}");
         assert!(
@@ -592,39 +591,6 @@ fn an_invalid_dictation_style_choice_resets_only_that_field() {
     assert!(settings.labs.live_text);
     assert_eq!(fs::read(&file.path).unwrap(), original);
     assert!(file.backups().is_empty());
-}
-
-#[test]
-fn a_microphone_linger_window_outside_the_choices_loads_the_default() {
-    let original = br#"{"labs":{"keep_microphone_open":true,"keep_microphone_open_seconds":45,"live_text":true}}"#;
-    let file = SettingsFile::new(original);
-    let settings = AppSettings::load_from(&file.path).unwrap();
-    assert!(
-        settings.labs.keep_microphone_open,
-        "the switch stays as saved"
-    );
-    assert_eq!(
-        settings.labs.keep_microphone_open_seconds,
-        crate::app_settings::LabsSettings::DEFAULT_KEEP_MICROPHONE_OPEN_SECONDS
-    );
-    assert_eq!(
-        settings.labs.keep_microphone_open_for(),
-        Some(std::time::Duration::from_secs(60))
-    );
-    assert!(settings.labs.live_text);
-    assert_eq!(fs::read(&file.path).unwrap(), original);
-    assert!(file.backups().is_empty());
-}
-
-#[test]
-fn a_microphone_linger_window_from_the_choices_keeps_its_seconds() {
-    let original = br#"{"labs":{"keep_microphone_open":true,"keep_microphone_open_seconds":180}}"#;
-    let file = SettingsFile::new(original);
-    let settings = AppSettings::load_from(&file.path).unwrap();
-    assert_eq!(
-        settings.labs.keep_microphone_open_for(),
-        Some(std::time::Duration::from_secs(180))
-    );
 }
 
 #[test]

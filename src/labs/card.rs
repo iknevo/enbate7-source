@@ -8,7 +8,6 @@ impl Feature {
     /// The card's title.
     pub const fn title(self) -> &'static str {
         match self {
-            Self::VoiceFilter => "Voice Filter",
             Self::LiveText => "Live text",
             Self::FasterLiveText => "Faster live text",
             Self::LiveTyping => "Live typing",
@@ -21,7 +20,6 @@ impl Feature {
             Self::PauseBrowser => "Also pause the browser",
             Self::ShareShortcut => "Share dictation shortcut with other apps",
             Self::UnloadIdle => "Free memory when idle",
-            Self::KeepMicrophoneOpen => "Keep mic open after dictating",
             Self::KeepOnClipboard => "Keep dictation on clipboard",
             Self::PasteDictationAudio => "Paste dictation audio",
             Self::CopyOnly => "Copy dictation only",
@@ -86,7 +84,6 @@ impl Feature {
             Self::DictationStyle => "Dictation style",
             Self::HudHeight => "HUD height",
             Self::IndicatorFollowsMouse => "Indicator follows mouse",
-            Self::VoiceIsolation => "Voice isolation",
             Self::ClipboardPhrase => "Clipboard phrase",
             Self::MiddleMouseDictation => "Middle mouse dictation",
             Self::DictationMenu => "Dictate from menu bar",
@@ -94,11 +91,7 @@ impl Feature {
             Self::VoiceRemote => "Voice remote",
             Self::ClassicIndicator => "Classic indicator",
             Self::RiseAndFallSounds => "Rise and fall sounds",
-            Self::KeepBluetoothMicWarm => "Keep Bluetooth microphone warm",
             Self::DictationMic => "Pick the microphone from the CLI",
-            Self::BackupMicrophone => "Backup microphone",
-            Self::AirPodsDirectCapture => "AirPods direct microphone",
-            Self::AirpodsStereo => "Keep AirPods in stereo",
             Self::HorizonTyping => "Type into Omnissa Horizon",
             Self::VocabularySpellings => "Misheard as for every model",
             Self::SoundAlikeVocabulary => "Sound-alike vocabulary",
@@ -118,7 +111,6 @@ impl Feature {
     /// The card's one line, under its title.
     pub const fn summary(self) -> &'static str {
         match self {
-            Self::VoiceFilter => "A Hex Microphone other apps can pick, with live voice filters",
             Self::LiveText => {
                 "Show your words next to the small recording indicator (Dictation HUD) as you speak, before the text is pasted"
             }
@@ -150,9 +142,6 @@ impl Feature {
             }
             Self::UnloadIdle => {
                 "Frees the speech model's memory after a while unused. The next dictation reloads it."
-            }
-            Self::KeepMicrophoneOpen => {
-                "With Turn off the mic when not dictating on, the microphone stays open for a while after each dictation, so the next one starts at once"
             }
             Self::KeepOnClipboard => {
                 "Leave the dictation on the clipboard after pasting instead of restoring what was there"
@@ -346,9 +335,6 @@ impl Feature {
             Self::IndicatorFollowsMouse => {
                 "Show the dictation indicator next to your mouse pointer instead of at the top or bottom of the screen"
             }
-            Self::VoiceIsolation => {
-                "Record dictation through Apple's voice processing so Mic Mode can turn on Voice Isolation and cut background noise."
-            }
             Self::ClipboardPhrase => {
                 "Say \"my clipboard\" while dictating and Enbate7 pastes what you copied there, in quotes"
             }
@@ -370,20 +356,8 @@ impl Feature {
             Self::RiseAndFallSounds => {
                 "Add Rise and fall to Sounds: a rising start and a lower, falling stop"
             }
-            Self::KeepBluetoothMicWarm => {
-                "Keep a Bluetooth headset's microphone open between dictations so recording starts right away. Headset audio stays in call quality while it's open."
-            }
             Self::DictationMic => {
                 "enbate7 dictation start --mic <name> records that dictation from the microphone named. Your saved microphone stays."
-            }
-            Self::BackupMicrophone => {
-                "When your microphone is connected but silent, like a wireless receiver whose transmitter is off, the backup records that dictation. The next one tries your microphone again."
-            }
-            Self::AirPodsDirectCapture => {
-                "Use your AirPods microphone directly over Bluetooth without switching headphones into call-quality audio."
-            }
-            Self::AirpodsStereo => {
-                "Keep supported AirPods in 48 kHz stereo with faster mic startup while dictating"
             }
             Self::HorizonTyping => {
                 "Type dictations into Omnissa Horizon one key at a time instead of pasting, for sessions that block the clipboard"

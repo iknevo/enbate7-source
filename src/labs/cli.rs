@@ -65,14 +65,6 @@ pub fn run(command: Option<&LabsCommand>) -> Result<()> {
     if let Some(lock) = feature.managed() {
         return Err(eyre!(lock.refusal()));
     }
-    if feature == Feature::VoiceFilter
-        && !on
-        && crate::audio::hex_microphone::driver_bundle_installed()
-    {
-        return Err(eyre!(
-            "voice-filter stays on while the Hex Microphone driver is installed; uninstall the driver in its pane to turn it off"
-        ));
-    }
     if !on && let Some(why) = feature.off_refusal(&settings) {
         return Err(eyre!(why));
     }
@@ -261,9 +253,7 @@ fn list(settings: &AppSettings) -> String {
         .unwrap_or_default();
     let mut out = String::new();
     for feature in cards() {
-        let on = feature.on(settings)
-            || (feature == Feature::VoiceFilter
-                && crate::audio::hex_microphone::driver_bundle_installed());
+        let on = feature.on(settings);
         let note = (feature == Feature::LiveTyping && feature.managed().is_none())
             .then(live_typing_note)
             .flatten()

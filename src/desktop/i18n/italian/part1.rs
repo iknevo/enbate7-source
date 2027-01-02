@@ -2,18 +2,6 @@
 
 #[rustfmt::skip]
 pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
-    ("AirPods direct microphone", "Microfono diretto degli AirPods"),
-    ("Use your AirPods microphone directly over Bluetooth without switching headphones into call-quality audio.", "Usa il microfono degli AirPods direttamente via Bluetooth senza passare le cuffie all'audio in qualità chiamata."),
-    ("Keep AirPods in stereo", "Mantieni gli AirPods in stereo"),
-    ("Keep supported AirPods in 48 kHz stereo with faster mic startup while dictating", "Mantieni gli AirPods supportati in stereo a 48 kHz con un avvio del microfono più rapido durante la dettatura"),
-    ("Backup microphone", "Microfono di riserva"),
-    ("When your microphone is connected but silent, like a wireless receiver whose transmitter is off, the backup records that dictation. The next one tries your microphone again.", "Quando il microfono è collegato ma silenzioso, come un ricevitore wireless con il trasmettitore spento, il microfono di riserva registra quella dettatura. La successiva riprova con il tuo microfono."),
-    ("Backup", "Riserva"),
-    ("{} (not connected)", "{} (non collegato)"),
-    ("{saved} is silent. Using {backup} for this dictation.", "{saved} è silenzioso. Per questa dettatura uso {backup}."),
-    ("Keep Bluetooth microphone warm", "Mantieni attivo il microfono Bluetooth"),
-    ("Keep a Bluetooth headset's microphone open between dictations so recording starts right away. Headset audio stays in call quality while it's open.", "Tieni aperto il microfono delle cuffie Bluetooth tra una dettatura e l'altra, così la registrazione parte subito. Finché resta aperto, l'audio delle cuffie rimane in qualità chiamata."),
-    ("Connected", "Collegato"),
     ("3 steps", "3 passaggi"),
     ("More accurate in Chinese and 29 more, and it reads your vocabulary", "Più preciso in cinese e in altre 29 lingue, e legge il tuo vocabolario"),
     ("Chinese script", "Scrittura cinese"),
@@ -105,7 +93,6 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("Rise and fall", "Sali e scendi"),
     ("A rising start and a lower, falling stop", "Un avvio ascendente e un arresto più basso e discendente"),
     ("App", "App"),
-    ("Address", "Indirizzo"),
     ("queued", "in coda"),
     ("No annotations yet.", "Ancora nessuna annotazione."),
     ("Annotations from the last 30 days show here.", "Qui compaiono le annotazioni degli ultimi 30 giorni."),

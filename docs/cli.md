@@ -699,13 +699,10 @@ Writable keys: `release_microphone_while_idle`,
 `second_dictation_hotkey`, `model_switch_hotkey`, `model_switch_other`,
 `labs.model_switch_shortcut`, `extra_dictation_hotkeys`, `labs.second_dictation_shortcut`,
 `labs.more_dictation_shortcuts`, `labs.standalone_special_keys`, `labs.app_model_switching`, `show_dock_icon`, `vocabulary_boost`,
-`labs.keep_microphone_open`, `labs.keep_microphone_open_seconds`,
 `labs.hud_height`, `labs.hud_bottom_gap`,
 `dictation_processing.default_mode`, `dictation_processing.modes`,
 `history_retention`,
-`experimental.hex_microphone`, `experimental.hex_microphone_mode`,
-`experimental.hex_microphone_comfort_noise`,
-`experimental.hex_microphone_strength`, `enable_on_launch`,
+`enable_on_launch`,
 `paste_with_shift`, `ui_language`, `indicator_position`.
 
 `transcription.recognition_hints` is deprecated: recognition hints merged into

@@ -25,11 +25,6 @@ static HISTORY_ICON: Icon = Icon {
     view: 24.0,
     body: include_str!("../../assets/icons/history.svg"),
 };
-pub(super) static VOICE_FILTER_ICON: Icon = Icon {
-    name: "hex-voice-filter",
-    view: 24.0,
-    body: include_str!("../../assets/icons/voice-filter.svg"),
-};
 #[cfg(hex_capture)]
 pub(super) static SCRAWL_ICON: Icon = Icon {
     name: "hex-scrawl",
@@ -57,9 +52,6 @@ pub(super) enum Pane {
     /// optional agent setup.
     #[cfg(hex_capture)]
     Annotate,
-    /// The Hex Microphone's driver, tuning, and try-it demo (macOS, while
-    /// its Labs toggle is on).
-    VoiceFilter,
 }
 
 impl Pane {
@@ -72,19 +64,13 @@ impl Pane {
         Pane::History,
         #[cfg(hex_capture)]
         Pane::Annotate,
-        Pane::VoiceFilter,
     ];
 
     pub(super) fn shown(self, ui: &Ui) -> bool {
-        let caps = ui.platform.caps;
         match self {
             Pane::Shortcuts => shortcuts::available(ui),
-            // Voice Filter's only way in is Labs.
-            Pane::VoiceFilter if ui.pared_down => false,
             // Labs › Modes editor; scenes render the pane without the lab.
             Pane::Modes => ui.settings.labs.modes_editor,
-            // On from Labs (dev builds), or while its driver is installed.
-            Pane::VoiceFilter => caps.fun && fun::running(ui),
             #[cfg(hex_capture)]
             Pane::Annotate => ui.platform.scrawl.is_some(),
             _ => true,
@@ -105,7 +91,6 @@ impl Pane {
             Pane::History => tr("History"),
             #[cfg(hex_capture)]
             Pane::Annotate => tr("Annotate"),
-            Pane::VoiceFilter => tr("Voice Filter"),
         }
     }
 
@@ -120,7 +105,6 @@ impl Pane {
             Pane::History => "History",
             #[cfg(hex_capture)]
             Pane::Annotate => "Annotate",
-            Pane::VoiceFilter => "Voice Filter",
         }
     }
 
@@ -133,7 +117,6 @@ impl Pane {
             Pane::History => "nav-history",
             #[cfg(hex_capture)]
             Pane::Annotate => "nav-annotate",
-            Pane::VoiceFilter => "nav-voice-filter",
         }
     }
 
@@ -146,7 +129,6 @@ impl Pane {
             Pane::History => &HISTORY_ICON,
             #[cfg(hex_capture)]
             Pane::Annotate => &SCRAWL_ICON,
-            Pane::VoiceFilter => &VOICE_FILTER_ICON,
         }
     }
 }

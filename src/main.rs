@@ -20,8 +20,6 @@ mod audio;
 mod caps_lock_dictation;
 #[cfg(hex_capture)]
 mod capture_host;
-#[cfg(target_os = "macos")]
-mod codesign;
 mod continuation;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
 mod control;
@@ -136,12 +134,6 @@ fn main() -> Result<()> {
     }
     // `enbate7 dev` commands that run here: no data folder, log, lock, or
     // settings .
-    if let Some(Command::Dev {
-        command: DevCommand::VoiceFilter { command },
-    }) = &cli.command
-    {
-        return command.run();
-    }
     // A headless render (`enbate7 app -- --snap …`) or a live scene preview draws
     // fixtures: no data folder, log, lock, or settings, so it never touches the
     // user's Enbate7. An interactive preview can start workers that resolve keyboard
@@ -180,7 +172,6 @@ fn main() -> Result<()> {
             let _instance = desktop::instance::acquire("listener")?;
             labs::log_launch();
             let settings = app_settings::AppSettings::load()?;
-            audio::hex_microphone::host_service();
             let events = desktop::events::EventLog::create(&event_path)?;
             let history = match history::History::open_default(settings.history_retention) {
                 Ok(history) => Some(history),
@@ -214,7 +205,7 @@ fn main() -> Result<()> {
                     DevCommand::Status => DeveloperCommand::Status,
                     DevCommand::Hud { state } => DeveloperCommand::Hud { state },
                     DevCommand::Show { pane } => DeveloperCommand::ShowPane { pane },
-                    DevCommand::CleanupEval(_) | DevCommand::VoiceFilter { .. } => {
+                    DevCommand::CleanupEval(_) => {
                         unreachable!("handled before startup")
                     }
                 };
@@ -228,7 +219,7 @@ fn main() -> Result<()> {
             #[cfg(not(debug_assertions))]
             {
                 match command {
-                    DevCommand::CleanupEval(_) | DevCommand::VoiceFilter { .. } => {
+                    DevCommand::CleanupEval(_) => {
                         unreachable!("handled before startup")
                     }
                 }
@@ -262,7 +253,6 @@ fn main() -> Result<()> {
 fn open_app(event_path: PathBuf, device: Option<String>, hidden: bool) -> Result<()> {
     let _instance = desktop::instance::acquire("listener")?;
     labs::log_launch();
-    audio::hex_microphone::host_service();
     macos_rune::run(
         &SHUTDOWN,
         macos_rune::ListenerConfig { event_path, device },

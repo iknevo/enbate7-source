@@ -84,7 +84,6 @@ static DOUBLE_TAP_LOCK: AtomicBool = AtomicBool::new(DEFAULT_DOUBLE_TAP_LOCK);
 static DOUBLE_TAP_ONLY: AtomicBool = AtomicBool::new(false);
 static SHORTCUT_TOGGLE: AtomicBool = AtomicBool::new(false);
 static PAUSE_BROWSER_MEDIA: AtomicBool = AtomicBool::new(false);
-static HEX_MICROPHONE_ENABLED: AtomicBool = AtomicBool::new(false);
 static MICROPHONE_POLICY: AtomicU8 = AtomicU8::new(0);
 static CUSTOM_TRANSFORMATIONS_SELECTED: AtomicBool = AtomicBool::new(false);
 static INDICATOR_POSITION: AtomicU8 = AtomicU8::new(0);
@@ -110,41 +109,6 @@ struct RuntimeTranscriptionSelection {
 struct RuntimeMicrophoneSelection {
     revision: u64,
     device: Option<String>,
-}
-
-/// Experimental opt-in features hidden by default.
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
-#[serde(default)]
-pub struct ExperimentalSettings {
-    pub hex_microphone: bool,
-    pub hex_microphone_mode: crate::audio::voice_filter::VoiceFilterMode,
-    pub hex_microphone_comfort_noise: bool,
-    pub hex_microphone_strength: f32,
-}
-
-impl Default for ExperimentalSettings {
-    fn default() -> Self {
-        Self {
-            hex_microphone: false,
-            hex_microphone_mode: crate::audio::voice_filter::VoiceFilterMode::Muffled,
-            hex_microphone_comfort_noise: true,
-            hex_microphone_strength: 1.0,
-        }
-    }
-}
-
-/// Whether the Voice Filter runs: the listener streams the Hex Microphone
-/// and Enbate7 watches its driver. Its Labs toggle (`experimental.hex_microphone`,
-/// or `HEX_EXPERIMENTAL_MIC`) or an installed driver turns it on, so a driver
-/// apps already use keeps receiving audio.
-pub fn voice_filter_enabled(setting: bool, driver_installed: bool) -> bool {
-    setting || env_hex_experimental_mic() || driver_installed
-}
-
-pub fn env_hex_experimental_mic() -> bool {
-    std::env::var("HEX_EXPERIMENTAL_MIC")
-        .ok()
-        .is_some_and(|v| matches!(v.trim(), "1" | "true" | "TRUE" | "yes"))
 }
 
 /// Where Linux and Windows run the speech model (#856): Auto picks a GPU
@@ -342,8 +306,6 @@ pub struct AppSettings {
     #[cfg(not(hex_capture))]
     #[serde(rename = "capture", skip_serializing_if = "Option::is_none")]
     pub capture_from_other_build: Option<serde_json::Value>,
-    #[serde(default)]
-    pub experimental: ExperimentalSettings,
     /// The Labs features' own switches (`crate::labs`).
     pub labs: LabsSettings,
     /// Start listening when Enbate7 opens (Windows and Linux, where the
@@ -469,7 +431,6 @@ impl Default for AppSettings {
             capture: CaptureSettings::default(),
             #[cfg(not(hex_capture))]
             capture_from_other_build: None,
-            experimental: ExperimentalSettings::default(),
             labs: LabsSettings::default(),
             enable_on_launch: true,
             paste_with_shift: false,
@@ -699,12 +660,6 @@ impl AppSettings {
             CAPTURE_ON.store(self.capture_on(), Ordering::Release);
             crate::capture_host::record_own_windows(self.capture.show_overlays_in_recordings);
         }
-        HEX_MICROPHONE_ENABLED.store(self.experimental.hex_microphone, Ordering::Release);
-        crate::audio::hex_microphone::sync_from_settings(
-            self.experimental.hex_microphone_mode,
-            self.experimental.hex_microphone_comfort_noise,
-            self.experimental.hex_microphone_strength,
-        );
         *HOTKEYS
             .get_or_init(Default::default)
             .write()
@@ -1042,16 +997,6 @@ pub fn double_tap_only() -> bool {
 
 pub fn shortcut_toggle() -> bool {
     SHORTCUT_TOGGLE.load(Ordering::Relaxed)
-}
-
-/// [`voice_filter_enabled`] for the running listener.
-pub fn hex_microphone_enabled() -> bool {
-    crate::labs::Feature::VoiceFilter.shipped()
-        && crate::labs::Feature::VoiceFilter.managed().is_none()
-        && voice_filter_enabled(
-            HEX_MICROPHONE_ENABLED.load(Ordering::Acquire),
-            crate::audio::hex_microphone::driver_bundle_installed(),
-        )
 }
 
 /// The Dock policy while no Settings window is open. An open window always
@@ -1596,16 +1541,6 @@ mod tests {
         fs::write(&dir.path, serde_json::to_vec(&settings).unwrap()).unwrap();
         let loaded = AppSettings::load_from(&dir.path).unwrap();
         assert_eq!(loaded.dictation_hotkey, back_button);
-    }
-
-    #[test]
-    fn the_setting_or_an_installed_driver_turns_the_voice_filter_on_and_labs_never_does() {
-        if env_hex_experimental_mic() {
-            return;
-        }
-        assert!(!voice_filter_enabled(false, false));
-        assert!(voice_filter_enabled(true, false));
-        assert!(voice_filter_enabled(false, true));
     }
 
     #[test]

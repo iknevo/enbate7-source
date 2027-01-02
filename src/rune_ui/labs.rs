@@ -2,11 +2,10 @@
 //! (`crate::labs`), each off by default. Discover shows what's new, then
 //! every lab as a card under its group's collapsible header, and Enabled
 //! what's on. Each card shows its description and switch, and while on any
-//! settings the lab has of its own. A feature with its own pane (Voice Filter,
-//! Modes editor) joins the main sidebar while on and is hidden
+//! settings the lab has of its own. A feature with its own pane (Modes
+//! editor) joins the main sidebar while on and is hidden
 //! while off.
 
-mod backup_microphone;
 mod clipboard_phrase;
 mod group;
 mod header;
@@ -33,7 +32,6 @@ use super::icons::{
     BOOK, CIRCLE_X, GLOBE, KEYBOARD, LANGUAGES, MIC, MOUSE, PANEL, SPARKLES, TERMINAL, TIMER,
     VOLUME, WAVE,
 };
-use super::sidebar::VOICE_FILTER_ICON;
 use super::{Pane, Ui};
 use crate::desktop::i18n::{tr, tr_fill};
 use crate::labs::{Feature, Group};
@@ -63,7 +61,6 @@ pub(super) fn main_panes(ui: &Ui) -> Vec<Pane> {
     let optional = [
         #[cfg(hex_capture)]
         Pane::Annotate,
-        Pane::VoiceFilter,
     ];
     panes.extend(optional.into_iter().filter(|pane| pane.shown(ui)));
     panes
@@ -613,22 +610,6 @@ fn rows(ui: &Ui) -> Vec<Row> {
         None => row(feature, icon),
     };
     let mut rows = Vec::new();
-    if caps.fun && Feature::VoiceFilter.managed().is_some() {
-        rows.push(row(Feature::VoiceFilter, Some(&VOICE_FILTER_ICON)));
-    } else if caps.fun {
-        let locked = super::fun::driver_installed(ui);
-        let voice_filter = row(Feature::VoiceFilter, Some(&VOICE_FILTER_ICON));
-        rows.push(Row {
-            on: super::fun::running(ui),
-            locked,
-            about: if locked {
-                tr("On while the Hex Microphone driver is installed. Uninstall the driver in Voice Filter to turn it off.").into()
-            } else {
-                voice_filter.about.clone()
-            },
-            ..voice_filter
-        });
-    }
     let live_text = row(Feature::LiveText, Some(&WAVE));
     rows.push(Row {
         note: live_text_note(ui),
@@ -914,19 +895,8 @@ fn rows(ui: &Ui) -> Vec<Row> {
     rows.push(row(Feature::ApiProcessing, None));
     rows.push(row(Feature::ApiTimestamps, None));
     rows.push(row(Feature::SpeakersOnly, None));
-    rows.push(row(Feature::KeepMicrophoneOpen, Some(&TIMER)));
-    // macOS opens dictation's microphone through Apple's voice processing, so
-    // Control Center's Mic Mode can offer Voice Isolation, and can keep a
-    // Bluetooth dictation microphone warm across dictations.
     if caps.os == super::platform::Os::Macos {
-        rows.push(row(Feature::KeepBluetoothMicWarm, Some(&MIC)));
-        rows.push(row(Feature::AirpodsStereo, Some(&MIC)));
-        rows.push(row(Feature::VoiceIsolation, Some(&MIC)));
         rows.push(row(Feature::DictationMic, Some(&MIC)));
-        rows.push(row(Feature::BackupMicrophone, Some(&MIC)));
-    }
-    if caps.airpods_direct_capture {
-        rows.push(row(Feature::AirPodsDirectCapture, Some(&MIC)));
     }
     let ultra_locked = Feature::ParakeetUltra.managed().is_none()
         && Feature::ParakeetUltra.off_refusal(&ui.settings).is_some();
@@ -1000,9 +970,6 @@ fn flip(ui: &mut Ui, lab: Lab) {
     if feature.managed().is_some() {
         return;
     }
-    if feature == Feature::VoiceFilter && super::fun::driver_installed(ui) {
-        return;
-    }
     let on = !feature.on(&ui.settings);
     // Parakeet Ultra stays on while it dictates; its card says why.
     if !on && feature.off_refusal(&ui.settings).is_some() {
@@ -1014,8 +981,6 @@ fn flip(ui: &mut Ui, lab: Lab) {
     ui.update(|settings| feature.set(settings, on));
     match feature {
         Feature::KeyboardModelSwitching => ui.open = None,
-        // The card's duration menu closes when its lab does.
-        Feature::KeepMicrophoneOpen => ui.open = None,
         // Its application picker closes with it.
         Feature::YoloMode => {
             if ui.modes.picker_target == super::modes::PickerTarget::YoloMode {
@@ -1078,22 +1043,7 @@ fn extras(ui: &Ui, p: Paint, entry: &Row, layer: &mut Vec<El>) -> Option<El> {
                 )
                 .child(unload_after(ui, p, layer)),
         ),
-        Lab::Feature(Feature::KeepMicrophoneOpen) => Some(
-            row()
-                .key("keep-microphone-open-row")
-                .gap(8.0)
-                .center_y()
-                .flex_wrap()
-                .child(
-                    text(tr("Keep open for"))
-                        .key("label")
-                        .font(controls::DESCRIPTION)
-                        .color(p.muted()),
-                )
-                .child(keep_microphone_open_for(ui, p, layer)),
-        ),
         Lab::Feature(Feature::YoloMode) => Some(yolo_mode::body(ui, p, layer)),
-        Lab::Feature(Feature::BackupMicrophone) => Some(backup_microphone::body(ui, p, layer)),
         Lab::Feature(Feature::CapsLockDictation) => Some(
             row()
                 .key("caps-lock-light-row")
@@ -1259,38 +1209,6 @@ fn unload_after(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         |ui, index| {
             let minutes = UNLOAD_IDLE_MINUTES[index];
             ui.update(|settings| settings.labs.unload_idle_minutes = minutes);
-        },
-        layer,
-    )
-}
-
-/// How long the microphone stays open after a dictation before it is
-/// released. Five choices no longer fit a segmented control on a half-width
-/// card, so the choice opens in a menu.
-fn keep_microphone_open_for(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
-    use crate::app_settings::KEEP_MICROPHONE_OPEN_SECONDS;
-    let labels: Vec<String> = KEEP_MICROPHONE_OPEN_SECONDS
-        .iter()
-        .map(|seconds| match *seconds {
-            0..=59 => tr_fill("{} s", &seconds.to_string()),
-            _ => tr_fill("{} min", &(seconds / 60).to_string()),
-        })
-        .collect();
-    let selected = KEEP_MICROPHONE_OPEN_SECONDS
-        .iter()
-        .position(|seconds| *seconds == ui.settings.labs.keep_microphone_open_seconds)
-        .unwrap_or(1);
-    super::general::quiet_select(
-        ui,
-        p,
-        super::Menu::Pick("keep-microphone-open"),
-        "keep-microphone-open-seconds".to_owned(),
-        tr("Keep open for"),
-        labels,
-        selected,
-        |ui, index| {
-            let seconds = KEEP_MICROPHONE_OPEN_SECONDS[index];
-            ui.update(|settings| settings.labs.keep_microphone_open_seconds = seconds);
         },
         layer,
     )

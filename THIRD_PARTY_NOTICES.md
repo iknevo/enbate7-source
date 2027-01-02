@@ -529,9 +529,9 @@ Upstream: https://gitlab.freedesktop.org/wayland/wayland-protocols
 ## Lucide And Feather
 
 The settings sidebar icons in `assets/icons/` (`settings`, `modes`,
-`history`, `voice-filter`, `scrawl`) are
+`history`, `scrawl`) are
 Lucide 1.62.0's `sliders-horizontal`, `layers`, `history`,
-`audio-waveform`, and `scan-line`, with stroke
+and `scan-line`, with stroke
 attributes moved onto each element and a 1.75 stroke.
 The `assets/icons/lucide/*.svg` assets in the Windows development branch are
 also from Lucide: https://github.com/lucide-icons/lucide

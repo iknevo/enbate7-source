@@ -297,13 +297,6 @@ fn microphone_release_row(ui: &Ui, p: Paint) -> CardRow {
     let description = if !release {
         tr("The mic stays ready so dictation starts instantly. Your system shows it in use.")
             .to_owned()
-    } else if crate::labs::Feature::KeepMicrophoneOpen.on(&ui.settings)
-        && let Some(delay) = ui.settings.labs.keep_microphone_open_for()
-    {
-        tr_fill(
-            "The mic stays open for {} after each dictation",
-            &tr_fill("{} s", &delay.as_secs().to_string()),
-        )
     } else {
         tr("The mic opens only while you dictate. The first moment can be clipped.").to_owned()
     };
@@ -612,7 +605,7 @@ impl MicLevel {
     /// Plays the mono WAV at `path` from virtual time zero.
     pub(super) fn playing(path: &Path) -> Self {
         Self {
-            recording: crate::audio::voice_filter::read_wav_mono_f32(path).ok(),
+            recording: crate::audio::read_wav_mono_f32(path).ok(),
             ..Self::default()
         }
     }
@@ -1139,76 +1132,6 @@ pub(super) fn side_row(
 
 // ---------------------------------------------------------------------------
 // Shared pieces
-
-/// The optional details at the foot of a pane start closed.
-pub(super) fn advanced_open(ui: &Ui, pane: Pane) -> bool {
-    ui.advanced.contains(&pane)
-}
-
-pub(super) fn disclosure_toggle(ui: &Ui, p: Paint, pane: Pane, label: &str) -> El {
-    disclosure_link(
-        p,
-        "advanced-toggle",
-        label,
-        advanced_open(ui, pane),
-        move |ui: &mut Ui| {
-            if let Some(index) = ui.advanced.iter().position(|open| *open == pane) {
-                ui.advanced.remove(index);
-            } else {
-                ui.advanced.push(pane);
-            }
-        },
-    )
-}
-
-/// The one-line control that opens and closes a fold: its label and a
-/// triangle that points down while `open`.
-pub(super) fn disclosure_link(
-    p: Paint,
-    key: &str,
-    label: &str,
-    open: bool,
-    flip: impl Fn(&mut Ui) + 'static,
-) -> El {
-    let c = &p.k.c;
-    row()
-        .key(key)
-        .role("button")
-        .label(label)
-        .expanded(open)
-        .min_h(super::METRICS.row_h_compact)
-        .px(8.0)
-        // Bleed the fill past the heading, keeping the words above the rows.
-        .ml(tune!(p, heading_pad, super::METRICS.row_px) - 8.0)
-        .gap(4.0)
-        .center_y()
-        .self_start()
-        .radius(p.k.radius.md)
-        .hover(c.hover)
-        .press(c.pressed)
-        .focusable(true)
-        .focus_ring(2.0, 0.0, c.border_focus)
-        .on_press(flip)
-        .child(
-            text(label)
-                .key("title")
-                .font(tune!(p, heading_font, heading_type, p.strong()))
-                .color(tune!(p, heading_ink, heading_color, c.text_muted)),
-        )
-        .child(
-            // The chevrons Labs' groups fold with.
-            rune::icon(
-                if open {
-                    &super::list_detail::UNFOLDED
-                } else {
-                    &super::list_detail::FOLDED
-                },
-                14.0,
-            )
-            .key("arrow")
-            .color(c.icon_muted),
-        )
-}
 
 /// Where the speech model runs (#856): Auto, GPU or CPU, and why this
 /// process runs on the CPU after a GPU failed.

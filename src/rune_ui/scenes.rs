@@ -11,7 +11,7 @@ mod refined_nav;
 use self::base_fixtures::enbate7_update;
 pub(super) use self::base_fixtures::{fixture, mac_fixture, portal_fixture};
 use find_popover::sidebar::scene as sidebar_search;
-use lab_fixtures::{auto_languages, backup_microphone_lab, labs_with_some_on};
+use lab_fixtures::{auto_languages, labs_with_some_on};
 use lab_fixtures::{settings_current, settings_ready, settings_window};
 use onboarding_kit::scenes::{FirstRun, first_run, mac_first_run, model_choice};
 
@@ -571,17 +571,14 @@ pub(super) const SCENES: &[Scene] = &[
         changed.modifiers.shift = None;
         changed.modifiers.command = Some(ModifierSide::Either);
         ui.settings.paste_last_hotkey = Some(changed);
-        ui.advanced.push(Pane::General);
     }),
     ("mac-settings-reset-off", |ui| {
         *ui = mac_fixture();
         ui.settings.paste_last_hotkey = None;
-        ui.advanced.push(Pane::General);
     }),
     // Recording Paste last dictation, which ⌫ turns off.
     ("mac-settings-recording-optional", |ui| {
         *ui = mac_fixture();
-        ui.advanced.push(Pane::General);
         ui.capture = Capture::Listening {
             target: ShortcutTarget::PasteLast,
             message: None,
@@ -609,7 +606,6 @@ pub(super) const SCENES: &[Scene] = &[
     ("mac-input-source-models", |ui| {
         use crate::app_settings::KeyboardModelChoice;
         *ui = mac_fixture();
-        ui.advanced = vec![Pane::General];
         ui.settings.keyboard_model_switching.enabled = true;
         ui.settings.keyboard_model_switching.mappings = [
             (
@@ -685,7 +681,6 @@ pub(super) const SCENES: &[Scene] = &[
             devices.system_default = Some("MacBook Pro Microphone".into());
             devices.bluetooth_default_passed_over = Some("Alex Pods".into());
         }
-        ui.advanced = vec![Pane::General];
     }),
     ("mac-settings-vocabulary", |ui| {
         *ui = mac_fixture();
@@ -746,7 +741,6 @@ pub(super) const SCENES: &[Scene] = &[
     }),
     ("mac-settings-advanced", |ui| {
         *ui = mac_fixture();
-        ui.advanced = vec![Pane::General];
     }),
     // Pin both parts of an actual local build, independent of the render host.
     ("mac-local-build", |ui| {
@@ -827,56 +821,6 @@ pub(super) const SCENES: &[Scene] = &[
             view.screen_needs_restart = true;
         })
     }),
-    ("mac-voice-filter", |ui| {
-        *ui = mac_fixture();
-        ui.pane = Pane::VoiceFilter;
-    }),
-    ("mac-voice-filter-muted", |ui| {
-        *ui = mac_fixture();
-        ui.platform.tuning.mode = crate::audio::voice_filter::VoiceFilterMode::Muted;
-        ui.platform.demo = Some(fun::preview_demo(
-            false,
-            Some(crate::audio::hex_microphone::DemoPlaybackTrack::Effect(
-                crate::audio::voice_filter::VoiceFilterMode::Robot,
-            )),
-        ));
-        ui.pane = Pane::VoiceFilter;
-    }),
-    ("mac-voice-filter-driver-missing", |ui| {
-        *ui = mac_fixture();
-        if let Some(driver) = &mut ui.platform.hex_microphone {
-            driver.driver_bundle_installed = false;
-            driver.driver_loaded = false;
-            driver.mic_in_use = false;
-            driver.sink_streaming = false;
-            driver.installed_version = None;
-            driver.active_apps.clear();
-        }
-        if let Some(demo) = &mut ui.platform.demo {
-            demo.has_recording = false;
-        }
-        ui.pane = Pane::VoiceFilter;
-    }),
-    ("voice-filter", |ui| {
-        *ui = fixture(DesktopShortcuts::Commands);
-        ui.platform = platform::PlatformState::preview(platform::Capabilities::LINUX);
-        ui.host = platform::PlatformHost::Fixture(Vec::new());
-        ui.settings.experimental.hex_microphone = true;
-        ui.pane = Pane::VoiceFilter;
-    }),
-    ("voice-filter-unavailable", |ui| {
-        *ui = fixture(DesktopShortcuts::Commands);
-        ui.platform = platform::PlatformState::preview(platform::Capabilities::LINUX);
-        ui.host = platform::PlatformHost::Fixture(Vec::new());
-        if let Some(source) = &mut ui.platform.hex_microphone {
-            source.driver_loaded = false;
-            source.action_state = crate::audio::hex_microphone::DriverActionState::Failed(
-                "pw-cat was not found; Hex Microphone needs PipeWire".into(),
-            );
-        }
-        ui.settings.experimental.hex_microphone = true;
-        ui.pane = Pane::VoiceFilter;
-    }),
     ("mac-labs", labs_with_some_on),
     ("mac-labs-refined", refined_nav::labs),
     ("mac-labs-refined-enabled", refined_nav::labs_enabled),
@@ -938,13 +882,6 @@ pub(super) const SCENES: &[Scene] = &[
         ui.settings.labs.yolo_mode_apps = vec!["Messages".into(), "Slack".into()];
         crate::labs::apply(&ui.settings.labs);
         ui.lab_store.search = rune::TextEdit::new("YOLO".to_owned());
-    }),
-    // Labs › Backup microphone's card while on, with a backup chosen, and
-    // again with its menu open.
-    ("mac-labs-backup-microphone", backup_microphone_lab),
-    ("mac-labs-backup-microphone-picker", |ui| {
-        backup_microphone_lab(ui);
-        ui.open = Some(Menu::Pick("backup-microphone"));
     }),
     // The same card with its Only in picker open over the cards below.
     ("mac-labs-yolo-mode-picker", |ui| {
@@ -1023,7 +960,6 @@ pub(super) const SCENES: &[Scene] = &[
     }),
     ("mac-settings-sides", |ui| {
         *ui = mac_fixture();
-        ui.advanced = vec![Pane::General];
         ui.settings.dictation_hotkey = HotkeyBinding {
             modifiers: HotkeyModifiers {
                 option: Some(crate::app_settings::ModifierSide::Left),

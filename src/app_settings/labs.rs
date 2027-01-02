@@ -156,39 +156,10 @@ pub struct LabsSettings {
     /// The engine unloads the speech model after `unload_idle_minutes` (1, 5, 15 default, 30, 60) unused (issue 442).
     pub unload_idle: bool,
     pub unload_idle_minutes: u32,
-    /// With Release microphone while idle on, the microphone stays open for
-    /// `keep_microphone_open_seconds` after a capture, so the next one starts
-    /// at once.
-    pub keep_microphone_open: bool,
-    /// One of [`KEEP_MICROPHONE_OPEN_SECONDS`]; another value loads the
-    /// default.
-    #[serde(deserialize_with = "deserialize_keep_microphone_open_seconds")]
-    pub keep_microphone_open_seconds: u32,
-    /// Keep a Bluetooth dictation microphone open between dictations on macOS
-    /// instead of closing it on media playback or after the 20 s burst window;
-    /// headset audio stays in call quality while the microphone is open.
-    pub keep_bluetooth_mic_warm: bool,
     /// `enbate7 dictation start|toggle --mic <name>` records that dictation from
     /// the microphone named, leaving the saved one as it is (macOS; Labs ›
     /// Pick the microphone from the CLI).
     pub dictation_mic: bool,
-    /// When the saved microphone opens but delivers only silence, such as a
-    /// wireless receiver whose transmitter is off, that dictation records
-    /// from `backup_microphone_device` instead (macOS; Labs › Backup
-    /// microphone).
-    pub backup_microphone: bool,
-    /// The backup by name, or System default while `None`. One that isn't
-    /// connected falls back to System default.
-    pub backup_microphone_device: Option<String>,
-    /// Capture dictation audio directly from connected AirPods over Bluetooth
-    /// L2CAP/DoAP on Linux, keeping stereo A2DP playback active without
-    /// switching into hands-free call audio (Linux; Labs › AirPods direct
-    /// microphone).
-    pub airpods_direct_capture: bool,
-    /// Keep supported AirPods in 48 kHz stereo with faster microphone startup
-    /// while Enbate7 uses them to dictate on macOS 26 or later, instead of
-    /// switching to call-quality mono (Labs › Keep AirPods in stereo).
-    pub airpods_stereo: bool,
     /// A pasted dictation stays on the clipboard, not the previous one (macOS and Windows, issue 200).
     pub keep_on_clipboard: bool,
     /// When dictating into the OpenCode desktop app, paste the dictation's
@@ -347,10 +318,6 @@ pub struct LabsSettings {
     /// General › Sounds lists Rise and fall, and a saved choice of it plays
     /// (Labs › Rise and fall sounds); off, it plays Classic keys.
     pub rise_and_fall_sounds: bool,
-    /// Dictation's microphone opens through Apple's voice processing, so
-    /// Control Center's Mic Mode can offer Voice Isolation (macOS, Labs ›
-    /// Voice isolation).
-    pub voice_isolation: bool,
     /// Short standalone spoken commands scroll and switch OpenCode sessions
     /// silently with a brief HUD echo instead of pasting (macOS developer
     /// builds, Labs › Voice remote).
@@ -518,10 +485,6 @@ pub const HUD_BOTTOM_GAP_DEFAULT: u16 = 24;
 /// further so the plate stays inside the visible frame.
 pub const HUD_BOTTOM_GAP_MAX: u16 = 400;
 
-/// The times Labs › Keep mic open after dictating offers, in seconds:
-/// 30 s, 1, 3, 5, and 30 minutes.
-pub const KEEP_MICROPHONE_OPEN_SECONDS: [u32; 5] = [30, 60, 180, 300, 1_800];
-
 /// The retired Yearly stats lab merged into Dictation stats: its daily
 /// rollup and year heatmap are part of the one lab now.
 pub(super) const YEARLY_STATS_MERGE_MIGRATION: &str = "yearly-stats-merge";
@@ -551,41 +514,6 @@ impl AppSettings {
             self.migrations.push(YEARLY_STATS_MERGE_MIGRATION.into());
         }
         self.labs.yearly_stats = None;
-    }
-}
-
-impl LabsSettings {
-    /// The default [`KEEP_MICROPHONE_OPEN_SECONDS`] choice.
-    pub const DEFAULT_KEEP_MICROPHONE_OPEN_SECONDS: u32 = 60;
-
-    /// How long a capture's microphone keeps open once it ends, while Labs ›
-    /// Keep mic open after dictating is on. `None` turns it off, and
-    /// a choice outside [`KEEP_MICROPHONE_OPEN_SECONDS`] (a hand-edited file)
-    /// also reads as off rather than guessing.
-    pub fn keep_microphone_open_for(&self) -> Option<std::time::Duration> {
-        let seconds = self.keep_microphone_open_seconds;
-        (self.keep_microphone_open && KEEP_MICROPHONE_OPEN_SECONDS.contains(&seconds))
-            .then(|| std::time::Duration::from_secs(u64::from(seconds)))
-    }
-}
-
-/// A saved `keep_microphone_open_seconds` must name one of
-/// [`KEEP_MICROPHONE_OPEN_SECONDS`]; another value fails to load, so the
-/// field returns to its default with the usual launch note.
-fn deserialize_keep_microphone_open_seconds<'de, D>(deserializer: D) -> Result<u32, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let seconds = u32::deserialize(deserializer)?;
-    if KEEP_MICROPHONE_OPEN_SECONDS.contains(&seconds) {
-        Ok(seconds)
-    } else {
-        Err(serde::de::Error::custom(format!(
-            "expected one of {}",
-            KEEP_MICROPHONE_OPEN_SECONDS
-                .map(|seconds| seconds.to_string())
-                .join(", ")
-        )))
     }
 }
 
@@ -632,14 +560,7 @@ impl Default for LabsSettings {
             cancel_any_mode: false,
             unload_idle: false,
             unload_idle_minutes: 15,
-            keep_microphone_open: false,
-            keep_microphone_open_seconds: Self::DEFAULT_KEEP_MICROPHONE_OPEN_SECONDS,
-            keep_bluetooth_mic_warm: false,
             dictation_mic: false,
-            backup_microphone: false,
-            backup_microphone_device: None,
-            airpods_direct_capture: false,
-            airpods_stereo: false,
             keep_on_clipboard: false,
             paste_dictation_audio: false,
             copy_only: false,
@@ -698,7 +619,6 @@ impl Default for LabsSettings {
             liquid_glass_hud: false,
             classic_indicator: false,
             rise_and_fall_sounds: false,
-            voice_isolation: false,
             voice_remote: false,
             yolo_mode: false,
             yolo_mode_apps: Vec::new(),

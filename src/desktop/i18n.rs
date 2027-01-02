@@ -11,11 +11,7 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
 use strings::TRANSLATIONS;
 
-mod airpods_direct;
-mod airpods_stereo;
 mod arabic_dialect;
-mod backup_microphone;
-mod bluetooth_warm;
 mod chinese_output;
 mod classic_indicator;
 mod cleanup;
@@ -71,7 +67,6 @@ mod traditional_chinese;
 mod translate_lab;
 mod turkish;
 mod vocabulary_spellings;
-mod voice_isolation;
 mod voice_remote;
 mod window_refresh;
 mod windows_proxy_sign_in;
@@ -385,11 +380,7 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         chinese_output::TRANSLATIONS,
         cohere_v2::TRANSLATIONS,
         classic_indicator::TRANSLATIONS,
-        bluetooth_warm::TRANSLATIONS,
         dictation_mic::TRANSLATIONS,
-        backup_microphone::TRANSLATIONS,
-        airpods_direct::TRANSLATIONS,
-        airpods_stereo::TRANSLATIONS,
         rise_and_fall::TRANSLATIONS,
         voice_remote::TRANSLATIONS,
         window_refresh::TRANSLATIONS,
@@ -738,7 +729,6 @@ mod tests {
         include_str!("../rune_ui.rs"),
         include_str!("../rune_ui/drop_transcribe.rs"),
         include_str!("../rune_ui/explainer.rs"),
-        include_str!("../rune_ui/fun.rs"),
         include_str!("../rune_ui/general.rs"),
         include_str!("../rune_ui/general/chinese.rs"),
         include_str!("../rune_ui/general/extra_shortcuts.rs"),

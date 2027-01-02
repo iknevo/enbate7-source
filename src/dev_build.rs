@@ -21,9 +21,7 @@ pub fn is_dev_build() -> bool {
 /// Whether this build was made on this machine rather than published: debug,
 /// test, `HEX_LOCAL_BUILD=1`, or an unstamped `0.0.0-dev-local` checkout build
 /// (`build.rs`, as in Nix). A build stamped with a channel is a distributed
-/// release even when that channel is dev, and the dev channel's macOS builds
-/// are signed with Anomaly's Developer ID exactly like stable ones, so they
-/// are not local.
+/// release even when that channel is dev, so it is not local.
 ///
 /// Nor is a release build of the dev branch: `cargo build --release` and
 /// `scripts/build-app.sh` report the crate version, and a manually
@@ -34,6 +32,7 @@ pub fn is_dev_build() -> bool {
 /// Narrower than `is_dev_build` (the dev channel is a dev build but not a
 /// local one) and wider than `app_paths::is_local_build`, which only reads
 /// `HEX_LOCAL_BUILD`.
+#[cfg(hex_live_knobs)]
 pub fn is_local_build() -> bool {
     #[cfg(test)]
     if STABLE.get() {
@@ -78,8 +77,7 @@ pub(crate) fn is_dev_build_for(
     is_local_build_for(debug, test, local_build, test_build, channel, version)
         || matches!(channel, Some("dev"))
         // A dev version stamped by hand without HEX_BUILD_CHANNEL is still a
-        // dev build (it was before the split), though it may be a signed
-        // release for the driver install.
+        // dev build (it was before the split).
         || (channel.is_none() && version.contains("-dev"))
 }
 
@@ -176,8 +174,7 @@ mod tests {
         ));
     }
 
-    /// The Hex Microphone driver install verifies signatures unless the build
-    /// is local, and the dev channel publishes signed releases.
+    /// The dev channel publishes signed releases.
     #[test]
     fn only_unpublished_builds_are_local() {
         // Dev-channel macOS builds are built with HEX_BUILD_CHANNEL=dev and
@@ -198,7 +195,6 @@ mod tests {
             Some("stable"),
             "3.4.0"
         ));
-        // A build made on this machine installs the driver it built itself.
         assert!(is_local_build_for(
             true,
             false,

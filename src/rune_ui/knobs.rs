@@ -163,27 +163,6 @@ catalog! { v2;
         empty_type: title_type("Empty title type"),
         hint_delta: points("Extra hint width", 0.0, -80.0, 32.0),
     },
-    "Voice effects", "effects" => {
-        effect_gap: points("Tile gap", 8.0, 0.0, 24.0),
-        effect_w: points("Tile width", 180.0, 144.0, 280.0),
-        effect_h: points("Tile height", METRICS.row_h, 32.0, 64.0),
-        effect_pad: points("Effect padding", 12.0, 0.0, 24.0),
-        effect_radius: corner("Tile radius"),
-        effect_font: Knob::choice("Effect type", &["Default", "UI medium", "Body", "Body medium"], 0),
-    },
-    "Voice preview", "fun-try-it" => {
-        preview_gap: points("Preview gap", 10.0, 0.0, 24.0),
-        preview_pad: points("Preview padding", 10.0, 0.0, 24.0),
-        source_gap: points("Control gap", 8.0, 0.0, 24.0),
-        wave_pad: points("Waveform padding", 12.0, 0.0, 24.0),
-        wave_radius: corner("Waveform radius"),
-    },
-    "Voice adjustments", "tuning" => {
-        adjust_gap: points("Adjustment gap", 12.0, 0.0, 24.0),
-        adjust_pad: points("Adjustment padding", 10.0, 0.0, 24.0),
-        slider_gap: points("Slider gap", 16.0, 0.0, 32.0),
-        slider_w: points("Slider width", super::fun::SLIDER_WIDTH, 180.0, 360.0),
-    },
 }
 
 impl Paint {
@@ -377,9 +356,6 @@ pub(super) enum Part {
     Page { inset: f32, gap: f32 },
     Section { gap: f32 },
     Segmented,
-    Effects,
-    Preview,
-    Adjustments,
     Description,
     Button,
     ListRow,
@@ -403,15 +379,11 @@ fn target(hits: &[rune::Picked]) -> Option<Target> {
             Some("list-column" | "detail-card" | "split-rule") => "Reading panes",
             Some("pane-title") => "View heading",
             Some("panel") => "View container",
-            Some("advanced-toggle") => "Section headings",
             _ => match hit.data::<Part>() {
                 Some(Part::Description) => "Descriptions",
                 Some(Part::Button) => "Buttons",
                 Some(Part::ListRow) => "List rows",
                 Some(Part::Empty) => "Empty states",
-                Some(Part::Effects) => "Voice effects",
-                Some(Part::Preview) => "Voice preview",
-                Some(Part::Adjustments) => "Voice adjustments",
                 Some(Part::Segmented) => "Segmented controls",
                 Some(Part::Page { .. } | Part::Section { .. }) => continue,
                 Some(Part::Row) => "Settings rows",
@@ -428,10 +400,7 @@ fn target(hits: &[rune::Picked]) -> Option<Target> {
             break;
         }
         let x = hit.local()[0];
-        edge = matches!(
-            name,
-            "Settings rows" | "Voice effects" | "Voice preview" | "Voice adjustments"
-        ) && x.min(hit.rect()[2] - x) < 8.0;
+        edge = (name == "Settings rows") && x.min(hit.rect()[2] - x) < 8.0;
         result = Some(Target {
             name,
             rect: hit.rect(),

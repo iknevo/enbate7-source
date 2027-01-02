@@ -552,7 +552,7 @@ fn expanding_labs_keeps_the_sidebar_matches_in_every_language() {
                 _ => None,
             })
             .collect();
-        assert!(hits.len() > 3);
+        assert!(!hits.is_empty());
         rt.update(|ui, tx| {
             labs::reveal(
                 ui,

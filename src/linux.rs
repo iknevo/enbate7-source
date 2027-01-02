@@ -1,4 +1,3 @@
-pub(crate) mod airpods;
 pub(crate) mod annotate_overlays;
 pub(crate) mod app;
 pub(crate) mod atspi;
@@ -19,7 +18,6 @@ pub(crate) mod live_typing;
 pub(crate) mod login_item;
 pub(crate) mod output;
 pub(crate) mod paste;
-pub(crate) mod pipewire;
 pub(crate) mod pointer_output;
 pub(crate) mod portal;
 pub(crate) mod remote_desktop;

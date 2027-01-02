@@ -436,47 +436,10 @@ pub(super) const KEYS: &[Key] = &[
         "Minutes unused before Labs › Free memory when idle unloads the model",
     ),
     key(
-        "labs.keep_microphone_open",
-        Kind::Bool,
-        "Labs: with Release microphone while idle on, keep the microphone open for a while after each dictation so the next one starts at once",
-    ),
-    key(
-        "labs.keep_microphone_open_seconds",
-        Kind::NumberChoice(&["30", "60", "180", "300", "1800"]),
-        "Seconds the microphone stays open after a dictation with Labs › Keep mic open after dictating on: 30 s, 1, 3, 5, or 30 minutes",
-    ),
-    key(
-        "labs.keep_bluetooth_mic_warm",
-        Kind::Bool,
-        "Labs: keep a Bluetooth headset's microphone open between dictations so recording starts right away without Bluetooth profile switching; headset audio quality stays active while open (macOS)",
-    ),
-    key(
         "labs.dictation_mic",
         Kind::Bool,
         "Labs: `enbate7 dictation start|toggle --mic <name>` records that dictation from the microphone \
          named, without changing the saved microphone (macOS)",
-    ),
-    key(
-        "labs.backup_microphone",
-        Kind::Bool,
-        "Labs: when the saved microphone opens but delivers only silence, that dictation records \
-         from labs.backup_microphone_device; the next dictation checks the saved one again (macOS)",
-    ),
-    optional(
-        "labs.backup_microphone_device",
-        Kind::Text,
-        "Labs: the backup microphone by name; system-default (or none) uses the system's default \
-         input, as does a backup that isn't connected",
-    ),
-    key(
-        "labs.airpods_direct_capture",
-        Kind::Bool,
-        "Labs: capture dictation audio directly from connected AirPods over Bluetooth L2CAP/DoAP without switching stereo A2DP playback into hands-free call audio (Linux)",
-    ),
-    key(
-        "labs.airpods_stereo",
-        Kind::Bool,
-        "Labs: keep supported AirPods in 48 kHz stereo with faster microphone startup while Enbate7 uses them to dictate, instead of switching to call-quality mono (macOS)",
     ),
     key(
         "labs.keep_on_clipboard",
@@ -773,11 +736,6 @@ pub(super) const KEYS: &[Key] = &[
         "Labs: a dictation transcribed as a whole clip hears only the start and end of each long pause, so slow computers paste sooner (Linux and Windows)",
     ),
     key(
-        "labs.voice_isolation",
-        Kind::Bool,
-        "Labs: dictation's microphone opens through Apple's voice processing, so Control Center's Mic Mode can offer Voice Isolation and background noise is reduced; captures and the level meter stay on normal capture (macOS)",
-    ),
-    key(
         "labs.annotate_shortcut_pastes",
         Kind::Bool,
         "Labs: pressing the Annotate shortcut while a finished capture's capsule shows Paste, with no list open, pastes it into the app in front as clicking Paste does; the next press records, and a capsule with a suggestion still opens the search (macOS and Windows)",
@@ -973,36 +931,6 @@ pub(super) const KEYS: &[Key] = &[
         "labs.refined_navigation",
         Kind::Bool,
         "Labs: refined navigation and view switching (dev builds)",
-    ),
-    key(
-        "experimental.hex_microphone",
-        Kind::Bool,
-        "Labs: the Voice Filter and its Hex Microphone virtual input",
-    ),
-    key(
-        "experimental.hex_microphone_mode",
-        Kind::Choice(&[
-            "normal",
-            "muffled",
-            "quiet",
-            "muted",
-            "chipmunk",
-            "robot",
-            "walkie",
-            "underwater",
-            "far",
-        ]),
-        "What Hex Microphone does to your voice while you dictate",
-    ),
-    key(
-        "experimental.hex_microphone_comfort_noise",
-        Kind::Bool,
-        "Hex Microphone fills silence with soft noise",
-    ),
-    key(
-        "experimental.hex_microphone_strength",
-        UNIT,
-        "How strongly Hex Microphone applies its filter, from 0 to 1",
     ),
     key(
         "enable_on_launch",

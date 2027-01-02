@@ -6,7 +6,7 @@
 //! data and their actions are [`PlatformRequest`]s.
 
 use crate::rune_ui::lists::row_button;
-use rune::{El, row};
+use rune::El;
 
 use super::controls::{ButtonKind, Paint, section, setting_row};
 use super::lists::{PermissionControl, permission_control};
@@ -14,8 +14,7 @@ use super::paste_access::PasteAccess;
 use super::platform::{NotesAvailability, PlatformRequest};
 use super::{Pane, ShortcutTarget, Ui};
 use crate::app_settings::{AppSettings, HotkeyBinding, ModifierSide};
-use crate::audio::hex_microphone::DriverActionState;
-use crate::desktop::i18n::{tr, tr_fill};
+use crate::desktop::i18n::tr;
 use crate::desktop::onboarding::{PermissionAction, PermissionKind, PermissionWarning};
 
 /// A permission's row key, its name as System Settings lists it, and what
@@ -291,83 +290,6 @@ pub(super) fn clean_up_note(availability: NotesAvailability) -> Option<String> {
 /// Whether an organization turned OpenCode processing off.
 pub(super) fn opencode_managed() -> bool {
     crate::policy::Policy::current().locks(crate::policy::Lock::OpenCodeProcessing)
-}
-
-/// The virtual microphone driver's row: install, update, or uninstall it.
-pub(super) fn driver_row(ui: &Ui, p: Paint) -> El {
-    let title = tr("Hex Microphone");
-    let Some(status) = &ui.platform.hex_microphone else {
-        return setting_row(
-            p,
-            "hex-mic-driver",
-            title,
-            Some(tr("Checking…")),
-            row().key("none"),
-        );
-    };
-    let action = |key: &str, label: &str, request: PlatformRequest| {
-        row_button(
-            p,
-            key,
-            label,
-            ButtonKind::Secondary,
-            move |ui: &mut Ui, _| ui.ask(request.clone()),
-        )
-    };
-    let mut controls = row().key("controls").gap(8.0).center_y().flex_wrap();
-    let in_use = status.driver_loaded && status.mic_in_use;
-    let mut description = if in_use && !status.active_apps.is_empty() {
-        tr_fill("In use by {}", &status.active_apps.join(", "))
-    } else if in_use {
-        tr("In use").into()
-    } else if status.driver_loaded {
-        tr("Select Hex Microphone as the input in your call app").into()
-    } else if status.driver_bundle_installed {
-        tr("Hex Microphone is installed but unavailable").into()
-    } else {
-        tr("Installation briefly restarts system audio").into()
-    };
-    match &status.action_state {
-        DriverActionState::Installing => {
-            description = tr("Installing driver and restarting Core Audio…").into()
-        }
-        DriverActionState::Uninstalling => {
-            description = tr("Removing driver and restarting Core Audio…").into()
-        }
-        state => {
-            if let DriverActionState::Failed(reason) = state {
-                description = format!("{} · {}", tr("Failed"), reason);
-            }
-            if matches!(state, DriverActionState::Cancelled) {
-                description = format!("{} · {}", tr("Cancelled"), description);
-            }
-            if status.driver_bundle_installed {
-                if status.needs_update() || !status.driver_loaded {
-                    controls = controls.child(action(
-                        "update",
-                        if status.needs_update() {
-                            tr("Update")
-                        } else {
-                            tr("Retry")
-                        },
-                        PlatformRequest::InstallHexMicrophone,
-                    ));
-                }
-                controls = controls.child(action(
-                    "uninstall",
-                    tr("Uninstall"),
-                    PlatformRequest::UninstallHexMicrophone,
-                ));
-            } else {
-                controls = controls.child(action(
-                    "install",
-                    tr("Install Hex Microphone"),
-                    PlatformRequest::InstallHexMicrophone,
-                ));
-            }
-        }
-    }
-    setting_row(p, "hex-mic-driver", title, Some(&description), controls)
 }
 
 /// `target`'s modifier-only shortcut moved to `side`, unless that collides

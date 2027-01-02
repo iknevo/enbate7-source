@@ -637,10 +637,6 @@ struct Recording {
     /// Keeps a Claude Code waiting for this recording's words; cancelling the
     /// recording ends it.
     writer: Option<crate::dictation::claude_code::Ahead>,
-    /// Filters Hex Microphone from the hold threshold until the recording
-    /// ends (macOS follows its recording environment instead).
-    #[cfg(target_os = "linux")]
-    voice_filter: Option<crate::audio::hex_microphone::Dictation>,
 }
 
 impl Recording {
@@ -701,8 +697,6 @@ impl Recording {
             #[cfg(target_os = "macos")]
             apple_warmth: None,
             writer: None,
-            #[cfg(target_os = "linux")]
-            voice_filter: None,
         })
     }
 
@@ -789,10 +783,6 @@ impl Recording {
             self.load_translation_model();
             self.begin_apple_warmth();
             self.environment.activate(&mut self.suppression_reports);
-        }
-        #[cfg(target_os = "linux")]
-        {
-            self.voice_filter = Some(crate::audio::hex_microphone::Dictation::begin());
         }
         true
     }
@@ -1055,11 +1045,6 @@ impl DictationCapture {
         let pre_roll = samples_for(duration, self.sample_rate).min(self.ring.len());
         let mut recording = Recording::new(now, self.sample_rate);
         recording.intentional = intentional;
-        #[cfg(target_os = "linux")]
-        {
-            recording.voice_filter =
-                intentional.then(crate::audio::hex_microphone::Dictation::begin);
-        }
         #[cfg(target_os = "macos")]
         {
             let (environment, reports) = match &self.recording_environment {

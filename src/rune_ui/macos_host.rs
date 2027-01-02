@@ -23,10 +23,7 @@ use objc2::runtime::AnyObject;
 use objc2_app_kit::{NSEvent, NSEventMask, NSEventType};
 
 use super::hotkey_keys::hotkey_key;
-use super::platform::{
-    NativeHost, NotesAvailability, PlatformRequest, PlatformState, poll_voice_filter,
-    voice_filter_request,
-};
+use super::platform::{NativeHost, NotesAvailability, PlatformRequest, PlatformState};
 use super::practice::PracticeFeed;
 use super::settings::Chord;
 use super::{HostState, ServiceView};
@@ -653,10 +650,6 @@ impl NativeHost for MacHost {
             PlatformRequest::RefreshLoginItem => {
                 let _ = self.request_login(LoginItemRequest::Status);
             }
-            PlatformRequest::InstallHexMicrophone
-            | PlatformRequest::UninstallHexMicrophone
-            | PlatformRequest::SetTuning(_)
-            | PlatformRequest::HexMicrophoneDemo(_) => voice_filter_request(request),
             PlatformRequest::Relaunch => {
                 if let Err(error) = crate::desktop::onboarding::record_relaunch(
                     crate::desktop::onboarding::unix_ms(),
@@ -706,8 +699,6 @@ impl NativeHost for MacHost {
                 }
             }
         }
-        let refresh = Instant::now() >= self.refresh_at;
-        changed |= poll_voice_filter(state, refresh);
         #[cfg(hex_capture)]
         {
             changed |= self.scrawl.poll(state, Instant::now() >= self.refresh_at);

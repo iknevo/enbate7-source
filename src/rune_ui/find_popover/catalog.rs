@@ -73,15 +73,6 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
     modes(ui, &mut c);
     #[cfg(hex_capture)]
     annotate(ui, &mut c);
-    if Pane::VoiceFilter.shown(ui) {
-        let key = if ui.platform.caps.hex_microphone {
-            "hex-mic-driver"
-        } else {
-            "hex-mic-source"
-        };
-        c.add(Pane::VoiceFilter, key, None, tr_both("Hex Microphone"))
-            .keywords("virtual microphone driver voice filter effect call");
-    }
     for pane in labs::main_panes(ui) {
         c.pane(
             pane,

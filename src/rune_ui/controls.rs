@@ -308,10 +308,7 @@ pub(super) fn stack(p: Paint, rows: Vec<CardRow>) -> Vec<El> {
                 children.extend((index > 0).then(|| separator(p, format!("sep{}", index - 1))));
                 let row = *row;
                 #[cfg(hex_live_knobs)]
-                let row = match row.key_ref() {
-                    Some("tuning") => row.data(super::knobs::Part::Adjustments),
-                    _ => row.data(super::knobs::Part::Row),
-                };
+                let row = row.data(super::knobs::Part::Row);
                 children.push(row);
             }
             CardRow::Folding { key, rows } => {

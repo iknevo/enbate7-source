@@ -2,18 +2,6 @@
 
 #[rustfmt::skip]
 pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
-    ("AirPods direct microphone", "Directe AirPods-microfoon"),
-    ("Use your AirPods microphone directly over Bluetooth without switching headphones into call-quality audio.", "Gebruik je AirPods-microfoon rechtstreeks via Bluetooth zonder dat je koptelefoon overschakelt naar audio in gesprekskwaliteit."),
-    ("Keep AirPods in stereo", "AirPods in stereo houden"),
-    ("Keep supported AirPods in 48 kHz stereo with faster mic startup while dictating", "Houd ondersteunde AirPods in 48 kHz stereo met een snellere microfoonstart tijdens het dicteren"),
-    ("Backup microphone", "Reservemicrofoon"),
-    ("When your microphone is connected but silent, like a wireless receiver whose transmitter is off, the backup records that dictation. The next one tries your microphone again.", "Als je microfoon verbonden is maar stil blijft, zoals een draadloze ontvanger waarvan de zender uit staat, neemt de reservemicrofoon die dictatie op. Bij de volgende wordt je microfoon opnieuw geprobeerd."),
-    ("Backup", "Reserve"),
-    ("{} (not connected)", "{} (niet verbonden)"),
-    ("{saved} is silent. Using {backup} for this dictation.", "{saved} is stil. {backup} wordt gebruikt voor deze dictatie."),
-    ("Keep Bluetooth microphone warm", "Bluetooth-microfoon paraat houden"),
-    ("Keep a Bluetooth headset's microphone open between dictations so recording starts right away. Headset audio stays in call quality while it's open.", "Houd de microfoon van een Bluetooth-headset open tussen dictaties zodat de opname meteen start. Zolang hij open is, blijft de headsetaudio in gesprekskwaliteit."),
-    ("Connected", "Verbonden"),
     ("3 steps", "3 stappen"),
     ("More accurate in Chinese and 29 more, and it reads your vocabulary", "Nauwkeuriger in Chinees en 29 andere talen, en het leest je woordenlijst"),
     ("Chinese script", "Chinees schrift"),
@@ -105,7 +93,6 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("Rise and fall", "Stijgen en dalen"),
     ("A rising start and a lower, falling stop", "Een stijgende start en een lagere, dalende stop"),
     ("App", "App"),
-    ("Address", "Adres"),
     ("queued", "in wachtrij"),
     ("No annotations yet.", "Nog geen annotaties."),
     ("Annotations from the last 30 days show here.", "Annotaties van de afgelopen 30 dagen verschijnen hier."),
