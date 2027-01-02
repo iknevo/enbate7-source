@@ -32,8 +32,6 @@ use crate::personal_commands::{HostState, StatusSnapshot, StatusTransformation};
 use transformations::transformations;
 
 mod fixtures;
-mod neutral_voice;
-mod prompt_rewrite;
 mod short_rewrite;
 mod transformations;
 
@@ -1260,10 +1258,7 @@ fn processing(
             None,
             tr("Rewrite with OpenCode"),
         );
-        let mut rows = vec![row];
-        rows.extend(neutral_voice::row(ui, p));
-        rows.extend(prompt_rewrite::row(ui, p));
-        return section(p, "processing", tr("Processing"), rows);
+        return section(p, "processing", tr("Processing"), vec![row]);
     }
     let enabled = current.post_processing.enabled;
     let toggle = switch(enabled)
@@ -1284,10 +1279,6 @@ fn processing(
         Some(tr("Sends the transcript to your OpenCode model")),
         toggle,
     )];
-    // Labs › Neutral voice and Rewrite as a prompt replace the rewrite for
-    // this mode, so their rows sit beside the rewrite toggle, not inside it.
-    rows.extend(neutral_voice::row(ui, p));
-    rows.extend(prompt_rewrite::row(ui, p));
     if enabled {
         rows.push(models::model_row(ui, p, Target::Mode(selection), layer));
         rows.extend(short_rewrite::row(ui, p));

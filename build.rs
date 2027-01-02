@@ -71,25 +71,13 @@ fn main() {
     println!("cargo:rustc-link-lib=framework=Speech");
     println!("cargo:rustc-link-lib=framework=AudioToolbox");
     println!("cargo:rustc-link-lib=framework=CoreAudio");
-    // FoundationModels exists only on macOS 26 and later. Weak-link it, and
-    // drop the object's strong autolink entry, so Enbate7 still launches on older
-    // systems and reports Apple Intelligence as unavailable.
-    compile_swift_bridge(
-        "apple_intelligence",
-        "HEXAppleIntelligenceBridge",
-        &["FoundationModels"],
-    );
-    println!("cargo:rustc-link-arg=-Wl,-weak_framework,FoundationModels");
-    // Annotate's screenshots use ScreenCaptureKit's macOS 26 classes
-    // (`SCScreenshotConfiguration`) behind a runtime availability check, but
-    // the bridge's references to them link strongly, so dyld refused to load
-    // Enbate7 on macOS 15 (#4144). Weak-link the whole framework: its macOS 26
-    // classes resolve to null on older systems and capture falls back to
-    // the macOS 15 path.
+    // Weak-link ScreenCaptureKit, which Annotate records with: a class that
+    // only a newer macOS has then resolves to null on an older one, instead
+    // of keeping Enbate7 from starting there (#4144).
     println!("cargo:rustc-link-arg=-Wl,-weak_framework,ScreenCaptureKit");
     // Labs › Clean up what I say runs Enbate7's cleanup tagger through Core ML,
     // on the CPU.
-    compile_swift_bridge("cleanup_tagger", "HEXCleanupTaggerBridge", &[]);
+    compile_swift_bridge("cleanup_tagger", "HEXCleanupTaggerBridge");
     println!("cargo:rustc-link-lib=framework=CoreML");
     compile_permission_guide();
     println!("cargo:rustc-link-arg=-Wl,-rpath,/usr/lib/swift");
@@ -404,7 +392,7 @@ fn compile_permission_guide() {
         .compile("hex_permission_guide");
 }
 
-fn compile_swift_bridge(name: &str, module: &str, without_autolink: &[&str]) {
+fn compile_swift_bridge(name: &str, module: &str) {
     let manifest_dir = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap());
     let output_dir = PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
     let source = manifest_dir.join(format!("src/{name}.swift"));
@@ -421,7 +409,6 @@ fn compile_swift_bridge(name: &str, module: &str, without_autolink: &[&str]) {
         Err(error) => panic!("TARGET is unavailable: {error}"),
     };
     println!("cargo:rerun-if-changed={}", source.display());
-    println!("cargo:rerun-if-env-changed=HEX_NO_APPLE_INTELLIGENCE");
     let mut swift = Command::new("xcrun");
     swift.args([
         "swiftc",
@@ -434,20 +421,6 @@ fn compile_swift_bridge(name: &str, module: &str, without_autolink: &[&str]) {
     swift
         .arg(String::from_utf8_lossy(&sdk.stdout).trim())
         .args(["-target", target]);
-    for framework in without_autolink {
-        swift.args([
-            "-Xfrontend",
-            "-disable-autolink-framework",
-            "-Xfrontend",
-            framework,
-        ]);
-    }
-    // The FoundationModels macros ship only with Xcode. With
-    // `HEX_NO_APPLE_INTELLIGENCE=1` the Command Line Tools are enough, and the
-    // app reports Apple Intelligence as unavailable.
-    if std::env::var("HEX_NO_APPLE_INTELLIGENCE").as_deref() == Ok("1") {
-        swift.args(["-D", "HEX_NO_APPLE_INTELLIGENCE"]);
-    }
     // Swift writes the source path into the program as it is given here: a
     // relative one keeps the builder's own folders out.
     let status = swift

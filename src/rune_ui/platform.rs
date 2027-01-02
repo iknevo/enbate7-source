@@ -130,27 +130,6 @@ impl Capabilities {
     }
 }
 
-/// Whether Apple Intelligence can run on this Mac, as
-/// `apple_intelligence::Availability` reports it.
-// Only the macOS host reports the states fixtures do not show.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) enum NotesAvailability {
-    #[default]
-    Available,
-    DeviceNotEligible,
-    NotEnabled,
-    ModelNotReady,
-    UnsupportedSystem,
-    Unknown,
-}
-
-impl NotesAvailability {
-    pub(super) fn is_available(self) -> bool {
-        self == Self::Available
-    }
-}
-
 /// What the Annotate pane shows.
 #[cfg(hex_capture)]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -226,7 +205,6 @@ pub(super) struct PlatformState {
     /// the login item, so the switch moves at once. Memory only: macOS's
     /// answer replaces it.
     pub(super) login_item_requested: Option<bool>,
-    pub(super) notes: NotesAvailability,
     /// The tour's relaunch failed; the person must reopen Enbate7.
     pub(super) relaunch_failed: bool,
     /// The desktop's paste permission where Enbate7 pastes through the
@@ -291,7 +269,6 @@ impl PlatformState {
             login_item_checking: false,
             login_item_error: None,
             login_item_requested: None,
-            notes: NotesAvailability::Available,
             relaunch_failed: false,
             paste: None,
             clipboard_unrestorable: false,

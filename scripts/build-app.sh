@@ -3,7 +3,6 @@
 # ENBATE7_LOCAL_SIGNING=1 signs it with this Mac's own certificate
 # (scripts/enbate7-signing.sh), so macOS keeps its permissions across rebuilds;
 # otherwise it is ad-hoc signed.
-# HEX_NO_APPLE_INTELLIGENCE=1 builds without Xcode.
 set -eu
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)

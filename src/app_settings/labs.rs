@@ -157,15 +157,6 @@ pub struct LabsSettings {
     /// Italian dictations lose hesitations such as "ehm" and get accent and
     /// apostrophe slips such as "perchè" respelled (Labs › Clean up Italian).
     pub italian_cleanup: bool,
-    pub clean_up_with_apple_intelligence: bool,
-    /// A dictation in a mode that opts in is rewritten into plain, neutral
-    /// wording on this Mac instead of the OpenCode rewrite and the cleanup
-    /// (macOS).
-    pub neutral_voice: bool,
-    /// A dictation in a mode that opts in is restructured into a short prompt
-    /// for a coding agent on this Mac instead of the OpenCode rewrite and the
-    /// cleanup (macOS).
-    pub prompt_rewrite: bool,
     /// A dictation shorter than its mode's word cutoff pastes without the
     /// OpenCode rewrite (Labs › Paste short dictations fast).
     pub skip_short_rewrites: bool,
@@ -517,9 +508,6 @@ impl Default for LabsSettings {
             filler_words: false,
             tech_words: false,
             italian_cleanup: false,
-            clean_up_with_apple_intelligence: false,
-            neutral_voice: false,
-            prompt_rewrite: false,
             skip_short_rewrites: false,
             second_dictation_shortcut: false,
             more_dictation_shortcuts: false,

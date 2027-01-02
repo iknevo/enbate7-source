@@ -11,7 +11,7 @@ use rune::El;
 use super::controls::{ButtonKind, Paint, section, setting_row};
 use super::lists::{PermissionControl, permission_control};
 use super::paste_access::PasteAccess;
-use super::platform::{NotesAvailability, PlatformRequest};
+use super::platform::PlatformRequest;
 use super::{Pane, ShortcutTarget, Ui};
 use crate::app_settings::{AppSettings, HotkeyBinding, ModifierSide};
 use crate::desktop::i18n::tr;
@@ -266,20 +266,6 @@ pub(super) fn error_section(ui: &Ui, p: Paint) -> Option<El> {
         tr("Status"),
         super::settings::error_notes(p, error).into(),
     ))
-}
-
-/// Why Labs › Clean up with Apple Intelligence can't run on this Mac now: the
-/// same words in every Apple Intelligence row. `None` while it can run.
-pub(super) fn clean_up_note(availability: NotesAvailability) -> Option<String> {
-    let reason = match availability {
-        NotesAvailability::Available => return None,
-        NotesAvailability::DeviceNotEligible => tr("This Mac does not support Apple Intelligence"),
-        NotesAvailability::NotEnabled => tr("Turn on Apple Intelligence in System Settings"),
-        NotesAvailability::ModelNotReady => tr("The Apple Intelligence model is still downloading"),
-        NotesAvailability::UnsupportedSystem => tr("Requires macOS 26 or later"),
-        NotesAvailability::Unknown => tr("Apple Intelligence is unavailable"),
-    };
-    Some(reason.to_owned())
 }
 
 /// Whether an organization turned OpenCode processing off.

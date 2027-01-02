@@ -461,21 +461,6 @@ pub(super) const KEYS: &[Key] = &[
          apostrophe slips such as perchè and pò, without an AI model",
     ),
     key(
-        "labs.clean_up_with_apple_intelligence",
-        Kind::Bool,
-        "Labs: fix clearly misheard words and spoken self-corrections in each dictation, on this Mac with Apple Intelligence",
-    ),
-    key(
-        "labs.neutral_voice",
-        Kind::Bool,
-        "Labs: rewrite dictations in chosen modes into plain, neutral wording on this Mac, so your writing style doesn't show (macOS)",
-    ),
-    key(
-        "labs.prompt_rewrite",
-        Kind::Bool,
-        "Labs: turn dictations in chosen modes into a short prompt for coding agents on this Mac: the goal, then constraints, done when, and open questions (macOS)",
-    ),
-    key(
         "labs.skip_short_rewrites",
         Kind::Bool,
         "Labs: paste dictations shorter than a mode's word cutoff without the OpenCode rewrite; set the cutoff for each mode in Modes",

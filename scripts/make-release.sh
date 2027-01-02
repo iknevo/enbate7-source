@@ -42,10 +42,7 @@ out="$root/dist/release"
 mkdir -p "$out"
 rm -f "$out/Enbate7-macos-arm64.zip" "$out/Enbate7-windows-x64.zip" "$out/enbate7-linux-x64.tar.gz" "$out/SHA256SUMS" "$out"/*.sig "$root/dist/release-commit"
 
-# Always without Apple Intelligence, which only the hidden Labs use. Its
-# macros come with Xcode, and a release must not depend on what the
-# Mac that makes it has installed.
-app=$(HEX_NO_APPLE_INTELLIGENCE=1 ENBATE7_LOCAL_SIGNING=1 scripts/build-app.sh)
+app=$(ENBATE7_LOCAL_SIGNING=1 scripts/build-app.sh)
 if grep -raqF "$HOME" "$app"; then
   echo "The Mac app contains this Mac's home folder path." >&2
   exit 1
