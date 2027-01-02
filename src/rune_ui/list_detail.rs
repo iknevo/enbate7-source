@@ -8,9 +8,6 @@ use rune_kit::ScrollBar;
 use super::Ui;
 use super::controls::{DESCRIPTION, METRICS, Paint};
 
-/// The page's edge: where the search field, row fills, and the pane title
-/// start, and where the detail's last action ends under the header's.
-pub(super) const HANG: f32 = METRICS.edge();
 /// A list row's text inset inside its fill: where the search field's icon
 /// sits inside the field (the kit's 8 pt padding and the glyph's own 2), so
 /// the icon, the group labels, and the rows share one left edge.
@@ -126,12 +123,6 @@ fn hairline(p: Paint, key: &str) -> El {
     el().key(key).fill(p.k.c.border_weak).a11y_hidden()
 }
 
-/// The search field over the scrolling list, both inset alike from the
-/// panel's edge and the divider; the list's bar runs down the divider.
-pub(super) fn list_column(p: Paint, search: El, scroll_key: &str, list: El) -> El {
-    list_column_with_rail(p, search, None, scroll_key, list)
-}
-
 /// [`list_column`] with an optional rail tucked between the search field and
 /// the scrolling list, aligned to the list column's horizontal inset.
 pub(super) fn list_column_with_rail(
@@ -190,16 +181,6 @@ pub(super) fn list_column_with_rail(
             super::lists::source_list(list).px(edge),
             fades,
         ))
-}
-
-/// Notices (errors, the opt-in card) above the body, hung like the cards.
-pub(super) fn notices(children: Vec<El>) -> El {
-    col()
-        .key("notices")
-        .px(HANG)
-        .pb(16.0)
-        .gap(8.0)
-        .children(children)
 }
 
 /// One list row's words: the title over its meta line, and the time (or

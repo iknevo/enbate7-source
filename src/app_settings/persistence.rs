@@ -422,7 +422,6 @@ impl AppSettings {
             for (parent, keys) in [
                 ("", &["text_replacements"][..]),
                 ("/transcription", &["recognition_hints"][..]),
-                ("/labs", &["yearly_stats", "cohere_spellings"][..]),
             ] {
                 if let Some(Value::Object(object)) = original.pointer_mut(parent) {
                     for key in keys {
@@ -444,9 +443,7 @@ impl AppSettings {
         if !policy.any() {
             return Cow::Borrowed(self);
         }
-        let mut saved = saved.map_or_else(Self::default, |data| decode(data).0);
-        // A file from before Yearly stats merged keeps its choice under a lock.
-        saved.migrate_yearly_stats_lab();
+        let saved = saved.map_or_else(Self::default, |data| decode(data).0);
         let mut written = self.clone();
         policy.keep_saved(&mut written, &saved);
         Cow::Owned(written)
@@ -650,24 +647,7 @@ fn decode(data: &[u8]) -> (AppSettings, bool) {
     decode_value(&mut value)
 }
 
-/// Old key names a field still reads through `#[serde(alias)]`, as
-/// (object, old key, current key). serde rejects an object holding both as a
-/// duplicate field, so the old key is dropped when the current one is there.
-const SHADOWED_ALIASES: [(&str, &str, &str); 1] =
-    [("/labs", "cohere_spellings", "vocabulary_spellings")];
-
-fn drop_shadowed_aliases(value: &mut Value) {
-    for (parent, old, current) in SHADOWED_ALIASES {
-        if let Some(Value::Object(object)) = value.pointer_mut(parent)
-            && object.contains_key(current)
-        {
-            object.remove(old);
-        }
-    }
-}
-
 fn decode_value(value: &mut Value) -> (AppSettings, bool) {
-    drop_shadowed_aliases(value);
     let mut repaired = false;
     loop {
         match serde_path_to_error::deserialize::<_, AppSettings>(&*value) {
@@ -716,11 +696,7 @@ fn needs_backup(data: &[u8]) -> bool {
     if settings_object(data).is_err() {
         return true;
     }
-    let Ok(mut value) = serde_json::from_slice::<Value>(data) else {
-        return true;
-    };
-    drop_shadowed_aliases(&mut value);
-    let Ok(settings) = serde_json::from_value::<AppSettings>(value) else {
+    let Ok(settings) = serde_json::from_slice::<AppSettings>(data) else {
         return true;
     };
     settings.validate_recording_duck_volume().is_err()

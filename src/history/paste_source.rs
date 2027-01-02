@@ -2,7 +2,7 @@
 //! no retained entry needs a RAM slot. Row previews never authorize a paste.
 #![allow(dead_code, reason = "staged until the mixed shortcut is enabled")]
 
-use super::{HistoryKind, HistoryStore, PasteReuse};
+use super::{HistoryKind, HistoryStore};
 use crate::dictation::paste_last::LastDictation;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -13,7 +13,6 @@ pub(crate) enum Id {
 }
 
 pub(crate) struct Row {
-    pub cancelled: bool,
     pub id: Id,
     pub ready_at: u64,
     pub preview: String,
@@ -56,15 +55,8 @@ impl HistoryStore {
     pub(crate) fn paste_rows(&self, count: usize, now: u64) -> Vec<Row> {
         let mut rows: Vec<_> = self
             .entries()
-            .filter(|e| self.paste_reuse(e, now) != PasteReuse::None)
-            .map(|e| {
-                (
-                    e.timestamp_ms,
-                    Id::Retained(e.id),
-                    e.final_text.as_str(),
-                    e.cancelled,
-                )
-            })
+            .filter(|e| self.reusable(e, now))
+            .map(|e| (e.timestamp_ms, Id::Retained(e.id), e.final_text.as_str()))
             .collect();
         if let Some(r) = &self.recovery
             && self
@@ -72,13 +64,12 @@ impl HistoryStore {
                 .cutoff(now)
                 .is_none_or(|cut| r.ready_at >= cut)
         {
-            rows.push((r.ready_at, r.id, r.last.text(), false));
+            rows.push((r.ready_at, r.id, r.last.text()));
         }
         rows.sort_unstable_by_key(|(at, id, ..)| std::cmp::Reverse((*at, *id)));
         rows.into_iter()
             .take(count)
-            .map(|(ready_at, id, text, cancelled)| Row {
-                cancelled,
+            .map(|(ready_at, id, text)| Row {
                 ready_at,
                 id,
                 preview: text.chars().take(100).collect(),
@@ -111,7 +102,7 @@ impl HistoryStore {
                 .map(|r| r.last.text()),
             Id::Retained(id) => self
                 .entries()
-                .find(|e| e.id == id && self.paste_reuse(e, now) != PasteReuse::None)
+                .find(|e| e.id == id && self.reusable(e, now))
                 .map(|e| e.final_text.as_str()),
         }
     }
@@ -157,46 +148,6 @@ impl HistoryStore {
 }
 
 impl super::History {
-    /// A clear (including an empty clear) or retention change invalidates
-    /// a local inference result that has not yet reached the store.
-    #[cfg(hex_capture)]
-    pub(crate) fn cancel_generation(&self) -> Option<u64> {
-        let store = self.synced();
-        (!store.retention.is_off()).then_some(store.cancel_generation)
-    }
-
-    #[cfg(hex_capture)]
-    pub(crate) fn keep_cancelled_words(
-        &self,
-        generation: u64,
-        text: String,
-        audio_ms: u64,
-    ) -> std::io::Result<Option<u64>> {
-        let text = text.trim();
-        let mut store = self.synced();
-        if text.is_empty()
-            || generation != store.cancel_generation
-            || crate::desktop::process_exit::quitting()
-        {
-            return Ok(None);
-        }
-        store.record_result(
-            super::HistoryDraft {
-                kind: HistoryKind::Dictation,
-                raw_text: text.into(),
-                final_text: text.into(),
-                application: None,
-                processing: None,
-                audio_ms,
-                inference_ms: 0,
-                total_ms: 0,
-                recording: None,
-                model: None,
-            },
-            super::now_ms(),
-            true,
-        )
-    }
     pub(crate) fn paste_rows(&self, count: usize, now: u64) -> Vec<Row> {
         self.synced().paste_rows(count, now)
     }

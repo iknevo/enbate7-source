@@ -14,13 +14,10 @@ static CLOSE: &rune::Icon = &rune_theme_opencode::icons::CLOSE;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Tone {
-    /// Worn by the same picker's dictations.
+    /// Worn by the dictations in the Paste Last picker, which is macOS only.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     Neutral,
     Accent,
-    /// Only the Paste Last picker, which is macOS only, wears it.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    Warning,
     Danger,
 }
 
@@ -31,7 +28,6 @@ impl Tone {
         let state = match self {
             Self::Neutral => return (c.layer_02, c.border_base, c.text_muted),
             Self::Accent => &c.info,
-            Self::Warning => &c.warning,
             Self::Danger => &c.danger,
         };
         (state.bg, state.border, state.fg)
@@ -74,11 +70,6 @@ pub(super) fn tone_tag(p: Paint, key: &str, label: &str, tone: Tone) -> El {
                 .font(p.k.ty.small_medium.lh(12.0))
                 .color(ink),
         )
-}
-
-/// The Lab tag on a row a lab adds.
-pub(super) fn lab_tag(p: Paint) -> El {
-    tone_tag(p, "lab", tr("Lab"), Tone::Accent)
 }
 
 /// A list's group heading (a task, a day).

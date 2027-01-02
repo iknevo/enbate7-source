@@ -132,30 +132,6 @@ pub(super) const SCENES: &[Scene] = &[
         history::unified::show_words(ui);
         ui.history.word = ui.vocabulary.saved_words().next().map(|word| word.id);
     }),
-    // Labs › Dictation stats: the Stats button with its dialog open, the
-    // year heatmap, and the hourly strip.
-    ("history-stats", |ui| {
-        *ui = portal_fixture();
-        ui.history = history::HistoryPane::fixture();
-        ui.history.stats = Some(history::HistoryPane::fixture_stats());
-        ui.history.usage = Some(history::HistoryPane::fixture_usage());
-        ui.open_modal(Modal::HistoryStats);
-        ui.settings.labs.history_stats = true;
-        crate::labs::apply(&ui.settings.labs);
-        ui.pane = Pane::History;
-    }),
-    // Labs › Stats on History: the dialog's six headline numbers as one
-    // compact strip above History's list.
-    ("history-stats-strip", |ui| {
-        *ui = portal_fixture();
-        ui.history = history::HistoryPane::fixture();
-        ui.history.stats = Some(history::HistoryPane::fixture_stats());
-        ui.history.usage = Some(history::HistoryPane::fixture_usage());
-        ui.settings.labs.history_stats = true;
-        ui.settings.labs.history_stats_strip = true;
-        crate::labs::apply(&ui.settings.labs);
-        ui.pane = Pane::History;
-    }),
     // Two entries selected, with the card
     // that copies or deletes them.
     ("history-selection", |ui| {
@@ -181,8 +157,6 @@ pub(super) const SCENES: &[Scene] = &[
     #[cfg(hex_capture)]
     ("mac-history", |ui| {
         unified_history(ui);
-        // The words a deliberate cancel kept: History-only, never pasted.
-        ui.history.entries[2].cancelled = true;
     }),
     #[cfg(hex_capture)]
     ("mac-history-filtered", |ui| {
@@ -226,12 +200,6 @@ pub(super) const SCENES: &[Scene] = &[
     ("mac-paste-picker-search", |ui| {
         *ui = mac_fixture();
         ui.paste_preview = paste_picker::Preview::search();
-    }),
-    // The Cancelled scope: words a cancel kept, and why they never pasted.
-    #[cfg(all(target_os = "macos", hex_capture))]
-    ("mac-paste-picker-cancelled", |ui| {
-        *ui = mac_fixture();
-        ui.paste_preview = paste_picker::Preview::cancelled();
     }),
     // Words typed that no row holds: the empty state, and Escape clears.
     #[cfg(all(target_os = "macos", hex_capture))]
@@ -742,8 +710,7 @@ fn unified_history(ui: &mut Ui) {
     *ui = mac_fixture();
     ui.settings.capture.enabled = true;
     ui.history = history::HistoryPane::fixture();
-    ui.history.unified.enabled = true;
-    ui.history.reload(ui.settings.labs.history_stats);
+    ui.history.reload();
     ui.captures = captures::CapturesPane::fixture();
     ui.pane = Pane::History;
 }

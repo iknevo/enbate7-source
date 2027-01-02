@@ -538,13 +538,6 @@ mod tests {
         assert_eq!(error.code, "managed");
         assert!(error.message.contains("managed by your organization"));
         assert!(unavailable_under("sound_effects", policy).is_none());
-        assert!(unavailable_under("labs.keep_recordings", policy).is_none());
-        let labs = Policy::default().with(Lock::Labs);
-        assert_eq!(
-            unavailable_under("labs.keep_recordings", labs).map(|error| error.code),
-            Some("managed")
-        );
-        assert!(unavailable_under("labs.keep_recordings", Policy::default()).is_none());
     }
 
     fn rules() -> ShortcutRules {

@@ -62,59 +62,6 @@ fn base_aware_updates_keep_other_writers_and_nested_unknown_fields() {
     assert_eq!(saved["capture"]["future"]["mode"], "keep");
 }
 
-/// The retired Yearly stats switch is an understood migration input, not an
-/// unknown setting: a load never copies it back into the file, and its choice
-/// lands on Dictation stats.
-#[test]
-fn a_retired_yearly_stats_key_never_returns_to_the_file() {
-    let file = SettingsFile::new(br#"{"labs":{"yearly_stats":true}}"#);
-    AppSettings::load_from(&file.path).unwrap();
-    let saved: Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
-    assert!(
-        saved["labs"].get("yearly_stats").is_none(),
-        "the retired key is stripped: {saved}"
-    );
-    assert_eq!(saved["labs"]["history_stats"], json!(true));
-}
-
-#[test]
-fn an_old_lab_key_beside_its_new_name_keeps_every_lab() {
-    let file = SettingsFile::new(
-        br#"{"labs":{"cohere_spellings":false,"vocabulary_spellings":true,"keep_recordings":true}}"#,
-    );
-    let (settings, issue) = AppSettings::load_checked_from(&file.path).unwrap();
-    assert!(issue.is_none());
-    assert!(settings.labs.vocabulary_spellings, "the current key wins");
-    assert!(
-        settings.labs.keep_recordings,
-        "other labs keep their saved values"
-    );
-    let mut changed = settings.clone();
-    changed.sound_effect_volume = 0.37;
-    settings
-        .update_at(&changed, &file.path, Policy::default())
-        .unwrap();
-    assert!(file.backups().is_empty(), "nothing was unreadable");
-    let saved: Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
-    assert!(saved["labs"].get("cohere_spellings").is_none(), "{saved}");
-    assert_eq!(saved["labs"]["vocabulary_spellings"], json!(true));
-}
-
-#[test]
-fn an_old_lab_key_alone_is_saved_under_its_new_name() {
-    let file = SettingsFile::new(br#"{"labs":{"cohere_spellings":true}}"#);
-    let settings = AppSettings::load_from(&file.path).unwrap();
-    assert!(settings.labs.vocabulary_spellings);
-    let mut changed = settings.clone();
-    changed.sound_effect_volume = 0.37;
-    settings
-        .update_at(&changed, &file.path, Policy::default())
-        .unwrap();
-    let saved: Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
-    assert!(saved["labs"].get("cohere_spellings").is_none(), "{saved}");
-    assert_eq!(saved["labs"]["vocabulary_spellings"], json!(true));
-}
-
 #[test]
 fn a_retired_playground_switch_loads_cleanly_without_backup() {
     for raw in [
@@ -607,16 +554,6 @@ fn bad_list_entries_do_not_discard_good_entries() {
 }
 
 #[test]
-fn obsolete_history_selection_lab_loads_without_repair() {
-    for old in [false, true] {
-        let json = format!(r#"{{"labs":{{"history_multi_select":{old},"keep_recordings":true}}}}"#);
-        let (settings, repaired) = decode(json.as_bytes());
-        assert!(!repaired);
-        assert!(settings.labs.keep_recordings);
-    }
-}
-
-#[test]
 fn unknown_keys_are_ignored_without_repair() {
     let (settings, repaired) =
         decode(br#"{"future":{"flag":true},"capture":{"future":42,"enabled":true}}"#);
@@ -871,15 +808,16 @@ fn unreadable_file_does_not_block_load_or_get_overwritten() {
 #[test]
 fn a_managed_lock_reads_off_and_never_rewrites_the_saved_switch() {
     use crate::policy::{Lock, Policy};
-    let file =
-        SettingsFile::new(br#"{"capture":{"enabled":true},"labs":{"keep_recordings":true}}"#);
+    let file = SettingsFile::new(
+        br#"{"capture":{"enabled":true},"labs":{"gnome_clipboard_restore":true}}"#,
+    );
     let policy = Policy::default()
         .with(Lock::Annotate)
         .with(Lock::OpenCodeProcessing)
         .with(Lock::Labs);
     let (mut settings, _) = AppSettings::read_managed_from(&file.path, policy).unwrap();
     assert!(!settings.capture.enabled);
-    assert!(!settings.labs.keep_recordings);
+    assert!(!settings.labs.gnome_clipboard_restore);
 
     // Saving another change, or the locked switch itself, keeps the file's.
     settings.sound_effects = false;
@@ -887,33 +825,11 @@ fn a_managed_lock_reads_off_and_never_rewrites_the_saved_switch() {
     settings.write_managed_to(&file.path, policy).unwrap();
     let saved: serde_json::Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
     assert_eq!(saved["capture"]["enabled"], json!(true));
-    assert_eq!(saved["labs"]["keep_recordings"], json!(true));
+    assert_eq!(saved["labs"]["gnome_clipboard_restore"], json!(true));
     assert_eq!(saved["sound_effects"], json!(false));
 
     // Without the policy the user's own choices come back.
     let (unmanaged, _) = AppSettings::read_managed_from(&file.path, Policy::default()).unwrap();
     assert!(unmanaged.capture.enabled);
-    assert!(unmanaged.labs.keep_recordings);
-}
-
-/// A file whose Yearly stats switch predates the merge keeps that choice
-/// under a managed Labs lock: the lock reads Dictation stats off in memory,
-/// but the save must not write the false back with the migration recorded.
-#[test]
-fn a_managed_lock_saves_a_retired_yearly_stats_choice_as_dictation_stats() {
-    use crate::policy::{Lock, Policy};
-    let file = SettingsFile::new(br#"{"labs":{"yearly_stats":true}}"#);
-    let policy = Policy::default().with(Lock::Labs);
-    let (mut settings, _) = AppSettings::read_managed_from(&file.path, policy).unwrap();
-    assert!(!settings.labs.history_stats, "the lock reads the lab off");
-
-    settings.sound_effects = false;
-    settings.write_managed_to(&file.path, policy).unwrap();
-    let saved: serde_json::Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
-    assert_eq!(
-        saved["labs"]["history_stats"],
-        json!(true),
-        "the file's own Yearly stats choice survives the lock"
-    );
-    assert!(saved["labs"].get("yearly_stats").is_none());
+    assert!(unmanaged.labs.gnome_clipboard_restore);
 }

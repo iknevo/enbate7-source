@@ -249,32 +249,6 @@ pub fn data_dir() -> Option<PathBuf> {
     dirs::data_dir()
 }
 
-/// The Windows profile `USERPROFILE` names, when it is not the signed-in
-/// user's own: a copy of Enbate7 launched with another profile folder (an
-/// isolated benchmark) keeps that profile's folders in use.
-#[cfg(windows)]
-fn redirected_profile() -> Option<PathBuf> {
-    let profile = home_dir()?;
-    let own = dirs::home_dir()?;
-    let name = |path: &Path| {
-        path.to_string_lossy()
-            .trim_end_matches(['\\', '/'])
-            .to_string()
-    };
-    (!name(&profile).eq_ignore_ascii_case(&name(&own))).then_some(profile)
-}
-
-/// The Downloads folder, where the vocabulary's file dialogs start:
-/// `dirs::download_dir`, else `Downloads` in the home folder, and in a
-/// redirected Windows profile `Downloads` in that profile.
-pub fn downloads_dir() -> Option<PathBuf> {
-    #[cfg(windows)]
-    if let Some(profile) = redirected_profile() {
-        return Some(profile.join("Downloads"));
-    }
-    dirs::download_dir().or_else(|| home_dir().map(|home| home.join("Downloads")))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

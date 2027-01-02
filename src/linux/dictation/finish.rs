@@ -152,14 +152,12 @@ fn queue_clip(
             &language,
         ));
     }
-    let recording = crate::history::Recording::keep(&samples);
     let transcript = engine.finish(stream, pause_chunks, samples)?;
     let job = OutputJob::Dictation(Box::new(Job {
         transcript,
         context: job.context,
         audio_ms,
         language,
-        recording,
         print: job.print,
         flavour: job.flavour,
         salvaged: job.salvaged,

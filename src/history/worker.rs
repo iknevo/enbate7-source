@@ -230,8 +230,8 @@ impl History {
         self.synced().record(draft, now_ms())
     }
 
-    /// Drains queued audio, usage, and history snapshots before the process
-    /// ends, subject to the desktop host's existing exit deadline.
+    /// Drains queued history snapshots before the process ends,
+    /// subject to the desktop host's existing exit deadline.
     #[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
     pub fn flush(&self) {
         self.ready.wait();
@@ -249,10 +249,6 @@ impl History {
 
     pub fn clear(&self) -> io::Result<()> {
         self.synced().clear()
-    }
-
-    pub fn replace_text(&self, id: u64, transcript: Transcript) -> io::Result<bool> {
-        self.synced().replace_text(id, transcript, now_ms())
     }
 
     pub fn fix_text(&self, id: u64, raw: &str, text: &str) -> io::Result<bool> {
@@ -279,16 +275,8 @@ impl History {
         store.rewrite_text(id, raw, text)
     }
 
-    pub fn restore_version(&self, id: u64, index: usize) -> io::Result<bool> {
-        self.synced().restore_version(id, index)
-    }
-
-    pub fn recording_path(&self, id: u64) -> Option<PathBuf> {
-        self.synced_read().recording_path(id)
-    }
-
-    /// The text entry `id` reads after a Replace, Fix a word, or Use this
-    /// version made it differ from `kept`, the text Paste Last remembered;
+    /// The text entry `id` reads after Fix a word made it
+    /// differ from `kept`, the text Paste Last remembered;
     /// `None` when it was never changed (History may have shortened a long
     /// `kept`), is back to `kept`, or is gone or can't be pasted.
     #[cfg_attr(target_os = "macos", allow(dead_code))]
@@ -297,43 +285,11 @@ impl History {
         let now = now_ms();
         store
             .entries()
-            .find(|entry| entry.id == id && store.paste_reuse(entry, now) != PasteReuse::None)
+            .find(|entry| entry.id == id && store.reusable(entry, now))
             .filter(|entry| {
                 !entry.versions.is_empty() && entry.final_text != truncated(kept, MAX_TEXT_BYTES)
             })
             .map(|entry| entry.final_text.clone())
-    }
-
-    /// Labs › Dictation stats' daily rollup, read from disk (the caller
-    /// gates it on the lab).
-    pub fn usage(&self) -> usage::Usage {
-        let path = {
-            let store = self.synced_read();
-            if store.deferred.usage_clear_pending() {
-                return usage::Usage::default();
-            }
-            store.usage_path().to_path_buf()
-        };
-        usage::Usage::load(&path, stats::local_day(now_ms()))
-    }
-
-    /// Whether a Labs › Dictation stats rollup file exists, even with no
-    /// retained entries.
-    pub fn has_usage(&self) -> bool {
-        let path = {
-            let store = self.synced_read();
-            if store.deferred.usage_clear_pending() {
-                return false;
-            }
-            store.usage_path().to_path_buf()
-        };
-        path.exists()
-    }
-
-    /// Entry `id`'s kept recording once its queued write has finished.
-    pub fn saved_recording(&self, id: u64) -> Option<PathBuf> {
-        let path = self.synced_read().recording_path(id)?;
-        path.is_file().then_some(path)
     }
 
     pub fn set_retention(&self, retention: HistoryRetention) -> io::Result<()> {
@@ -455,7 +411,7 @@ fn step_save_backoff(
     *backoff = Some((delay, std::time::Instant::now() + delay));
 }
 
-/// Every mutation path (including cancelled-word recovery) wakes the saver.
+/// Every mutation path wakes the saver.
 /// The bounded wake channel coalesces requests while the disk is stalled.
 pub(super) struct StoreGuard<'a> {
     store: std::sync::MutexGuard<'a, HistoryStore>,

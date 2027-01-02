@@ -250,16 +250,11 @@ fn general(ui: &Ui, c: &mut Catalog) {
     let history = Some(tr("History"));
     c.add(g, "history-retention-row", history, tr_both("Retention"))
         .keywords("history retention keep delete days forever how long dictations");
-    if general::shows_keep_audio(ui) {
-        c.add(g, "history-keep-audio", history, tr_both("Keep recordings"))
-            .about(tr("Lets you transcribe a dictation again"))
-            .keywords("keep audio recordings save retranscribe");
-    }
     c.add(
         g,
         "history-clear-row",
         history,
-        shown(history::clear_labels(ui).0),
+        shown(history::clear_label()),
     )
     .keywords("clear delete erase remove history dictations wipe");
     let application = Some(tr("Application"));

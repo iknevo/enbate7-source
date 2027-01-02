@@ -190,7 +190,6 @@ mod tests {
             jobs: BTreeSet::from([DictationJobId(0), DictationJobId(1)]),
             pending_pastes: 0,
             skipped: BTreeSet::new(),
-            started_by_shortcut: false,
         }));
         let (output_tx, output_rx) = mpsc::sync_channel(4);
         let (event_tx, event_rx) = mpsc::channel();
@@ -268,7 +267,6 @@ mod tests {
             jobs: BTreeSet::from([DictationJobId(0)]),
             pending_pastes: 1,
             skipped: BTreeSet::new(),
-            started_by_shortcut: false,
         }));
         let (output_tx, output_rx) = mpsc::sync_channel(1);
         let (event_tx, _event_rx) = mpsc::channel();

@@ -125,7 +125,7 @@ pub(super) const METRICS: Metrics = Metrics {
 /// and footer on `gutter` (32).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ModalWidth {
-    /// Sounds, Dictation stats.
+    /// Sounds.
     Narrow = 460,
     /// Fix a word.
     Medium = 560,

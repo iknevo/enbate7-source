@@ -72,18 +72,6 @@ fn frames() -> impl FnMut(&mut Runtime<Ui>, &str) {
 #[cfg(target_os = "macos")]
 #[test]
 fn one_history_filters_and_searches_the_real_owners_without_enlarging_paste_last() {
-    walkthrough(false)
-}
-
-#[cfg(target_os = "macos")]
-#[test]
-#[ignore = "requires isolated synthesized WAV, installed Silero and local GGUF; see tests/fixtures/paste-picker/one-history.sh"]
-fn actual_cancel_to_mixed_history() {
-    walkthrough(true)
-}
-
-#[cfg(target_os = "macos")]
-fn walkthrough(recover: bool) {
     let mut frame = frames();
     let root = std::env::temp_dir().join(format!("hex-one-history-{}", std::process::id()));
     fs::create_dir(&root).unwrap();
@@ -108,7 +96,6 @@ fn walkthrough(recover: bool) {
                     audio_ms: 1200,
                     inference_ms: 90,
                     total_ms: 180,
-                    recording: None,
                     model: None,
                 },
                 now - 4000 - (10 - i) * 65_000,
@@ -116,46 +103,6 @@ fn walkthrough(recover: bool) {
             .unwrap();
     }
     let h = History::new(store);
-    #[cfg(not(target_os = "macos"))]
-    let _ = recover;
-    #[cfg(target_os = "macos")]
-    if recover {
-        use crate::transcription::{Transcriber, WarmTranscriber, engine::TranscriptionEngine};
-        let path = PathBuf::from(std::env::var_os("HEX_PROOF_MODEL").unwrap());
-        let model = crate::parakeet::Parakeet::load_for_benchmark(&path).unwrap();
-        let engine = TranscriptionEngine::start(WarmTranscriber::serving(Transcriber::Gguf(
-            Box::new(model),
-        )))
-        .unwrap();
-        let mut wav = hound::WavReader::open(std::env::var_os("HEX_PROOF_WAV").unwrap()).unwrap();
-        assert_eq!((wav.spec().sample_rate, wav.spec().channels), (48000, 1));
-        let pcm = wav
-            .samples::<i16>()
-            .map(|s| s.unwrap() as f32 / 32768.)
-            .collect::<Vec<_>>();
-        let writer = crate::recognition::cancelled_words::Writer::start(
-            h.clone(),
-            std::sync::Arc::new(engine),
-        )
-        .unwrap();
-        crate::dictation::audio::tests::cancel_fixture(&pcm, writer);
-        let e = h
-            .search("purple")
-            .pop()
-            .expect("heard the synthetic words before Escape");
-        assert!(
-            e.cancelled && !e.has_recording() && e.processing.is_none() && e.application.is_none()
-        );
-        assert!(e.final_text.to_lowercase().contains("notebook"));
-        assert!(
-            e.audio_ms.abs_diff(pcm.len() as u64 / 48) <= 1,
-            "no audio after the cancel or before the press"
-        );
-        println!(
-            "Recovered through physical-cancel decision: {} ({} ms, {} retained audio bytes)",
-            e.final_text, e.audio_ms, e.recording_bytes
-        );
-    }
     for (i, words) in ["The label overlaps the chart.", "Legacy annotation"]
         .into_iter()
         .enumerate()
@@ -190,9 +137,8 @@ fn walkthrough(recover: bool) {
     ui.settings.capture.enabled = true;
     ui.pane = Destination::History;
     ui.history = HistoryPane::shared(Some(h.clone()));
-    ui.history.unified.enabled = true;
     ui.history.unified.receipts = receipts;
-    ui.history.reload(false);
+    ui.history.reload();
     ui.captures = captures::CapturesPane::fixture_empty();
     ui.captures.entries = entries;
     #[cfg(target_os = "macos")]
@@ -201,23 +147,20 @@ fn walkthrough(recover: bool) {
         let picker = crate::paste::recent::snapshot(&h, Some(&scope), 8, now);
         assert_eq!(picker.len(), 8);
         assert_eq!(
-            picker.iter().find(|r| !r.cancelled).unwrap().preview,
+            picker.first().unwrap().preview,
             "The label overlaps the chart."
         );
         assert!(!picker.iter().any(|row| row.preview == "Legacy annotation"));
     }
     let mut rt = open_runtime(ui);
-    let dictations = 11 + usize::from(recover);
+    let dictations = 11;
     let total = dictations + 1;
     assert!(rt.find("nav-history").is_some());
     assert!(rt.find("nav-capture").is_none());
     assert!(rt.find("nav-annotate").is_none());
     assert!(rt.find("history-type-trigger").is_none());
     assert!(rt.find("history-filter-rail").is_some());
-    assert_eq!(
-        rows(&rt.state)[usize::from(recover)].kind(),
-        Filter::Annotations
-    );
+    assert_eq!(rows(&rt.state)[0].kind(), Filter::Annotations);
     assert_tab(&rt, "history-tab-all", "All", total);
     assert_tab(&rt, "history-tab-dictations", "Dictations", dictations);
     assert_tab(&rt, "history-tab-annotations", "Annotations", 1);
@@ -235,7 +178,7 @@ fn walkthrough(recover: bool) {
     press(&mut rt, "history-search");
     rt.paste("older dictation");
     settle(&mut rt);
-    rt.state.history.reload(false);
+    rt.state.history.reload();
     settle(&mut rt);
     assert_eq!(rows(&rt.state).len(), 1);
     assert!(rt.find("history-entry1").is_some());
@@ -254,7 +197,6 @@ fn empty_filter_tab_keeps_rail_mounted_and_restores_all() {
     ui.settings.capture.enabled = true;
     ui.pane = Destination::History;
     ui.history = HistoryPane::fixture();
-    ui.history.unified.enabled = true;
     ui.captures = captures::CapturesPane::fixture_empty();
     let dictations = ui.history.entries.len();
     assert!(dictations > 0);
@@ -281,7 +223,6 @@ fn filter_rail_follows_annotate() {
     ui.settings.capture.enabled = false;
     ui.pane = Destination::History;
     ui.history = HistoryPane::fixture();
-    ui.history.unified.enabled = true;
     ui.captures = captures::CapturesPane::fixture();
     let dictations = ui.history.entries.len();
     let mut rt = open_runtime(ui);

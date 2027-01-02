@@ -31,13 +31,8 @@ pub(in crate::rune_ui) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     settings_body(p, "general-scroll", content)
 }
 
-pub(in crate::rune_ui) fn shows_keep_audio(ui: &Ui) -> bool {
-    let feature = crate::labs::Feature::KeepRecordings;
-    !ui.pared_down && feature.managed().is_none()
-}
-
-/// History's settings: how long dictations are kept, Labs › Keep recordings
-/// where that lab shows, and Clear all, which asks before it clears.
+/// History's settings: how long dictations are kept, and Clear all, which
+/// asks before it clears.
 fn history_section(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     section(p, "history", tr("History"), history_rows(ui, p, layer))
 }
@@ -78,29 +73,7 @@ pub(super) fn history_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRo
         )
         .into(),
     ];
-    if shows_keep_audio(ui) {
-        let keep_audio = crate::labs::Feature::KeepRecordings;
-        let on = ui.settings.labs.keep_recordings;
-        rows.push(
-            controls::pressable_row(
-                controls::icon_row_tagged(
-                    p,
-                    "history-keep-audio",
-                    &crate::rune_ui::icons::SPEAKER,
-                    tr("Keep recordings"),
-                    Some(crate::rune_ui::lists::lab_tag(p)),
-                    Some(tr("Lets you transcribe a dictation again")),
-                    controls::row_switch(p, on),
-                ),
-                on,
-            )
-            .on_press(move |ui: &mut Ui| {
-                ui.update(|settings| keep_audio.set(settings, !on));
-            })
-            .into(),
-        );
-    }
-    let (title, confirm) = history::clear_labels(ui);
+    let title = history::clear_label();
     let control = if ui.history.clear_armed {
         row()
             .key("history-clear-asking")
@@ -118,7 +91,7 @@ pub(super) fn history_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRo
             .child(row_button(
                 p,
                 "history-confirm-clear",
-                confirm,
+                title,
                 ButtonKind::Danger,
                 |ui: &mut Ui, _| history::clear(ui),
             ))

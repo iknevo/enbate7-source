@@ -30,7 +30,6 @@ pub(crate) use persistence::LaunchLoad;
 pub(crate) use persistence::LaunchNote;
 mod shortcut_repair;
 mod slots;
-mod typing_speed;
 
 #[cfg(target_os = "macos")]
 pub use applied_hotkeys::*;
@@ -50,9 +49,6 @@ pub use hotkeys::*;
 pub use labs::*;
 #[cfg_attr(not(target_os = "macos"), allow(unused_imports))]
 pub use slots::{HotkeySlot, ShortcutRefusal, ShortcutValidationError, validate_shortcut};
-pub use typing_speed::{
-    DEFAULT_TYPING_WPM, MAX_TYPING_WPM, MIN_TYPING_WPM, clamp as clamp_typing_wpm,
-};
 
 const DEFAULT_RECORDING_DUCK_VOLUME: f32 = 0.2;
 const DEFAULT_DOUBLE_TAP_LOCK: bool = true;
@@ -235,13 +231,6 @@ pub struct AppSettings {
     )]
     pub retired_voice_action: Option<serde_json::Value>,
     pub history_retention: crate::history::HistoryRetention,
-    /// Words a minute the person types, which Dictation stats' time saved
-    /// compares against what they dictated; clamped to 10–200.
-    #[serde(
-        default = "typing_speed::default_wpm",
-        deserialize_with = "typing_speed::deserialize"
-    )]
-    pub typing_wpm: u32,
     #[cfg(hex_capture)]
     pub capture: CaptureSettings,
     /// Capture settings from a build with captures, kept as they were.
@@ -295,7 +284,6 @@ const MIGRATIONS: &[&str] = &[
     #[cfg(hex_capture)]
     ANNOTATE_DEFAULT_MIGRATION,
     ANOMALY_IDENTITY_MIGRATION,
-    labs::YEARLY_STATS_MERGE_MIGRATION,
     ENBATE7_ENGLISH_MIGRATION,
     ENBATE7_MENU_BAR_MIGRATION,
 ];
@@ -349,7 +337,6 @@ impl Default for AppSettings {
             dictation_processing: DictationProcessingSettings::default(),
             retired_voice_action: None,
             history_retention: crate::history::HistoryRetention::default(),
-            typing_wpm: DEFAULT_TYPING_WPM,
             #[cfg(hex_capture)]
             capture: CaptureSettings::default(),
             #[cfg(not(hex_capture))]
@@ -598,7 +585,6 @@ impl AppSettings {
             self.switch_english_to_streaming_model(installed);
             self.migrations.push(STREAMING_ENGLISH_MIGRATION.into());
         }
-        self.migrate_yearly_stats_lab();
         #[cfg(hex_capture)]
         if !self.has_migration(ANNOTATE_DEFAULT_MIGRATION) {
             self.capture.enabled = true;
@@ -862,37 +848,6 @@ mod tests {
         settings.capture.enabled = false;
         settings.apply_one_time_migrations_with(|_| true);
         assert!(!settings.capture.enabled, "only once");
-    }
-
-    /// The retired Yearly stats lab is part of Dictation stats now: a saved
-    /// switch turns Dictation stats on once, and is never written back.
-    #[test]
-    fn retired_yearly_stats_becomes_dictation_stats_once() {
-        let migrated = |json: &str| {
-            let mut settings: AppSettings = serde_json::from_str(json).unwrap();
-            settings.apply_one_time_migrations_with(|_| true);
-            assert!(settings.has_migration(labs::YEARLY_STATS_MERGE_MIGRATION));
-            let written = serde_json::to_value(&settings).unwrap();
-            assert!(
-                written["labs"].get("yearly_stats").is_none(),
-                "the retired switch is never written"
-            );
-            assert!(settings.labs.yearly_stats.is_none());
-            settings.labs
-        };
-        assert!(migrated(r#"{"labs":{"yearly_stats":true}}"#).history_stats);
-        assert!(!migrated(r#"{"labs":{"yearly_stats":false}}"#).history_stats);
-        assert!(!migrated("{}").history_stats);
-
-        // A later choice sticks, even beside a stale retired switch.
-        let mut settings: AppSettings = serde_json::from_str(
-            r#"{"labs":{"history_stats":false,"yearly_stats":true},"migrations":["yearly-stats-merge"]}"#,
-        )
-        .unwrap();
-        settings.apply_one_time_migrations_with(|_| true);
-        assert!(!settings.labs.history_stats);
-        assert!(settings.labs.yearly_stats.is_none());
-        assert!(AppSettings::default().has_migration(labs::YEARLY_STATS_MERGE_MIGRATION));
     }
 
     #[test]
@@ -1368,27 +1323,6 @@ mod tests {
         let serialized = serde_json::to_value(settings).unwrap();
 
         assert!(serialized.get("prevent_system_sleep").is_none());
-    }
-
-    #[test]
-    fn a_missing_typing_speed_loads_forty_and_a_saved_one_is_clamped() {
-        let missing: AppSettings = serde_json::from_str("{}").unwrap();
-        assert_eq!(missing.typing_wpm, crate::app_settings::DEFAULT_TYPING_WPM);
-
-        let slow: AppSettings = serde_json::from_str(r#"{"typing_wpm":5}"#).unwrap();
-        assert_eq!(slow.typing_wpm, crate::app_settings::MIN_TYPING_WPM);
-        let fast: AppSettings = serde_json::from_str(r#"{"typing_wpm":500}"#).unwrap();
-        assert_eq!(fast.typing_wpm, crate::app_settings::MAX_TYPING_WPM);
-        let saved: AppSettings = serde_json::from_str(r#"{"typing_wpm":65}"#).unwrap();
-        assert_eq!(saved.typing_wpm, 65);
-
-        let directory = TestSettingsDir::new("typing-wpm");
-        std::fs::write(&directory.path, br#"{"typing_wpm":900}"#).unwrap();
-        let loaded = AppSettings::load_from(&directory.path).unwrap();
-        assert_eq!(loaded.typing_wpm, crate::app_settings::MAX_TYPING_WPM);
-        let persisted: AppSettings =
-            serde_json::from_slice(&std::fs::read(&directory.path).unwrap()).unwrap();
-        assert_eq!(persisted.typing_wpm, crate::app_settings::MAX_TYPING_WPM);
     }
 
     #[test]

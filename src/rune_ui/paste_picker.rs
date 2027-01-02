@@ -249,11 +249,6 @@ impl Preview {
         Self::on(0, "launch", Scope::All, false)
     }
 
-    /// The Cancelled scope: words a cancel kept, never pasted.
-    pub(super) fn cancelled() -> Self {
-        Self::on(0, "", Scope::Cancelled, false)
-    }
-
     /// Words typed that no row holds.
     pub(super) fn empty() -> Self {
         Self::on(0, "quarterly", Scope::All, false)

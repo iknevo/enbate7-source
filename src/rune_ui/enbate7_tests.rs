@@ -268,7 +268,6 @@ fn dictated(store: &crate::history::History, heard: &str, written: &str) -> u64 
         audio_ms: 1_000,
         inference_ms: 0,
         total_ms: 0,
-        recording: None,
         model: None,
     };
     store.record(draft).unwrap().unwrap()
@@ -295,7 +294,7 @@ fn enbate7_a_word_fixed_in_what_was_heard_updates_the_sentence() {
             .enabled = true;
         ui.history.store = Some(store.clone());
         ui.history.search = rune::TextEdit::new("excel");
-        ui.history.reload(false);
+        ui.history.reload();
         ui.history.selected = Some(id);
         ui.history.rewriting.writer = Some(figma);
     });
@@ -372,7 +371,7 @@ fn enbate7_an_old_dictation_is_written_again_after_a_fix() {
             .enabled = true;
         ui.history.store = Some(store.clone());
         ui.history.search = rune::TextEdit::new("excel");
-        ui.history.reload(false);
+        ui.history.reload();
         ui.history.selected = Some(id);
         ui.history.rewriting.writer = Some(|_| Err("No answer.".into()));
     });
@@ -399,7 +398,7 @@ fn enbate7_an_old_dictation_is_written_again_after_a_fix() {
     // Leaving it lets it go from the list, which has the newest again.
     rt.update(|ui, _| {
         ui.history.selected = ui.history.entries.first().map(|one| one.id);
-        ui.history.reload(false);
+        ui.history.reload();
     });
     let listed = &rt.state.history.entries;
     assert_eq!(listed.len(), crate::history::MAX_SEARCH_RESULTS);
@@ -481,19 +480,16 @@ fn enbate7_never_offers_to_send_an_annotation() {
     }
 }
 
-/// Enbate7's window leaves out Keep recordings, and no search result leads to
-/// it.
+/// General and Output keep their own rows, and Enbate7 leaves out
+/// "Every dictation".
 #[test]
-fn enbate7_leaves_out_keep_recordings() {
+fn enbate7_keeps_its_rows_and_leaves_out_every_dictation() {
     for enbate7 in [false, true] {
         let mut rt = runtime("mac-settings");
         rt.state.pared_down = enbate7;
         rt.update(|_, _| {});
         settle(&mut rt);
         let general = texts(&rt);
-        let has = |shown: &[String], text: &str| shown.iter().any(|t| t == text);
-        let gone = "Keep recordings";
-        assert_eq!(has(&general, gone), !enbate7, "{gone}: {general:?}");
         for kept in [
             "General",
             "Output",
@@ -501,10 +497,8 @@ fn enbate7_leaves_out_keep_recordings() {
             "Dictation shortcut",
             "Retention",
         ] {
-            assert!(has(&general, kept), "{kept}: {general:?}");
+            assert!(general.iter().any(|t| t == kept), "{kept}: {general:?}");
         }
-        let found: Vec<_> = find_popover::entry_titles(&rt.state);
-        assert_eq!(found.contains(&gone), !enbate7, "{gone}: {found:?}");
         rt.update(|ui, tx| ui.select_pane(Pane::Output, tx));
         settle(&mut rt);
         let output = texts(&rt).join(" | ");

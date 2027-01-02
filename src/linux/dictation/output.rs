@@ -77,7 +77,6 @@ pub(super) fn process_job(
         context,
         audio_ms,
         language,
-        mut recording,
         print,
         flavour,
         salvaged,
@@ -135,7 +134,6 @@ pub(super) fn process_job(
             audio_ms,
             inference_ms,
             started,
-            &mut recording,
             context,
         )
     })()
@@ -214,7 +212,6 @@ impl DictationOutput {
         audio_ms: u64,
         inference_ms: u64,
         started: Instant,
-        recording: &mut Option<crate::history::Recording>,
         context: crate::dictation::context::ContextSnapshot,
     ) -> Result<String> {
         let processed = if target.processes() {
@@ -236,7 +233,6 @@ impl DictationOutput {
             audio_ms,
             inference_ms,
             total_started: started,
-            recording: recording.take(),
         };
         let mut adapter = LinuxOutputAdapter {
             insert,

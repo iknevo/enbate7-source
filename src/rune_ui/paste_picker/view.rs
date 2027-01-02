@@ -281,7 +281,6 @@ pub(super) fn scope_label(scope: Scope) -> &'static str {
         Scope::All => tr("All"),
         Scope::Dictations => tr("Dictations"),
         Scope::Annotations => tr("Annotations"),
-        Scope::Cancelled => tr("Cancelled"),
     }
 }
 

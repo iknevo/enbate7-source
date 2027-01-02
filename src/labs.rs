@@ -34,28 +34,7 @@ impl Os {
     };
 }
 
-impl Feature {
-    /// The managed lock that holds this feature off, if any.
-    pub fn managed(self) -> Option<crate::policy::Lock> {
-        crate::policy::Policy::current().labs_lock(self)
-    }
-
-    /// Whether saved `settings` turn this on in this build, without applying
-    /// them to this process's switches ([`apply`]).
-    pub fn saved_on(self, settings: &AppSettings) -> bool {
-        self.enabled_under(settings, crate::policy::Policy::current())
-    }
-
-    /// Whether `settings` turn this feature on on this OS under
-    /// `policy`, without reading the process's runtime switch bank.
-    pub(crate) fn enabled_under(
-        self,
-        settings: &AppSettings,
-        policy: crate::policy::Policy,
-    ) -> bool {
-        self.on(settings) && self.on_this_os() && policy.labs_lock(self).is_none()
-    }
-}
+impl Feature {}
 
 /// Number of 64-bit words needed to hold one bit per [`Feature`].
 const BANK_WORDS: usize = Feature::ALL.len().div_ceil(64);
@@ -91,10 +70,6 @@ static LOADED: AtomicBool = AtomicBool::new(false);
 /// never take this lock.
 static WRITE_LOCK: Mutex<()> = Mutex::new(());
 
-/// How many dictations keep their audio under Labs › Keep recordings,
-/// paired with `Feature::KeepRecordings` in [`BANK`]: 0 has no count limit.
-static DICTATION_AUDIO_MAX_COUNT: AtomicU64 = AtomicU64::new(0);
-
 pub(super) fn ensure_loaded() {
     if LOADED.load(Ordering::Acquire) {
         return;
@@ -129,12 +104,6 @@ fn store_all(settings: &LabsSettings) {
     let policy = crate::policy::Policy::current();
     let reaches = |feature: Feature| feature.on_this_os() && policy.labs_lock(feature).is_none();
     let bank = encode_where(settings, reaches);
-    // Publish payloads before bank bits so any reader observing a bit enabled
-    // sees the matching companion value.
-    DICTATION_AUDIO_MAX_COUNT.store(
-        settings.dictation_audio_max_count.map_or(0, u64::from),
-        Ordering::Release,
-    );
     for (slot, word) in BANK.iter().zip(bank.0) {
         slot.store(word, Ordering::Release);
     }
@@ -167,7 +136,6 @@ pub fn log_launch() {
         clean_up_what_i_say = crate::app_settings::clean_up_what_i_say(),
         screen_vocabulary = crate::app_settings::screen_vocabulary(),
         learn_from_corrections = crate::app_settings::learn_from_corrections(),
-        copy_dictation_audio = copy_dictation_audio(),
         "labs"
     );
 }

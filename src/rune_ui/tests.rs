@@ -1238,45 +1238,6 @@ fn history_selects_deletes_and_clears_in_two_steps() {
 }
 
 #[test]
-fn history_clear_removes_a_usage_rollup_with_no_entries() {
-    use crate::history::{History, HistoryRetention, HistoryStore};
-
-    let directory =
-        std::env::temp_dir().join(format!("hex-rune-history-usage-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&directory);
-    std::fs::create_dir_all(&directory).unwrap();
-    let path = directory.join("history.json");
-    let history = History::new(HistoryStore::open(
-        path.clone(),
-        HistoryRetention::Week,
-        crate::history::now_ms(),
-    ));
-    crate::history::usage::count(
-        &crate::history::usage::path(&path),
-        crate::history::now_ms(),
-        5,
-        1_000,
-    )
-    .unwrap();
-    let check = history.clone();
-    let mut rt = runtime("history-empty", true, TALL_SIZE);
-    rt.state.history = history::HistoryPane::shared(Some(history));
-    rt.state
-        .history
-        .reload(rt.state.settings.labs.history_stats);
-    rt.state.pane = Pane::General;
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(check.has_usage(), "the rollup exists with no entries");
-
-    tap(&mut rt, "history-clear");
-    assert!(rt.state.history.clear_armed);
-    tap(&mut rt, "history-confirm-clear");
-    assert!(!check.has_usage(), "Clear all deleted the rollup");
-    let _ = std::fs::remove_dir_all(&directory);
-}
-
-#[test]
 fn history_delete_confirmation_stops_when_the_pane_moves_on() {
     use crate::history::{History, HistoryDraft, HistoryKind, HistoryRetention, HistoryStore};
     let directory =
@@ -1299,7 +1260,6 @@ fn history_delete_confirmation_stops_when_the_pane_moves_on() {
                 audio_ms: 900,
                 inference_ms: 80,
                 total_ms: 200,
-                recording: None,
                 model: None,
             })
             .unwrap()
@@ -1310,9 +1270,7 @@ fn history_delete_confirmation_stops_when_the_pane_moves_on() {
     let mut rt = runtime("history-empty", true, PANE_SIZE);
     rt.state.history = history::HistoryPane::shared(Some(history));
     rt.state.history.selected = Some(first);
-    rt.state
-        .history
-        .reload(rt.state.settings.labs.history_stats);
+    rt.state.history.reload();
     rt.invalidate();
     settle(&mut rt);
     // Choosing another entry answers Delete… and leaves the first entry be.
@@ -1341,350 +1299,6 @@ fn history_delete_confirmation_stops_when_the_pane_moves_on() {
     assert!(rt.state.history.delete_armed.is_none());
     assert!(rt.find("history-confirm-delete").is_none());
     let _ = std::fs::remove_dir_all(&directory);
-}
-
-#[test]
-fn history_stats_button_opens_and_closes_the_dialog() {
-    let mut rt = runtime("history", true, PANE_SIZE);
-    assert!(!rt.state.settings.labs.history_stats);
-    assert!(rt.find("history-stats-open").is_none(), "off, no Stats");
-    rt.state.history.stats = Some(history::HistoryPane::fixture_stats());
-    rt.state.settings.labs.history_stats = true;
-    crate::labs::apply(&rt.state.settings.labs);
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("history-stats-open").is_some(), "on, Stats shows");
-    assert!(
-        rt.find("history-stats").is_none(),
-        "the summary is no longer a block above the list"
-    );
-
-    tap(&mut rt, "history-stats-open");
-    assert!(rt.state.is_modal(Modal::HistoryStats));
-    assert!(rt.find("history-stats-dialog").is_some());
-    assert!(texts(&rt).iter().any(|text| text == "Dictation stats"));
-    // Headline tiles, the daily chart, the app bars, Output's share, and
-    // Output time all show for the fixture, and the numbers group their
-    // thousands.
-    for key in [
-        "tile-dictations",
-        "tile-words",
-        "tile-time-saved",
-        "tile-wpm",
-        "tile-streak",
-        "tile-busiest-hour",
-        "history-stats-typing",
-        "history-stats-daily",
-        "history-stats-hours",
-        "history-stats-apps",
-        "history-stats-changed",
-        "history-stats-output-time",
-    ] {
-        assert!(rt.find(key).is_some(), "{key} shows");
-    }
-    let shown = texts(&rt);
-    assert!(shown.iter().any(|text| text == "128,402"), "{shown:?}");
-    assert!(shown.iter().any(|text| text == "1,284"), "{shown:?}");
-    // Labs › Dictation stats adds the year heatmap from its rollup.
-    rt.state.history.usage = Some(history::HistoryPane::fixture_usage());
-    rt.state.settings.labs.history_stats = true;
-    crate::labs::apply(&rt.state.settings.labs);
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(
-        rt.find("history-stats-yearly").is_some(),
-        "the heatmap shows"
-    );
-    assert!(rt.find("history-stats-typing").is_some());
-    tap(&mut rt, "history-stats-close");
-    assert!(!rt.state.is_modal(Modal::HistoryStats));
-    assert!(rt.find("history-stats-dialog").is_none());
-
-    tap(&mut rt, "history-stats-open");
-    let pane = rt.state.pane;
-    key(
-        &mut rt,
-        Key::Command('1'),
-        Mods {
-            cmd: true,
-            ..Mods::default()
-        },
-    );
-    assert!(rt.state.is_modal(Modal::HistoryStats));
-    assert_eq!(
-        rt.state.pane, pane,
-        "Command-1 waits while the stats dialog is open"
-    );
-    rt.update(on_close);
-    settle(&mut rt);
-    assert!(
-        !rt.state.is_modal(Modal::HistoryStats),
-        "closing the window closes the dialog"
-    );
-
-    tap(&mut rt, "history-stats-open");
-    vocabulary::open(&mut rt.state);
-    assert!(
-        rt.state.is_modal(Modal::Vocabulary) && !rt.state.is_modal(Modal::HistoryStats),
-        "opening another modal replaces the stats dialog"
-    );
-    vocabulary::close(&mut rt.state);
-    settle(&mut rt);
-
-    tap(&mut rt, "history-stats-open");
-    rt.update(|ui, tx| show(ui, Destination::History, tx));
-    settle(&mut rt);
-    assert!(
-        !rt.state.is_modal(Modal::HistoryStats),
-        "showing History again closes the dialog"
-    );
-
-    tap(&mut rt, "history-stats-open");
-    key(&mut rt, Key::Escape, Mods::default());
-    settle(&mut rt);
-    assert!(
-        !rt.state.is_modal(Modal::HistoryStats),
-        "Escape closes the dialog"
-    );
-    assert!(
-        focused(&rt).ends_with("history-stats-open"),
-        "focus returns to Stats: {}",
-        focused(&rt)
-    );
-
-    tap(&mut rt, "history-stats-open");
-    rt.state.history.stats = Some(Default::default());
-    rt.state.history.usage = None;
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(
-        !rt.state.is_modal(Modal::HistoryStats),
-        "emptying the stats closes the dialog"
-    );
-    assert!(rt.find("history-stats-open").is_none());
-
-    rt.state.history.stats = Some(history::HistoryPane::fixture_stats());
-    rt.invalidate();
-    settle(&mut rt);
-    tap(&mut rt, "history-stats-open");
-    rt.state.settings.labs.history_stats = false;
-    crate::labs::apply(&rt.state.settings.labs);
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(
-        !rt.state.is_modal(Modal::HistoryStats),
-        "turning the lab off closes the dialog"
-    );
-    assert!(rt.find("history-stats-open").is_none());
-}
-
-/// The dialog leaves out the sections a summary has nothing for, and keeps
-/// the tiles.
-#[test]
-fn history_stats_dialog_hides_sections_with_nothing_to_show() {
-    let mut rt = runtime("history", true, PANE_SIZE);
-    rt.state.history.stats = Some(crate::history::stats::HistoryStats {
-        dictations: 3,
-        words: 12,
-        ..Default::default()
-    });
-    rt.state.settings.labs.history_stats = true;
-    crate::labs::apply(&rt.state.settings.labs);
-    rt.state.open_modal(Modal::HistoryStats);
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("history-stats-dialog").is_some());
-    assert!(rt.find("tile-dictations").is_some());
-    for key in [
-        "history-stats-daily",
-        "history-stats-apps",
-        "history-stats-output-time",
-    ] {
-        assert!(rt.find(key).is_none(), "{key} stays out");
-    }
-    // With no Output changes at all, its meter still reads zero.
-    assert!(rt.find("history-stats-changed").is_some());
-}
-
-/// Labs › Stats on History needs both labs and something to summarize.
-#[test]
-fn history_stats_strip_needs_both_labs_and_stats() {
-    let mut rt = runtime("history", true, PANE_SIZE);
-    rt.state.history.stats = Some(history::HistoryPane::fixture_stats());
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("history-stats-strip").is_none(), "off by default");
-
-    rt.state.settings.labs.history_stats = true;
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(
-        rt.find("history-stats-strip").is_none(),
-        "Dictation stats alone shows no strip"
-    );
-
-    rt.state.settings.labs.history_stats = false;
-    rt.state.settings.labs.history_stats_strip = true;
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(
-        rt.find("history-stats-strip").is_none(),
-        "the strip's own switch alone shows nothing"
-    );
-
-    rt.state.settings.labs.history_stats = true;
-    rt.state.history.stats = None;
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(
-        rt.find("history-stats-strip").is_none(),
-        "with no stats there is nothing to show"
-    );
-
-    rt.state.history.stats = Some(history::HistoryPane::fixture_stats());
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(
-        rt.find("history-stats-strip").is_some(),
-        "both labs on and stats present, the strip shows"
-    );
-}
-
-/// The strip and the dialog's tiles draw the same six numbers from one
-/// function, so they can't drift.
-#[test]
-fn history_stats_strip_shows_the_dialogs_six_headline_numbers() {
-    let mut rt = runtime("history", true, PANE_SIZE);
-    rt.state.history.stats = Some(history::HistoryPane::fixture_stats());
-    rt.state.settings.labs.history_stats = true;
-    rt.state.settings.labs.history_stats_strip = true;
-    rt.invalidate();
-    settle(&mut rt);
-    let strip = texts_under(&rt, "history-stats-strip/");
-    assert_eq!(strip.len(), 12, "six values and six labels: {strip:?}");
-    for value in ["1,284", "128,402", "123"] {
-        assert!(
-            strip.iter().any(|text| text == value),
-            "{value} shows: {strip:?}"
-        );
-    }
-
-    tap(&mut rt, "history-stats-open");
-    let tiles = texts_under(&rt, "tiles/");
-    assert_eq!(
-        strip, tiles,
-        "the strip and the dialog show the same six values and labels"
-    );
-}
-
-/// The strip fits the smallest window in a long-language column: its cells
-/// share the row and truncate instead of running past the pane.
-#[test]
-fn history_stats_strip_fits_the_smallest_window_in_russian() {
-    let mut rt = runtime("history-stats-strip", true, (860.0, 560.0));
-    crate::desktop::i18n::apply(Some("ru"));
-    rt.invalidate();
-    settle(&mut rt);
-    let (strip, _) = rt.presented("history-stats-strip").expect("the strip");
-    for key in [
-        "dictations",
-        "words",
-        "time-saved",
-        "wpm",
-        "streak",
-        "busiest-hour",
-    ] {
-        let (cell, _) = rt
-            .presented(&format!("strip-{key}"))
-            .unwrap_or_else(|| panic!("strip-{key} draws"));
-        assert!(
-            cell[0] >= strip[0] && cell[0] + cell[2] <= strip[0] + strip[2],
-            "strip-{key} stays inside the strip: {cell:?} in {strip:?}"
-        );
-    }
-}
-
-/// The full Stats button and dialog stay exactly as they were with the strip
-/// on, and the strip stays behind them.
-#[test]
-fn history_stats_button_and_dialog_still_work_with_the_strip_on() {
-    let mut rt = runtime("history", true, PANE_SIZE);
-    rt.state.history.stats = Some(history::HistoryPane::fixture_stats());
-    rt.state.settings.labs.history_stats = true;
-    rt.state.settings.labs.history_stats_strip = true;
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("history-stats-strip").is_some());
-    assert!(rt.find("history-stats-open").is_some(), "Stats still shows");
-
-    tap(&mut rt, "history-stats-open");
-    assert!(rt.state.is_modal(Modal::HistoryStats));
-    assert!(rt.find("history-stats-dialog").is_some());
-    for key in [
-        "tile-dictations",
-        "tile-words",
-        "tile-time-saved",
-        "tile-wpm",
-        "tile-streak",
-        "tile-busiest-hour",
-    ] {
-        assert!(rt.find(key).is_some(), "{key} shows");
-    }
-    tap(&mut rt, "history-stats-close");
-    assert!(!rt.state.is_modal(Modal::HistoryStats));
-    assert!(
-        rt.find("history-stats-strip").is_some(),
-        "the strip stays above the list"
-    );
-}
-
-/// The dialog's worst case in the window's least size: it stays inside the
-/// window, keeps its title and Close, and scrolls the sections between them.
-#[test]
-fn the_stats_dialog_fits_the_smallest_window_with_a_scrolling_body() {
-    let rt = runtime("history-stats", true, (860.0, 560.0));
-    let (dialog, _) = rt.presented("history-stats-dialog").expect("the dialog");
-    assert!(
-        dialog[1] >= 0.0 && dialog[1] + dialog[3] <= 560.0,
-        "the dialog fits the window: {dialog:?}"
-    );
-    let (close, _) = rt.presented("history-stats-close").expect("Close");
-    assert!(
-        close[1] + close[3] <= dialog[1] + dialog[3],
-        "Close stays inside the dialog: {close:?} in {dialog:?}"
-    );
-    let (body, _) = rt.presented("history-stats-body").expect("the body");
-    let (sections, _) = rt
-        .presented("history-stats-sections")
-        .expect("the sections");
-    assert!(
-        sections[3] > body[3],
-        "the body scrolls: {sections:?} in {body:?}"
-    );
-    assert!(
-        body[1] + body[3] <= close[1],
-        "the scrolling viewport ends before the footer: {body:?} in {close:?}"
-    );
-}
-
-/// At a tall window the sections fit, so the dialog draws no scroll body at
-/// all and takes the sections' own height. The year heatmap and hourly strip
-/// make a richer dialog than the default window's, so this uses a taller one.
-#[test]
-fn the_stats_dialog_has_no_scroll_body_when_its_sections_fit() {
-    let rt = runtime("history-stats", true, (980.0, 1_080.0));
-    assert!(
-        rt.find("history-stats-body-scroll-area").is_none(),
-        "no scroll body"
-    );
-    let (body, _) = rt.presented("history-stats-body").expect("the body");
-    let (sections, _) = rt
-        .presented("history-stats-sections")
-        .expect("the sections");
-    assert!(
-        sections[3] <= body[3],
-        "the sections fit the body: {sections:?} in {body:?}"
-    );
 }
 
 /// History, settled.
@@ -1912,55 +1526,6 @@ fn history_selection_copies_oldest_first() {
     assert!(texts(&rt).iter().any(|text| text == "Copied"));
 }
 
-// The notches affect too few pixels to trip the whole-window golden tolerance.
-#[test]
-fn history_rounds_only_the_exposed_ends_of_selected_rows() {
-    let _goldens = Goldens::collect();
-    for dark in [false, true] {
-        for separated in [false, true] {
-            let mut rt = runtime("history", dark, PANE_SIZE);
-            // A search-result snapshot: adjacent entries need not have consecutive ids.
-            rt.state.history.entries[0].id = 17;
-            rt.invalidate();
-            settle(&mut rt);
-            tap(&mut rt, "history-entry17");
-            hold(&mut rt, if separated { command() } else { shift() });
-            tap(&mut rt, "history-entry1");
-            hold(&mut rt, Mods::default());
-            rt.pointer_move(0.0, 0.0);
-            settle(&mut rt);
-            let rows = [17, 2, 1].map(|id| element(&rt, &format!("history-entry{id}")).rect);
-            let render = render_runtime(rt, PANE_SIZE);
-            if let Some((w, _, pixels)) = &render {
-                let pixel = |x: f32, y: f32| {
-                    let at = ((y * GOLDEN_SCALE) as usize * *w as usize
-                        + (x * GOLDEN_SCALE) as usize)
-                        * 4;
-                    &pixels[at..at + 4]
-                };
-                let [x, top, width, height] = rows[0];
-                let fill = pixel(x + 2.0, top + height / 2.0);
-                for edge in [x + 1.0, x + width - 1.5] {
-                    assert_ne!(pixel(edge, top + 0.5), fill, "rounded top");
-                    for [_, join, _, _] in &rows[1..] {
-                        for y in [join - 0.5, join + 0.5] {
-                            assert_eq!(pixel(edge, y) == fill, !separated, "join at {join}");
-                        }
-                    }
-                    assert_ne!(
-                        pixel(edge, rows[2][1] + rows[2][3] - 1.0),
-                        fill,
-                        "rounded bottom"
-                    );
-                }
-            }
-            if !separated {
-                check_render("history-selected-range", dark, render);
-            }
-        }
-    }
-}
-
 #[test]
 fn history_selection_deletes_in_two_steps() {
     let mut rt = history_multi();
@@ -2022,7 +1587,7 @@ fn history_command_click_deselects_the_only_selected_row() {
 }
 
 #[test]
-fn general_sets_history_retention_and_keep_recordings() {
+fn general_sets_history_retention() {
     use crate::history::HistoryRetention;
     let mut rt = runtime("history", true, TALL_SIZE);
     tap(&mut rt, "history-settings");
@@ -2036,8 +1601,6 @@ fn general_sets_history_retention_and_keep_recordings() {
     };
     pick(&mut rt, "history-retention", index(HistoryRetention::Day));
     assert_eq!(rt.state.settings.history_retention, HistoryRetention::Day);
-    tap(&mut rt, "history-keep-audio");
-    assert!(rt.state.settings.labs.keep_recordings);
     pick(&mut rt, "history-retention", index(HistoryRetention::Off));
     assert!(rt.state.settings.history_retention.is_off());
 }
@@ -2223,357 +1786,23 @@ fn history_search_without_matches_says_so() {
             audio_ms: 900,
             inference_ms: 80,
             total_ms: 200,
-            recording: None,
             model: None,
         })
         .unwrap();
     let mut rt = runtime("history-empty", true, PANE_SIZE);
     rt.state.history = history::HistoryPane::shared(Some(history));
-    rt.state
-        .history
-        .reload(rt.state.settings.labs.history_stats);
+    rt.state.history.reload();
     rt.invalidate();
     settle(&mut rt);
-    assert!(texts(&rt).iter().all(|text| text != "No dictations match"));
+    assert!(texts(&rt).iter().all(|text| text != "No matching items"));
     tap(&mut rt, "history-search");
     rt.paste("zebra");
     settle(&mut rt);
     assert!(rt.state.history.entries.is_empty());
     let texts = texts(&rt);
-    assert!(texts.iter().any(|text| text == "No dictations match"));
-    assert!(
-        texts
-            .iter()
-            .all(|text| text != "No dictations retained yet")
-    );
+    assert!(texts.iter().any(|text| text == "No matching items"));
+    assert!(texts.iter().all(|text| text != "Nothing here yet"));
     let _ = std::fs::remove_dir_all(&directory);
-}
-
-#[test]
-fn transcribe_again_offers_a_language_only_for_models_that_take_one() {
-    use crate::transcription::models::{AUTO_LANGUAGE, TranscriptionModelId};
-    let whisper = history::language_choices(TranscriptionModelId::WhisperLargeV3Turbo).unwrap();
-    assert_eq!(whisper[0], AUTO_LANGUAGE);
-    assert!(whisper.contains(&"en") && whisper.contains(&"es"));
-    assert!(history::language_choices(TranscriptionModelId::ParakeetV3).is_none());
-    assert!(history::language_choices(TranscriptionModelId::GigaAmV3).is_none());
-
-    let mut rt = runtime("history", true, GOLDEN_SIZE);
-    rt.state.settings.labs.keep_recordings = true;
-    rt.state.settings.transcription.language = "es".into();
-    history::choose_model(
-        &mut rt.state,
-        2,
-        TranscriptionModelId::WhisperLargeV3Turbo,
-        "Whisper",
-    );
-    let pending = rt.state.history.pending.as_ref().unwrap();
-    assert_eq!(pending.id, 2);
-    assert_eq!(pending.language, "es", "it starts at the saved language");
-    assert!(
-        rt.state.history.again.is_none(),
-        "nothing runs before Transcribe"
-    );
-    assert_eq!(rt.state.settings.transcription.language, "es");
-
-    rt.state.settings.transcription.language = "pl".into();
-    history::choose_model(
-        &mut rt.state,
-        2,
-        TranscriptionModelId::CohereTranscribe,
-        "Cohere",
-    );
-    let pending = rt.state.history.pending.as_ref().unwrap();
-    assert!(
-        history::language_choices(TranscriptionModelId::CohereTranscribe)
-            .unwrap()
-            .contains(&pending.language.as_str()),
-        "an unsupported saved language falls back to one the model has"
-    );
-}
-
-#[test]
-fn transcribe_again_shows_only_with_its_lab_and_replace_updates_the_entry() {
-    use crate::history::{
-        History, HistoryDraft, HistoryKind, HistoryRetention, HistoryStore, Recording,
-    };
-    let directory = std::env::temp_dir().join(format!("hex-rune-again-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&directory);
-    std::fs::create_dir_all(&directory).unwrap();
-    let history = History::new(HistoryStore::open(
-        directory.join("history.json"),
-        HistoryRetention::Week,
-        crate::history::now_ms(),
-    ));
-    let draft = |recording| HistoryDraft {
-        kind: HistoryKind::Dictation,
-        raw_text: "ship it".into(),
-        final_text: "Ship it.".into(),
-        application: None,
-        processing: None,
-        audio_ms: 900,
-        inference_ms: 80,
-        total_ms: 200,
-        recording,
-        model: Some("Parakeet v3".into()),
-    };
-    let plain = history.record(draft(None)).unwrap().unwrap();
-    let id = history
-        .record(draft(Some(Recording::from_samples(vec![0.2; 1_600]))))
-        .unwrap()
-        .unwrap();
-    let mut rt = runtime("history-empty", true, GOLDEN_SIZE);
-    rt.state.history = history::HistoryPane::shared(Some(history.clone()));
-    rt.state
-        .history
-        .reload(rt.state.settings.labs.history_stats);
-    rt.state.history.selected = Some(id);
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("again").is_none(), "off, History is unchanged");
-
-    rt.state.settings.labs.keep_recordings = true;
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("again").is_some());
-    assert!(rt.find("again-play").is_some(), "audio can be played");
-    rt.state.history.selected = Some(plain);
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(
-        rt.find("again").is_none(),
-        "an entry without audio has nothing to transcribe"
-    );
-    assert!(rt.find("again-play").is_none());
-
-    rt.state.history.selected = Some(id);
-    rt.state.history.again = Some(history::Again::finished(
-        id,
-        "Whisper",
-        Ok("Ship it now.".into()),
-    ));
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(texts(&rt).iter().any(|text| text == "Ship it now."));
-    tap(&mut rt, "again-copy");
-    assert_eq!(rt.copy_request.as_deref(), Some("Ship it now."));
-    tap(&mut rt, "again-replace");
-    settle(&mut rt);
-    assert!(rt.state.history.again.is_none());
-    let entry = history
-        .search("")
-        .into_iter()
-        .find(|entry| entry.id == id)
-        .unwrap();
-    assert_eq!(entry.final_text, "Ship it now.");
-    assert_eq!(entry.model.as_deref(), Some("Whisper"));
-    assert!(entry.has_recording(), "replacing keeps the recording");
-    assert_eq!(entry.versions.len(), 1);
-    assert_eq!(entry.versions[0].final_text, "Ship it.");
-    assert_eq!(entry.versions[0].model.as_deref(), Some("Parakeet v3"));
-
-    // The kept version shows with its model, copies, and comes back.
-    let shown = texts(&rt);
-    assert!(shown.iter().any(|text| text == "Whisper"), "{shown:?}");
-    assert!(shown.iter().any(|text| text.starts_with("Parakeet v3 · ")));
-    tap(&mut rt, "version0/actions/copy");
-    assert_eq!(rt.copy_request.as_deref(), Some("Ship it."));
-    tap(&mut rt, "version0/actions/use");
-    settle(&mut rt);
-    let entry = history
-        .search("")
-        .into_iter()
-        .find(|entry| entry.id == id)
-        .unwrap();
-    assert_eq!(entry.final_text, "Ship it.");
-    assert_eq!(entry.versions[0].final_text, "Ship it now.");
-
-    rt.state.settings.labs.keep_recordings = false;
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("versions").is_none(), "off, the versions hide");
-    assert!(rt.find("again-play").is_none(), "off, Play hides");
-    assert!(
-        texts(&rt).iter().any(|text| text == "Parakeet v3"),
-        "the model shows either way"
-    );
-    let _ = std::fs::remove_dir_all(&directory);
-}
-
-#[test]
-fn copy_audio_shows_only_with_its_lab_and_keep_recordings() {
-    use crate::history::{
-        History, HistoryDraft, HistoryKind, HistoryRetention, HistoryStore, Recording,
-    };
-    let directory =
-        std::env::temp_dir().join(format!("hex-rune-copy-audio-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&directory);
-    std::fs::create_dir_all(&directory).unwrap();
-    let history = History::new(HistoryStore::open(
-        directory.join("history.json"),
-        HistoryRetention::Week,
-        crate::history::now_ms(),
-    ));
-    let id = history
-        .record(HistoryDraft {
-            kind: HistoryKind::Dictation,
-            raw_text: "ship it".into(),
-            final_text: "Ship it.".into(),
-            application: None,
-            processing: None,
-            audio_ms: 900,
-            inference_ms: 80,
-            total_ms: 200,
-            recording: Some(Recording::from_samples(vec![0.2; 1_600])),
-            model: Some("Parakeet v3".into()),
-        })
-        .unwrap()
-        .unwrap();
-    let mut rt = runtime("history-empty", true, GOLDEN_SIZE);
-    rt.state.history = history::HistoryPane::shared(Some(history.clone()));
-    rt.state
-        .history
-        .reload(rt.state.settings.labs.history_stats);
-    rt.state.history.selected = Some(id);
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(
-        rt.find("again-copy-audio").is_none(),
-        "off, History is unchanged"
-    );
-
-    rt.state.settings.labs.keep_recordings = true;
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(
-        rt.find("again-copy-audio").is_none(),
-        "Keep recordings alone does not add Copy audio"
-    );
-
-    rt.state.settings.labs.copy_dictation_audio = true;
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(
-        rt.find("again-copy-audio").is_some(),
-        "both switches on, the kept audio can be copied"
-    );
-
-    // A text Copy waits for a running Copy audio, which still lands the WAV
-    // on the clipboard; the pending state is kept.
-    let (sender, receiver) = std::sync::mpsc::channel();
-    rt.state.history.audio = Some(history::AudioCopy::pending(id, receiver));
-    rt.invalidate();
-    settle(&mut rt);
-    tap(&mut rt, "history-copy");
-    assert_eq!(
-        rt.copy_request.as_deref(),
-        None,
-        "a pending Copy audio wins over a text Copy"
-    );
-    assert!(
-        rt.state.history.audio.is_some(),
-        "the pending Copy audio is kept"
-    );
-    drop(sender);
-    rt.state.history.audio = None;
-
-    rt.state.settings.labs.keep_recordings = false;
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(
-        rt.find("again-copy-audio").is_none(),
-        "turning Keep recordings off hides it again"
-    );
-    let _ = std::fs::remove_dir_all(&directory);
-}
-
-#[test]
-fn leaving_an_entry_or_turning_off_keep_recordings_stops_playback() {
-    use crate::history::playback::Playback;
-    let mut rt = runtime("history", true, GOLDEN_SIZE);
-    rt.state.settings.labs.keep_recordings = true;
-    for entry in &mut rt.state.history.entries {
-        if entry.id == 2 {
-            entry.recording_bytes = 32_000;
-        }
-    }
-    let start = |rt: &mut Runtime<Ui>| {
-        rt.state.history.selected = Some(2);
-        rt.state.history.playback = Some(Playback::test_playing(2));
-        rt.invalidate();
-        settle(rt);
-        assert!(
-            rt.state
-                .history
-                .playback
-                .as_ref()
-                .is_some_and(Playback::playing),
-            "the playback starts"
-        );
-        assert_eq!(
-            element(rt, "again-play").label.as_deref(),
-            Some("Stop"),
-            "the card offers Stop while it plays"
-        );
-    };
-    let stopped = |rt: &Runtime<Ui>| {
-        assert!(
-            !rt.state
-                .history
-                .playback
-                .as_ref()
-                .is_some_and(Playback::playing),
-            "the playback stopped"
-        );
-    };
-    let play = |rt: &Runtime<Ui>| {
-        assert_eq!(
-            element(rt, "again-play").label.as_deref(),
-            Some("Play"),
-            "the card offers Play again"
-        );
-    };
-
-    // Leaving for another entry.
-    start(&mut rt);
-    rt.state.history.selected = Some(3);
-    rt.invalidate();
-    settle(&mut rt);
-    stopped(&rt);
-    rt.state.history.selected = Some(2);
-    rt.invalidate();
-    settle(&mut rt);
-    play(&rt);
-
-    // Leaving History.
-    start(&mut rt);
-    rt.state.pane = Pane::General;
-    rt.invalidate();
-    settle(&mut rt);
-    stopped(&rt);
-    rt.state.pane = Pane::History;
-    rt.invalidate();
-    settle(&mut rt);
-    play(&rt);
-
-    // Turning the lab off.
-    start(&mut rt);
-    rt.state.settings.labs.keep_recordings = false;
-    rt.invalidate();
-    settle(&mut rt);
-    stopped(&rt);
-    assert!(rt.find("again-play").is_none(), "off, Play hides");
-
-    rt.state.settings.labs.keep_recordings = true;
-    rt.invalidate();
-    settle(&mut rt);
-    play(&rt);
-
-    // Closing the window: a hidden window only polls when woken, so on_close
-    // stops the playback itself.
-    start(&mut rt);
-    on_close(&mut rt.state, &mut rune::Tx::default());
-    stopped(&rt);
 }
 
 #[test]
@@ -2891,24 +2120,6 @@ fn the_language_menu_opens_on_its_chosen_language() {
         auto[1] < list[1],
         "Auto {auto:?} still at the top of {list:?}: the menu never moved"
     );
-}
-
-/// Labs › Vocabulary files adds Import and Export to the sheet, and only
-/// then: off, the sheet is exactly as before.
-#[test]
-fn the_vocabulary_sheet_offers_files_only_with_its_lab_on() {
-    let mut rt = runtime("mac-settings-vocabulary", true, GOLDEN_SIZE);
-    settle(&mut rt);
-    assert!(rt.find("add-term").is_some());
-    assert!(rt.find("import-vocabulary").is_none());
-    assert!(rt.find("export-vocabulary").is_none());
-    rt.state.settings.labs.vocabulary_files = true;
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("import-vocabulary").is_some());
-    assert!(rt.find("export-vocabulary").is_some());
-    assert!(rt.find("add-term").is_some());
-    assert!(rt.find("close-vocabulary").is_some());
 }
 
 /// General's Vocabulary row opens the sheet, and Escape closes it.
@@ -3954,8 +3165,7 @@ fn goldens() {
         check_golden("portal", dark, GOLDEN_SIZE);
         for scene in [
             "history",
-            "history-stats-strip",
-            // Labs › Cancel in any mode: Hold's cancel row (issue 3399).
+            // Hold's cancel row (issue 3399).
             "hold-cancel",
             "output",
             "picker-downloading",

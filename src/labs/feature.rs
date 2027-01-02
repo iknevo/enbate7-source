@@ -4,9 +4,7 @@
 use super::Os;
 use crate::app_settings::{AppSettings, LabsSettings};
 
-const MACOS: &[Os] = &[Os::Macos];
 const LINUX: &[Os] = &[Os::Linux];
-const EVERY: &[Os] = &[Os::Macos, Os::Windows, Os::Linux];
 
 struct Descriptor {
     settings_key: &'static str,
@@ -121,17 +119,8 @@ macro_rules! define_features {
 }
 
 define_features! {
-    HistoryStats => labs(history_stats), EVERY;
-    HistoryStatsStrip => labs(history_stats_strip), EVERY;
-    KeepRecordings => labs(keep_recordings), EVERY, extra: ["labs.dictation_audio_max_count"];
     GnomeClipboardRestore => labs(gnome_clipboard_restore), LINUX;
     GnomeAnnotate => labs(gnome_annotate), LINUX;
-    CopyDictationAudio => labs(copy_dictation_audio), EVERY;
-    KeepCancelledWords => labs(keep_cancelled_words), MACOS;
-    VocabularyFiles => labs(vocabulary_files), EVERY;
-    VocabularySpellings => labs(vocabulary_spellings), EVERY;
-    SoundAlikeVocabulary => labs(sound_alike_vocabulary), EVERY;
-    HistoryActions => labs(history_actions), EVERY;
 }
 
 impl Feature {
@@ -154,9 +143,5 @@ impl Feature {
     /// [`Self::oses`].
     pub fn on_this_os(self) -> bool {
         self.oses().contains(&Os::CURRENT)
-    }
-
-    pub fn set(self, settings: &mut AppSettings, on: bool) {
-        self.set_field(settings, on);
     }
 }

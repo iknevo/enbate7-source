@@ -27,7 +27,6 @@ pub(super) fn deliver_completed(
         audio_ms: timings.audio_ms,
         inference_ms: timings.inference_ms as u64,
         total_started: timings.total_started,
-        recording: completed.recording,
     };
     let mut adapter = MacOutputAdapter {
         target,

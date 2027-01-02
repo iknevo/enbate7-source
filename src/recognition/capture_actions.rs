@@ -45,8 +45,6 @@ pub(super) fn handle_hotkey_action(
             // Clean up what I say: the tagger's model downloads if
             // it is missing, and loads, while the person talks.
             crate::dictation::cleanup::prepare();
-            // A shortcut started this capture unless a `enbate7 dictation` command says otherwise below.
-            worker.set_started_by_shortcut(true);
             // The press started a capture, but it may still be provisional:
             // no page is read until the capture is held past its threshold.
             context.begin();
@@ -287,7 +285,6 @@ pub(super) fn control_dictation(
                 release,
             )?;
             if accepted {
-                worker.set_started_by_shortcut(false);
                 // A warm start already queued its provisional tone. A control
                 // start has no hold threshold to wait for, so its capture is
                 // real now and reads its page at once.

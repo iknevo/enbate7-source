@@ -213,12 +213,6 @@ fn results(find: &Find) -> Vec<&Entry> {
     rank(&find.entries, &find.field.text)
 }
 
-/// Every result settings search can offer, by title.
-#[cfg(test)]
-pub(super) fn entry_titles(ui: &Ui) -> Vec<&'static str> {
-    entries(ui).into_iter().map(|entry| entry.title).collect()
-}
-
 pub(super) fn close(ui: &mut Ui) {
     ui.find.open = false;
     ui.find.entries.clear();

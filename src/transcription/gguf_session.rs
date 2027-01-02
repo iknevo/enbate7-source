@@ -135,7 +135,7 @@ impl RunKind {
 /// How a session feeds its model the vocabulary.
 #[derive(Clone, Copy, Debug)]
 enum VocabularySlot {
-    /// Parakeet's transducer heads, as a run extension (Labs).
+    /// Parakeet's transducer heads, as a run extension.
     Bias,
     /// The context prompt (Whisper and Qwen3-ASR), bounded to this many
     /// characters and shared through `RunOptions::prompt`.
@@ -163,18 +163,10 @@ impl VocabularySlot {
 
 /// Whether a finished run corrects the listed "sounds like" spellings after
 /// it: only a whole-clip run on a model that read the vocabulary as a prompt
-/// (Whisper, Qwen3-ASR), or on a model with no vocabulary slot
-/// whose spellings are corrected anyway (`spellings_only`: Cohere Transcribe
-/// 2, GigaAM, SenseVoice, or a CTC head with Labs › Misheard as for every
-/// model on). Parakeet's bias
-/// already swaps the exact spelling in the engine.
-fn corrects_sounds_like(vocabulary: VocabularySlot, kind: RunKind, spellings_only: bool) -> bool {
-    kind.takes_vocabulary()
-        && match vocabulary {
-            VocabularySlot::Prompt(_) => true,
-            VocabularySlot::None => spellings_only,
-            VocabularySlot::Bias => false,
-        }
+/// (Whisper, Qwen3-ASR). Parakeet's bias already swaps the exact spelling in
+/// the engine.
+fn corrects_sounds_like(vocabulary: VocabularySlot, kind: RunKind) -> bool {
+    kind.takes_vocabulary() && matches!(vocabulary, VocabularySlot::Prompt(_))
 }
 
 /// A run this recent leaves the weights resident (ggml keeps them so for three
@@ -508,13 +500,8 @@ impl OfflineGgufSession {
         // Parakeet's engine bias already writes a term in place of an exact
         // "sounds like" spelling; a prompt model needs the spelling corrected
         // after the run instead, and a model with no vocabulary slot doesn't
-        // get the list at all unless its spellings are corrected anyway
-        // (Labs › Misheard as for every model).
-        let correct_spellings = corrects_sounds_like(
-            self.vocabulary,
-            kind,
-            crate::dictation::vocabulary::corrects_spellings_only(),
-        );
+        // get the list at all.
+        let correct_spellings = corrects_sounds_like(self.vocabulary, kind);
         let result = salvage_recoverable_outcome(session.run(samples, &options), kind).map(
             |mut transcript| {
                 // Only the vocabulary sets a prompt, and a warm-up leaves it
@@ -527,15 +514,6 @@ impl OfflineGgufSession {
                 tidy_cjk_spacing(&mut transcript);
                 if correct_spellings {
                     crate::dictation::vocabulary::correct_sounds_like(&mut transcript);
-                }
-                if kind.takes_vocabulary() {
-                    // Labs › Sound-alike vocabulary, for every model.
-                    let language = transcript
-                        .language
-                        .clone()
-                        .or_else(|| options.language.clone())
-                        .unwrap_or_default();
-                    crate::dictation::vocabulary::correct_sound_alikes(&mut transcript, &language);
                 }
                 transcript
             },

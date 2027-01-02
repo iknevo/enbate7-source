@@ -163,7 +163,6 @@ pub(super) fn process_dictation_job(
             audio_ms: job.audio_ms,
             inference_ms,
             total_started: started,
-            recording: job.recording.take(),
         };
         let mut adapter = WindowsOutputAdapter {
             paster,

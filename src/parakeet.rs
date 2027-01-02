@@ -101,8 +101,6 @@ struct InferenceJob {
     context: ContextSnapshot,
     /// The language the model was asked for at submission.
     language: String,
-    /// The clip, kept for History while Labs › Keep recordings is on.
-    recording: Option<crate::history::Recording>,
 }
 struct ProcessorJob {
     ticket: OutputTicket,
@@ -113,7 +111,6 @@ struct ProcessorJob {
     context: ContextSnapshot,
     language: String,
     timings: JobTimings,
-    recording: Option<crate::history::Recording>,
 }
 
 /// Pipeline timings carried from inference through output for the final log.
@@ -133,7 +130,6 @@ struct CompletedTranscript {
     application: Option<String>,
     timings: JobTimings,
     processing: Option<ProcessingObservation>,
-    recording: Option<crate::history::Recording>,
 }
 
 enum OutputJob {
@@ -235,9 +231,6 @@ struct WorkerState {
     /// output worker so [`OrderedOutputs`] never wedges even if the output
     /// channel was full when the drop occurred.
     skipped: BTreeSet<u64>,
-    /// Whether the dictation shortcut, rather than `enbate7 dictation`, started
-    /// the capture now recording.
-    started_by_shortcut: bool,
 }
 
 impl WorkerState {
@@ -325,21 +318,6 @@ impl DictationWorker {
         }
     }
 
-    /// Records who started the capture now recording: a dictation shortcut,
-    /// or a `enbate7 dictation` command.
-    pub fn set_started_by_shortcut(&self, by_shortcut: bool) {
-        let mut state = self.state.lock().unwrap_or_else(|error| error.into_inner());
-        state.started_by_shortcut = by_shortcut;
-    }
-
-    #[cfg(hex_capture)]
-    pub(crate) fn started_by_shortcut(&self) -> bool {
-        self.state
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .started_by_shortcut
-    }
-
     /// A programmatic capture's final clip.
     pub fn transcribe_service(&self, clip: DictationClip) -> Result<DictationJobId, &'static str> {
         self.submit(
@@ -422,14 +400,11 @@ impl DictationWorker {
             .filter(|chunks| chunks.reusable_for(&selection, &screen_terms, uses_terms));
         let _capture = clip.take_capture_marker();
         let samples = clip.into_transcription_samples();
-        // Labs › Keep recordings and the retained diagnostic WAV both need
-        // this audio after the engine takes it, so its copy is made here, and
-        // only when one of them is on. Their own work runs once inference is dispatched: nothing a person waits on
-        // sits between the release and the model.
-        let keep_recording =
-            !matches!(target, TranscriptionTarget::Service) && crate::labs::keep_recordings();
-        let retain_audio = crate::dictation::diagnostics::enabled();
-        let copied = (keep_recording || retain_audio).then(|| samples.clone());
+        // The retained diagnostic WAV needs this audio after the engine takes
+        // it, so its copy is made here, and only when it is on. It is written
+        // once inference is dispatched: nothing a person waits on sits between
+        // the release and the model.
+        let retained = crate::dictation::diagnostics::enabled().then(|| samples.clone());
         let prepare_ms = submitted_at.elapsed().as_millis();
         let offline = Box::new(move |model: &mut WarmTranscriber, samples: Vec<f32>| {
             let _busy = DictationInference::begin();
@@ -451,14 +426,9 @@ impl DictationWorker {
             output.clone(),
             self.event_sender.clone(),
         );
-        let recording = copied.and_then(|audio| {
-            if retain_audio {
-                crate::dictation::diagnostics::persist_in_background(&audio);
-            }
-            keep_recording
-                .then(|| crate::history::Recording::keep_owned(audio))
-                .flatten()
-        });
+        if let Some(audio) = retained {
+            crate::dictation::diagnostics::persist_in_background(&audio);
+        }
         match jobs.try_send(InferenceJob {
             ticket,
             job_id,
@@ -470,7 +440,6 @@ impl DictationWorker {
             target,
             context,
             language,
-            recording,
         }) {
             Ok(()) => {
                 state.next_sequence += 1;
@@ -736,7 +705,6 @@ fn run_processor_worker(
                     application: job.context.application,
                     timings: job.timings,
                     processing: processed.observation,
-                    recording: job.recording,
                 })),
             })
             .is_err()
@@ -1125,7 +1093,6 @@ mod tests {
                 prepare_ms: 0,
                 inference_ms: 0,
             },
-            recording: None,
         }
     }
 
@@ -1218,7 +1185,6 @@ mod tests {
                         inference_ms: 0,
                     },
                     processing: None,
-                    recording: None,
                 })),
             },
             &mut |_, _| Err(eyre!("clipboard changed while Enbate7 was preserving it")),
@@ -1298,7 +1264,6 @@ mod tests {
                             inference_ms: 0,
                         },
                         processing: None,
-                        recording: None,
                     })),
                 },
                 &mut |pasted_text, mode| {
@@ -1378,7 +1343,6 @@ mod tests {
                 jobs: BTreeSet::from([DictationJobId(0)]),
                 pending_pastes: 0,
                 skipped: BTreeSet::new(),
-                started_by_shortcut: false,
             })),
             inference_worker: None,
             processor_workers: Vec::new(),

@@ -73,8 +73,6 @@ struct Job {
     audio_ms: u64,
     /// The language the model was asked for at submission.
     language: String,
-    /// The clip, kept for History while Labs › Keep recordings is on.
-    recording: Option<crate::history::Recording>,
     /// `enbate7 dictation stop --print`: the text goes here, never pasted.
     print: Option<PrintReply>,
     /// The shortcut that started this capture: dictation or Dictate without
@@ -1494,7 +1492,6 @@ mod tests {
             2_000,
             0,
             Instant::now(),
-            &mut None,
             Default::default(),
         );
 

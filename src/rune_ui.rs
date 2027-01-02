@@ -116,7 +116,7 @@ pub(crate) use compositor::WindowCompositor;
 use compositor::release_compositor_resources;
 use controls::{METRICS, Paint};
 use host::{Backend, Request, ShortcutTarget};
-use list_detail::{SCROLL_FADE, SHEET_FADE, faded_body, scroll_body, settings_body};
+use list_detail::{SHEET_FADE, faded_body, scroll_body, settings_body};
 use onboarding_kit::live::Page;
 pub(crate) use overlays::{Menu, Modal};
 use scenes::{SCENES, mac_fixture, portal_fixture};
@@ -654,7 +654,6 @@ impl Ui {
             || self.draft_since.is_some()
             || self.tour.is_some()
             || self.modal.is_some()
-            || self.history.playback.is_some()
             || live_pane
     }
 
@@ -930,7 +929,6 @@ impl Ui {
             Modal::SoundSets => sound_sets::on_close(self),
             Modal::Vocabulary => vocabulary::on_close(self),
             Modal::FixWord => history::fix::on_close(self),
-            Modal::HistoryStats => {}
         }
     }
 
@@ -977,7 +975,7 @@ impl Ui {
         self.pane = pane;
         match pane {
             Pane::General => self.host.refresh_login_item(&mut self.platform),
-            Pane::History => self.history.reload(self.settings.labs.history_stats),
+            Pane::History => self.history.reload(),
             #[cfg(hex_capture)]
             Pane::Annotate => {
                 self.ask(platform::PlatformRequest::Scrawl(
@@ -1104,7 +1102,6 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
         changed |= history::unified::poll(ui);
     }
     changed |= model_import::poll(ui);
-    changed |= vocabulary::poll(ui);
     changed |= found::poll(ui);
     let login_unknown = ui.platform.login_item.is_none();
     changed |= settings::poll_microphones(ui);
@@ -1189,7 +1186,7 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     let (actions, body) = match ui.pane {
         Pane::General => (Vec::new(), general::pane(ui, p, &mut layer)),
         Pane::Output => (Vec::new(), output::pane(ui, p, &mut layer)),
-        Pane::History => history::pane(ui, p, &mut layer),
+        Pane::History => history::pane(ui, p),
         #[cfg(hex_capture)]
         Pane::Annotate => (Vec::new(), capture::annotate_pane(ui, p, &mut layer)),
     };
@@ -1240,9 +1237,6 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
         Some(Modal::SoundSets) => layer.extend(sound_sets::modal(ui, p)),
         Some(Modal::Vocabulary) => layer.extend(vocabulary::modal(ui, p)),
         Some(Modal::FixWord) => layer.extend(history::fix::modal(ui, p).into_iter().flatten()),
-        Some(Modal::HistoryStats) => {
-            layer.extend(history::stats_modal(ui, p, cx).into_iter().flatten());
-        }
         None => {}
     }
     #[cfg(all(target_os = "macos", hex_capture))]

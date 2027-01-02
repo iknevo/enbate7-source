@@ -78,10 +78,9 @@ pub(crate) use transport::Transport;
 pub use instant::{CaptureInstant, duration_for_frames};
 pub(crate) use wav::read_wav_mono_f32;
 
-/// The outputs the tone and playback paths try on Windows, best first: the
-/// default endpoint's listed device, then every other listed output. Never
-/// cpal's default handle, whose monitor leaves thread-pool threads STA
-/// (`default_endpoint`).
+/// The outputs the tones try on Windows, best first: the default endpoint's
+/// listed device, then every other listed output. Never cpal's default
+/// handle, whose monitor leaves thread-pool threads STA (`default_endpoint`).
 #[cfg(target_os = "windows")]
 pub(crate) fn default_output_candidates() -> Vec<cpal::Device> {
     use cpal::traits::{DeviceTrait, HostTrait};
@@ -123,47 +122,6 @@ pub(crate) fn audio_output_disabled() -> bool {
     cfg!(test) || env_disables_audio_output(std::env::var_os("HEX_NO_AUDIO").as_deref())
 }
 
-/// Opens the system default output as a rodio sink. Windows tries the
-/// endpoint's listed device and then every other listed output, never cpal's
-/// default handle, whose monitor leaves thread-pool threads STA; every other
-/// OS asks the default device for its own buffer size before rodio's default
-/// handle and fallback.
-///
-/// Rodio's default handle always asks for a fixed 50 ms buffer rounded to a
-/// power of two (2048 frames at 44.1 kHz). A device with a smaller supported
-/// range, such as a Bluetooth headset that takes 14..=1024 frames, rejects
-/// that configuration and the handle cannot fall back. The device's own
-/// default buffer size is always within its range.
-pub(crate) fn open_default_output_sink()
--> std::result::Result<rodio::MixerDeviceSink, rodio::DeviceSinkError> {
-    if audio_output_disabled() {
-        return Err(rodio::DeviceSinkError::NoDevice);
-    }
-    #[cfg(target_os = "windows")]
-    {
-        let mut last_error = None;
-        for device in default_output_candidates() {
-            match rodio::DeviceSinkBuilder::from_device(device)
-                .and_then(|builder| builder.open_stream())
-            {
-                Ok(sink) => return Ok(sink),
-                Err(error) => last_error = Some(error),
-            }
-        }
-        Err(last_error.unwrap_or(rodio::DeviceSinkError::NoDevice))
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        rodio::DeviceSinkBuilder::from_default_device()
-            .and_then(|builder| {
-                builder
-                    .with_buffer_size(cpal::BufferSize::Default)
-                    .open_sink_or_fallback()
-            })
-            .or_else(|_| rodio::DeviceSinkBuilder::open_default_sink())
-    }
-}
-
 /// Whether `HEX_AUDIO_FIXTURE` names a WAV file that stands in for every
 /// microphone (benchmarks and tests; see `audio/fixture.rs`).
 pub fn uses_fixture() -> bool {
@@ -185,11 +143,6 @@ mod tests {
     #[test]
     fn audio_output_is_disabled_in_tests_and_honors_hex_no_audio_values() {
         assert!(audio_output_disabled());
-        assert!(matches!(
-            open_default_output_sink(),
-            Err(rodio::DeviceSinkError::NoDevice)
-        ));
-
         assert!(!env_disables_audio_output(None));
         assert!(!env_disables_audio_output(Some(OsStr::new(""))));
         assert!(!env_disables_audio_output(Some(OsStr::new("0"))));

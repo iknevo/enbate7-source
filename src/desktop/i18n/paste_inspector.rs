@@ -19,7 +19,6 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("1 word", ["1 słowo", "1 个词", "1 語", "1 Wort", "1 palabra", "1 слово"]),
     ("{} words", ["Słowa: {}", "{} 个词", "{} 語", "{} Wörter", "{} palabras", "Слів: {}"]),
     ("{} audio", ["Dźwięk {}", "音频 {}", "音声 {}", "{} Audio", "{} de audio", "Аудіо {}"]),
-    ("Cancelled, so never pasted. Enbate7 kept the words.", ["Anulowano, więc nigdy nie wklejono. Enbate7 zachował słowa.", "已取消，因此从未粘贴。Enbate7 保留了这些文字。", "キャンセルしたため貼り付けていません。Enbate7 が言葉を残しました。", "Abgebrochen, daher nie eingefügt. Enbate7 hat die Wörter behalten.", "Cancelado, así que nunca se pegó. Enbate7 guardó las palabras.", "Скасовано, тож не вставлено. Enbate7 зберіг слова."]),
 ];
 
 #[rustfmt::skip]
@@ -36,7 +35,6 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("1 word", "1 mot"),
     ("{} words", "{} mots"),
     ("{} audio", "{} d'audio"),
-    ("Cancelled, so never pasted. Enbate7 kept the words.", "Annulé, donc jamais collé. Enbate7 a gardé les mots."),
 ];
 
 #[rustfmt::skip]
@@ -53,7 +51,6 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
     ("1 word", "1 palavra"),
     ("{} words", "{} palavras"),
     ("{} audio", "{} de áudio"),
-    ("Cancelled, so never pasted. Enbate7 kept the words.", "Cancelado, então nunca foi colado. O Enbate7 guardou as palavras."),
 ];
 
 #[rustfmt::skip]
@@ -70,7 +67,6 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
     ("1 word", "1 слово"),
     ("{} words", "Слов: {}"),
     ("{} audio", "Аудио {}"),
-    ("Cancelled, so never pasted. Enbate7 kept the words.", "Отменено, поэтому не вставлено. Enbate7 сохранил слова."),
 ];
 
 #[rustfmt::skip]
@@ -87,7 +83,6 @@ pub(super) const HUNGARIAN: &[(&str, &str)] = &[
     ("1 word", "1 szó"),
     ("{} words", "{} szó"),
     ("{} audio", "{} hang"),
-    ("Cancelled, so never pasted. Enbate7 kept the words.", "Megszakítva, ezért nem lett beillesztve. Az Enbate7 megőrizte a szavakat."),
 ];
 
 #[rustfmt::skip]
@@ -104,5 +99,4 @@ pub(super) const TURKISH: &[(&str, &str)] = &[
     ("1 word", "1 kelime"),
     ("{} words", "{} kelime"),
     ("{} audio", "{} ses"),
-    ("Cancelled, so never pasted. Enbate7 kept the words.", "İptal edildi, bu yüzden hiç yapıştırılmadı. Enbate7 kelimeleri sakladı."),
 ];

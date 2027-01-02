@@ -10,65 +10,8 @@ use crate::paste::{
     recent::{self, Request, Target, Version},
 };
 use crate::suppression::InputEvent;
-use crate::transcription::engine::TranscriptionEngine;
-use std::sync::{
-    Arc,
-    mpsc::{self, SyncSender},
-};
+use std::sync::mpsc::{self, SyncSender};
 use std::time::{Duration, Instant};
-
-/// The Paste Last picker, and Labs › Keep cancelled words, as the listener
-/// holds them: the picker always, and the cancel path's word writer only
-/// while Keep cancelled words is on. The picker reads what History already
-/// keeps; it never asks for a cancelled dictation's words to be written.
-/// `sync` runs on every listener pass, so the lab applies without a
-/// restart, and turning it off drops the writer, so a cancel discards its
-/// words again.
-pub(super) struct Lab {
-    history: Option<History>,
-    engine: Option<Arc<TranscriptionEngine>>,
-    picker: Picker,
-    writer: Option<super::cancelled_words::Writer>,
-    /// Whether Keep cancelled words is on.
-    keep_cancelled: bool,
-}
-
-impl Lab {
-    pub fn new(history: Option<History>, engine: Option<Arc<TranscriptionEngine>>) -> Self {
-        Self {
-            picker: Picker::new(history.clone()),
-            history,
-            engine,
-            writer: None,
-            keep_cancelled: false,
-        }
-    }
-    pub fn sync(&mut self, keep_cancelled: bool) {
-        self.keep_cancelled = keep_cancelled;
-        if !keep_cancelled {
-            self.writer = None;
-        }
-    }
-    pub fn busy(&self) -> bool {
-        self.picker.busy()
-    }
-    pub fn picker(&mut self) -> &mut Picker {
-        &mut self.picker
-    }
-    /// Started on the first deliberate cancel after Keep cancelled words
-    /// turns on, and never while it is off.
-    pub fn writer(&mut self) -> Option<&super::cancelled_words::Writer> {
-        if !self.keep_cancelled {
-            return None;
-        }
-        if self.writer.is_none() {
-            let history = self.history.clone()?;
-            let engine = self.engine.clone()?;
-            self.writer = super::cancelled_words::Writer::start(history, engine);
-        }
-        self.writer.as_ref()
-    }
-}
 
 struct Invocation {
     epoch: u64,
@@ -283,46 +226,11 @@ mod tests {
         let key = |code, down, flags| InputEvent::Key { code, down, flags };
         let held = OPTION_KEY_MASK | SHIFT_KEY_MASK;
         let at = |ms| CaptureInstant::from_nanos(ms * 1_000_000u64);
-        let mut lab = Lab::new(None, None);
-        lab.sync(false);
-        let picker = lab.picker();
+        let mut picker = Picker::new(None);
         assert_eq!(picker.hold.press(binding, at(0), true), Effect::Wait);
         let up = key(v, false, held);
         assert_eq!(picker.hold.edge(up, at(90)), Effect::PasteLatest);
         assert_eq!(picker.hold.press(binding, at(1_000), true), Effect::Wait);
         assert_eq!(picker.hold.tick(at(1_400)), Effect::Browse);
-    }
-
-    /// The picker is there from the listener's first pass, with no lab:
-    /// a hold browses.
-    #[test]
-    fn holding_paste_last_browses_without_a_lab() {
-        let binding = RuntimeHotkey {
-            modifiers: Default::default(),
-            key_code: Some(9),
-        };
-        let at = |ms| CaptureInstant::from_nanos(ms * 1_000_000u64);
-        let mut lab = Lab::new(None, None);
-        lab.sync(false);
-        let picker = lab.picker();
-        assert_eq!(picker.hold.press(binding, at(0), true), Effect::Wait);
-        assert_eq!(picker.hold.tick(at(400)), Effect::Browse);
-    }
-
-    /// The picker on for everyone never keeps a cancelled dictation's
-    /// words: only Keep cancelled words asks for its writer, and turning it
-    /// off drops the writer again.
-    #[test]
-    fn only_keep_cancelled_words_keeps_cancelled_words() {
-        let mut lab = Lab::new(None, None);
-        lab.sync(false);
-        assert!(!lab.keep_cancelled && lab.writer().is_none());
-        lab.sync(true);
-        assert!(lab.keep_cancelled, "the lab asks for the words");
-        lab.sync(false);
-        assert!(
-            !lab.keep_cancelled && lab.writer().is_none(),
-            "off, a cancel discards its words"
-        );
     }
 }

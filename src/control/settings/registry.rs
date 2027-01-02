@@ -257,62 +257,6 @@ pub(super) const KEYS: &[Key] = &[
         "How long dictation history is kept",
     ),
     key(
-        "typing_wpm",
-        Kind::Integer { min: 10, max: 200 },
-        "Words a minute you type, which Dictation stats compares against your dictations to show the time saved; 40 by default",
-    ),
-    key(
-        "labs.vocabulary_files",
-        Kind::Bool,
-        "Labs: import vocabulary terms from a CSV file in the Vocabulary sheet, and export the list as one",
-    ),
-    key(
-        "labs.vocabulary_spellings",
-        Kind::Bool,
-        "Labs: models that take no vocabulary (Cohere Transcribe 2, GigaAM, SenseVoice, \
-         Apple Speech) write each vocabulary term in place of its \
-         \"misheard as\" spellings after a whole-clip run; off, they ignore the vocabulary",
-    ),
-    key(
-        "labs.sound_alike_vocabulary",
-        Kind::Bool,
-        "Labs: after a whole-clip run, names and split compounds a transcript spelled another way \
-         that sounds the same take their Vocabulary spelling",
-    ),
-    key(
-        "labs.history_actions",
-        Kind::Bool,
-        "Labs: History's detail compares a dictation with its original transcript",
-    ),
-    key(
-        "labs.keep_recordings",
-        Kind::Bool,
-        "Labs: dictations saved to History keep their audio, so History can transcribe them again with another model; off stops saving, clearing History deletes it",
-    ),
-    optional(
-        "labs.dictation_audio_max_count",
-        Kind::Integer {
-            min: 1,
-            max: 10_000,
-        },
-        "Labs: while keep recordings is on, only the newest this many dictations keep their audio; older ones keep their text, and entries without audio take no slot. none (the default) keeps audio up to the recordings' size cap",
-    ),
-    key(
-        "labs.copy_dictation_audio",
-        Kind::Bool,
-        "Labs: History entries with a kept recording offer Copy audio, and the menu bar or tray offers Copy last dictation audio; copies the kept WAV as a file and stores no audio itself, so it needs Labs: keep recordings",
-    ),
-    key(
-        "labs.history_stats",
-        Kind::Bool,
-        "Labs: a summary of retained dictations at the top of History, with a year-long heatmap and all-time totals from a daily rollup in usage.json (counts only, no text or app names) kept beyond History's retention. While off, the rollup is never written or read; enbate7 history stats prints it too",
-    ),
-    key(
-        "labs.history_stats_strip",
-        Kind::Bool,
-        "Labs: History draws the Dictation stats dialog's six headline numbers as one compact strip above its list; it needs Labs: history stats and changes nothing else, and off History is exactly as before",
-    ),
-    key(
         "labs.gnome_clipboard_restore",
         Kind::Bool,
         "Labs: on Wayland desktops without data-control, such as GNOME, a paste restores the previous clipboard through XWayland while it is already running (Linux)",
@@ -321,12 +265,6 @@ pub(super) const KEYS: &[Key] = &[
         "labs.gnome_annotate",
         Kind::Bool,
         "Labs: on Wayland desktops without layer-shell, such as GNOME, Annotate's capsule and ink float over the screen through XWayland while it is already running; Esc can't stop drawing there, so use the capsule's pen button or let go of a held Annotate key (Linux)",
-    ),
-    key(
-        "labs.keep_cancelled_words",
-        Kind::Bool,
-        "Labs: a cancelled dictation keeps what was said in History, labeled Cancelled, instead of \
-         discarding it (macOS)",
     ),
     key(
         "enable_on_launch",

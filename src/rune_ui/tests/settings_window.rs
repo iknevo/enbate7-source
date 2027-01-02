@@ -60,7 +60,8 @@ fn search_has_a_visible_anchor_even_during_setup() {
     assert!(focused(&rt).contains("history-retention-row"));
     let control = element(&rt, "history-retention-row").rect;
     assert!(
-        control[1] > METRICS.header_h && control[1] + control[3] <= 560.0 - SCROLL_FADE.1,
+        control[1] > METRICS.header_h
+            && control[1] + control[3] <= 560.0 - list_detail::SCROLL_FADE.1,
         "{control:?}"
     );
     assert!(initial == rt.state.settings);
@@ -198,11 +199,6 @@ fn system_text_scale_zooms_the_window_and_keeps_panes_unclipped() {
             "mac-settings-vocabulary",
             "vocabulary",
             Some("close-vocabulary"),
-        ),
-        (
-            "history-stats",
-            "history-stats-dialog",
-            Some("history-stats-close"),
         ),
     ];
     for (scene, dialog_key, action_key) in modals {

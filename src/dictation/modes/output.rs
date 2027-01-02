@@ -14,7 +14,7 @@
 use std::time::Instant;
 
 use crate::dictation::paste_last::LastDictation;
-use crate::history::{History, HistoryDraft, HistoryKind, HistoryProcessing, Recording};
+use crate::history::{History, HistoryDraft, HistoryKind, HistoryProcessing};
 
 /// Error reported when the speech model returned empty or whitespace-only text
 /// from the capture.
@@ -175,7 +175,6 @@ pub(crate) struct DeliveryInput {
     pub(crate) audio_ms: u64,
     pub(crate) inference_ms: u64,
     pub(crate) total_started: Instant,
-    pub(crate) recording: Option<Recording>,
 }
 
 /// Outcome of running the shared delivery policy.
@@ -255,7 +254,6 @@ pub(crate) fn record_history(
         audio_ms: input.audio_ms,
         inference_ms: input.inference_ms,
         total_ms: input.total_started.elapsed().as_millis() as u64,
-        recording: input.recording.take(),
         model: crate::history::dictation_model(),
     };
     match history.record(draft) {
@@ -276,8 +274,8 @@ pub(crate) fn resolve_paste_last(
     last.cloned().or(recovered).ok_or(NO_LAST_DICTATION_ERROR)
 }
 
-/// The kept dictation as History's entry reads now, so a Replace or Use
-/// this version on it is what Paste Last reinserts (Windows and Linux; the
+/// The kept dictation as History's entry reads now, so a word
+/// fixed or undone on it is what Paste Last reinserts (Windows and Linux; the
 /// macOS picker reads History itself).
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub(crate) fn current_last(
@@ -330,7 +328,6 @@ mod tests {
             audio_ms: 1_000,
             inference_ms: 50,
             total_started: Instant::now(),
-            recording: None,
         }
     }
 
@@ -522,7 +519,7 @@ mod tests {
     }
 
     #[test]
-    fn paste_last_follows_a_replace_on_the_kept_entry() {
+    fn paste_last_follows_a_fix_on_the_kept_entry() {
         let (history, dir) = temp_history("paste-last-replace");
         let mut adapter = MockAdapter::default();
         deliver(
@@ -540,14 +537,7 @@ mod tests {
         );
 
         history
-            .replace_text(
-                id,
-                crate::history::Transcript {
-                    text: "we ship Thursday".into(),
-                    model: None,
-                    language: None,
-                },
-            )
+            .fix_text(id, "we ship friday", "we ship Thursday")
             .unwrap();
         assert_eq!(
             current_last(Some(&last), Some(&history)).unwrap().text(),
@@ -555,8 +545,8 @@ mod tests {
         );
         assert_eq!(current_last(Some(&last), None), Some(last.clone()));
 
-        // Use this version back to the original pastes what was kept.
-        assert!(history.restore_version(id, 0).unwrap());
+        // Undoing the fix pastes what was kept.
+        assert!(history.undo_fix(id, "we ship friday").unwrap());
         assert_eq!(
             current_last(Some(&last), Some(&history)),
             Some(last.clone())

@@ -15,7 +15,6 @@ mod arabic_dialect;
 mod chinese_output;
 mod cleanup;
 mod cleanup_language;
-mod clock;
 mod cohere_v2;
 mod confirm_cancel;
 mod dictation_menu;
@@ -23,14 +22,12 @@ mod dutch;
 mod failures;
 mod french;
 mod history;
-mod history_actions;
 mod hud_height;
 mod hungarian;
 mod italian;
 mod labs;
 mod menu;
 mod navigation;
-pub(crate) mod numbers;
 mod onboarding;
 mod one_language;
 mod paste_inspector;
@@ -49,10 +46,6 @@ mod traditional_chinese;
 mod translate_lab;
 mod turkish;
 mod window_refresh;
-
-pub(crate) use clock::clock_time;
-#[cfg(test)]
-pub(crate) use clock::set_test_hour_cycle;
 
 /// A persisted interface-language code (`None` follows the system) and its
 /// native name.
@@ -353,7 +346,6 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         window_refresh::TRANSLATIONS,
         navigation::TRANSLATIONS,
         shortcuts::TRANSLATIONS,
-        history_actions::TRANSLATIONS,
         cleanup_language::TRANSLATIONS,
         settings::TRANSLATIONS,
         settings_search::TRANSLATIONS,
@@ -547,40 +539,6 @@ mod tests {
     }
 
     #[test]
-    fn clock_times_are_twelve_hour_in_english_and_twenty_four_hour_elsewhere() {
-        super::set_test_hour_cycle(None);
-        super::apply(Some("en"));
-        assert_eq!(super::clock_time(13, 5), "1:05 PM");
-        assert_eq!(super::clock_time(1, 5), "1:05 AM");
-        assert_eq!(super::clock_time(0, 5), "12:05 AM");
-        assert_eq!(super::clock_time(12, 0), "12:00 PM");
-        super::apply(Some("de"));
-        assert_eq!(super::clock_time(13, 5), "13:05");
-        assert_eq!(super::clock_time(1, 5), "01:05");
-        assert_eq!(super::clock_time(0, 5), "00:05");
-        assert_eq!(super::clock_time(12, 0), "12:00");
-        super::apply(Some("en"));
-    }
-
-    #[test]
-    fn clock_times_follow_explicit_os_hour_cycle_independent_of_language() {
-        super::apply(Some("en"));
-        super::set_test_hour_cycle(Some(rune::HourCycle::H24));
-        assert_eq!(super::clock_time(13, 5), "13:05");
-        assert_eq!(super::clock_time(0, 5), "00:05");
-        assert_eq!(super::clock_time(12, 0), "12:00");
-
-        super::apply(Some("de"));
-        super::set_test_hour_cycle(Some(rune::HourCycle::H12));
-        assert_eq!(super::clock_time(13, 5), "1:05 PM");
-        assert_eq!(super::clock_time(0, 5), "12:05 AM");
-        assert_eq!(super::clock_time(12, 0), "12:00 PM");
-
-        super::set_test_hour_cycle(None);
-        super::apply(Some("en"));
-    }
-
-    #[test]
     fn preferred_language_tags_reduce_to_their_primary_subtag() {
         assert_eq!(primary_subtag("pt-BR").as_deref(), Some("pt"));
         assert_eq!(primary_subtag("zh-Hans-CN").as_deref(), Some("zh"));
@@ -691,9 +649,6 @@ mod tests {
         include_str!("../rune_ui/find_popover/catalog.rs"),
         include_str!("../rune_ui/find_popover/rank.rs"),
         include_str!("../rune_ui/history.rs"),
-        include_str!("../rune_ui/history/heatmap.rs"),
-        include_str!("../rune_ui/history/stats.rs"),
-        include_str!("../rune_ui/history/versions.rs"),
         include_str!("../rune_ui/history/selection.rs"),
         include_str!("../rune_ui/linux_host.rs"),
         include_str!("../rune_ui/list_detail.rs"),
@@ -858,13 +813,11 @@ mod tests {
         assert_every_language(&table, crate::paste::WINDOWS_PASTE_BLOCKED);
     }
 
-    /// Labs › Confirm long cancels' notice is looked up through a constant
-    /// too.
+    /// The notice before a long cancel is looked up through a constant too.
     #[test]
     fn the_confirm_cancel_notice_has_every_language() {
         let table: std::collections::HashMap<_, _> = all_translations().copied().collect();
         assert_every_language(&table, crate::dictation::cancel_confirm::NOTICE);
-        assert_every_language(&table, crate::dictation::cancel_confirm::KEPT_NOTICE);
     }
 
     /// The sound picker translates each set's name and character, which are

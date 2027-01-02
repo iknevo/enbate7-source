@@ -30,7 +30,7 @@ mod page;
 mod select;
 mod shortcuts;
 
-pub(super) use self::page::{pane, shows_keep_audio};
+pub(super) use self::page::pane;
 pub(super) use self::select::quiet_select;
 pub(super) use self::shortcuts::shortcut_rows;
 

@@ -1,7 +1,5 @@
-//! Unified History: dictations and annotations in one list. On macOS it is
-//! always available; on Linux and Windows it sits behind Refined navigation.
-//! Row actions stay with their existing owners; paste receipts exist only on
-//! macOS.
+//! Unified History: dictations and annotations in one list. Row actions stay
+//! with their existing owners; paste receipts exist only on macOS.
 use super::*;
 #[cfg(target_os = "macos")]
 use crate::capture_host::paste_source::Id as Receipt;
@@ -12,6 +10,7 @@ use crate::history::annotations::{self, Annotation};
 use crate::history::timeline::{self, Owner, PasteId, Row};
 use crate::rune_ui::{Pane as Destination, captures};
 use rune::el;
+use rune_kit::TextInput;
 use std::collections::BTreeMap;
 #[cfg(target_os = "macos")]
 use std::collections::HashMap;
@@ -209,7 +208,6 @@ mod rail;
 
 #[derive(Default)]
 pub(in crate::rune_ui) struct Pane {
-    pub(in crate::rune_ui) enabled: bool,
     filter: Filter,
     /// The annotation whose detail shows, by its bundle.
     /// Choosing a dictation clears it; it is never a file to paste.
@@ -226,18 +224,10 @@ impl Pane {
     pub(in crate::rune_ui) fn set_filter(&mut self, value: Filter) {
         self.filter = value;
     }
-
-    pub(super) fn live() -> Self {
-        Self {
-            enabled: true,
-            ..Default::default()
-        }
-    }
 }
 
 pub(in crate::rune_ui) fn poll(ui: &mut Ui) -> bool {
-    if !super::dispatch::should_poll(ui)
-        || ui.pane != Destination::History
+    if ui.pane != Destination::History
         || ui.captures.fixture
         || ui.window.as_ref().is_some_and(|w| !w.is_visible())
     {
@@ -329,7 +319,7 @@ pub(crate) fn show_all_history(ui: &mut Ui, tx: &mut Tx) {
 pub(crate) fn show_all(ui: &mut Ui) {
     filter(ui, Filter::All);
     ui.history.search = TextEdit::default();
-    ui.history.reload(ui.settings.labs.history_stats);
+    ui.history.reload();
 }
 
 #[derive(Clone, Copy)]
@@ -646,7 +636,18 @@ fn copy_parts(ui: &Ui, p: Paint, id: u64) -> El {
         .child(copy("copy-picture", "Copy picture", true))
 }
 
-pub(super) fn view(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> (Vec<El>, El) {
+/// The list's search field.
+fn search_field(ui: &Ui, p: Paint) -> El {
+    TextInput::new(&ui.history.search)
+        .placeholder(tr("Search history"))
+        .width(None)
+        .leading_icon(p.k.glyph.search)
+        .on_edit(|ui: &mut Ui| &mut ui.history.search)
+        .build(p.k)
+        .key("history-search")
+}
+
+pub(super) fn view(ui: &Ui, p: Paint) -> (Vec<El>, El) {
     let actions = header_actions(ui, p);
     let (all_rows, counts) = rows_with_counts(ui);
     let n = all_rows.len();
@@ -688,14 +689,10 @@ pub(super) fn view(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> (Vec<El>, El) {
                     Item {
                         key: format!("history-entry{id}"),
                         title: e.final_text.replace('\n', " "),
-                        meta: if e.cancelled {
-                            format!("{} · {}", tr(e.kind.label()), tr("Cancelled"))
-                        } else {
-                            e.application.as_ref().map_or_else(
-                                || tr(e.kind.label()).to_owned(),
-                                |app| format!("{} · {app}", tr(e.kind.label())),
-                            )
-                        },
+                        meta: e.application.as_ref().map_or_else(
+                            || tr(e.kind.label()).to_owned(),
+                            |app| format!("{} · {app}", tr(e.kind.label())),
+                        ),
                         meta_ink: None,
                         time: event_age(e.timestamp_ms),
                         hover: row_actions(ui, p, id),
@@ -712,23 +709,24 @@ pub(super) fn view(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> (Vec<El>, El) {
         Some((words, card)) => (words, Some(card)),
         None => (list, None),
     };
-    let search = super::dispatch::search_field(ui, p);
+    let search = search_field(ui, p);
     let rail = rail::filter_rail(ui, p, counts, tr("Filter"));
     let column = ld::list_column_with_rail(p, search, rail, "history-scroll", list);
     let picked = picked(ui, &all_rows);
     // A search or the type filter can leave the chosen dictation out of the
     // list; its card goes with it, as History's own search does.
-    let chosen = ui.history.selected.is_some_and(|id| {
-        all_rows
-            .iter()
-            .any(|row| matches!(row, Entry::Words(e) if e.id == id))
+    let chosen = ui.history.selected.and_then(|id| {
+        all_rows.iter().find_map(|row| match row {
+            Entry::Words(entry) if entry.id == id => Some(*entry),
+            _ => None,
+        })
     });
-    let detail = match picked {
+    let detail = match (picked, chosen) {
         _ if words.is_some() => words.unwrap_or_else(col),
-        Some(entry) => file_detail(ui, p, entry),
-        None if chosen => detail(ui, p, layer),
+        (Some(entry), _) => file_detail(ui, p, entry),
+        (None, Some(entry)) => detail(ui, p, entry),
         // Nothing matches: said once.
-        None if n == 0 => ld::empty_state(
+        (None, None) if n == 0 => ld::empty_state(
             p,
             "history-empty",
             ld::SEARCH_ICON,
@@ -740,7 +738,7 @@ pub(super) fn view(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> (Vec<El>, El) {
                 tr("Try another type")
             }),
         ),
-        None => ld::empty_state(
+        (None, None) => ld::empty_state(
             p,
             "history-detail",
             ld::HISTORY_ICON,
@@ -765,8 +763,5 @@ pub(super) fn view(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> (Vec<El>, El) {
             Tone::Danger,
         ));
     }
-    (
-        actions,
-        pane.children(super::stats::strip(ui, p)).child(body),
-    )
+    (actions, pane.child(body))
 }

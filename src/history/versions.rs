@@ -1,13 +1,10 @@
-//! An entry's earlier transcripts (Labs › Keep recordings): Replace after
-//! Transcribe again keeps the text it replaces, with the model and forced
-//! language that made it, newest first and at most [`MAX_VERSIONS`]. So does
-//! Fix a word.
-//! Versions live in the entry, so they count toward History's text cap and
-//! leave with it.
+//! An entry's earlier texts: Fix a word keeps the text it changes, newest
+//! first and at most [`MAX_VERSIONS`], so the fix can be undone. Versions live
+//! in the entry, so they count toward History's text cap and leave with it.
 
 use serde::{Deserialize, Serialize};
 
-use super::{HistoryEntry, HistoryProcessing, MAX_LABEL_BYTES, MAX_TEXT_BYTES, truncated};
+use super::{HistoryEntry, HistoryProcessing, MAX_TEXT_BYTES, truncated};
 
 /// How many earlier transcripts an entry keeps.
 pub const MAX_VERSIONS: usize = 5;
@@ -21,8 +18,6 @@ pub struct HistoryVersion {
     pub processing: Option<HistoryProcessing>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub language: Option<String>,
     /// When this transcript was made.
     pub timestamp_ms: u64,
 }
@@ -33,15 +28,6 @@ impl HistoryVersion {
     }
 }
 
-/// A transcript that takes an entry's place, such as Transcribe again's.
-#[derive(Clone, Debug)]
-pub struct Transcript {
-    pub text: String,
-    pub model: Option<String>,
-    /// The language chosen for that run; `None` when the model chose.
-    pub language: Option<String>,
-}
-
 impl HistoryEntry {
     /// The entry's current transcript as a version.
     fn current(&self) -> HistoryVersion {
@@ -50,7 +36,6 @@ impl HistoryEntry {
             final_text: self.final_text.clone(),
             processing: self.processing.clone(),
             model: self.model.clone(),
-            language: self.language.clone(),
             timestamp_ms: self.text_ms.unwrap_or(self.timestamp_ms),
         }
     }
@@ -60,30 +45,12 @@ impl HistoryEntry {
         self.final_text = version.final_text;
         self.processing = version.processing;
         self.model = version.model;
-        self.language = version.language;
         self.text_ms = (version.timestamp_ms != self.timestamp_ms).then_some(version.timestamp_ms);
     }
 
     fn push(&mut self, version: HistoryVersion) {
         self.versions.insert(0, version);
         self.versions.truncate(MAX_VERSIONS);
-    }
-
-    /// `transcript` becomes the text; the current one becomes the newest
-    /// version. No processing shaped it, so the processing record goes.
-    pub fn replace(&mut self, transcript: Transcript, now_ms: u64) {
-        let text = truncated(&transcript.text, MAX_TEXT_BYTES);
-        let label = |label: Option<String>| label.map(|label| truncated(&label, MAX_LABEL_BYTES));
-        let previous = self.current();
-        self.push(previous);
-        self.adopt(HistoryVersion {
-            raw_text: text.clone(),
-            final_text: text,
-            processing: None,
-            model: label(transcript.model),
-            language: label(transcript.language),
-            timestamp_ms: now_ms,
-        });
     }
 
     /// A word was fixed in `raw` or `text`; what they were becomes the newest
@@ -104,9 +71,8 @@ impl HistoryEntry {
     }
 
     /// Takes the last [`fix`](Self::fix) back: the version it kept becomes the
-    /// text again. Unlike [`restore`](Self::restore) it keeps no version of the
-    /// text that goes, which was never wanted and would take the place of an
-    /// older one. `raw` is the transcript the fix left: false, and nothing
+    /// text again. It keeps no version of the text that goes, which was never
+    /// wanted and would take the place of an older one. `raw` is the transcript the fix left: false, and nothing
     /// changes, when another has replaced it.
     pub fn undo_fix(&mut self, raw: &str) -> bool {
         if self.versions.is_empty() || self.raw_text != truncated(raw, MAX_TEXT_BYTES) {
@@ -114,19 +80,6 @@ impl HistoryEntry {
         }
         let before = self.versions.remove(0);
         self.adopt(before);
-        true
-    }
-
-    /// Version `index` becomes the text again; the current one becomes the
-    /// newest version. False when there is no such version.
-    pub fn restore(&mut self, index: usize) -> bool {
-        if index >= self.versions.len() {
-            return false;
-        }
-        let version = self.versions.remove(index);
-        let previous = self.current();
-        self.push(previous);
-        self.adopt(version);
         true
     }
 }
@@ -161,82 +114,8 @@ mod tests {
             audio_ms: 900,
             inference_ms: 80,
             total_ms: 1_100,
-            recording: None,
             model: Some("Parakeet v3".into()),
         }
-    }
-
-    fn again(text: &str, model: &str, language: Option<&str>) -> Transcript {
-        Transcript {
-            text: text.into(),
-            model: Some(model.into()),
-            language: language.map(str::to_owned),
-        }
-    }
-
-    #[test]
-    fn replacing_keeps_the_earlier_transcript_with_its_model_newest_first() {
-        let (path, mut store) = store("replace");
-        let id = store.record(draft("first"), 1_000).unwrap().unwrap();
-        assert_eq!(
-            store.entry(id).unwrap().model.as_deref(),
-            Some("Parakeet v3")
-        );
-        store
-            .replace_text(id, again("second", "Whisper", Some("es")), 2_000)
-            .unwrap();
-        store
-            .replace_text(id, again("third", "Cohere", None), 3_000)
-            .unwrap();
-
-        let entry = HistoryStore::open(path, HistoryRetention::Week, 4_000)
-            .entry(id)
-            .cloned()
-            .unwrap();
-        assert_eq!(entry.final_text, "third");
-        assert_eq!(entry.model.as_deref(), Some("Cohere"));
-        assert_eq!(entry.language, None);
-        assert_eq!(entry.text_ms, Some(3_000));
-        let earlier: Vec<_> = entry
-            .versions
-            .iter()
-            .map(|version| {
-                (
-                    version.final_text.as_str(),
-                    version.model.as_deref(),
-                    version.language.as_deref(),
-                    version.timestamp_ms,
-                )
-            })
-            .collect();
-        assert_eq!(
-            earlier,
-            [
-                ("second", Some("Whisper"), Some("es"), 2_000),
-                ("first", Some("Parakeet v3"), None, 1_000),
-            ]
-        );
-        assert_eq!(entry.versions[1].raw_text, "raw first");
-    }
-
-    #[test]
-    fn switching_back_swaps_the_text_and_keeps_every_version() {
-        let (_, mut store) = store("restore");
-        let id = store.record(draft("first"), 1_000).unwrap().unwrap();
-        store
-            .replace_text(id, again("second", "Whisper", Some("es")), 2_000)
-            .unwrap();
-        assert!(store.restore_version(id, 0).unwrap());
-        let entry = store.entry(id).unwrap();
-        assert_eq!(entry.final_text, "first");
-        assert_eq!(entry.raw_text, "raw first");
-        assert_eq!(entry.model.as_deref(), Some("Parakeet v3"));
-        assert_eq!(entry.text_ms, None);
-        assert_eq!(entry.versions.len(), 1);
-        assert_eq!(entry.versions[0].final_text, "second");
-        assert_eq!(entry.versions[0].language.as_deref(), Some("es"));
-        assert!(!store.restore_version(id, 1).unwrap());
-        assert!(!store.restore_version(id + 1, 0).unwrap());
     }
 
     #[test]
@@ -272,12 +151,8 @@ mod tests {
         assert!(!history.fix_text(id, "raw fixed", "fixed again").unwrap());
         assert_eq!(entry().versions.len(), 1);
 
-        history.restore_version(id, 0).unwrap();
-        let restored = entry();
-        assert_eq!(restored.final_text, before.final_text);
-        assert_eq!(restored.raw_text, before.raw_text);
-        assert_eq!(restored.text_ms, None);
-        assert_eq!(restored.versions[0].final_text, "fixed again");
+        assert!(history.undo_fix(id, "raw fixed").unwrap());
+        assert_eq!(entry(), before);
 
         for n in 0..MAX_VERSIONS + 2 {
             history.fix_text(id, "raw", &format!("fix {n}")).unwrap();
@@ -318,11 +193,7 @@ mod tests {
         let id = store.record(draft("v0"), 1_000).unwrap().unwrap();
         for n in 1..=MAX_VERSIONS + 2 {
             store
-                .replace_text(
-                    id,
-                    again(&format!("v{n}"), "Whisper", None),
-                    1_000 + n as u64,
-                )
+                .fix_text(id, "raw", &format!("v{n}"), 1_000 + n as u64)
                 .unwrap();
         }
         let entry = store.entry(id).unwrap();
@@ -347,9 +218,7 @@ mod tests {
         let id = store.record(draft("short"), 1_000).unwrap().unwrap();
         let before = store.entry(id).unwrap().text_bytes();
         let long = "x".repeat(MAX_TEXT_BYTES + 10);
-        store
-            .replace_text(id, again(&long, "Whisper", None), 2_000)
-            .unwrap();
+        store.fix_text(id, &long, &long, 2_000).unwrap();
         let entry = store.entry(id).unwrap();
         assert_eq!(entry.final_text.len(), MAX_TEXT_BYTES);
         assert_eq!(entry.text_bytes(), 2 * MAX_TEXT_BYTES + before);

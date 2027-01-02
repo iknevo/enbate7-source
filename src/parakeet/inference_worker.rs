@@ -77,7 +77,6 @@ pub(super) fn run(
                         context: job.context,
                         language: job.language,
                         timings,
-                        recording: job.recording,
                     })
                     .is_err()
                 {
@@ -86,14 +85,12 @@ pub(super) fn run(
             }
             result => {
                 let application = job.context.application;
-                let recording = job.recording;
                 let result = result.map(|text| CompletedTranscript {
                     raw: text.clone(),
                     text,
                     application,
                     timings,
                     processing: None,
-                    recording,
                 });
                 if output
                     .send(OutputJob::Completed {
