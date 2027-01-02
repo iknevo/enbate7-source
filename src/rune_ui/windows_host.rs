@@ -165,7 +165,7 @@ impl ChordWatch {
         let stop = Arc::new(AtomicBool::new(false));
         let worker_stop = stop.clone();
         let worker = std::thread::Builder::new()
-            .name("hex-chord-capture".into())
+            .name("enbate7-chord-capture".into())
             .spawn(move || {
                 let mut capture = ChordCapture::default();
                 let numpad = NumpadWatch::install();

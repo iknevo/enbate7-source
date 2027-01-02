@@ -1,12 +1,12 @@
 # Cleanup schema 3 runtime contract
 
-Live cleanup and `hex dev cleanup-eval` select the decoder from the bundle's
+Live cleanup and `enbate7 dev cleanup-eval` select the decoder from the bundle's
 `runtime.json`: schema 2 retains an independent-head Pure comparison path, schema 3 uses the
 structural decoder and permanent safety (Pure). Missing schema metadata retains
 v2 compatibility; unsupported or malformed schemas fail open.
 
-The live folder is `HEX_CLEANUP_MODEL_DIR`, then the legacy
-`HEX_CLEANUP_V2_DIR`, then `<models>/cleanup-v3/`. The default is
+The live folder is `ENBATE7_CLEANUP_MODEL_DIR`, then the legacy
+`ENBATE7_CLEANUP_V2_DIR`, then `<models>/cleanup-v3/`. The default is
 CleanupTaggerV3.1, pinned to release `model-cleanup-tagger-3` (schema 3, Pure).
 The macOS and ONNX archives install atomically into `cleanup-v3/` on demand;
 existing `cleanup-v2/` installs are left untouched. Overrides never trigger a
@@ -249,7 +249,7 @@ fixtures and tests for the deleted guarded renderer are retired.
 ## Evaluate NDJSON through Rust
 
 ```sh
-hex dev cleanup-eval --model-dir ./checkpoint --guard-mode pure --asr qwen3
+enbate7 dev cleanup-eval --model-dir ./checkpoint --guard-mode pure --asr qwen3
 ```
 
 Input, one object per line:
@@ -276,7 +276,7 @@ SHA-256 `e8e468e3e36b45a0c62f6aab136a49ecb0de451e43690f02bffe5303140c42ce`).
 ## Real-export regression smoke
 
 The opt-in `real_v3_bundle_loads_and_renders_on_both_backends` test loads the
-platform runtime and Tract from `HEX_CLEANUP_MODEL_DIR`. On macOS it compares
+platform runtime and Tract from `ENBATE7_CLEANUP_MODEL_DIR`. On macOS it compares
 Core ML and ONNX actions and final text for 30 cases: five inputs across three
 ASR policies and both styles. It exercises filler removal, corrections,
 protected code/flags, clock formatting, and vocabulary joins. Run it through
@@ -290,7 +290,7 @@ The ignored `cleanup_onnx_four_thread_latency_and_parity` test lives in
 `real_model_tests.rs` and uses the root Cargo manifest and lockfile:
 
 ```sh
-HEX_CLEANUP_V2_DIR=/path/to/export \
+ENBATE7_CLEANUP_V2_DIR=/path/to/export \
   cargo test --release --locked --bin enbate7 \
   cleanup_onnx_four_thread_latency_and_parity -- --ignored --nocapture
 ```

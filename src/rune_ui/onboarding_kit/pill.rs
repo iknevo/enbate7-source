@@ -10,13 +10,13 @@ use rune::{Align, El, MotionIntent, Spring, Transition, el, icon, row, text};
 use std::sync::Mutex;
 
 use super::super::controls::Paint;
+use super::enbate7_meter::enbate7_meter;
 use super::fixture::{Download, Language};
-use super::hex_meter::hex_meter;
 use super::stories::{Flow, Onboard, Step};
 
 /// Shared-element id carried by the thin single-hexagon mark from the top-bar
 /// pill to the Ready landing.
-pub(crate) const PILL: &str = "hex-mark";
+pub(crate) const PILL: &str = "enbate7-mark";
 /// Shared-element id of the download capsule itself, so the centred progress
 /// capsule and the top-bar pill are one shape that moves and widens.
 pub(crate) const CAPSULE: &str = "download-capsule";
@@ -159,7 +159,7 @@ pub(crate) fn pill(p: Paint, download: Download, closed: f32) -> El {
                 .size(16.0, 16.0)
                 .matched(PILL)
                 .motion(FLY)
-                .child(hex_meter(p, "meter", 16.0, download.fraction(), closed)),
+                .child(enbate7_meter(p, "meter", 16.0, download.fraction(), closed)),
         )
         .child(
             text(language_label(download.language))

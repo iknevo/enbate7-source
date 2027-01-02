@@ -287,7 +287,7 @@ fn labs_bars_and_footer_span_the_panel_width() {
     assert_eq!(p_footer[0] + p_footer[2], p_card[0] + p_card[2]);
 }
 
-#[cfg(any(hex_live_knobs, target_os = "linux", target_os = "macos"))]
+#[cfg(any(enbate7_live_knobs, target_os = "linux", target_os = "macos"))]
 fn knobs_chord(rt: &mut Runtime<Ui>) {
     rt.key(KeyEvent {
         key: Key::Command('k'),
@@ -312,7 +312,7 @@ fn stable_ignores_knobs_chord() {
     assert!(!rt.state.find.open);
 }
 
-#[cfg(hex_live_knobs)]
+#[cfg(enbate7_live_knobs)]
 #[test]
 fn live_knobs_edit_copy_reset_undo_and_pick() {
     for scene in ["mac-settings", "mac-settings-rows"] {
@@ -361,7 +361,7 @@ fn live_knobs_edit_copy_reset_undo_and_pick() {
     }
 }
 
-#[cfg(hex_live_knobs)]
+#[cfg(enbate7_live_knobs)]
 #[test]
 fn live_knobs_pick_repeated_controls_without_selecting_the_window() {
     for size in [PANE, (PANE.0 + rune_knobs::SIDE_W, PANE.1)] {
@@ -404,7 +404,7 @@ fn live_knobs_pick_repeated_controls_without_selecting_the_window() {
     }
 }
 
-#[cfg(hex_live_knobs)]
+#[cfg(enbate7_live_knobs)]
 #[test]
 fn live_knobs_group_menu_changes_real_layout() {
     let mut rt = runtime("mac-settings-rows", PANE);
@@ -435,7 +435,7 @@ fn live_knobs_group_menu_changes_real_layout() {
     }
 }
 
-#[cfg(hex_live_knobs)]
+#[cfg(enbate7_live_knobs)]
 #[test]
 fn live_knobs_dock_beside_the_window_and_keep_edits_on_resize() {
     let wide = (PANE.0 + rune_knobs::SIDE_W, PANE.1);
@@ -459,7 +459,7 @@ fn live_knobs_dock_beside_the_window_and_keep_edits_on_resize() {
     assert_eq!(rect(&rt, "window")[2], wide.0);
 }
 
-#[cfg(hex_live_knobs)]
+#[cfg(enbate7_live_knobs)]
 #[test]
 fn live_knobs_can_tune_the_open_search_palette() {
     let mut rt = runtime("mac-settings-search", PANE);
@@ -472,7 +472,7 @@ fn live_knobs_can_tune_the_open_search_palette() {
     assert_eq!(rect(&rt, "find-field")[3], 36.0);
 }
 
-#[cfg(hex_live_knobs)]
+#[cfg(enbate7_live_knobs)]
 fn pick_at(rt: &mut Runtime<Ui>, x: f32, y: f32, group: &str) -> [f32; 4] {
     tap(rt, "knobs-repick");
     rt.pointer_move(x, y);
@@ -486,17 +486,17 @@ fn pick_at(rt: &mut Runtime<Ui>, x: f32, y: f32, group: &str) -> [f32; 4] {
     outline
 }
 
-#[cfg(hex_live_knobs)]
+#[cfg(enbate7_live_knobs)]
 fn pick_part(rt: &mut Runtime<Ui>, key: &str, group: &str) {
     let [x, y, w, h] = rect(rt, key);
     pick_at(rt, x + w / 2.0, y + h / 2.0, group);
 }
 
-#[cfg(hex_live_knobs)]
+#[cfg(enbate7_live_knobs)]
 #[test]
 fn live_knobs_shared_controls_pick_edit_and_reset() {
     for (scene, target, group, measured, axis) in [
-        #[cfg(all(target_os = "macos", hex_capture))]
+        #[cfg(all(target_os = "macos", enbate7_capture))]
         (
             "mac-history",
             "history-entry2",
@@ -504,7 +504,7 @@ fn live_knobs_shared_controls_pick_edit_and_reset() {
             "history-entry2",
             3,
         ),
-        #[cfg(all(target_os = "macos", hex_capture))]
+        #[cfg(all(target_os = "macos", enbate7_capture))]
         (
             "mac-history",
             "search-row",
@@ -551,7 +551,7 @@ fn live_knobs_shared_controls_pick_edit_and_reset() {
     }
 }
 
-#[cfg(hex_live_knobs)]
+#[cfg(enbate7_live_knobs)]
 #[test]
 fn live_knobs_pick_heading_gap_edit_and_reset() {
     for (scene, v2, group, heading) in [
@@ -585,7 +585,7 @@ fn live_knobs_pick_heading_gap_edit_and_reset() {
     }
 }
 
-#[cfg(hex_live_knobs)]
+#[cfg(enbate7_live_knobs)]
 #[test]
 fn live_knobs_pick_view_title_gap_edit_and_reset() {
     for (scene, v2, first, next) in [
@@ -623,7 +623,7 @@ fn live_knobs_pick_view_title_gap_edit_and_reset() {
     }
 }
 
-#[cfg(all(hex_live_knobs, target_os = "macos", hex_capture))]
+#[cfg(all(enbate7_live_knobs, target_os = "macos", enbate7_capture))]
 #[test]
 fn live_knobs_preview_title_gap_drag_in_groups_and_filtered_results() {
     for (pane, tab, first, next) in [

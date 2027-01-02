@@ -46,7 +46,7 @@ fn runtime_backs_off_tick_interval_when_idle() {
 /// ⌘Tab back to Enbate7 opens its closed window (#1298), but never for a
 /// menu-bar-only Enbate7, an overlay that took the keyboard, or an open window.
 #[test]
-fn switching_to_hex_opens_its_closed_window() {
+fn switching_to_enbate7_opens_its_closed_window() {
     assert!(reopen_on_activation(true, false, false));
     assert!(!reopen_on_activation(false, false, false));
     assert!(!reopen_on_activation(true, true, false));
@@ -301,7 +301,7 @@ fn a_mapping_to_the_current_model_in_another_language_switches_the_language() {
 }
 
 #[test]
-fn hex_model_use_with_the_current_model_and_language_loads_nothing_when_its_file_is_missing() {
+fn enbate7_model_use_with_the_current_model_and_language_loads_nothing_when_its_file_is_missing() {
     let mut fixture = Fixture::new(AppSettings::default());
     let same = fixture.runtime.settings.transcription.clone();
     fixture.runtime.handle(Request::UseInstalledSelection(same));

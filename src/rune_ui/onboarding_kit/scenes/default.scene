@@ -46,7 +46,7 @@ end     removed
 with
 # Spoken in Egyptian Arabic mixed with English, as Enbate7's people talk.
 said    أيوه، جاهزين. عملنا test لكل الـfeatures، يلا ابدأ.
-hex     Yes, we're ready. Everything's tested, go ahead.
+enbate7     Yes, we're ready. Everything's tested, go ahead.
 tap     ❤ ❤ ‼ 👍
 Karim:  Great answer. They're clapping! [0.75]
 Nour:   We're in. Sending the $40M today.
@@ -58,5 +58,5 @@ pill    You're presenting
 rename  Ready to Launch
 effect  confetti
 effect  fireworks
-score   {hex}, no typos, one promotion.
+score   {enbate7}, no typos, one promotion.
 typed   Typing: {secs}, {typos}, and one job.

@@ -1,5 +1,5 @@
 //! The real first run's replay strip, in test and debug builds only
-//! (`hex_dev_onboarding`): restart it, go back one beat, play another joke,
+//! (`enbate7_dev_onboarding`): restart it, go back one beat, play another joke,
 //! and fake a slower download. Every build logs how long the download
 //! showed for.
 
@@ -11,7 +11,7 @@ use super::super::live;
 use super::*;
 
 /// Whether this build has the strip.
-const ON: bool = cfg!(hex_dev_onboarding);
+const ON: bool = cfg!(enbate7_dev_onboarding);
 
 /// How fast the download shows, at most.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -110,7 +110,7 @@ impl Onboard {
             | Step::Waiting
             | Step::Try
             | Step::TryHearing
-            | Step::TryHeard => self.with_hex(),
+            | Step::TryHeard => self.with_enbate7(),
             Step::Ready => self.jump_to_try(),
             Step::Pick | Step::Started | Step::Parked | Step::Done => self.opener(),
         }
@@ -136,7 +136,7 @@ impl Onboard {
     }
 
     /// `"With Enbate7"` from the top, `"Without Enbate7"` just behind it.
-    fn with_hex(&mut self) {
+    fn with_enbate7(&mut self) {
         self.jump_to_demo();
         let now = self.now;
         let typing_from = now - self.scene.duration() - COMEDY_HOLD;
@@ -240,10 +240,10 @@ mod tests {
     }
 
     #[test]
-    fn back_from_with_hex_opens_without_hex_from_the_top() {
+    fn back_from_with_enbate7_opens_without_enbate7_from_the_top() {
         let mut s = Onboard::new(Flow::FirstRun);
         s.now = 5.0;
-        s.with_hex();
+        s.with_enbate7();
         assert_eq!(s.step(), Step::YourTurn);
         s.back_one_beat();
         assert_eq!(s.step(), Step::Parked);

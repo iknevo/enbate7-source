@@ -1,4 +1,4 @@
-# `hex` control CLI
+# `enbate7` control CLI
 
 The control commands drive the one running Enbate7: start or stop a dictation,
 change any setting, switch models, open the window, quit, or read its status. They are meant for agents and scripts as much as people, so every
@@ -22,7 +22,7 @@ Enbate7; see `docs/transcript-cli.md`.
 ## Commands
 
 ```ts
-hex
+enbate7
 ├── status                         what Enbate7 is doing (see Status below)
 ├── start                          open Enbate7 if it isn't running (macOS Enbate7.app, else `enbate7 app --hidden`); wait until it answers
 ├── quit [--force]                 refused while a dictation is active, or unconfirmed
@@ -64,10 +64,10 @@ hex
 │   ├── list [--limit N]           the newest captures in the captures folder
 │   └── show <capture>             one capture's words and files
 ├── labs [on|off <feature>]       list Labs features or turn one on/off; edits settings.json
-│   └── link <feature>             macOS: print hex://labs/<feature>, the link that opens Enbate7's Labs page on that lab's group
+│   └── link <feature>             macOS: print enbate7://labs/<feature>, the link that opens Enbate7's Labs page on that lab's group
 ├── check-for-updates              check for an update now
 ├── launch-at-login [on|off]       report or change Launch at Login (macOS: installed Enbate7.app only; Windows Run key; Linux XDG autostart)
-├── completions <shell>            print a completion script for hex
+├── completions <shell>            print a completion script for enbate7
 └── logs [--process] [-n N] [-f]   tail live.ndjson (or process.log); no running Enbate7 needed
 ```
 
@@ -192,7 +192,7 @@ named. File transcription and this route always stay local, even while Remote
 Dictation is active. With Enbate7 running, that is the app's own API: a piece that short runs
 on Enbate7's dictation engine when it already holds that model, so no second copy
 loads and dictation can run between pieces. With Enbate7 stopped, the command
-starts its own `hex service --embedded` (the TypeScript SDK's direct child),
+starts its own `enbate7 service --embedded` (the TypeScript SDK's direct child),
 uses it for every piece, and ends it on every exit; it never publishes it or
 starts a second service beside a running Enbate7. A model whose file is here
 but whose record of its check is out of date (a backup or a sync tool can round
@@ -214,16 +214,16 @@ stderr only when it is a terminal. Ctrl-C ends the command and its service,
 printing nothing, with exit 130. It never pastes, records History, runs mode
 processing, or logs the transcript.
 
-`completions <shell>` prints a completion script for `hex` to stdout and
+`completions <shell>` prints a completion script for `enbate7` to stdout and
 nothing else. The script is
 generated at runtime from the same clap definitions every command parses, so
 a new command or flag is in it without anyone writing the script out again;
 `bash`, `zsh`, `fish`, `elvish`, and `powershell` are the shells.
 
 ```sh
-enbate7 completions bash > ~/.local/share/bash-completion/completions/hex
-mkdir -p ~/.zfunc && enbate7 completions zsh > ~/.zfunc/_hex
-enbate7 completions fish > ~/.config/fish/completions/hex.fish
+enbate7 completions bash > ~/.local/share/bash-completion/completions/enbate7
+mkdir -p ~/.zfunc && enbate7 completions zsh > ~/.zfunc/_enbate7
+enbate7 completions fish > ~/.config/fish/completions/enbate7.fish
 ```
 
 For zsh, put `~/.zfunc` on `fpath` before `compinit` runs, in `~/.zshrc`:
@@ -231,7 +231,7 @@ For zsh, put `~/.zfunc` on `fpath` before `compinit` runs, in `~/.zshrc`:
 already on `fpath`.
 
 `model import`, `rename`, `repair`, and `remove` run in this process on every
-OS; `hex models` is an alias for `enbate7 model`. An import's id is `custom-` and
+OS; `enbate7 models` is an alias for `enbate7 model`. An import's id is `custom-` and
 the first 16 hex digits of its SHA-256, and every model command takes it. One
 that is missing or changed answers `model-unavailable` with the reason.
 An import offers the languages its `general.languages` declares (`nb` is
@@ -241,7 +241,7 @@ language table (`stt.gigaam.language.codes`, GigaAM Multilingual) is given the
 selected language.
 Importing the same file again rereads what its header declares.
 `model list` also looks in the Hugging Face cache and says where each model
-comes from (`download`, `hex`, `imported`, or `found: owner/name@abcdef1`); a
+comes from (`download`, `enbate7`, `imported`, or `found: owner/name@abcdef1`); a
 compatible file there that isn't a catalog model is listed as `custom-<first 16
 hex of its blob>` `(not tested by Enbate7)`, and `model use` with that id checks it
 in full and uses it where it is. `remove` deletes a downloaded catalog model
@@ -301,7 +301,7 @@ setup, counts as idle. On Linux an Enbate7 its systemd unit runs restarts throug
 the unit (after writing this desktop's `session.env`); elsewhere `restart`
 waits for the old Enbate7 to drain and exit, then runs `enbate7 start`.
 
-On Linux, an older Enbate7 an update left running (from before `hex` commands
+On Linux, an older Enbate7 an update left running (from before `enbate7` commands
 moved to the local API) answers only on its `service.sock`. Every control
 command and `enbate7 start` then answer `outdated` (exit 1) instead of
 `not-running`, and `enbate7 restart` restarts its systemd unit into the installed
@@ -316,16 +316,16 @@ install`). An Enbate7 that starts while the download runs makes the switch inste
 and Windows and take the selected model unless one is named; macOS answers
 `unsupported`.
 
-`start` and `restart` keep the `HEX_*` environment (`HEX_RETAIN_DICTATION_AUDIO`,
-`HEX_DISABLE_UPDATES`, and so on): macOS opens apps without the caller's
-environment, so Enbate7 passes each `HEX_*` variable to `open --env`. `start`
+`start` and `restart` keep the `ENBATE7_*` environment (`ENBATE7_RETAIN_DICTATION_AUDIO`,
+`ENBATE7_DISABLE_UPDATES`, and so on): macOS opens apps without the caller's
+environment, so Enbate7 passes each `ENBATE7_*` variable to `open --env`. `start`
 takes them from the shell that runs it, `restart` from the running Enbate7. The
 values are never logged.
 
 `annotate` (or its old name `capture`) drives Annotate
 in every macOS, Linux, and Windows build; with `capture.enabled` off it refuses with
 `feature-off`. On Linux, `list` and `show` run in the
-`hex` process itself and `start`, `stop`, and `cancel` are handed to the
+`enbate7` process itself and `start`, `stop`, and `cancel` are handed to the
 running Enbate7's listener, as is `status`. On Windows every `annotate` command
 goes to the running Enbate7. `capture stop` replies at once with the bundle
 path while the words and files are written in the background; `capture status`
@@ -338,7 +338,7 @@ are still writing is refused with `busy`. Every action is idempotent.
 
 `<capture>` is a bundle name (`<id>.hexannotation` or `<id>.scrawl`, the extension
 optional), a path, or `latest` (newest readable completed package, not a paste receipt).
-`show` reads [both formats](hex-annotation.md) in place. `list` and `show` read
+`show` reads [both formats](enbate7-annotation.md) in place. `list` and `show` read
 the captures folder without needing the listener. An unknown capture is refused
 with `not-found`.
 
@@ -356,12 +356,12 @@ with `not-found`.
 ## Transport
 
 The CLI reads the owner-only discovery file
-`~/Library/Application Support/oolha/local-api.json` (`HEX_APPLICATION_SUPPORT_DIR`
+`~/Library/Application Support/oolha/local-api.json` (`ENBATE7_APPLICATION_SUPPORT_DIR`
 overrides the folder), checks that its pid is alive, and sends one
 `POST /control` to `127.0.0.1:<port>` with `Authorization: Bearer <token>`.
 The route is on in the desktop apps on macOS, Linux, and Windows, and in
-Linux's headless `hex service` (which runs the same app without a window); the
-transcription-only `hex service` on macOS and Windows, and `service --embedded`
+Linux's headless `enbate7 service` (which runs the same app without a window); the
+transcription-only `enbate7 service` on macOS and Windows, and `service --embedded`
 everywhere, doesn't offer it (`404 control-unavailable`). Linux and Windows
 Enbate7 publish the same local API (the discovery file lives in
 `~/.local/share/oolha` and `%APPDATA%\oolha`) and answer `/control` through the
@@ -516,7 +516,7 @@ fallback included, so a missing import with a downloaded fallback is ready.
 not-running            Enbate7 isn't running (CLI only; exit 3)
 outdated               Linux: an older Enbate7 an update left running; run `enbate7 restart` (CLI only)
 transport              the request couldn't reach Enbate7 or its reply was unreadable (CLI only)
-version-mismatch       this hex speaks another control version; use the running app's hex
+version-mismatch       this enbate7 speaks another control version; use the running app's enbate7
 unknown-setting        no such key (the message suggests a near match)
 read-only              the key can't be set here (the message says where)
 invalid-value          the value doesn't parse or is out of range
@@ -677,8 +677,8 @@ fails when a new persisted setting has no key here.
 
 `CONTROL_VERSION` is 7. A change that breaks a request or reply shape
 increments it; adding a command, an optional request field, or a reply field
-does not. A `hex` from a different version gets `version-mismatch`; use the
-`hex` inside the running Enbate7.app, or restart Enbate7 after updating. Version 2
+does not. An `enbate7` from a different version gets `version-mismatch`; use the
+`enbate7` inside the running Enbate7.app, or restart Enbate7 after updating. Version 2
 removed `permissions.input_monitoring` from the status reply; version 3 removed
 `voice-action` and `features.voice_action`; version 4 removed `commands-retry`,
 `settings-set.confirm`, `window-show` `commands`, `capture.recording` `voice`,

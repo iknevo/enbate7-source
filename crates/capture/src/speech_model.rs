@@ -184,7 +184,7 @@ pub fn restart() {
 }
 
 fn start(restart: bool) {
-    let enabled = crate::transcribe::Engine::configured() != crate::transcribe::Engine::Hex;
+    let enabled = crate::transcribe::Engine::configured() != crate::transcribe::Engine::Enbate7;
     if !restart && !enabled {
         return;
     }
@@ -547,7 +547,7 @@ mod tests {
     }
 
     #[test]
-    fn hex_annotation_transcribe_pending_leaves_legacy_scrawl_bundles_untouched() {
+    fn enbate7_annotation_transcribe_pending_leaves_legacy_scrawl_bundles_untouched() {
         let root = std::env::temp_dir().join(crate::pipeline::make_bundle_id());
         let legacy = root.join("legacy.scrawl");
         std::fs::create_dir_all(&legacy).unwrap();

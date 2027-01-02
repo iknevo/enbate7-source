@@ -363,7 +363,7 @@ pub(super) fn row_button(
     )
     .build_small_push(p.k)
     .key(key);
-    #[cfg(hex_live_knobs)]
+    #[cfg(enbate7_live_knobs)]
     let button = p.action(button, true);
     button
 }

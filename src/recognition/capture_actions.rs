@@ -434,9 +434,9 @@ pub(super) fn paste_last(
     events: &mut EventLog,
 ) -> Result<ControlReply> {
     let reply = match worker.paste_last() {
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         Ok(()) => ControlReply::done("Pasting the latest item"),
-        #[cfg(not(hex_capture))]
+        #[cfg(not(enbate7_capture))]
         Ok(()) => ControlReply::done("Pasting the last dictation"),
         Err(error) => {
             feedback::play(Tone::Error);

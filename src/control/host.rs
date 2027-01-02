@@ -1,4 +1,4 @@
-//! The Linux and Windows host of `hex` control commands. Each OS supplies a
+//! The Linux and Windows host of `enbate7` control commands. Each OS supplies a
 //! [`Host`], its thin adapter to the running process (the listener's
 //! queue, the window, model preparation, the updater); [`answer`] carries
 //! out every command the same way on both, with the rules the window and
@@ -86,12 +86,12 @@ pub(crate) fn serve(
     host: std::sync::Arc<dyn Host + Send + Sync>,
 ) {
     let spawned = std::thread::Builder::new()
-        .name("hex-control".into())
+        .name("enbate7-control".into())
         .spawn(move || {
             for super::ControlCall { request, reply } in calls {
                 let host = host.clone();
                 let answered = std::thread::Builder::new()
-                    .name("hex-control-call".into())
+                    .name("enbate7-control-call".into())
                     .spawn(move || {
                         let _ = reply.send(answer(host.as_ref(), request));
                     });
@@ -101,7 +101,7 @@ pub(crate) fn serve(
             }
         });
     if let Err(error) = spawned {
-        tracing::warn!(%error, "`hex` control commands will not reach this Enbate7");
+        tracing::warn!(%error, "`enbate7` control commands will not reach this Enbate7");
     }
 }
 
@@ -732,8 +732,10 @@ mod tests {
 
     #[test]
     fn clearing_history_with_only_a_usage_rollup_still_deletes_it() {
-        let directory =
-            std::env::temp_dir().join(format!("hex-control-clear-usage-{}", std::process::id()));
+        let directory = std::env::temp_dir().join(format!(
+            "enbate7-control-clear-usage-{}",
+            std::process::id()
+        ));
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).unwrap();
         let path = directory.join("history.json");
@@ -838,7 +840,7 @@ mod tests {
         use crate::transcription::models::{TranscriptionModelId, TranscriptionSelection};
 
         let directory =
-            std::env::temp_dir().join(format!("hex-control-model-use-{}", std::process::id()));
+            std::env::temp_dir().join(format!("enbate7-control-model-use-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).unwrap();
         crate::transcription::models::set_test_models_dir(Some(directory.clone()));

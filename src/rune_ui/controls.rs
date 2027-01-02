@@ -294,7 +294,7 @@ pub(super) fn card_surface(p: Paint, key: &str) -> El {
             .radius(tune!(p, group_radius, corner, p.k.radius.lg))
             .border(p.hair, p.k.c.border_muted)
     };
-    #[cfg(hex_live_knobs)]
+    #[cfg(enbate7_live_knobs)]
     let surface = surface.data(super::knobs::Part::Group);
     surface
 }
@@ -307,7 +307,7 @@ pub(super) fn stack(p: Paint, rows: Vec<CardRow>) -> Vec<El> {
             CardRow::Shown(row) => {
                 children.extend((index > 0).then(|| separator(p, format!("sep{}", index - 1))));
                 let row = *row;
-                #[cfg(hex_live_knobs)]
+                #[cfg(enbate7_live_knobs)]
                 let row = row.data(super::knobs::Part::Row);
                 children.push(row);
             }
@@ -765,11 +765,11 @@ pub(super) fn segmented_tx(
         .label(label)
         .fit()
         .on_pick(pick);
-    #[cfg(hex_live_knobs)]
+    #[cfg(enbate7_live_knobs)]
     let control = control
         .build(p.segment_kit().as_ref().unwrap_or(p.k))
         .data(super::knobs::Part::Segmented);
-    #[cfg(not(hex_live_knobs))]
+    #[cfg(not(enbate7_live_knobs))]
     let control = control.build(p.k);
     control.key(key).role("segmented")
 }
@@ -1073,7 +1073,7 @@ pub(super) fn button_enabled(
     )
     .build_push(p.k)
     .key(key);
-    #[cfg(hex_live_knobs)]
+    #[cfg(enbate7_live_knobs)]
     let button = p.action(button, false);
     button
 }
@@ -1236,7 +1236,7 @@ impl Highlight {
 }
 
 pub(super) static PLAY: rune::Icon = rune::Icon {
-    name: "hex-play",
+    name: "enbate7-play",
     view: 20.0,
     body: r#"<path d="M6.5 5.1v9.8c0 .5.5.8.9.5l7.6-4.9c.4-.2.4-.8 0-1L7.4 4.6c-.4-.3-.9 0-.9.5Z" fill="currentColor"/>"#,
 };

@@ -602,7 +602,7 @@ mod tests {
 
     fn temporary(name: &str) -> PathBuf {
         let directory =
-            std::env::temp_dir().join(format!("hex-found-{name}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("enbate7-found-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&directory);
         fs::create_dir_all(&directory).unwrap();
         directory

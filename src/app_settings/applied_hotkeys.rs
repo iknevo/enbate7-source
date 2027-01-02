@@ -55,13 +55,13 @@ pub fn refresh_layout_hotkeys() {
 }
 
 pub fn runtime_hotkeys() -> RuntimeHotkeys {
-    #[cfg_attr(not(hex_capture), allow(unused_mut))]
+    #[cfg_attr(not(enbate7_capture), allow(unused_mut))]
     let mut hotkeys = HOTKEYS
         .get_or_init(Default::default)
         .read()
         .unwrap_or_else(|error| error.into_inner())
         .runtime;
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     if scrawl_app_running() {
         hotkeys.capture = None;
     }
@@ -70,7 +70,7 @@ pub fn runtime_hotkeys() -> RuntimeHotkeys {
 
 /// Paste Last's keycaps, from the settings last applied; none while it is
 /// unbound.
-#[cfg(all(target_os = "macos", hex_capture))]
+#[cfg(all(target_os = "macos", enbate7_capture))]
 pub fn paste_last_keycaps() -> Vec<String> {
     HOTKEYS
         .get_or_init(Default::default)

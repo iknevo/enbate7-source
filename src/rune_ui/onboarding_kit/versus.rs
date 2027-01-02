@@ -37,7 +37,7 @@ use super::mic_line::mic_line;
 use super::pill::{after_flight, pill, slot};
 use super::scene_script::{Script, fill};
 use super::stories::{Flow, Onboard, Step};
-use super::triumph::{self, HexBeats, Said};
+use super::triumph::{self, Enbate7Beats, Said};
 use super::typing::{Focus, Glyph, Line, Scene, Timing, Who};
 pub(crate) use stage_fx::VOICE_CALL_AT;
 use stage_fx::{camera, camera_focus, laptop_deck, laptop_lid, mode_call, mode_chip, slam};
@@ -223,9 +223,9 @@ fn flights(s: &Onboard) -> Vec<(Flight, field_text::Slot<'static>)> {
 }
 
 /// `"With Enbate7"`'s beats after the shortcut goes down: the answer sends once
-/// its words have landed, then the scene's cheers ([`HexBeats::plan`]).
-pub(crate) fn hex_beats(streams: bool, timing: &Timing) -> HexBeats {
-    HexBeats::plan(script(), send_at(take(), streams, timing), timing)
+/// its words have landed, then the scene's cheers ([`Enbate7Beats::plan`]).
+pub(crate) fn enbate7_beats(streams: bool, timing: &Timing) -> Enbate7Beats {
+    Enbate7Beats::plan(script(), send_at(take(), streams, timing), timing)
 }
 
 /// When `take` leaves the field after the shortcut: once its words land.
@@ -234,17 +234,17 @@ pub(crate) fn send_at(take: &'static Take, streams: bool, timing: &Timing) -> f6
         .iter()
         .map(|(f, _)| f.arrives())
         .fold(take.release, f64::max);
-    landed + timing.hex_send
+    landed + timing.enbate7_send
 }
 
 /// From `Heard` to the score.
 /// When `"With Enbate7"` has finished, from the shortcut going down.
-pub(crate) fn hex_done_secs(s: &Onboard) -> f64 {
-    hex_beats(s.streams(), &s.timing).done
+pub(crate) fn enbate7_done_secs(s: &Onboard) -> f64 {
+    enbate7_beats(s.streams(), &s.timing).done
 }
 
 pub(crate) fn reply_secs(s: &Onboard) -> f64 {
-    hex_beats(s.streams(), &s.timing).done - (take().release + 0.1)
+    enbate7_beats(s.streams(), &s.timing).done - (take().release + 0.1)
 }
 
 /// Seconds since the shortcut went down on `"With Enbate7"`.
@@ -267,7 +267,7 @@ pub(super) fn skippable(s: &Onboard) -> bool {
     let step = demo.step();
     // Once the answer is out there's nothing left to skip, but for the
     // first run's celebration on the way to the microphone.
-    let playing = matches!(step, Step::Parked | Step::YourTurn | Step::Hearing) && !hex_sent(s)
+    let playing = matches!(step, Step::Parked | Step::YourTurn | Step::Hearing) && !enbate7_sent(s)
         || s.flow == Flow::FirstRun && step == Step::Heard;
     playing && (s.had_model && s.granted || s.now - from >= SKIP_AFTER)
 }
@@ -279,8 +279,8 @@ pub(super) fn pushed_in(s: &Onboard) -> bool {
 }
 
 /// `"With Enbate7"`'s answer has left the field.
-pub(crate) fn hex_sent(s: &Onboard) -> bool {
-    take_time(s).is_some_and(|t| t >= hex_beats(s.streams(), &s.timing).send)
+pub(crate) fn enbate7_sent(s: &Onboard) -> bool {
+    take_time(s).is_some_and(|t| t >= enbate7_beats(s.streams(), &s.timing).send)
 }
 
 /// How many `"Without Enbate7"` replies have been sent.
@@ -511,7 +511,7 @@ fn smoothstep(u: f32) -> f32 {
 }
 
 /// Seconds into `"With Enbate7"`, from the rewind.
-fn hex_time(s: &Onboard) -> Option<f64> {
+fn enbate7_time(s: &Onboard) -> Option<f64> {
     s.demo()?.voice_from().map(|from| s.now - from)
 }
 
@@ -639,7 +639,7 @@ pub(super) fn stage(p: Paint, s: &Onboard) -> El {
     let t = scene_time(s);
     let focus = t.map_or(Focus::Waiting, |t| s.scene.focus(t));
     let frozen = t.is_some_and(|t| s.scene.frozen(t));
-    let since = hex_time(s);
+    let since = enbate7_time(s);
 
     // A single zero-bounce spring carries the deck and its key sweep.
     let enter_u = if reduced {
@@ -747,8 +747,8 @@ pub(super) fn stage(p: Paint, s: &Onboard) -> El {
     };
     // One card throughout, so `"With Enbate7"` rewinds the same thread.
     let card = match since {
-        Some(since) => with_hex_card(p, s, since),
-        None => without_hex_card(p, s, focus, frozen, opening),
+        Some(since) => with_enbate7_card(p, s, since),
+        None => without_enbate7_card(p, s, focus, frozen, opening),
     };
     // It grows out of the row rather than fading in, unless Reduce Motion;
     // on screen open, it rises in under the heading.
@@ -845,7 +845,7 @@ pub(super) fn stage(p: Paint, s: &Onboard) -> El {
         |t| {
             triumph::effects(
                 p,
-                &hex_beats(s.streams(), &s.timing),
+                &enbate7_beats(s.streams(), &s.timing),
                 t,
                 [STAGE_W, STAGE_H],
                 reduced,
@@ -1004,7 +1004,13 @@ fn thread_at(
 
 /// The conversation as `"Without Enbate7"` stands now, Karim's question already
 /// there before the button.
-fn without_hex_card(p: Paint, s: &Onboard, focus: Focus, frozen: bool, opening: Option<f64>) -> El {
+fn without_enbate7_card(
+    p: Paint,
+    s: &Onboard,
+    focus: Focus,
+    frozen: bool,
+    opening: Option<f64>,
+) -> El {
     let t = thread_time(s).unwrap_or(-1e-3);
     scene_card(p, s, &s.scene, t, focus, frozen, opening, look(p, opening))
 }
@@ -1105,9 +1111,9 @@ fn scene_card(
 /// The same question, answered by voice, `since` seconds into `"With Enbate7"`.
 /// It opens on the rewind: the disaster zips back out, newest first, until
 /// Karim's question is all that's left.
-fn with_hex_card(p: Paint, s: &Onboard, since: f64) -> El {
+fn with_enbate7_card(p: Paint, s: &Onboard, since: f64) -> El {
     let reduced = s.reduced.get();
-    let beats = hex_beats(s.streams(), &s.timing);
+    let beats = enbate7_beats(s.streams(), &s.timing);
     let t = take_time(s);
     let at = |when: f64| t.is_some_and(|t| t >= when);
     let sent = at(beats.send);
@@ -1150,7 +1156,7 @@ fn with_hex_card(p: Paint, s: &Onboard, since: f64) -> El {
             .collect();
         thread.push(bubble(
             p,
-            "hex-bubble".into(),
+            "enbate7-bubble".into(),
             Side::You,
             Caption::None,
             take().text(),
@@ -1361,7 +1367,11 @@ fn words(p: Paint, s: &Onboard, nudge: [f32; 2]) -> El {
     let origin = field_origin();
     let font = FIELD_FONT.lh(super::cards::FIELD_LINE);
     // Once sent, the answer is its bubble.
-    let flights = if hex_sent(s) { Vec::new() } else { flights(s) };
+    let flights = if enbate7_sent(s) {
+        Vec::new()
+    } else {
+        flights(s)
+    };
     let weight = 500.0 + 240.0 * CALM;
     // Just before the placeholder's first glyph until a word lands.
     let mut caret = -1.5;
@@ -1449,8 +1459,8 @@ mod tests {
     }
 
     #[test]
-    fn hex_sends_after_the_words_land_and_karim_replies_after() {
-        let beats = hex_beats(true, &Timing::default());
+    fn enbate7_sends_after_the_words_land_and_karim_replies_after() {
+        let beats = enbate7_beats(true, &Timing::default());
         let landed = flights_from(true, 0.0)
             .iter()
             .map(|(f, _)| f.arrives())

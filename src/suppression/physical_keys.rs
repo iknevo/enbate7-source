@@ -254,7 +254,7 @@ impl PhysicalKeyMonitor {
         let thread_stop = stop.clone();
         let (ready_sender, ready_receiver) = mpsc::sync_channel(1);
         let worker = thread::Builder::new()
-            .name("hex-physical-keys".into())
+            .name("enbate7-physical-keys".into())
             .spawn(move || run(thread_run_loop, thread_stop, ready_sender));
         let worker = match worker {
             Ok(worker) => worker,

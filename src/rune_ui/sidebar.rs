@@ -6,23 +6,23 @@ use rune::spacer;
 use super::*;
 
 static SETTINGS_ICON: Icon = Icon {
-    name: "hex-settings",
+    name: "enbate7-settings",
     view: 24.0,
     body: include_str!("../../assets/icons/settings.svg"),
 };
 static OUTPUT_ICON: Icon = Icon {
-    name: "hex-output",
+    name: "enbate7-output",
     view: 24.0,
     body: include_str!("../../assets/icons/output.svg"),
 };
 static HISTORY_ICON: Icon = Icon {
-    name: "hex-history",
+    name: "enbate7-history",
     view: 24.0,
     body: include_str!("../../assets/icons/history.svg"),
 };
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub(super) static SCRAWL_ICON: Icon = Icon {
-    name: "hex-scrawl",
+    name: "enbate7-scrawl",
     view: 24.0,
     body: include_str!("../../assets/icons/scrawl.svg"),
 };
@@ -42,7 +42,7 @@ pub(super) enum Pane {
     History,
     /// Annotate's switch, shortcut, retention, folder, transcriber, and
     /// optional agent setup.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     Annotate,
 }
 
@@ -53,14 +53,14 @@ impl Pane {
         Pane::Shortcuts,
         Pane::Output,
         Pane::History,
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         Pane::Annotate,
     ];
 
     pub(super) fn shown(self, ui: &Ui) -> bool {
         match self {
             Pane::Shortcuts => shortcuts::available(ui),
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             Pane::Annotate => ui.platform.scrawl.is_some(),
             _ => true,
         }
@@ -77,7 +77,7 @@ impl Pane {
             Pane::Shortcuts => tr("Shortcuts"),
             Pane::Output => tr("Output"),
             Pane::History => tr("History"),
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             Pane::Annotate => tr("Annotate"),
         }
     }
@@ -90,7 +90,7 @@ impl Pane {
             Pane::Shortcuts => "Shortcuts",
             Pane::Output => "Output",
             Pane::History => "History",
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             Pane::Annotate => "Annotate",
         }
     }
@@ -101,7 +101,7 @@ impl Pane {
             Pane::Shortcuts => "nav-shortcuts",
             Pane::Output => "nav-output",
             Pane::History => "nav-history",
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             Pane::Annotate => "nav-annotate",
         }
     }
@@ -112,7 +112,7 @@ impl Pane {
             Pane::Shortcuts => &icons::KEYBOARD,
             Pane::Output => &OUTPUT_ICON,
             Pane::History => &HISTORY_ICON,
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             Pane::Annotate => &SCRAWL_ICON,
         }
     }
@@ -640,7 +640,7 @@ fn build_kind() -> BuildKind {
     if crate::app_paths::is_local_build() {
         BuildKind::Local {
             version: crate::VERSION,
-            commit: option_env!("HEX_COMMIT"),
+            commit: option_env!("ENBATE7_COMMIT"),
         }
     } else if crate::app_paths::is_enbate7() && crate::updater::is_test_build() {
         BuildKind::Test
@@ -659,7 +659,7 @@ fn enbate7_version() -> String {
         return "Enbate7 0.0.0".to_owned();
     }
     let version = crate::VERSION;
-    option_env!("HEX_COMMIT").map_or_else(
+    option_env!("ENBATE7_COMMIT").map_or_else(
         || format!("Enbate7 {version}"),
         |commit| format!("Enbate7 {version} · {commit}"),
     )
@@ -670,7 +670,7 @@ fn enbate7_version() -> String {
 fn version_label() -> String {
     // Goldens render a fixed version.
     let version = if cfg!(test) { "0.0.0" } else { crate::VERSION };
-    match option_env!("HEX_COMMIT") {
+    match option_env!("ENBATE7_COMMIT") {
         Some(commit) => version_badge(&format!("{version} (test {commit})")),
         None => version_badge(version),
     }

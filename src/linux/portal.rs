@@ -226,7 +226,7 @@ impl PortalBus {
     pub(crate) fn open(interface: &'static str, stop: &AtomicBool) -> Result<Option<Self>> {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(1)
-            .thread_name("hex-portal")
+            .thread_name("enbate7-portal")
             .enable_all()
             .build()
             .wrap_err("could not start the portal runtime")?;
@@ -370,7 +370,7 @@ impl PortalBus {
 
     pub(crate) fn token(&mut self) -> String {
         self.next_token += 1;
-        format!("hex{}_{}", std::process::id(), self.next_token)
+        format!("enbate7{}_{}", std::process::id(), self.next_token)
     }
 
     /// Calls a portal method that answers through a Request's Response signal.
@@ -1134,7 +1134,7 @@ impl PortalProbe {
             let stop = self.stop.clone();
             self.running = Some(
                 std::thread::Builder::new()
-                    .name("hex-portal-probe".into())
+                    .name("enbate7-portal-probe".into())
                     .spawn(move || Portal::connect(&stop))
                     .wrap_err("could not start the shortcuts portal check")?,
             );
@@ -1219,7 +1219,7 @@ mod tests {
         assert!(!gone(zbus::fdo::Error::AccessDenied("no".into())));
     }
 
-    /// A bind the backend failed falls back to the `hex` commands; one the
+    /// A bind the backend failed falls back to the `enbate7` commands; one the
     /// person dismissed or Enbate7 canceled stays a refusal (#1014).
     #[test]
     fn only_backend_failures_count_as_a_missing_portal() {
@@ -1236,18 +1236,19 @@ mod tests {
     #[test]
     fn a_loose_binary_gets_a_quoted_exec_line() {
         assert_eq!(
-            exec_argument("/home/a/Downloads/hex"),
-            "\"/home/a/Downloads/hex\""
+            exec_argument("/home/a/Downloads/enbate7"),
+            "\"/home/a/Downloads/enbate7\""
         );
         assert_eq!(
             exec_argument("/tmp/my $dir/100%/a\"b\\c"),
             r#""/tmp/my \\$dir/100%%/a\\"b\\\\c""#
         );
-        assert!(desktop_entry("/opt/hex", false).contains("\nExec=\"/opt/hex\"\n"));
-        assert!(!desktop_entry("/opt/hex", false).contains("NoDisplay"));
-        assert!(desktop_entry("/opt/hex", true).contains("\nNoDisplay=true\n"));
+        assert!(desktop_entry("/opt/enbate7", false).contains("\nExec=\"/opt/enbate7\"\n"));
+        assert!(!desktop_entry("/opt/enbate7", false).contains("NoDisplay"));
+        assert!(desktop_entry("/opt/enbate7", true).contains("\nNoDisplay=true\n"));
         assert!(
-            desktop_entry("/opt/hex", false).contains("\nStartupWMClass=io.github.iknevo.oolha\n")
+            desktop_entry("/opt/enbate7", false)
+                .contains("\nStartupWMClass=io.github.iknevo.oolha\n")
         );
     }
 
@@ -1256,7 +1257,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let root = std::env::temp_dir().join(format!("hex-desktop-{name}-{unique}"));
+        let root = std::env::temp_dir().join(format!("enbate7-desktop-{name}-{unique}"));
         let applications = root.join("home/applications");
         let system = root.join("system/applications");
         std::fs::create_dir_all(&applications).unwrap();
@@ -1265,11 +1266,10 @@ mod tests {
         (root, entries)
     }
 
-    const OLD: &str =
-        "[Desktop Entry]\nName=Enbate7\nExec=\"/home/a/.local/bin/hex\"\nX-Oolha-Managed=true\n";
+    const OLD: &str = "[Desktop Entry]\nName=Enbate7\nExec=\"/home/a/.local/bin/enbate7\"\nX-Oolha-Managed=true\n";
 
     #[test]
-    fn entries_hex_wrote_name_its_icon() {
+    fn entries_enbate7_wrote_name_its_icon() {
         let (root, entries) = entries("icon");
         std::fs::write(
             entries.entry(),
@@ -1279,7 +1279,7 @@ mod tests {
         entries.tidy().unwrap();
         let named = std::fs::read_to_string(entries.entry()).unwrap();
         assert!(named.contains("\nIcon=io.github.iknevo.oolha\n"), "{named}");
-        assert!(desktop_entry("/opt/hex", false).contains("\nIcon=io.github.iknevo.oolha\n"));
+        assert!(desktop_entry("/opt/enbate7", false).contains("\nIcon=io.github.iknevo.oolha\n"));
         // Someone else's entry keeps its icon.
         std::fs::write(entries.entry(), "[Desktop Entry]\nIcon=mine\n").unwrap();
         entries.tidy().unwrap();
@@ -1294,12 +1294,12 @@ mod tests {
     #[test]
     fn a_current_managed_entry_is_left_as_it_is() {
         let (root, entries) = entries("managed-current");
-        let program = root.join("hex");
+        let program = root.join("enbate7");
         std::fs::write(&program, "").unwrap();
         let program = program.to_str().unwrap();
         let exec = exec_argument(program);
         let original = format!(
-            "[Desktop Entry]\nName=Custom Enbate7\nExec={exec}\nIcon=io.github.iknevo.oolha\nStartupWMClass=custom.hex\nX-Keep=unchanged\nX-Oolha-Managed=true\n\n[Desktop Action quit]\nExec={exec} quit\n"
+            "[Desktop Entry]\nName=Custom Enbate7\nExec={exec}\nIcon=io.github.iknevo.oolha\nStartupWMClass=custom.enbate7\nX-Keep=unchanged\nX-Oolha-Managed=true\n\n[Desktop Action quit]\nExec={exec} quit\n"
         );
         std::fs::write(entries.entry(), &original).unwrap();
         entries.repoint(program).unwrap();
@@ -1311,22 +1311,22 @@ mod tests {
     fn an_unmanaged_current_entry_is_not_changed() {
         let (root, entries) = entries("unmanaged-current");
         let original =
-            "[Desktop Entry]\nName=Mine\nExec=\"/opt/hex\"\nIcon=mine\nStartupWMClass=mine\n";
+            "[Desktop Entry]\nName=Mine\nExec=\"/opt/enbate7\"\nIcon=mine\nStartupWMClass=mine\n";
         std::fs::write(entries.entry(), original).unwrap();
 
-        entries.ensure("/opt/hex").unwrap();
+        entries.ensure("/opt/enbate7").unwrap();
 
         assert_eq!(std::fs::read_to_string(entries.entry()).unwrap(), original);
         std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
-    fn entries_hex_did_not_write_stay() {
+    fn entries_enbate7_did_not_write_stay() {
         let (root, entries) = entries("unmanaged");
         let user = entries.applications.join("hex.desktop");
         std::fs::write(&user, "[Desktop Entry]\nName=Mine\n").unwrap();
         std::os::unix::fs::symlink(&user, entries.entry()).unwrap();
-        entries.ensure("/opt/hex").unwrap();
+        entries.ensure("/opt/enbate7").unwrap();
         assert!(user.exists());
         assert!(entries.entry().is_symlink());
         // A symlinked old entry is the user's too, even with Enbate7's mark.
@@ -1343,12 +1343,12 @@ mod tests {
     /// Enbate7's own entry whose program is gone points at this Enbate7; one whose
     /// program is there, or the user's, stays (#810).
     #[test]
-    fn a_stranded_fallback_follows_hex() {
+    fn a_stranded_fallback_follows_enbate7() {
         let (root, entries) = entries("repoint");
-        let program = root.join("hex");
+        let program = root.join("enbate7");
         std::fs::write(&program, "").unwrap();
         let program = program.to_str().unwrap();
-        let target = root.join("new-hex");
+        let target = root.join("new-enbate7");
         std::fs::write(&target, "").unwrap();
         let target = target.to_str().unwrap();
         entries.ensure(program).unwrap();
@@ -1375,10 +1375,10 @@ mod tests {
             "[Desktop Entry]\n",
         )
         .unwrap();
-        std::fs::write(root.join("new-hex"), "").unwrap();
+        std::fs::write(root.join("new-enbate7"), "").unwrap();
         entries.repoint(target).unwrap();
         assert!(!entries.entry().exists());
-        let users = "[Desktop Entry]\nExec=/gone/hex\n";
+        let users = "[Desktop Entry]\nExec=/gone/enbate7\n";
         std::fs::write(entries.entry(), users).unwrap();
         entries.repoint(target).unwrap();
         assert_eq!(std::fs::read_to_string(entries.entry()).unwrap(), users);
@@ -1390,13 +1390,16 @@ mod tests {
     #[test]
     fn the_fallback_is_written_once_and_only_when_nothing_provides_it() {
         let (root, fallback) = entries("once");
-        assert_eq!(fallback.ensure("/opt/hex").unwrap(), Some(fallback.entry()));
+        assert_eq!(
+            fallback.ensure("/opt/enbate7").unwrap(),
+            Some(fallback.entry())
+        );
         let written = std::fs::metadata(fallback.entry())
             .unwrap()
             .modified()
             .unwrap();
         std::thread::sleep(std::time::Duration::from_millis(20));
-        assert_eq!(fallback.ensure("/opt/hex").unwrap(), None);
+        assert_eq!(fallback.ensure("/opt/enbate7").unwrap(), None);
         fallback.tidy().unwrap();
         assert_eq!(
             std::fs::metadata(fallback.entry())
@@ -1412,7 +1415,7 @@ mod tests {
             "[Desktop Entry]\n",
         )
         .unwrap();
-        assert_eq!(provided.ensure("/opt/hex").unwrap(), None);
+        assert_eq!(provided.ensure("/opt/enbate7").unwrap(), None);
         assert!(!provided.entry().exists());
         std::fs::remove_dir_all(root).unwrap();
     }
@@ -1427,13 +1430,16 @@ mod tests {
             "[Desktop Entry]\n",
         )
         .unwrap();
-        assert_eq!(entries.ensure("/opt/hex").unwrap(), Some(entries.entry()));
+        assert_eq!(
+            entries.ensure("/opt/enbate7").unwrap(),
+            Some(entries.entry())
+        );
         assert!(
             std::fs::read_to_string(entries.entry())
                 .unwrap()
                 .contains("NoDisplay=true")
         );
-        assert_eq!(entries.ensure("/opt/hex").unwrap(), None);
+        assert_eq!(entries.ensure("/opt/enbate7").unwrap(), None);
         assert!(entries.entry().exists());
         std::fs::write(
             entries.system[0].join("io.github.iknevo.oolha.desktop"),
@@ -1475,14 +1481,14 @@ mod tests {
         std::thread::sleep(Duration::from_millis(20));
         signals
             .send(Signal::Session(
-                "hex-session".into(),
+                "enbate7-session".into(),
                 Event::Pressed("dictation".into()),
             ))
             .unwrap();
         let (events, disconnected, waited) = waiter.join().unwrap();
         assert!(!disconnected);
         assert_eq!(events.len(), 1);
-        assert_eq!(events[0].0, "hex-session");
+        assert_eq!(events[0].0, "enbate7-session");
         assert_eq!(events[0].1, Event::Pressed("dictation".into()));
         assert!(waited < Duration::from_secs(1));
     }
@@ -1503,7 +1509,7 @@ mod tests {
     /// A shortcut changed in Enbate7 gets a new id; on KDE the old id keeps its
     /// key until removed, so the new one could never take it (#898).
     #[test]
-    fn kde_actions_hex_no_longer_binds_are_removed() {
+    fn kde_actions_enbate7_no_longer_binds_are_removed() {
         let id = |component: &str, action: &str| {
             vec![
                 component.to_string(),

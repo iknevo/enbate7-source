@@ -45,7 +45,7 @@ impl Drop for OutputWorker {
 }
 
 /// The line a listener prints once its shortcuts are settled: what actually
-/// starts dictation from here. `commands` is whether `hex` commands reach
+/// starts dictation from here. `commands` is whether `enbate7` commands reach
 /// this listener.
 pub(super) fn readiness_message(
     device: &str,
@@ -66,7 +66,7 @@ pub(super) fn readiness_message(
              (or `enbate7 dictation toggle`) in your desktop's keybindings; Ctrl-C stops."
         ),
         DesktopShortcuts::Commands => format!(
-            "{ready} No shortcut is bound and this foreground listener can't receive `hex` \
+            "{ready} No shortcut is bound and this foreground listener can't receive `enbate7` \
              commands: run `enbate7 start` and bind `enbate7 dictation toggle` in your desktop's \
              keybindings; Ctrl-C stops."
         ),

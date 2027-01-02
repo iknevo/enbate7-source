@@ -228,14 +228,14 @@ impl Transcriber for AppleTranscriber {
 pub enum Engine {
     #[default]
     Apple,
-    Hex,
+    Enbate7,
 }
 
 impl Engine {
     pub fn parse(name: &str) -> Option<Self> {
         match name.trim().to_ascii_lowercase().as_str() {
             "apple" => Some(Self::Apple),
-            "hex" => Some(Self::Hex),
+            "hex" => Some(Self::Enbate7),
             _ => None,
         }
     }
@@ -351,7 +351,7 @@ mod tests {
 
     #[test]
     fn engine_names_parse_and_unknown_is_not_an_engine() {
-        assert_eq!(Engine::parse("hex"), Some(Engine::Hex));
+        assert_eq!(Engine::parse("hex"), Some(Engine::Enbate7));
         assert_eq!(Engine::parse(" Apple "), Some(Engine::Apple));
         assert_eq!(Engine::parse("whisper"), None);
         assert_eq!(Engine::default(), Engine::Apple);

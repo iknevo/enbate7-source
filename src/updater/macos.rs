@@ -233,11 +233,11 @@ fn open_after_quit(bundle: &Path, hidden: bool) -> Result<()> {
     Command::new("/bin/sh")
         .args([
             "-c",
-            "while kill -0 \"$HEX_PID\" 2>/dev/null; do sleep 0.2; done; exec /usr/bin/open ${HEX_APPLICATION_SUPPORT_DIR:+-n --env \"HEX_APPLICATION_SUPPORT_DIR=$HEX_APPLICATION_SUPPORT_DIR\"} \"$HEX_BUNDLE\" ${HEX_HIDDEN:+--args app --hidden}",
+            "while kill -0 \"$ENBATE7_PID\" 2>/dev/null; do sleep 0.2; done; exec /usr/bin/open ${ENBATE7_APPLICATION_SUPPORT_DIR:+-n --env \"ENBATE7_APPLICATION_SUPPORT_DIR=$ENBATE7_APPLICATION_SUPPORT_DIR\"} \"$ENBATE7_BUNDLE\" ${ENBATE7_HIDDEN:+--args app --hidden}",
         ])
-        .env("HEX_PID", std::process::id().to_string())
-        .env("HEX_BUNDLE", bundle)
-        .envs(hidden.then_some(("HEX_HIDDEN", "1")))
+        .env("ENBATE7_PID", std::process::id().to_string())
+        .env("ENBATE7_BUNDLE", bundle)
+        .envs(hidden.then_some(("ENBATE7_HIDDEN", "1")))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -292,8 +292,10 @@ mod tests {
     use super::*;
 
     fn temporary(name: &str) -> PathBuf {
-        let path =
-            std::env::temp_dir().join(format!("hex-macos-update-{name}-{}", std::process::id()));
+        let path = std::env::temp_dir().join(format!(
+            "enbate7-macos-update-{name}-{}",
+            std::process::id()
+        ));
         let _ = fs::remove_dir_all(&path);
         fs::create_dir_all(&path).unwrap();
         path.canonicalize().unwrap()
@@ -314,13 +316,13 @@ mod tests {
     fn bundle(root: &Path, identifier: &str, version: &str) -> PathBuf {
         let bundle = root.join("Enbate7.app");
         fs::create_dir_all(bundle.join("Contents/MacOS")).unwrap();
-        fs::copy("/usr/bin/true", bundle.join("Contents/MacOS/hex")).unwrap();
+        fs::copy("/usr/bin/true", bundle.join("Contents/MacOS/enbate7")).unwrap();
         fs::write(
             bundle.join("Contents/Info.plist"),
             format!(
                 "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict>\
                  <key>CFBundleIdentifier</key><string>{identifier}</string>\
-                 <key>CFBundleExecutable</key><string>hex</string>\
+                 <key>CFBundleExecutable</key><string>enbate7</string>\
                  <key>CFBundleShortVersionString</key><string>{version}</string>\
                  </dict></plist>"
             ),
@@ -349,7 +351,7 @@ mod tests {
         let other = bundle(&root.join("other"), "com.kitlangton.hex2", "9.9.9");
         assert!(verify_bundle(&other, "9.9.9", "identifier \"com.kitlangton.hex2\"").is_err());
         // A modified bundle no longer satisfies its signature.
-        fs::write(app.join("Contents/MacOS/hex"), b"tampered").unwrap();
+        fs::write(app.join("Contents/MacOS/enbate7"), b"tampered").unwrap();
         assert!(verify_bundle(&app, "9.9.9", &named).is_err());
         let _ = fs::remove_dir_all(root);
     }

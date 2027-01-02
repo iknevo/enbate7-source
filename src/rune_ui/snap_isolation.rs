@@ -31,7 +31,7 @@ fn snapshot(root: &Path) -> Vec<Entry> {
 
 #[test]
 fn every_scene_render_leaves_the_data_folder_untouched() {
-    let root = std::env::temp_dir().join(format!("hex-snap-isolation-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("enbate7-snap-isolation-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     let support = root.join("support");
     let home = root.join("home");
@@ -44,7 +44,7 @@ fn every_scene_render_leaves_the_data_folder_untouched() {
     // SAFETY: nextest runs each test in its own process, so no other test
     // reads the environment meanwhile.
     unsafe {
-        std::env::set_var("HEX_APPLICATION_SUPPORT_DIR", &support);
+        std::env::set_var("ENBATE7_APPLICATION_SUPPORT_DIR", &support);
         std::env::set_var("HOME", &home);
         std::env::set_var("XDG_DATA_HOME", home.join(".local/share"));
         std::env::set_var("XDG_CONFIG_HOME", home.join(".config"));

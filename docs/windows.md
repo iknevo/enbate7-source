@@ -56,7 +56,7 @@ same engine streams on macOS (Metal) and Linux (Vulkan). Each dictation logs
 `source=stream` or `source=fallback` in `logs\process.log`; a stream that fails,
 stalls past its deadline, or returns nothing falls back to transcribing the
 whole clip. CPU devices (including ARM64) always use the whole-clip path. Set
-`HEX_STREAMING=0` to force the whole-clip path.
+`ENBATE7_STREAMING=0` to force the whole-clip path.
 
 ## Requirements For Source Builds
 
@@ -79,7 +79,7 @@ AVX2) can still build from source. In PowerShell:
 
 ```powershell
 $env:TRANSCRIBE_CMAKE_ARGS = "-DGGML_NATIVE=OFF -DGGML_SSE42=ON -DGGML_AVX=ON -DGGML_F16C=ON -DGGML_AVX2=OFF -DGGML_BMI2=OFF -DGGML_FMA=OFF"
-$env:HEX_X86_BASELINE = "ivybridge"
+$env:ENBATE7_X86_BASELINE = "ivybridge"
 cargo build --release
 ```
 
@@ -88,7 +88,7 @@ use `westmere` instead; that build only asks for SSE4.2 at startup:
 
 ```powershell
 $env:TRANSCRIBE_CMAKE_ARGS = "-DGGML_NATIVE=OFF -DGGML_SSE42=ON -DGGML_AVX=OFF -DGGML_F16C=OFF -DGGML_AVX2=OFF -DGGML_BMI2=OFF -DGGML_FMA=OFF"
-$env:HEX_X86_BASELINE = "westmere"
+$env:ENBATE7_X86_BASELINE = "westmere"
 cargo build --release
 ```
 
@@ -179,7 +179,7 @@ by default.
 
 ## Control commands
 
-The `hex` control commands ([docs/cli.md](cli.md)) drive the running tray app
+The `enbate7` control commands ([docs/cli.md](cli.md)) drive the running tray app
 as they do on macOS: `status`, `start`, `quit`, `restart`, `dictation
 start|stop|cancel|toggle` (with `stop --print`), `paste-last`, `settings`,
 `model`, `window`, `vocabulary`, `history clear`, `check-for-updates`,

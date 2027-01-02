@@ -10,7 +10,7 @@ use super::*;
 /// written, and every runtime gate still runs.
 pub(super) fn scene(ui: &mut Ui) {
     super::lab_fixtures::settings_window(ui);
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     {
         ui.captures = captures::CapturesPane::fixture();
         ui.platform.scrawl = Some(platform::ScrawlView::preview());
@@ -19,5 +19,5 @@ pub(super) fn scene(ui: &mut Ui) {
     }
 }
 
-#[cfg(all(test, hex_capture))]
+#[cfg(all(test, enbate7_capture))]
 mod tests;

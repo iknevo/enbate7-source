@@ -9,8 +9,8 @@ use rune_kit::{Button, ButtonVariant, glyphs};
 
 use super::super::controls::{Paint, PushSize};
 use super::cards::{AMR, KARIM, MOSTAFA, Notice, Reply, ZIAD, floating, notice};
+use super::enbate7_meter::enbate7_meter;
 use super::fixture::Download;
-use super::hex_meter::hex_meter;
 use super::landing::{LEAD, arrives, heading, keys, language_pick, ready};
 use super::mic::mic_level;
 use super::mic_line::mic_line;
@@ -368,7 +368,7 @@ fn shared_meter(p: Paint, size: f32, progress: f32, closed: f32) -> El {
     el().key(PILL)
         .matched(PILL)
         .motion(FLY)
-        .child(hex_meter(p, "meter", size, progress, closed))
+        .child(enbate7_meter(p, "meter", size, progress, closed))
 }
 
 fn sentence(p: Paint, s: &Onboard, finished: bool) -> El {

@@ -73,7 +73,7 @@ use window::{bring_forward, show, show_update_check, show_vocabulary, window_vis
 pub(crate) use request::{Request, ShortcutTarget};
 pub(crate) use wake::wake_pump;
 pub(crate) use window::bring_window_forward;
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub(crate) use window::open_paste_history;
 
 #[cfg(test)]
@@ -195,7 +195,7 @@ pub(crate) fn runtime() -> Option<RuntimeHandle> {
     RUNTIME.get().cloned()
 }
 
-/// Carries out an update control from the window, a menu, or `hex`. Restart
+/// Carries out an update control from the window, a menu, or `enbate7`. Restart
 /// to update finishes on the updater's worker; the pump then quits.
 pub(crate) fn update_action(action: &crate::desktop::host::DesktopAction) -> Result<()> {
     UPDATER
@@ -264,9 +264,9 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 /// builds) and logs a warning on a large footprint, steady growth, or a busy core.
 fn watch_process() {
     let config = if cfg!(debug_assertions) {
-        procwatch::Config::dev("hex")
+        procwatch::Config::dev("enbate7")
     } else {
-        procwatch::Config::release("hex")
+        procwatch::Config::release("enbate7")
     };
     procwatch::watch_with(config, |event, _| tracing::warn!(%event, "process watch"));
 }
@@ -356,7 +356,7 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
     let listener_failure = Arc::new(Mutex::new(None::<String>));
     let recognition_failure = listener_failure.clone();
     let recognition = thread::Builder::new()
-        .name("hex-listener".into())
+        .name("enbate7-listener".into())
         .spawn(move || {
             if !setup_ready {
                 loop {
@@ -417,7 +417,7 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
         .map_err(|_| eyre!("the Enbate7 runtime already started"))?;
     let runtime_settings = settings.clone();
     let runtime = thread::Builder::new()
-        .name("hex-runtime".into())
+        .name("enbate7-runtime".into())
         .spawn(move || {
             run_runtime(
                 runtime_settings,
@@ -434,7 +434,7 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
     // would otherwise stretch it to half the screen.
     // Local layout tuning needs to cross the inspector's docking threshold
     // even when the isolated development profile hasn't finished the tour.
-    let fixed = !onboarding_completed && !cfg!(hex_live_knobs);
+    let fixed = !onboarding_completed && !cfg!(enbate7_live_knobs);
     let app = crate::rune_ui::app(Default::default())
         .args(Vec::new())
         .accessory();
@@ -470,10 +470,10 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
     };
     let hud = crate::rune_hud::install(&mut app);
     crate::rune_ui::live_text::install(&mut app, crate::rune_hud::live_text_place);
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     crate::rune_ui::paste_picker::install(&mut app);
     // The capture capsule, picker, and ink.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     let capture_overlays =
         Some(crate::rune_ui::capture_capsule::feed::CaptureOverlays::install(&mut app));
     // `enbate7 dictation` and `enbate7 paste-last` go straight to the listener; the
@@ -481,7 +481,7 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
     let (pump_calls, pump_call_receiver) = mpsc::sync_channel(8);
     let control_runtime = handle.clone();
     thread::Builder::new()
-        .name("hex-control".into())
+        .name("enbate7-control".into())
         .spawn(move || {
             for call in control_receiver {
                 if let Some(call) = control::answer_off_main(&control_runtime, call) {
@@ -493,10 +493,10 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
             }
         })?;
     // The pump idles between events, so its other senders wake it.
-    let developer_receiver = relay("hex-developer-calls", developer_receiver, 8)?;
+    let developer_receiver = relay("enbate7-developer-calls", developer_receiver, 8)?;
     let pump = Pump {
         window: window.clone(),
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         capture_overlays,
         runtime: handle,
         shutdown,
@@ -609,7 +609,7 @@ static DRAIN: crate::desktop::process_exit::Drain = crate::desktop::process_exit
 
 struct Pump {
     window: rune::AppHandle<Ui>,
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     capture_overlays: Option<crate::rune_ui::capture_capsule::feed::CaptureOverlays>,
     runtime: RuntimeHandle,
     shutdown: &'static AtomicBool,
@@ -683,7 +683,7 @@ fn start_main_thread() {
         return;
     };
     pump.status_actions = match crate::macos_rune::status_item::install().and_then(|actions| {
-        relay("hex-status-actions", actions, 8).map_err(color_eyre::Report::from)
+        relay("enbate7-status-actions", actions, 8).map_err(color_eyre::Report::from)
     }) {
         Ok(actions) => Some(actions),
         Err(error) => {
@@ -792,7 +792,7 @@ impl Pump {
         {
             self.status_action(action);
         }
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         if let Some(overlays) = &mut self.capture_overlays {
             overlays.follow_recordings();
         }
@@ -889,7 +889,7 @@ impl Pump {
                 let _ = self.runtime.send(Request::CancelModel);
             }
             StatusItemAction::ToggleAnnotate => {
-                #[cfg(hex_capture)]
+                #[cfg(enbate7_capture)]
                 {
                     let (reply, _) = std::sync::mpsc::sync_channel(1);
                     let _ = self.runtime.recognition(RecognitionControl::ScrawlCapture {
@@ -1038,13 +1038,13 @@ objc2::define_class!(
             let _ = update_action(&crate::desktop::host::DesktopAction::CheckForUpdates);
         }
 
-        #[unsafe(method(hideHex:))]
-        fn hide_hex(&self, _sender: Option<&AnyObject>) {
+        #[unsafe(method(hideEnbate7:))]
+        fn hide_enbate7(&self, _sender: Option<&AnyObject>) {
             crate::app_settings::hide_application();
         }
 
-        #[unsafe(method(quitHex:))]
-        fn quit_hex(&self, _sender: Option<&AnyObject>) {
+        #[unsafe(method(quitEnbate7:))]
+        fn quit_enbate7(&self, _sender: Option<&AnyObject>) {
             with_window(|window| window.quit());
         }
 

@@ -422,7 +422,7 @@ mod tests {
     }
 
     #[test]
-    fn learned_terms_join_the_list_the_way_hex_vocabulary_add_does() {
+    fn learned_terms_join_the_list_the_way_enbate7_vocabulary_add_does() {
         let list = [entry("OpenCode", &["open code"])];
         let (list, added) = with_terms(
             &list,
@@ -458,8 +458,10 @@ mod tests {
 
     #[test]
     fn two_hit_flywheel_promotes_to_sounds_like_only_on_second_edit_and_respects_lab_gate() {
-        let dir =
-            std::env::temp_dir().join(format!("hex-correction-flywheel-{}-1", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "enbate7-correction-flywheel-{}-1",
+            std::process::id()
+        ));
         let _ = std::fs::remove_dir_all(&dir);
         let pairs_path = dir.join("correction-pairs.json");
 
@@ -525,8 +527,10 @@ mod tests {
         };
         use crate::dictation::correction_terms::ConfusionCandidate;
 
-        let dir =
-            std::env::temp_dir().join(format!("hex-correction-flywheel-{}-2", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "enbate7-correction-flywheel-{}-2",
+            std::process::id()
+        ));
         let _ = std::fs::remove_dir_all(&dir);
         let pairs_path = dir.join("correction-pairs.json");
 

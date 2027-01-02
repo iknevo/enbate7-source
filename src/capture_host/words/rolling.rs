@@ -45,7 +45,7 @@ pub(in crate::capture_host) struct Rolling {
 
 impl Rolling {
     pub(in crate::capture_host) fn start(cancel: CancelToken) -> Option<Self> {
-        if !uses_hex() {
+        if !uses_enbate7() {
             return None;
         }
         let (_, selection) = crate::app_settings::transcription_selection();
@@ -247,14 +247,15 @@ impl Transcriber for Finished {
     ) -> anyhow::Result<Option<TranscriptData>> {
         self.complete(
             |rolling| {
-                uses_hex() && crate::app_settings::transcription_selection().1 == rolling.selection
+                uses_enbate7()
+                    && crate::app_settings::transcription_selection().1 == rolling.selection
             },
             || ChosenTranscriber.transcribe_wav(path, duration_ms),
         )
     }
 }
 
-fn uses_hex() -> bool {
+fn uses_enbate7() -> bool {
     #[cfg(target_os = "macos")]
     {
         crate::app_settings::capture_settings().transcriber

@@ -1226,24 +1226,24 @@ mod tests {
 
     #[test]
     fn selectable_windows_leave_out_our_own_panels() {
-        let hex = 9;
-        let own = Some((hex, "Enbate7"));
+        let enbate7 = 9;
+        let own = Some((enbate7, "Enbate7"));
         let size = (1140.0, 760.0);
         let notes = Some((42, "Deadbolt"));
         // A normal own window (Enbate7's Settings) stays selectable.
-        assert!(selectable_window(0, (800.0, 600.0), true, own, hex));
+        assert!(selectable_window(0, (800.0, 600.0), true, own, enbate7));
         // Enbate7's own floating panels stay excluded.
-        assert!(!selectable_window(27, size, true, own, hex));
+        assert!(!selectable_window(27, size, true, own, enbate7));
         // Another app's substantive panel passes: the layer ceiling, bounds, on-screen and owner
         // still apply, and passive system owners stay out.
-        assert!(selectable_window(25, (300.0, 200.0), true, notes, hex));
-        assert!(!selectable_window(101, size, true, notes, hex));
-        assert!(!selectable_window(27, (119.0, 760.0), true, notes, hex));
-        assert!(!selectable_window(27, (1140.0, 79.0), true, notes, hex));
-        assert!(!selectable_window(27, size, false, notes, hex));
-        assert!(!selectable_window(27, size, true, None, hex));
+        assert!(selectable_window(25, (300.0, 200.0), true, notes, enbate7));
+        assert!(!selectable_window(101, size, true, notes, enbate7));
+        assert!(!selectable_window(27, (119.0, 760.0), true, notes, enbate7));
+        assert!(!selectable_window(27, (1140.0, 79.0), true, notes, enbate7));
+        assert!(!selectable_window(27, size, false, notes, enbate7));
+        assert!(!selectable_window(27, size, true, None, enbate7));
         let dock = Some((42, "Dock"));
-        assert!(!selectable_window(25, (300.0, 200.0), true, dock, hex));
+        assert!(!selectable_window(25, (300.0, 200.0), true, dock, enbate7));
     }
 
     #[test]

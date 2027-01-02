@@ -528,7 +528,7 @@ impl DictationClip {
 
     /// A cancel keeps neither warm pre-roll nor a live stream that may have
     /// heard beyond the physical key event. Never hand it to normal output.
-    #[cfg(all(target_os = "macos", hex_capture))]
+    #[cfg(all(target_os = "macos", enbate7_capture))]
     fn into_cancel_samples(mut self) -> Vec<f32> {
         self.samples
             .truncate(self.samples.len().saturating_sub(self.tail_samples));

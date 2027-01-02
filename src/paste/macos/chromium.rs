@@ -92,7 +92,7 @@ mod tests {
 
     #[test]
     fn detects_the_chromium_major_version_from_the_bundle_framework() {
-        let root = std::env::temp_dir().join(format!("hex-chromium-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("enbate7-chromium-{}", std::process::id()));
         let bundle = |name: &str, frameworks: &[(&str, &[&str])]| {
             let bundle = root.join(name);
             for (framework, versions) in frameworks {

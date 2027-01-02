@@ -531,8 +531,8 @@ mod tests {
     }
 
     #[test]
-    fn hex_annotation_retention_never_claims_a_legacy_partial_or_future_package() {
-        let tmp = TempDir::new("hex-owners");
+    fn enbate7_annotation_retention_never_claims_a_legacy_partial_or_future_package() {
+        let tmp = TempDir::new("enbate7-owners");
         let b: crate::model::ScrawlBundle = serde_json::from_slice(include_bytes!(
             "../../../tests/fixtures/annotations/marked-v1.json"
         ))

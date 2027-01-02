@@ -18,7 +18,7 @@ pub(super) enum Kind {
         min: f64,
         max: f64,
     },
-    #[cfg_attr(not(hex_capture), allow(dead_code))]
+    #[cfg_attr(not(enbate7_capture), allow(dead_code))]
     Integer {
         min: u64,
         max: u64,

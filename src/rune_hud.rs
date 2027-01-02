@@ -783,7 +783,7 @@ pub(crate) fn install<S: 'static>(app: &mut rune::App<S>) -> HudSender {
     // tags it, and the sender polls it from the runtime thread (#1793).
     #[cfg(target_os = "windows")]
     let watch: Arc<Mutex<Watch>> = Arc::default();
-    let configured = OverlaySpec::new("hex-hud", WINDOW, hover_lock::view)
+    let configured = OverlaySpec::new("enbate7-hud", WINDOW, hover_lock::view)
         .edge(ScreenEdge::Top)
         .margin(0.0)
         .align(rune::Align::Center)

@@ -11,7 +11,7 @@ pub enum HotkeySlot {
     Dictation,
     PasteLast,
     RawDictation,
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     Capture,
     /// Labs › Second dictation shortcut.
     SecondDictation,
@@ -126,7 +126,7 @@ impl HotkeySlot {
                     && s.labs.terminal_paste_shortcut
             },
         },
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         SlotDescriptor {
             slot: Self::Capture,
             key: "capture.hotkey",
@@ -228,9 +228,9 @@ impl AppSettings {
         RuntimeHotkeys {
             dictation: self.dictation_hotkey.runtime(),
             paste_last: self.paste_last_hotkey.as_ref().map(HotkeyBinding::runtime),
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             capture: self.capture_on().then(|| self.capture.hotkey.runtime()),
-            #[cfg(not(hex_capture))]
+            #[cfg(not(enbate7_capture))]
             capture: None,
             raw_dictation: self
                 .raw_dictation_hotkey

@@ -1,6 +1,6 @@
-//! Links that open the window on a page: `hex://labs`,
-//! `hex://labs/<feature>` (`enbate7 labs link <feature>` prints it), and
-//! `hex://settings/<pane>` (`hex-test://` in a test build). A Labs link
+//! Links that open the window on a page: `enbate7://labs`,
+//! `enbate7://labs/<feature>` (`enbate7 labs link <feature>` prints it), and
+//! `enbate7://settings/<pane>` (`enbate7-test://` in a test build). A Labs link
 //! opens the store, on Enabled with `?tab=on`, on a chip with
 //! `?category=<id>`, searching with `?search=<words>`, and on a lab's group
 //! chip when it names one; it never turns a lab on.
@@ -18,7 +18,7 @@ pub(crate) fn scheme() -> &'static str {
     if crate::app_paths::is_enbate7() {
         "enbate7"
     } else {
-        "hex"
+        "enbate7-test"
     }
 }
 
@@ -72,12 +72,12 @@ impl LabsLink {
     }
 }
 
-/// The main panes a `hex://settings/<pane>` link names.
+/// The main panes an `enbate7://settings/<pane>` link names.
 const PANES: &[(&str, Pane)] = &[
     ("general", Pane::General),
     ("output", Pane::Output),
     ("history", Pane::History),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("annotate", Pane::Annotate),
 ];
 
@@ -148,7 +148,7 @@ mod tests {
     use crate::labs::Feature;
 
     fn read(link: &str) -> Option<Result<Target, String>> {
-        parse(link, "hex")
+        parse(link, "enbate7")
     }
 
     fn lab(id: &str) -> Target {
@@ -161,12 +161,15 @@ mod tests {
     #[test]
     fn reads_labs_links() {
         let store = Target::Labs(LabsLink::default());
-        assert_eq!(read("hex://labs"), Some(Ok(store.clone())));
-        assert_eq!(read("hex://labs/"), Some(Ok(store)));
-        assert_eq!(read("hex://labs/live-text"), Some(Ok(lab("live-text"))));
-        assert_eq!(read("hex://labs/Live-Text/"), Some(Ok(lab("live-text"))));
+        assert_eq!(read("enbate7://labs"), Some(Ok(store.clone())));
+        assert_eq!(read("enbate7://labs/"), Some(Ok(store)));
+        assert_eq!(read("enbate7://labs/live-text"), Some(Ok(lab("live-text"))));
         assert_eq!(
-            parse("hex-test://labs/live-text", "hex-test"),
+            read("enbate7://labs/Live-Text/"),
+            Some(Ok(lab("live-text")))
+        );
+        assert_eq!(
+            parse("enbate7-test://labs/live-text", "enbate7-test"),
             Some(Ok(lab("live-text")))
         );
     }
@@ -175,22 +178,25 @@ mod tests {
     fn reads_the_labs_stores_tab_chip_and_search() {
         let labs = |link: LabsLink| Some(Ok(Target::Labs(link)));
         assert_eq!(
-            read("hex://labs?tab=on"),
+            read("enbate7://labs?tab=on"),
             labs(LabsLink {
                 turned_on: true,
                 ..LabsLink::default()
             })
         );
-        assert_eq!(read("hex://labs?tab=discover"), labs(LabsLink::default()));
         assert_eq!(
-            read("hex://labs?category=Annotate"),
+            read("enbate7://labs?tab=discover"),
+            labs(LabsLink::default())
+        );
+        assert_eq!(
+            read("enbate7://labs?category=Annotate"),
             labs(LabsLink {
                 category: Some("annotate".into()),
                 ..LabsLink::default()
             })
         );
         assert_eq!(
-            read("hex://labs?search=paste%20last&tab=on"),
+            read("enbate7://labs?search=paste%20last&tab=on"),
             labs(LabsLink {
                 turned_on: true,
                 search: Some("paste last".into()),
@@ -198,7 +204,7 @@ mod tests {
             })
         );
         assert_eq!(
-            read("hex://labs/live-text?category=dictation&search=live+text"),
+            read("enbate7://labs/live-text?category=dictation&search=live+text"),
             labs(LabsLink {
                 lab: Some("live-text".into()),
                 category: Some("dictation".into()),
@@ -207,7 +213,7 @@ mod tests {
             })
         );
         assert_eq!(
-            read("hex://labs?search=&category=&other=1"),
+            read("enbate7://labs?search=&category=&other=1"),
             labs(LabsLink::default())
         );
     }
@@ -215,38 +221,38 @@ mod tests {
     #[test]
     fn reads_settings_links() {
         assert_eq!(
-            read("hex://settings/history"),
+            read("enbate7://settings/history"),
             Some(Ok(Target::Settings("history".into())))
         );
-        assert!(matches!(read("hex://settings"), Some(Err(_))));
-        assert!(matches!(read("hex://labs/%FF"), Some(Err(_))));
+        assert!(matches!(read("enbate7://settings"), Some(Err(_))));
+        assert!(matches!(read("enbate7://labs/%FF"), Some(Err(_))));
     }
 
     #[test]
     fn leaves_other_links_alone() {
         for other in [
-            "hex://story/hud/processing",
-            "hex-test://labs/live-text",
+            "enbate7://story/hud/processing",
+            "enbate7-test://labs/live-text",
             "https://labs/live-text",
-            "hex://elsewhere",
+            "enbate7://elsewhere",
             "not a link",
             "",
         ] {
             assert_eq!(read(other), None, "{other}");
         }
-        let long = format!("hex://labs/{}", "a".repeat(MAX_LINK));
+        let long = format!("enbate7://labs/{}", "a".repeat(MAX_LINK));
         assert_eq!(read(&long), None);
     }
 
     #[test]
     fn every_feature_has_a_link_that_reads_back() {
         for feature in Feature::ALL {
-            let link = labs_link("hex", feature);
+            let link = labs_link("enbate7", feature);
             assert_eq!(read(&link), Some(Ok(lab(feature.name()))), "{link}");
         }
     }
 
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     #[test]
     fn the_annotate_link_opens_its_pane() {
         let mut rt = crate::rune_ui::accessibility_tests::runtime("mac-labs");

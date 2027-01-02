@@ -161,7 +161,7 @@ pub(super) fn poll(ui: &mut Ui) -> bool {
                 let (sender, receiver) = channel();
                 let wake = wake(ui.waker.clone());
                 let started = std::thread::Builder::new()
-                    .name("hex-model-import".into())
+                    .name("enbate7-model-import".into())
                     .spawn(move || {
                         let canceled = AtomicBool::new(false);
                         let result = if in_place {
@@ -427,7 +427,7 @@ fn repair(ui: &mut Ui, id: CustomModelId) {
     let (sender, receiver) = channel();
     let wake = wake(ui.waker.clone());
     let started = std::thread::Builder::new()
-        .name("hex-model-repair".into())
+        .name("enbate7-model-repair".into())
         .spawn(move || {
             let result = custom_models::repair(id, &AtomicBool::new(false))
                 .map(|()| id)

@@ -35,7 +35,7 @@ use crate::linux::session::LinuxSession;
 /// How long the seat is quiet before the compositor ends a burst.
 const QUIET: Duration = Duration::from_millis(250);
 /// How far a burst's first or last input may be from the moment Enbate7 noted
-/// its own: a shortcut reaches Enbate7 through the portal or a `hex` command
+/// its own: a shortcut reaches Enbate7 through the portal or an `enbate7` command
 /// after the compositor saw the key.
 const SLACK: Duration = Duration::from_millis(200);
 /// How many of Enbate7's own inputs are remembered; a burst holds a few.
@@ -176,7 +176,7 @@ fn watch() -> Result<Arc<Watch>, String> {
     });
     let mut watcher = Watcher(watch.clone());
     thread::Builder::new()
-        .name("hex-input-activity".to_owned())
+        .name("enbate7-input-activity".to_owned())
         .spawn(move || {
             // The queue reads from this connection for the thread's lifetime.
             let _connection = connection;

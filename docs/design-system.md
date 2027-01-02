@@ -342,7 +342,7 @@ missing capability omits the row instead of imitating it.
 - Sentence case for every label, button, title, and section label:
   "Open settings", "Clear history", "Permissions needed". Proper nouns keep
   their capitals: Enbate7, OpenCode, Apple Intelligence, Finder, Zoom.
-- One product name: "Enbate7", in copy, comments, and docs alike. `HEX_*`
+- One product name: "Enbate7", in copy, comments, and docs alike. `ENBATE7_*`
   environment variables are identifiers, not copy.
 - Use "…" (one character) for ellipses, for both progress ("Saving…") and for
   buttons that open a further choice ("Choose a file…").
@@ -368,7 +368,7 @@ sidebar. To run the full app with a
 separate data folder on macOS:
 
 ```sh
-HEX_APPLICATION_SUPPORT_DIR="$HOME/Library/Application Support/oolha-dev" cargo run --features live-knobs -- app
+ENBATE7_APPLICATION_SUPPORT_DIR="$HOME/Library/Application Support/oolha-dev" cargo run --features live-knobs -- app
 ```
 
 In the settings window, press Control+Option+Command+K on macOS or
@@ -404,27 +404,27 @@ Drag a slider or choose a token. Copy puts the current group’s values on
 the clipboard. Reset restores the group and Undo steps back through edits.
 Escape closes the panel; edits and presets last until the window state is
 discarded. They never write settings. Release builds
-and builds stamped with `HEX_BUILD_CHANNEL` omit the inspector.
+and builds stamped with `ENBATE7_BUILD_CHANNEL` omit the inspector.
 The `live-knobs` feature is opt-in and default CI omits it; run its
 feature-specific tests with
-`HEX_NO_AUDIO=1 cargo nextest run --locked --features live-knobs --bin enbate7 knobs_preview`.
+`ENBATE7_NO_AUDIO=1 cargo nextest run --locked --features live-knobs --bin enbate7 knobs_preview`.
 
 ## Verification
 
 ```sh
 # Headless renders of named fixture scenes (`SCENES` in src/rune_ui/scenes.rs):
 cargo run -- app -- --list-scenes
-cargo run -- app -- --snap /tmp/hex-output.png --scene output-english
-cargo run -- app -- --snap /tmp/hex-output-light.png --scene output-english --theme light
-cargo run -- app -- --snap /tmp/hex-mac-settings.png --scene mac-settings
-cargo run -- app -- --snap /tmp/hex-find.png --scene mac-settings-search --size 860x560
-cargo run -- app -- --snap /tmp/hex-sidebar-search.png --scene mac-sidebar-search
+cargo run -- app -- --snap /tmp/enbate7-output.png --scene output-english
+cargo run -- app -- --snap /tmp/enbate7-output-light.png --scene output-english --theme light
+cargo run -- app -- --snap /tmp/enbate7-mac-settings.png --scene mac-settings
+cargo run -- app -- --snap /tmp/enbate7-find.png --scene mac-settings-search --size 860x560
+cargo run -- app -- --snap /tmp/enbate7-sidebar-search.png --scene mac-sidebar-search
 # Both themes of several scenes into one folder:
-OUT=/tmp/hex-snaps scripts/snap-set.sh output-english mac-settings
+OUT=/tmp/enbate7-snaps scripts/snap-set.sh output-english mac-settings
 # Goldens (light and dark) and pane behavior:
 scripts/check rune_ui
 # After an intended visual change, rewrite the goldens (Linux only):
-HEX_UPDATE_GOLDENS=1 scripts/check rune_ui
+ENBATE7_UPDATE_GOLDENS=1 scripts/check rune_ui
 ```
 
 On a machine without a GPU, render on lavapipe with

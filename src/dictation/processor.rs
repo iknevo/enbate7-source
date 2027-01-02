@@ -238,7 +238,7 @@ impl Profiles {
 
     /// Enbate7: that mode's rewrite of an annotation, whose words come in one
     /// part for each picture. Every part comes back in its place, or none do.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     pub(crate) fn rewrite_parts(&self, parts: &[String]) -> Result<Vec<String>, String> {
         let profile = &self.default;
         let labs = DictationLabs::current();
@@ -719,13 +719,13 @@ pub(super) fn instructions(profile: &str) -> String {
 }
 
 /// The longest an annotation waits to be written before it is copied as heard.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 const PARTS_DEADLINE: Duration = Duration::from_secs(60);
 
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 const PARTS_PROMPT: &str = "The speaker is explaining something on their screen. The transcript is split into numbered parts, one for each picture that was showing. Pictures are taken at every click, so the split often falls in the middle of a sentence. Return the same numbered parts: each starts on a new line with its number in square brackets, like [1], followed by its text. Keep every number, in order.\n\nRead all the parts first, and write whole sentences: never break one between two parts. Put each sentence in the part where the speaker starts it, and leave it out of the parts it runs on into. When nothing starts in a part, write only its number. For example, \"[1] open the menu and then\", \"[2] press\", \"[3] save. The colour is wrong\" becomes \"[1] Open the menu and then press save.\", \"[2]\", \"[3] The colour is wrong.\"";
 
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 fn parts_prompt(profile: &Profile, parts: &[String], vocabulary: &[VocabularyEntry]) -> String {
     let transcript = parts
         .iter()
@@ -744,7 +744,7 @@ fn parts_prompt(profile: &Profile, parts: &[String], vocabulary: &[VocabularyEnt
 
 /// The numbered parts in `text`, one for each that was `heard`, or `None`
 /// unless each is there once and in order.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 fn read_parts(text: &str, heard: &[String]) -> Option<Vec<String>> {
     let mut parts: Vec<String> = Vec::new();
     for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
@@ -776,7 +776,7 @@ fn read_parts(text: &str, heard: &[String]) -> Option<Vec<String>> {
 
 /// Empty parts for the ones from `from` up to `to` that had no words: a small
 /// model leaves those numbers out, and nothing is lost.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 fn unsaid(heard: &[String], from: usize, to: usize) -> Vec<String> {
     heard
         .get(from..to)
@@ -916,7 +916,7 @@ mod tests {
         }
     }
 
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     #[test]
     fn an_annotations_parts_come_back_in_their_places() {
         let parts =
@@ -956,7 +956,7 @@ mod tests {
 
     /// Made-up narration, over the real Claude Code: whole sentences, each in
     /// the part where it starts.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     #[test]
     #[ignore = "calls the real Claude Code"]
     fn live_claude_code_writes_an_annotation_in_whole_sentences() {
@@ -1091,7 +1091,7 @@ mod tests {
 
     /// Runs the downloaded model, so only when asked for, like
     /// `local_model::tests::live_gemma_writes_english`.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     #[test]
     #[ignore = "runs the downloaded model"]
     fn live_gemma_keeps_an_annotations_parts() {

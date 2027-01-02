@@ -184,7 +184,7 @@ pub(in crate::rune_ui) fn scrawl_running(p: Paint, view: &ScrawlView) -> El {
             Some(description),
             row_button(
                 p,
-                "use-hex-for-captures",
+                "use-enbate7-for-captures",
                 tr("Use Enbate7 for annotations"),
                 ButtonKind::Primary,
                 |ui: &mut Ui, _| scrawl_request(ui, ScrawlRequest::QuitScrawl),
@@ -514,7 +514,7 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     #[test]
-    fn a_grant_this_hex_cant_use_yet_offers_a_restart() {
+    fn a_grant_this_enbate7_cant_use_yet_offers_a_restart() {
         let mut rt = pane("mac-scrawl-restart");
         assert!(
             rt.find(ALLOW).is_none(),

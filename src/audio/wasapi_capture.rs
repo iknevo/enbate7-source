@@ -368,7 +368,7 @@ pub(super) fn apartment() -> String {
     }
 }
 
-fn hex_bytes(bytes: &[u8]) -> String {
+fn enbate7_bytes(bytes: &[u8]) -> String {
     bytes
         .iter()
         .map(|byte| format!("{byte:02x}"))
@@ -404,7 +404,7 @@ fn open_with(
         unsafe { client.GetMixFormat() }.map_err(|error| fail(None, "GetMixFormat", error))?,
     );
     if let Some(bytes) = mix.bytes() {
-        attempt.mix_bytes = hex_bytes(bytes);
+        attempt.mix_bytes = enbate7_bytes(bytes);
     }
     let mix_format = mix.read().ok_or_else(|| Failure {
         mix: None,
@@ -426,7 +426,7 @@ fn open_with(
         None => (mix.0.cast_const(), mix_format),
     };
     attempt.format_bytes = match &converted {
-        Some(bytes) => hex_bytes(bytes),
+        Some(bytes) => enbate7_bytes(bytes),
         None => attempt.mix_bytes.clone(),
     };
     attempt.is_format_supported = is_format_supported(&client, format_ptr);

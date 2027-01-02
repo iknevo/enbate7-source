@@ -67,17 +67,17 @@ unlocked.
 
 ## Isolation
 
-The `hex` app profile in `strobe.json` keeps a launched copy away from your
+The `enbate7` app profile in `strobe.json` keeps a launched copy away from your
 own Enbate7:
 
-- `HEX_APPLICATION_SUPPORT_DIR={home}/hex-data`: settings, history, logs,
+- `ENBATE7_APPLICATION_SUPPORT_DIR={home}/enbate7-data`: settings, history, logs,
   models, locks, and `local-api.json` live in the private home.
 - A data root other than the default claims its own Windows single-instance
   event, so the copy never signals or yields to your running Enbate7, and on
   Linux never hands the launch to your systemd unit. Inside a redirected
-  home the default (`AppData/Roaming/hex`, `.local/share/hex`) follows the
-  redirection, so name another folder, as `hex-data` does.
-- `HEX_DISABLE_UPDATES=1`: no update checks and no network.
+  home the default (`AppData/Roaming/oolha`, `.local/share/oolha`) follows the
+  redirection, so name another folder, as `enbate7-data` does.
+- `ENBATE7_DISABLE_UPDATES=1`: no update checks and no network.
 - `USERPROFILE` (Windows) and `HOME` locate the copy's home.
 - Every folder Enbate7 and Annotate derive from yours follows the copy's
   environment on Windows too (`USERPROFILE`, `APPDATA`, `LOCALAPPDATA`;
@@ -99,7 +99,7 @@ own Enbate7:
 - macOS: a variant runs as a bare `enbate7` executable, not `Enbate7.app`, so it has
   no bundle id and shares no Preferences, saved state, or permissions with
   your installed Enbate7. `moved` tells strobe that the copy keeps its data in
-  the private home (`HEX_APPLICATION_SUPPORT_DIR`), not in your
+  the private home (`ENBATE7_APPLICATION_SUPPORT_DIR`), not in your
   `~/Library/Application Support/oolha`, so your own Enbate7 there does not stop
   the bench. strobe brings the copy's window to the front only after a
   minute without keyboard or mouse input. Every profile records the
@@ -132,7 +132,7 @@ The copy loads no model, except in the listening and dictation cases below.
 
 Secondary metrics are thread wakeups (`cpu.wakes`), GPU use, and private
 memory. `strobe query <rec> threads` names the threads; Enbate7 names every
-long-lived thread, and the window's thread is `hex-ui` on Windows.
+long-lived thread, and the window's thread is `enbate7-ui` on Windows.
 
 Tray cases use `window: false`: strobe neither waits for nor checks a window,
 so they also run while the session is locked. Cases with a window, or with
@@ -148,8 +148,8 @@ strobe query <rec> threads
 ## Listening cases
 
 `perf/listening.bench.ts` runs Enbate7 with its listener on: the
-`hex-listening` profile (microphone released while idle) and
-`hex-listening-warm` (microphone open, the default). The copy installs its
+`enbate7-listening` profile (microphone released while idle) and
+`enbate7-listening-warm` (microphone open, the default). The copy installs its
 keyboard hook and loads the default English model, which
 `perf/seeds/listening.ts` copies from this machine's own Enbate7 install into
 `perf/seeds/.generated` (gitignored). strobe shares a seed file this large (64 MB and up)
@@ -174,7 +174,7 @@ see every key and mouse move, so input on the bench machine adds
 ## Dictation cases
 
 `perf/dictation.bench.ts` runs whole dictations with no microphone and no
-paste. The `hex-dictation` profiles set `HEX_AUDIO_FIXTURE` to `speech.wav`,
+paste. The `enbate7-dictation` profiles set `ENBATE7_AUDIO_FIXTURE` to `speech.wav`,
 which `perf/seeds/dictation.ts` makes with this machine's own
 text-to-speech voice (one sentence at 48 kHz, then 2 s of silence) beside
 the model the listening seed links. Every microphone open in the copy plays
@@ -188,7 +188,7 @@ which returns the processed text instead of pasting it. The profiles move
 the copy's shortcuts to F19 and F18 and unbind Paste Last, so a key pressed
 while a bench runs on a machine in use reaches nothing.
 
-Only bench builds that have `HEX_AUDIO_FIXTURE`. An older build ignores it
+Only bench builds that have `ENBATE7_AUDIO_FIXTURE`. An older build ignores it
 and opens the real microphone; setup then refuses the block, but only
 after the microphone was open.
 

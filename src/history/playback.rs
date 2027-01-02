@@ -46,7 +46,7 @@ impl Playback {
         let path = path.to_path_buf();
         let (sender, receiver) = channel();
         let started = thread::Builder::new()
-            .name("hex-history-playback".into())
+            .name("enbate7-history-playback".into())
             .spawn(move || {
                 let result = play(&path, generation);
                 let _ = sender.send(result);
@@ -218,7 +218,7 @@ mod tests {
     #[test]
     fn a_kept_recording_decodes_into_its_own_clip() {
         let directory = std::env::temp_dir().join(format!(
-            "hex-playback-{}-{}",
+            "enbate7-playback-{}-{}",
             std::process::id(),
             crate::history::now_ms()
         ));
@@ -271,8 +271,10 @@ mod tests {
 
     #[test]
     fn start_validates_recording_and_finishes_silently_without_opening_output() {
-        let directory =
-            std::env::temp_dir().join(format!("hex-playback-silent-{}", crate::history::now_ms()));
+        let directory = std::env::temp_dir().join(format!(
+            "enbate7-playback-silent-{}",
+            crate::history::now_ms()
+        ));
         recordings::write(
             &directory,
             11,

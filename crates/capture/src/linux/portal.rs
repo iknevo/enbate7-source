@@ -121,7 +121,7 @@ impl Portal {
 
     fn token(&mut self) -> String {
         self.next += 1;
-        format!("hex{}_{}", std::process::id(), self.next)
+        format!("enbate7{}_{}", std::process::id(), self.next)
     }
 
     /// Calls a ScreenCast method whose answer comes as a `Request.Response`, and waits for it.

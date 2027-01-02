@@ -53,7 +53,7 @@ fn assert_tab(rt: &Runtime<Ui>, key: &str, name: &str, count: usize) {
 }
 #[cfg(target_os = "macos")]
 fn frames() -> impl FnMut(&mut Runtime<Ui>, &str) {
-    let target = std::env::var_os("HEX_UNIFIED_HISTORY_RENDER_DIR").map(|dir| {
+    let target = std::env::var_os("ENBATE7_UNIFIED_HISTORY_RENDER_DIR").map(|dir| {
         fs::create_dir_all(&dir).unwrap();
         let gpu = rune::render::Gpu::try_new(rune::render::Gpu::instance(), None).unwrap();
         let renderer = offscreen::renderer(&gpu.device);
@@ -85,7 +85,7 @@ fn actual_cancel_to_mixed_history() {
 #[cfg(target_os = "macos")]
 fn walkthrough(recover: bool) {
     let mut frame = frames();
-    let root = std::env::temp_dir().join(format!("hex-one-history-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("enbate7-one-history-{}", std::process::id()));
     fs::create_dir(&root).unwrap();
     let now = crate::history::now_ms();
     let mut store = HistoryStore::open(root.join("history.json"), HistoryRetention::Day, now);
@@ -121,13 +121,14 @@ fn walkthrough(recover: bool) {
     #[cfg(target_os = "macos")]
     if recover {
         use crate::transcription::{Transcriber, WarmTranscriber, engine::TranscriptionEngine};
-        let path = PathBuf::from(std::env::var_os("HEX_PROOF_MODEL").unwrap());
+        let path = PathBuf::from(std::env::var_os("ENBATE7_PROOF_MODEL").unwrap());
         let model = crate::parakeet::Parakeet::load_for_benchmark(&path).unwrap();
         let engine = TranscriptionEngine::start(WarmTranscriber::serving(Transcriber::Gguf(
             Box::new(model),
         )))
         .unwrap();
-        let mut wav = hound::WavReader::open(std::env::var_os("HEX_PROOF_WAV").unwrap()).unwrap();
+        let mut wav =
+            hound::WavReader::open(std::env::var_os("ENBATE7_PROOF_WAV").unwrap()).unwrap();
         assert_eq!((wav.spec().sample_rate, wav.spec().channels), (48000, 1));
         let pcm = wav
             .samples::<i16>()
@@ -308,7 +309,7 @@ fn filter_rail_follows_annotate() {
 #[test]
 fn non_mac_capture_rows_list_the_annotations_folder() {
     let root = std::env::temp_dir().join(format!(
-        "hex-non-mac-capture-rows-{}-{}",
+        "enbate7-non-mac-capture-rows-{}-{}",
         std::process::id(),
         crate::history::now_ms()
     ));

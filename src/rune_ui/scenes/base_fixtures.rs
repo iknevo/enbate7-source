@@ -25,7 +25,7 @@ pub(super) fn enbate7_update(ui: &mut Ui) {
     *ui = mac_fixture();
     ui.pared_down = true;
     ui.build_preview = Some(BuildKind::Release);
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     {
         ui.platform.scrawl = Some(platform::ScrawlView::preview());
     }
@@ -61,7 +61,7 @@ pub(in crate::rune_ui) fn portal_fixture() -> Ui {
 /// desktop with the shortcuts portal.
 pub(in crate::rune_ui) fn fixture(shortcuts: DesktopShortcuts) -> Ui {
     // English, unless a render names another language to check its copy in.
-    let language = std::env::var("HEX_RENDER_LANGUAGE").unwrap_or_else(|_| "en".into());
+    let language = std::env::var("ENBATE7_RENDER_LANGUAGE").unwrap_or_else(|_| "en".into());
     crate::desktop::i18n::apply(Some(&language));
     let settings = AppSettings {
         dictation_hotkey: HotkeyBinding {

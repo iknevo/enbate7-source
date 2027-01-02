@@ -102,7 +102,7 @@ pub(crate) fn finish_with(drain: &Drain, code: i32) -> ! {
 fn finish_within(drain: &Drain, deadline: Duration, code: i32) -> ! {
     QUITTING.store(true, Ordering::Release);
     let _ = std::thread::Builder::new()
-        .name("hex-exit-deadline".into())
+        .name("enbate7-exit-deadline".into())
         .spawn(move || {
             std::thread::sleep(deadline);
             tracing::warn!("Enbate7 stopped before its workers finished");
@@ -224,7 +224,7 @@ fn run_deadline(
     exit: impl FnOnce() + Send + 'static,
 ) -> std::io::Result<()> {
     std::thread::Builder::new()
-        .name("hex-exit-deadline".into())
+        .name("enbate7-exit-deadline".into())
         .spawn(move || {
             std::thread::sleep(deadline);
             tracing::warn!(
@@ -255,7 +255,7 @@ mod tests {
         assert_eq!(runs.load(Ordering::SeqCst), 1);
     }
 
-    const CHILD: &str = "HEX_PROCESS_EXIT_CHILD";
+    const CHILD: &str = "ENBATE7_PROCESS_EXIT_CHILD";
 
     /// The child half of `finishing_stops_the_listener_and_skips_static_destructors`.
     #[test]

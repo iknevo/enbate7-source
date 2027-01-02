@@ -1,7 +1,7 @@
 # Read dictations from the command line
 
-`hex` reads retained dictations directly from disk on macOS, Windows, and Linux without starting or contacting a running app. On macOS,
-use `/Applications/Enbate7.app/Contents/MacOS/enbate7` if `hex` is not on your PATH.
+`enbate7` reads retained dictations directly from disk on macOS, Windows, and Linux without starting or contacting a running app. On macOS,
+use `/Applications/Enbate7.app/Contents/MacOS/enbate7` if `enbate7` is not on your PATH.
 
 ```sh
 enbate7 history --since 3d --app 'OpenCode Beta' --grep problems --json
@@ -153,9 +153,9 @@ load no model, make no network request, and create no files or directories.
 History reads one file descriptor, so an atomic replacement yields a complete
 old or new snapshot. Malformed history produces an error without recovery writes.
 
-Data comes from `~/Library/Application Support/oolha`. `HEX_APPLICATION_SUPPORT_DIR` overrides the
+Data comes from `~/Library/Application Support/oolha`. `ENBATE7_APPLICATION_SUPPORT_DIR` overrides the
 root for fixtures or a mirrored copy (`%APPDATA%\oolha` on Windows,
-`~/.local/share/oolha` or `$XDG_DATA_HOME/hex` on Linux). These commands are
+`~/.local/share/oolha` or `$XDG_DATA_HOME/oolha` on Linux). These commands are
 available on every OS.
 
 ## Retention stays bounded in one store

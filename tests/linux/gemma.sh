@@ -8,7 +8,7 @@ if [ "${GITHUB_ACTIONS:-}" != true ]; then
   exit 1
 fi
 data=$(mktemp -d)
-export HEX_APPLICATION_SUPPORT_DIR="$data" HEX_NO_AUDIO=1
+export ENBATE7_APPLICATION_SUPPORT_DIR="$data" ENBATE7_NO_AUDIO=1
 live() { cargo test --locked --bin enbate7 -- --ignored --nocapture --exact "dictation::local_model::$1"; }
 # The build image has no pgrep.
 engines() { grep -lz "^--ctx-size$" /proc/[0-9]*/cmdline 2> /dev/null | grep .; }

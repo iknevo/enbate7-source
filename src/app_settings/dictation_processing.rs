@@ -63,7 +63,7 @@ impl Default for DictationPostProcessing {
         if crate::app_paths::is_enbate7() {
             Self::enbate7_english()
         } else {
-            Self::hex_off()
+            Self::enbate7_off()
         }
     }
 }
@@ -75,19 +75,19 @@ impl DictationPostProcessing {
             prompt: crate::dictation::claude_code::ENGLISH_PROMPT.into(),
             model: Some(crate::dictation::claude_code::DEFAULT_KEY.into()),
             deadline_seconds: 20,
-            ..Self::hex_off()
+            ..Self::enbate7_off()
         }
     }
 
     /// Settings saved before Enbate7 wrote English hold Enbate7's default, off.
     /// Untouched ones take Enbate7's; anything the person changed stays.
     pub(super) fn adopt_enbate7_english(&mut self) {
-        if *self == Self::hex_off() {
+        if *self == Self::enbate7_off() {
             *self = Self::enbate7_english();
         }
     }
 
-    fn hex_off() -> Self {
+    fn enbate7_off() -> Self {
         Self {
             enabled: false,
             prompt: "Rewrite the transcript into clear, natural text while preserving the speaker's intended meaning.".into(),
@@ -106,13 +106,13 @@ mod tests {
     #[test]
     fn only_an_untouched_rewrite_becomes_enbate7s_english() {
         use super::DictationPostProcessing;
-        let mut untouched = DictationPostProcessing::hex_off();
+        let mut untouched = DictationPostProcessing::enbate7_off();
         untouched.adopt_enbate7_english();
         assert!(untouched.enabled);
         assert_eq!(untouched.model.as_deref(), Some("claude-code/sonnet"));
         let edited = DictationPostProcessing {
             prompt: "Mine".into(),
-            ..DictationPostProcessing::hex_off()
+            ..DictationPostProcessing::enbate7_off()
         };
         let mut kept = edited.clone();
         kept.adopt_enbate7_english();

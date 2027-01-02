@@ -11,11 +11,11 @@ use crate::rune_ui::{Paint, Ui};
 /// Whether History draws the unified pane.
 pub(super) fn use_unified(ui: &Ui, p: Paint) -> bool {
     let _ = p;
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     {
         ui.history.unified.enabled
     }
-    #[cfg(not(hex_capture))]
+    #[cfg(not(enbate7_capture))]
     {
         let _ = ui;
         false
@@ -24,11 +24,11 @@ pub(super) fn use_unified(ui: &Ui, p: Paint) -> bool {
 
 /// Whether the window should poll unified History.
 pub(in crate::rune_ui) fn should_poll(ui: &Ui) -> bool {
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     {
         ui.history.unified.enabled
     }
-    #[cfg(not(hex_capture))]
+    #[cfg(not(enbate7_capture))]
     {
         let _ = ui;
         false

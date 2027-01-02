@@ -15,13 +15,13 @@ or a software Vulkan driver. See the Wayland requirements below.
 x86_64 machines need a 2013 or newer processor with AVX2 (Intel Haswell / AMD Excavator or later); on an older processor Enbate7 shows a message and quits instead of starting.
 
 An x86_64 PC below that floor (for example Ivy Bridge: AVX and F16C, but no
-AVX2) can still build from source. Set `HEX_X86_BASELINE=ivybridge` and
+AVX2) can still build from source. Set `ENBATE7_X86_BASELINE=ivybridge` and
 `TRANSCRIBE_CMAKE_ARGS="-DGGML_NATIVE=OFF -DGGML_SSE42=ON -DGGML_AVX=ON -DGGML_F16C=ON -DGGML_AVX2=OFF -DGGML_BMI2=OFF -DGGML_FMA=OFF"`
 for `scripts/build-linux.sh`; a missing flag fails the build with the full
 value. After switching between this build and a normal one, run
 `cargo clean -p transcribe-cpp-sys` first, so ggml is configured from scratch.
 For an older processor with SSE4.2 but no AVX (for example Westmere or
-Nehalem), set `HEX_X86_BASELINE=westmere` and
+Nehalem), set `ENBATE7_X86_BASELINE=westmere` and
 `TRANSCRIBE_CMAKE_ARGS="-DGGML_NATIVE=OFF -DGGML_SSE42=ON -DGGML_AVX=OFF -DGGML_F16C=OFF -DGGML_AVX2=OFF -DGGML_BMI2=OFF -DGGML_FMA=OFF"`
 instead; that build only asks for SSE4.2 at startup.
 Such a build is slower on newer CPUs, is not an official release, and never
@@ -33,7 +33,7 @@ and Annotate.
 Paste on Wayland uses `wtype` where the compositor offers the virtual keyboard
 protocol (wlroots compositors, niri) and the desktop's RemoteDesktop portal
 elsewhere (KDE, GNOME). Shortcuts are general: the desktop's GlobalShortcuts portal when it has one, otherwise
-your desktop's own keybindings running `hex` commands (see
+your desktop's own keybindings running `enbate7` commands (see
 [Shortcuts](#shortcuts)).
 
 With **Labs › Compositor shortcuts** on (`labs.compositor_shortcuts`, off by
@@ -89,7 +89,7 @@ Settings live in `settings.json` in Enbate7's data directory, the same file macO
 and Windows use.
 
 ```sh
-hex                             # open the window, starting Enbate7 if needed
+enbate7                             # open the window, starting Enbate7 if needed
 enbate7 start                       # start Enbate7 in the background; no window
 enbate7 status [--json]             # query the running Enbate7, not an old log entry
 enbate7 quit [--force]              # finish accepted work, release the microphone, exit
@@ -99,7 +99,7 @@ enbate7 settings set sound_effects off   # every control command (docs/cli.md)
 journalctl --user -u oolha.service # diagnostics of the supervised process
 ```
 
-`enbate7 app` is the same as `hex`,
+`enbate7 app` is the same as `enbate7`,
 `enbate7 start` runs `enbate7 app --hidden` in the
 background and waits until Enbate7 answers, and `enbate7 stop` is the same as
 `enbate7 quit`; older desktop and autostart entries keep working after an update
@@ -137,7 +137,7 @@ user manager's): it takes the manager's live `WAYLAND_DISPLAY`, else the newest
 answering socket. Any other explicit session type (`x11`, `tty` from startx,
 `mir`, …) keeps its X display even when the user manager still names a nested
 compositor or another login's display, so paste keeps reaching X11 apps; only
-an absent type adopts a live manager display. Launchers (`hex`, `enbate7 start`,
+an absent type adopts a live manager display. Launchers (`enbate7`, `enbate7 start`,
 `enbate7 restart`) make the same decision before they write `session.env`, so the
 service and the launcher agree on the session; a launcher never adopts without
 a display, and when it would start the unit with nothing to write it still
@@ -167,23 +167,23 @@ that fails to open still leaves dictation running without the window.
 The socket is owner-only in Enbate7's data directory, with same-user peer
 credentials, versioned bounded frames, bounded queues, and I/O deadlines. It is
 not a network API or the macOS embedded transcription SDK service. It carries
-`Activate`, `Status`, and Annotate's recording commands. The `hex` control
+`Activate`, `Status`, and Annotate's recording commands. The `enbate7` control
 commands reach Enbate7 through its local API's `POST /control`; dictation
 commands go straight from there to the listener, never through the window.
-The local API's `/dictations` (the TypeScript SDK's `hex.dictation`) also
+The local API's `/dictations` (the TypeScript SDK's `enbate7.dictation`) also
 records on the listener while Enbate7 is listening, as on macOS: one capture at a
 time, so a client's dictation and the shortcut never end each other.
 
-For development, run `cargo run --release`. `hex dictate` remains an explicit
+For development, run `cargo run --release`. `enbate7 dictate` remains an explicit
 foreground diagnostic listener without the window or HUD and cannot coexist
-with Enbate7's listener. Like `hex service`, it adopts the session's Wayland
+with Enbate7's listener. Like `enbate7 service`, it adopts the session's Wayland
 display when its shell has none, or only Xwayland's `DISPLAY` on a Wayland
-login (#756, #1506). `hex` commands reach only the
-service listener, so a foreground `hex dictate` receives none and says so at
+login (#756, #1506). `enbate7` commands reach only the
+service listener, so a foreground `enbate7 dictate` receives none and says so at
 startup when no shortcut is bound. With
-`HEX_APPLICATION_SUPPORT_DIR` set, launches never start, stop, or restart the
+`ENBATE7_APPLICATION_SUPPORT_DIR` set, launches never start, stop, or restart the
 installed user unit; they forward to the Enbate7 using that data directory or
-become it. `HEX_SYSTEMD_UNIT` names another unit for isolated tests.
+become it. `ENBATE7_SYSTEMD_UNIT` names another unit for isolated tests.
 `enbate7 logs -n 40` is the diagnostic-log view (`enbate7 status --lines` is gone).
 
 The window runs on Rune's app lifetime (`rune::App`): Enbate7 starts it without a
@@ -251,7 +251,7 @@ audio, and the log says how long that took (`the microphone opened for a press`)
 output through `wpctl` (PipeWire) or `pactl` (PulseAudio), or pause playing
 MPRIS media players over D-Bus, once the hold passes 300 ms, so shortcut chords
 and short taps never do; Enbate7 restores only what it changed.
-General's **Microphone** list and `hex devices` name the sound server's
+General's **Microphone** list and `enbate7 devices` name the sound server's
 microphones when `pactl` can list them (PipeWire's PulseAudio server or
 PulseAudio), since the sound server holds the cards and ALSA's own devices for
 them would not open. Enbate7 opens ALSA's default device and moves its own stream
@@ -355,7 +355,7 @@ dictation rules:
   the Enbate7 process. A downloaded executable has no entry, so Enbate7 writes a minimal
   `~/.local/share/applications/io.github.iknevo.oolha.desktop` that runs it (a managed
   install replaces it); if the portal still can't find it, restart the portal with
-  `systemctl --user restart xdg-desktop-portal`. Run `hex service` directly:
+  `systemctl --user restart xdg-desktop-portal`. Run `enbate7 service` directly:
   a setgid wrapper such as `newgrp`, once used to grant input-device access,
   makes the portal refuse Enbate7. The desktop delivers the shortcut's key to Enbate7,
   not to the focused application, but the modifiers you hold with it (Ctrl,
@@ -425,7 +425,7 @@ hl.bind("F10", hl.dsp.global("io.github.iknevo.oolha:paste-last"))
 - **Wayland without the portal** (for example Sway): nothing registers global
   shortcuts. Settings lists these commands; bind them in your desktop's own
   keyboard configuration. They reach only the listener `enbate7 start` or
-  `hex service` runs; a foreground `hex dictate` can't receive them:
+  `enbate7 service` runs; a foreground `enbate7 dictate` can't receive them:
 
 ```sh
 enbate7 dictation start     # bind to a key's press: start recording
@@ -508,7 +508,7 @@ or paste), and a cancel sound acknowledges cancellation of an active capture.
 Brief taps still play the start sound, but recordings shorter than 300 ms remain
 discarded and do not play the stop sound. **Sound volume** in Settings
 is a slider from Off to 100%; releasing it saves without restarting the
-listener and previews the start sound unless it is at Off. `hex dictate` uses
+listener and previews the start sound unless it is at Off. `enbate7 dictate` uses
 the same saved volume. Playback uses the default audio output through a bounded
 background worker; unavailable audio output does not prevent dictation.
 
@@ -522,7 +522,7 @@ and portal shortcuts, stays on Wayland. With layer-shell the compositor places
 the pill on the focused monitor at each recording's start; on X11 it opens on
 the monitor under the pointer and follows it. It needs the window's event
 loop, so it is unavailable when the window cannot start (no display or GPU)
-and in `hex dictate`. **Recording indicator** places it at the top or bottom of the
+and in `enbate7 dictate`. **Recording indicator** places it at the top or bottom of the
 screen, or turns it off.
 
 Insertion uses the clipboard and **Ctrl-V** for new installations. Enable
@@ -531,7 +531,7 @@ Labs › Terminal paste shortcut (`enbate7 labs on terminal-paste-shortcut`, off
 default) adds a second dictation shortcut whose paste is always Ctrl-Shift-V,
 while the main shortcut keeps this setting. On X11 Enbate7 grabs it like the other
 dictation shortcuts; on Wayland it needs the desktop's shortcuts portal (Enbate7
-asks for `io.github.iknevo.oolha:terminal-paste`). There is no `hex` command for it, so
+asks for `io.github.iknevo.oolha:terminal-paste`). There is no `enbate7` command for it, so
 without X11 grabs or the portal the shortcut cannot be registered.
 Existing X11 settings retain their previous Ctrl-Shift-V behavior until changed.
 The target application must accept the selected binding.
@@ -616,7 +616,7 @@ whenever a session starts, so reopening it per paste would pop up constantly.
   overlay.
 - Annotate's capsule never takes the keyboard.
 - Shortcuts come from the GlobalShortcuts portal or from your own keybindings
-  for the `hex` commands ([Shortcuts](#shortcuts)). Enbate7 reads no input devices
+  for the `enbate7` commands ([Shortcuts](#shortcuts)). Enbate7 reads no input devices
   and needs no `input` group membership or other device permission. If the
   desktop closes the portal session, the listener stops with an error and an
   active recording is cancelled; enable it again from Settings or `enbate7 start`.
@@ -627,7 +627,7 @@ whenever a session starts, so reopening it per paste would pop up constantly.
   RemoteDesktop portal shares the desktop's keyboard the same way. So when a
   shortcut with modifiers asks for a paste, Enbate7 waits for its release (the
   portal's Deactivated) plus 250 ms, at most 2 s after a press whose release
-  never comes. After a `hex` command, whose keybinding Enbate7 can't see, it waits
+  never comes. After an `enbate7` command, whose keybinding Enbate7 can't see, it waits
   250 ms. A modifier still held past that changes the paste, so bind keys
   without modifiers (End, F-keys) or let go of the modifiers before the
   transcript arrives. Enbate7 logs a dictation as pasted once it sent the paste
@@ -657,7 +657,7 @@ The native Wayland implementation builds on the feature
 proposed in an earlier change, with separate
 input-state, lifecycle, and paste regression coverage. Physical device,
 compositor, and target-application smoke tests remain necessary before a release.
-`scripts/test-wayland-paste.sh /path/to/compiled-test-executable /path/to/hex` runs the real
+`scripts/test-wayland-paste.sh /path/to/compiled-test-executable /path/to/enbate7` runs the real
 paste helpers against a GTK target under an isolated headless Sway compositor.
 Its first paste runs while another virtual keyboard holds Ctrl and Alt.
 It then checks that every format of the previous clipboard comes back after the
@@ -665,13 +665,13 @@ paste, and that an empty clipboard stays empty.
 It also starts an isolated Enbate7, opens its window through a second `enbate7 app`
 (the window must belong to the same process), repeats paste while the window is
 open, closes the window, checks that the same process still answers, opens the
-window again (`HEX_WAYLAND_REOPEN=0` skips that), and quits. It requires the GTK development
+window again (`ENBATE7_WAYLAND_REOPEN=0` skips that), and quits. It requires the GTK development
 libraries, Sway, `wl-clipboard`, `wtype`, `dbus-run-session`, and a Vulkan driver
 (Mesa's software driver is sufficient), and must run as a non-root user. It uses
 isolated app data and no microphone; CI runs it with the display-free suite and
 Xvfb hotkey tests.
 
-`scripts/test-linux-dictation.sh /path/to/hex /path/to/parakeet-unified-en-0.6b-Q8_0.gguf /path/to/jfk.wav`
+`scripts/test-linux-dictation.sh /path/to/enbate7 /path/to/parakeet-unified-en-0.6b-Q8_0.gguf /path/to/jfk.wav`
 checks the complete X11 app dictation path with a private PulseAudio virtual
 microphone and Xvfb display. It opens the window in the running Enbate7 through a
 second `enbate7 app`, replays the public JFK sample from whisper.cpp, holds and releases the real
@@ -682,7 +682,7 @@ the window (Mesa's software driver is sufficient). It runs as a normal user with
 temporary settings; it does not use physical audio devices or personal recordings.
 CI downloads and verifies the pinned model and sample for this check.
 
-`python3 scripts/test-linux-service.py /path/to/hex` is a display-free,
+`python3 scripts/test-linux-service.py /path/to/enbate7` is a display-free,
 device-free single-instance check: commands fail fast without Enbate7, `enbate7 start`
 becomes Enbate7, second launches (`start`, `app --hidden`, `service`, `app`) forward
 and exit 0, a window request without a display fails only the window,

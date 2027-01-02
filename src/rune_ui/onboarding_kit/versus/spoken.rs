@@ -6,7 +6,7 @@ use rune::{El, TextStyle, row, text};
 
 use super::super::super::controls::Paint;
 use super::super::stories::Onboard;
-use super::{STAGE_W, hex_beats, hud_centre, script, smoothstep, take, take_time};
+use super::{STAGE_W, enbate7_beats, hud_centre, script, smoothstep, take, take_time};
 
 const FONT: TextStyle = TextStyle::new(18.0, 500.0).lh(28.0);
 const GAP: f32 = 5.0;
@@ -33,7 +33,7 @@ fn shown(s: &Onboard) -> f32 {
         return 0.0;
     };
     let first = said.updates.first().map_or(0.0, |(at, _)| *at);
-    let gone = hex_beats(s.streams(), &s.timing).send + STAYS;
+    let gone = enbate7_beats(s.streams(), &s.timing).send + STAYS;
     smoothstep(((t - first) / WORD) as f32) * (1.0 - smoothstep(((t - gone) / GOES) as f32))
 }
 

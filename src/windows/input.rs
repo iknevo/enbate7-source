@@ -189,7 +189,7 @@ impl WindowsHotkey {
 
 /// `dwExtraInfo` on every event Enbate7 injects, so its own hook skips them: a
 /// paste's Ctrl must never press a Ctrl-alone shortcut.
-pub(crate) const HEX_INJECTED: usize = 0x4845_5821;
+pub(crate) const ENBATE7_INJECTED: usize = 0x4845_5821;
 
 /// Unassigned, so pressing it between an Alt or Windows press and release
 /// keeps the menu bar and Start closed, as AutoHotkey and PowerToys do.
@@ -716,7 +716,7 @@ unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARA
         return unsafe { CallNextHookEx(ptr::null_mut(), code, wparam, lparam) };
     }
     let event = unsafe { &*(lparam as *const KBDLLHOOKSTRUCT) };
-    if event.dwExtraInfo == HEX_INJECTED {
+    if event.dwExtraInfo == ENBATE7_INJECTED {
         return unsafe { CallNextHookEx(ptr::null_mut(), code, wparam, lparam) };
     }
     let left_control = LeftControl::of(event.vkCode, event.scanCode);
@@ -761,7 +761,7 @@ fn replay_masked_release(release: &KBDLLHOOKSTRUCT) -> bool {
                 wScan: scan,
                 dwFlags: flags,
                 time: 0,
-                dwExtraInfo: HEX_INJECTED,
+                dwExtraInfo: ENBATE7_INJECTED,
             },
         },
     };
@@ -1372,7 +1372,7 @@ mod tests {
         let control = u32::from(VK_LCONTROL);
         assert!(!Handled::PASS.ends_continuation(true, ModifierState::is_modifier(control), 0));
         // Enbate7's own synthetic paste or chord carries its marker.
-        assert!(!Handled::PASS.ends_continuation(true, false, HEX_INJECTED));
+        assert!(!Handled::PASS.ends_continuation(true, false, ENBATE7_INJECTED));
     }
 
     /// A key chord, Ctrl+Space, for the tests that drive a trigger key; the

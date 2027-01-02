@@ -155,21 +155,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn hex_annotation_cli_resolves_both_packages_but_lists_a_copied_identity_once() {
-        let root = std::env::temp_dir().join(format!("hex-library-{}", std::process::id()));
+    fn enbate7_annotation_cli_resolves_both_packages_but_lists_a_copied_identity_once() {
+        let root = std::env::temp_dir().join(format!("enbate7-library-{}", std::process::id()));
         let legacy = root.join("leftover.scrawl");
-        let hex = root.join("chosen.hexannotation");
-        for dir in [&legacy, &hex] {
+        let enbate7 = root.join("chosen.hexannotation");
+        for dir in [&legacy, &enbate7] {
             std::fs::create_dir_all(dir).unwrap();
         }
         let bytes = include_bytes!("../../tests/fixtures/annotations/marked-v1.json");
         std::fs::write(legacy.join("scrawl.json"), bytes).unwrap();
         let b = read_manifest(&legacy).unwrap();
-        scrawl_capture::bundle::publish(&hex, &b).unwrap();
+        scrawl_capture::bundle::publish(&enbate7, &b).unwrap();
         let found = listed(std::slice::from_ref(&root)).unwrap();
         assert_eq!(found.len(), 1);
-        assert_eq!(found[0].bundle, hex);
-        for dir in [&legacy, &hex] {
+        assert_eq!(found[0].bundle, enbate7);
+        for dir in [&legacy, &enbate7] {
             let ControlReply::ScrawlCaptureDetail(detail) = show(dir.to_str().unwrap()).unwrap()
             else {
                 panic!("wrong projection")
@@ -186,7 +186,7 @@ mod tests {
     #[test]
     fn a_capture_on_disk_summarizes_its_mode_words_and_send() {
         let root = std::env::temp_dir().join(format!(
-            "hex-capture-library-{}",
+            "enbate7-capture-library-{}",
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
@@ -237,7 +237,7 @@ mod tests {
     #[test]
     fn a_capture_without_word_times_counts_the_words_it_says() {
         let root = std::env::temp_dir().join(format!(
-            "hex-capture-untimed-{}",
+            "enbate7-capture-untimed-{}",
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()

@@ -217,7 +217,7 @@ impl FileStamp {
 #[derive(Clone)]
 struct StampedEntry {
     name: OsString,
-    is_hex: bool,
+    is_package: bool,
     stamp: Stamp,
 }
 
@@ -332,11 +332,11 @@ fn scan_root(raw_root: &Path, canonical_root: &Path) -> Vec<StampedEntry> {
             unstamped.push((name, FileStamp::from_meta(&dir_meta)));
             continue;
         };
-        let is_hex = mname == MANIFEST;
+        let is_package = mname == MANIFEST;
         match read_stamp_cached(&child_canon) {
             Some(stamp) => stamped.push(StampedEntry {
                 name,
-                is_hex,
+                is_package,
                 stamp,
             }),
             None => unstamped.push((name, FileStamp::from_meta(&dir_meta))),
@@ -447,7 +447,7 @@ impl<'a> Scope<'a> {
             for entry in scan_root(raw_root, canon_root) {
                 if self.within_window(entry.stamp.ready_at, now) {
                     candidates.push((
-                        entry.is_hex,
+                        entry.is_package,
                         Id {
                             dir: raw_root.join(entry.name),
                             stamp: entry.stamp,
@@ -456,11 +456,11 @@ impl<'a> Scope<'a> {
                 }
             }
         }
-        candidates.sort_unstable_by(|(a_hex, a), (b_hex, b)| {
+        candidates.sort_unstable_by(|(a_package, a), (b_package, b)| {
             b.stamp
                 .ready_at
                 .cmp(&a.stamp.ready_at)
-                .then_with(|| (!a_hex).cmp(&(!b_hex)))
+                .then_with(|| (!a_package).cmp(&(!b_package)))
                 .then_with(|| b.cmp(a))
         });
         let mut seen_manifest_ids = HashSet::new();
@@ -624,7 +624,7 @@ mod tests {
     #[test]
     fn rows_sorts_ready_stamps_before_resolving_and_caches_root_scans() {
         let root = std::env::temp_dir().join(format!(
-            "hex-paste-source-scale-{}-{}",
+            "enbate7-paste-source-scale-{}-{}",
             std::process::id(),
             crate::history::now_ms()
         ));

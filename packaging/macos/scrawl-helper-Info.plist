@@ -5,8 +5,8 @@
   <key>CFBundleIdentifier</key>
   <string>anomaly.hex.scrawl-helper</string>
   <key>CFBundleName</key>
-  <string>Hex</string>
+  <string>Enbate7</string>
   <key>NSCameraUsageDescription</key>
-  <string>Hex uses your camera when you add it to a screen recording. Camera access also lets Hex mirror and record a connected iPhone's screen.</string>
+  <string>Enbate7 uses your camera when you add it to a screen recording. Camera access also lets Enbate7 mirror and record a connected iPhone's screen.</string>
 </dict>
 </plist>

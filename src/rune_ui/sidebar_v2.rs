@@ -50,11 +50,11 @@ macro_rules! glyph {
     };
 }
 
-glyph!(SEARCH, "hex-sidebar-search", 16.0, "sidebar-search.svg");
+glyph!(SEARCH, "enbate7-sidebar-search", 16.0, "sidebar-search.svg");
 
 // The update buttons' glyphs in the footer.
-glyph!(pub(super) UPDATE_DOWNLOAD, "hex-update-download", 16.0, "update-download.svg");
-glyph!(pub(super) UPDATE_RESTART, "hex-update-restart", 16.0, "update-restart.svg");
+glyph!(pub(super) UPDATE_DOWNLOAD, "enbate7-update-download", 16.0, "update-download.svg");
+glyph!(pub(super) UPDATE_RESTART, "enbate7-update-restart", 16.0, "update-restart.svg");
 
 /// Search's glyph.
 pub(super) fn search_icon(p: Paint) -> El {

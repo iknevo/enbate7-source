@@ -31,23 +31,23 @@ pub(super) fn enter(ui: &Ui) -> &'static str {
     if is_mac(ui) { "Return" } else { "Enter" }
 }
 
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub(super) fn annotate_on(ui: &Ui) -> bool {
     ui.settings.capture.enabled
         && !crate::policy::Policy::current().locks(crate::policy::Lock::Annotate)
 }
 
-#[cfg(not(hex_capture))]
+#[cfg(not(enbate7_capture))]
 pub(super) fn annotate_on(_: &Ui) -> bool {
     false
 }
 
 pub(super) fn annotate_keys(ui: &Ui) -> Vec<String> {
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     {
         ui.settings.capture.hotkey.keycaps()
     }
-    #[cfg(not(hex_capture))]
+    #[cfg(not(enbate7_capture))]
     {
         let _ = ui;
         Vec::new()

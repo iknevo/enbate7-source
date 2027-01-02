@@ -166,9 +166,9 @@ fn faster_cache_aware_right(right_choices: &[i32]) -> Option<i32> {
 /// not match; see [`StreamCache`].
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) struct StreamTuning {
-    /// `HEX_STREAM_CHUNK_MS`, when it parses.
+    /// `ENBATE7_STREAM_CHUNK_MS`, when it parses.
     chunk_ms: Option<i32>,
-    /// `HEX_STREAM_RIGHT_MS`, when it parses.
+    /// `ENBATE7_STREAM_RIGHT_MS`, when it parses.
     right_ms: Option<i32>,
     /// Labs › Faster live text, read now.
     faster: bool,
@@ -184,8 +184,8 @@ impl StreamTuning {
                 .and_then(|value| value.parse::<i32>().ok())
         };
         Self {
-            chunk_ms: read("HEX_STREAM_CHUNK_MS"),
-            right_ms: read("HEX_STREAM_RIGHT_MS"),
+            chunk_ms: read("ENBATE7_STREAM_CHUNK_MS"),
+            right_ms: read("ENBATE7_STREAM_RIGHT_MS"),
             faster: crate::labs::faster_live_text(),
         }
     }
@@ -204,7 +204,7 @@ impl StreamTuning {
     }
 
     /// The stream extension this tuning asks for, or `None` for the model's
-    /// own default geometry. `HEX_STREAM_CHUNK_MS` and `HEX_STREAM_RIGHT_MS`
+    /// own default geometry. `ENBATE7_STREAM_CHUNK_MS` and `ENBATE7_STREAM_RIGHT_MS`
     /// take precedence over the Labs toggle; a chunk alone keeps setting the
     /// right context too, as it always has.
     fn extension(self, menus: Option<&StreamMenus>) -> Option<StreamExtension> {

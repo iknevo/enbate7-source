@@ -14,7 +14,7 @@ use objc2_foundation::{NSArray, NSData, NSString};
 use super::clipboard_restore::{
     CLIPBOARD_RESTORE_DELAY, ClipboardRestore as SharedClipboardRestore, RestoreDecision,
 };
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 use super::recent;
 use super::settle::PasteSettleGate;
 use crate::continuation::{Continuation, InputActivity};
@@ -49,7 +49,7 @@ pub(crate) fn note_paste() {
 }
 
 pub struct Paster {
-    #[cfg_attr(not(hex_capture), allow(dead_code))]
+    #[cfg_attr(not(enbate7_capture), allow(dead_code))]
     pub(super) clipboard: Retained<NSPasteboard>,
     pub(super) activity: InputActivity,
     pub(super) continuation: Continuation,
@@ -273,7 +273,7 @@ impl Paster {
 
     /// A selected dictation is text only. The picker has no route, Return,
     /// or copy-only mode, and it never activates another app.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     pub(super) fn insert_recent_text(&mut self, text: &str, target: &recent::Target) -> Result<()> {
         self.insert_text(
             text,
@@ -1107,7 +1107,7 @@ mod tests {
     }
 
     #[test]
-    fn a_clipboard_holding_hexs_own_paste_is_not_snapshotted_again() {
+    fn a_clipboard_holding_enbate7s_own_paste_is_not_snapshotted_again() {
         let _test = PASTEBOARD_TEST.lock().unwrap();
         let clipboard = NSPasteboard::pasteboardWithUniqueName();
         write_clipboard_text(&clipboard, "first dictation", TextEntry::Paste).unwrap();
@@ -1376,10 +1376,10 @@ mod tests {
         let clipboard = NSPasteboard::pasteboardWithUniqueName();
         let expected = [
             vec![
-                ("com.hex.fixture.text", b"text".to_vec()),
-                ("com.hex.fixture.rich", b"rich text".to_vec()),
+                ("com.enbate7.fixture.text", b"text".to_vec()),
+                ("com.enbate7.fixture.rich", b"rich text".to_vec()),
             ],
-            vec![("com.hex.fixture.image", vec![1, 2, 3, 4])],
+            vec![("com.enbate7.fixture.image", vec![1, 2, 3, 4])],
         ];
         let items = expected
             .iter()
@@ -1410,7 +1410,7 @@ mod tests {
         let item = NSPasteboardItem::new();
         assert!(item.setData_forType(
             &NSData::with_bytes(b"first"),
-            &NSString::from_str("com.hex.fixture.first")
+            &NSString::from_str("com.enbate7.fixture.first")
         ));
         clipboard.clearContents();
         write_items(&clipboard, &[item]).unwrap();
@@ -1428,7 +1428,7 @@ mod tests {
         let item = NSPasteboardItem::new();
         assert!(item.setData_forType(
             &NSData::with_bytes(b"second"),
-            &NSString::from_str("com.hex.fixture.second")
+            &NSString::from_str("com.enbate7.fixture.second")
         ));
         clipboard.clearContents();
         write_items(&clipboard, &[item]).unwrap();

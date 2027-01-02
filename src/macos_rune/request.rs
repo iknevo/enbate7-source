@@ -45,7 +45,7 @@ pub(crate) enum ShortcutTarget {
     #[default]
     Dictation,
     PasteLast,
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     Capture,
     RawDictation,
     /// Labs › Second dictation shortcut.

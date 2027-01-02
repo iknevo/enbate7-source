@@ -19,8 +19,8 @@ use rune_kit::{Button, ButtonVariant, glyphs};
 
 use super::super::controls::{Paint, PushSize};
 use super::super::paste_access::PasteAccess;
+use super::enbate7_meter::app_mark;
 use super::flows::continue_button;
-use super::hex_meter::app_mark;
 use super::landing::{LEAD, Motion, arrives, title_font};
 use super::live::Live;
 use super::stories::{Onboard, Step};
@@ -343,7 +343,7 @@ fn live_page(p: Paint, live: &Live, s: &Onboard, which: Perm) -> El {
     let action = if live.restart {
         Button::new(tr("Restart Enbate7"))
             .variant(ButtonVariant::Contrast)
-            .on_press(super::live::restart_hex)
+            .on_press(super::live::restart_enbate7)
             .build_push(k)
             .key("restart")
             .default_button()
@@ -872,8 +872,14 @@ fn settings_window(p: Paint, e: f64, reduced: bool) -> El {
         );
         if landed {
             list = list.child(
-                settings_app_row(p, "hex-landed", "Enbate7", hex_app_icon(p), e >= SWITCH_ON)
-                    .transition(Transition::opacity()),
+                settings_app_row(
+                    p,
+                    "enbate7-landed",
+                    "Enbate7",
+                    enbate7_app_icon(p),
+                    e >= SWITCH_ON,
+                )
+                .transition(Transition::opacity()),
             );
         } else {
             // Subtle drop-target highlight waiting to catch the dragged Enbate7 row.
@@ -968,7 +974,7 @@ fn escaping_guide_and_drag(p: Paint, e: f64, reduced: bool) -> El {
             .fill(k.c.surface_raised)
             .border(p.hair, k.c.border_base)
             .offset_motion(Anim::INSTANT)
-            .child(hex_app_icon(p))
+            .child(enbate7_app_icon(p))
             .child(
                 text("Enbate7")
                     .key("name")
@@ -1061,7 +1067,7 @@ fn dragged_row(p: Paint, u: f32) -> El {
         .border(p.hair, k.c.border_focus)
         .scale(lift)
         .offset_motion(Anim::INSTANT)
-        .child(hex_app_icon(p))
+        .child(enbate7_app_icon(p))
         .child(
             text("Enbate7")
                 .key("name")
@@ -1079,15 +1085,15 @@ fn squircle_icon(color: Color) -> El {
         .fill(color)
 }
 
-fn hex_app_icon(p: Paint) -> El {
-    el().key("hex-app-icon")
+fn enbate7_app_icon(p: Paint) -> El {
+    el().key("enbate7-app-icon")
         .size(18.0, 18.0)
         .radius(4.5)
         .continuous_corners()
         .center()
         .fill(p.k.c.bg_deep)
         .border(p.hair, p.k.c.border_base)
-        .child(app_mark(p, "hex", 12.0))
+        .child(app_mark(p, "enbate7", 12.0))
 }
 
 fn settings_app_row(p: Paint, key: &str, name: &str, icon: El, on: bool) -> El {

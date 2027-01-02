@@ -17,11 +17,11 @@ use super::super::found_choice::ChoiceRow;
 use super::super::lists::allowed;
 use super::composition::Layout;
 use super::dictated::Stage;
+use super::enbate7_meter::enbate7_meter;
 use super::field_text::Field;
 use super::fixture::{ANSWER_TRY, Download};
 use super::flight::{Flight, caret_x, ember_tone, flicker, flying, typeset};
 use super::flows::continue_button;
-use super::hex_meter::hex_meter;
 use super::hud_stage::{flow_box, frame_slot, voice_or_idle_slot};
 use super::landing::{LEAD, arrives, keys, ready, title_font};
 use super::live::Live;
@@ -415,7 +415,7 @@ fn ready_page(p: Paint, s: &Onboard) -> El {
                             .variant(ButtonVariant::Contrast)
                             .on_press(live::finish)
                             .build_push(p.k)
-                            .key("start-using-hex")
+                            .key("start-using-enbate7")
                             .default_button(),
                     ),
             );
@@ -583,7 +583,7 @@ fn download_page(p: Paint, s: &Onboard, waiting: bool) -> El {
         .matched(CAPSULE)
         .motion(FLY)
         .width_leads()
-        .child(hex_meter(p, "meter", 18.0, d.fraction(), s.closed))
+        .child(enbate7_meter(p, "meter", 18.0, d.fraction(), s.closed))
         .child(status_inner)
         .children(super::first_screen::amount(p, s, d));
     // "Almost ready" receives the download back from the top bar as a

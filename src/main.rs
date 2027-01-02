@@ -4,7 +4,7 @@
 
 /// The version Enbate7 reports: the release version, or `0.0.0-dev-local-<commit>`
 /// for a build outside the Release workflow (build.rs).
-const VERSION: &str = env!("HEX_BUILD_VERSION");
+const VERSION: &str = env!("ENBATE7_BUILD_VERSION");
 
 #[cfg(target_os = "macos")]
 mod accessibility;
@@ -14,7 +14,7 @@ mod app_settings;
 mod application_catalog;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
 mod audio;
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 mod capture_host;
 mod continuation;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
@@ -139,7 +139,8 @@ fn main() -> Result<()> {
     let log_dir = app_paths::init_process_logging(&SHUTDOWN)?;
 
     let event_path = log_dir.join("live.ndjson");
-    let bundled_service = executable_name.as_deref() == Some(std::ffi::OsStr::new("hex-service"));
+    let bundled_service =
+        executable_name.as_deref() == Some(std::ffi::OsStr::new("enbate7-service"));
     let command = cli.command.unwrap_or({
         if bundled_watcher {
             Command::App {
@@ -278,7 +279,7 @@ mod tests {
             ("history", DeveloperPane::History),
             ("settings", DeveloperPane::Settings),
         ] {
-            let cli = Cli::try_parse_from(["hex", "dev", "show", pane]).unwrap();
+            let cli = Cli::try_parse_from(["enbate7", "dev", "show", pane]).unwrap();
             let Some(Command::Dev {
                 command: DevCommand::Show { pane },
             }) = cli.command
@@ -287,8 +288,8 @@ mod tests {
             };
             assert_eq!(pane, expected);
         }
-        assert!(Cli::try_parse_from(["hex", "dev", "show", "hud-lab"]).is_err());
-        assert!(Cli::try_parse_from(["hex", "dev", "hud", "recording"]).is_ok());
+        assert!(Cli::try_parse_from(["enbate7", "dev", "show", "hud-lab"]).is_err());
+        assert!(Cli::try_parse_from(["enbate7", "dev", "hud", "recording"]).is_ok());
     }
 
     #[test]
@@ -318,24 +319,24 @@ mod tests {
 
         Cli::command().debug_assert();
         let parse = |arguments: &[&str]| Cli::try_parse_from(arguments).map(|cli| cli.command);
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         {
             assert!(matches!(
-                parse(&["hex", "capture", "stop", "--json"]),
+                parse(&["enbate7", "capture", "stop", "--json"]),
                 Ok(Some(Command::Control(ControlCli::Annotate { command: crate::control::cli::CaptureCommand::Stop { output } }))) if output.json
             ));
         }
         assert!(matches!(
-            parse(&["hex", "status", "--json"]),
+            parse(&["enbate7", "status", "--json"]),
             Ok(Some(Command::Control(ControlCli::Status { output }))) if output.json
         ));
         assert!(matches!(
-            parse(&["hex", "dictation", "toggle"]),
+            parse(&["enbate7", "dictation", "toggle"]),
             Ok(Some(Command::Control(ControlCli::Dictation { .. })))
         ));
         assert!(matches!(
             parse(&[
-                "hex",
+                "enbate7",
                 "settings",
                 "set",
                 "release_microphone_while_idle",
@@ -344,17 +345,17 @@ mod tests {
             Ok(Some(Command::Control(ControlCli::Settings { .. })))
         ));
         assert!(matches!(
-            parse(&["hex", "window", "show", "history"]),
+            parse(&["enbate7", "window", "show", "history"]),
             Ok(Some(Command::Control(ControlCli::Window { .. })))
         ));
         for verb in ["reset", "restart"] {
             assert!(matches!(
-                parse(&["hex", "onboarding", verb]),
+                parse(&["enbate7", "onboarding", verb]),
                 Ok(Some(Command::Control(ControlCli::Onboarding { .. })))
             ));
         }
         assert!(matches!(
-            parse(&["hex", "history", "clear", "--yes"]),
+            parse(&["enbate7", "history", "clear", "--yes"]),
             Ok(Some(Command::Control(ControlCli::History(
                 transcript_cli::HistoryArgs {
                     action: Some(transcript_cli::HistoryAction::Clear { yes: true, .. }),
@@ -363,15 +364,15 @@ mod tests {
             ))))
         ));
         assert!(matches!(
-            parse(&["hex", "history", "--json"]),
+            parse(&["enbate7", "history", "--json"]),
             Ok(Some(Command::Control(ControlCli::History(
                 transcript_cli::HistoryArgs { action: None, .. }
             ))))
         ));
-        assert!(parse(&["hex", "history", "--limit", "5", "clear", "--yes"]).is_err());
+        assert!(parse(&["enbate7", "history", "--limit", "5", "clear", "--yes"]).is_err());
         assert!(matches!(
             parse(&[
-                "hex",
+                "enbate7",
                 "vocabulary",
                 "add",
                 "cappuccino",
@@ -386,12 +387,12 @@ mod tests {
             })))
         ));
         assert!(matches!(
-            parse(&["hex", "vocabulary", "list", "--json"]),
+            parse(&["enbate7", "vocabulary", "list", "--json"]),
             Ok(Some(Command::Control(ControlCli::Vocabulary {
                 command: crate::control::cli::VocabularyCommand::List { output }
             }))) if output.json
         ));
-        assert!(parse(&["hex", "vocabulary", "remove"]).is_err());
+        assert!(parse(&["enbate7", "vocabulary", "remove"]).is_err());
     }
 
     #[test]
@@ -399,25 +400,25 @@ mod tests {
         use super::labs::LabsCommand;
 
         assert!(matches!(
-            Cli::try_parse_from(["hex", "labs", "on", "live-text"]).map(|cli| cli.command),
+            Cli::try_parse_from(["enbate7", "labs", "on", "live-text"]).map(|cli| cli.command),
             Ok(Some(Command::Control(ControlCli::Labs {
                 command: Some(LabsCommand::On { feature })
             }))) if feature == "live-text"
         ));
         assert!(matches!(
-            Cli::try_parse_from(["hex", "labs"]).map(|cli| cli.command),
+            Cli::try_parse_from(["enbate7", "labs"]).map(|cli| cli.command),
             Ok(Some(Command::Control(ControlCli::Labs { command: None })))
         ));
-        assert!(Cli::try_parse_from(["hex", "labs", "off"]).is_err());
+        assert!(Cli::try_parse_from(["enbate7", "labs", "off"]).is_err());
         #[cfg(target_os = "macos")]
         assert!(matches!(
-            Cli::try_parse_from(["hex", "labs", "link", "live-text"]).map(|cli| cli.command),
+            Cli::try_parse_from(["enbate7", "labs", "link", "live-text"]).map(|cli| cli.command),
             Ok(Some(Command::Control(ControlCli::Labs {
                 command: Some(LabsCommand::Link { feature })
             }))) if feature == "live-text"
         ));
         assert!(matches!(
-            Cli::try_parse_from(["hex", "experiments", "enable", "live-text"])
+            Cli::try_parse_from(["enbate7", "experiments", "enable", "live-text"])
                 .map(|cli| cli.command),
             Ok(Some(Command::Control(ControlCli::Experiments { .. })))
         ));
@@ -485,10 +486,10 @@ fn main() -> Result<()> {
 fn main() -> Result<()> {
     // DLL search hardening first: the CPU check's message box loads DLLs.
     let dll_search = windows::restrict_dll_search();
-    // Then, before anything prints, join the terminal that ran `hex`.
+    // Then, before anything prints, join the terminal that ran `enbate7`.
     windows::attach_parent_console();
     if let Err(error) = dll_search {
-        eprintln!("hex: SetDefaultDllDirectories failed: {error}");
+        eprintln!("enbate7: SetDefaultDllDirectories failed: {error}");
     }
     if let Some(result) = dictation::cleanup::cleanup_eval::try_run() {
         return result;

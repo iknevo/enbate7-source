@@ -1,5 +1,5 @@
 //! Annotate (macOS, Linux, and Windows): Scrawl's capture engine, the
-//! `scrawl-capture` crate, hosted inside Enbate7 (`docs/hex-annotation.md`). Everything here is shared; what differs
+//! `scrawl-capture` crate, hosted inside Enbate7 (`docs/enbate7-annotation.md`). Everything here is shared; what differs
 //! by OS is the engine's own platform adapter (ScreenCaptureKit; the portal,
 //! PipeWire and VA-API; or Windows.Graphics.Capture), where the audio
 //! timeline comes from (`DictationAudio` on macOS, the Linux and Windows
@@ -77,7 +77,7 @@ mod library;
 mod log_privacy_tests;
 mod outcomes;
 mod own_windows;
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub(crate) mod paste_source;
 mod permissions;
 #[cfg(target_os = "macos")]
@@ -424,7 +424,7 @@ fn scrawl_engine(
     events: SyncSender<Event>,
     transcriber: Arc<dyn Transcriber>,
 ) -> scrawl_capture::capture::Engine {
-    scrawl_capture::capture::Engine::new(Arc::new(HexHost { events }), Arc::new(HexConfig))
+    scrawl_capture::capture::Engine::new(Arc::new(Enbate7Host { events }), Arc::new(Enbate7Config))
         .with_resources(SharedResources::none())
         .with_transcriber(transcriber)
 }
@@ -500,11 +500,11 @@ fn portal_token() -> scrawl_capture::capture::PortalToken {
 /// them) and logs through tracing. Never blocks: a full channel drops the
 /// event. `Engine::new` also makes it the crate's process-wide log sink, so
 /// the engine's own log lines arrive here once, never in Scrawl's log file.
-struct HexHost {
+struct Enbate7Host {
     events: SyncSender<Event>,
 }
 
-impl Host for HexHost {
+impl Host for Enbate7Host {
     fn emit(&self, event: Event) {
         if let Err(TrySendError::Full(event)) = self.events.try_send(event) {
             tracing::warn!(?event, "capture event queue is full; dropping an event");
@@ -532,15 +532,15 @@ impl Host for HexHost {
 /// captures folder, retention, and transcriber are Enbate7's `capture.*`
 /// settings, applied by [`CaptureHost`]; the rest are Scrawl's defaults,
 /// chosen here: auto-crop on (it applies to display captures).
-struct HexConfig;
+struct Enbate7Config;
 
-impl ConfigSource for HexConfig {
+impl ConfigSource for Enbate7Config {
     fn engine_config(&self) -> anyhow::Result<EngineConfig> {
-        Ok(hex_engine_config())
+        Ok(enbate7_engine_config())
     }
 }
 
-fn hex_engine_config() -> EngineConfig {
+fn enbate7_engine_config() -> EngineConfig {
     let mut config = EngineConfig::default();
     config.captures_dir = Some(
         crate::app_settings::capture_settings()
@@ -2251,7 +2251,7 @@ mod tests {
             ..
         } = own_windows_of(&roles);
         assert_eq!(excluded, [capsule, ink]);
-        let engine_says_hex = |x, y| {
+        let engine_says_enbate7 = |x, y| {
             scrawl_capture::capture::on_own_window(
                 &windows,
                 (x, y),
@@ -2264,7 +2264,7 @@ mod tests {
         let pill = [160.0, 14.0, 320.0, 44.0];
         let origin = panel_origin(&windows, capsule).unwrap();
         assert_eq!(origin, [544.0, 0.0]);
-        let hex_takes = |x, y| on_pill(origin, pill, 1.0, x, y) || engine_says_hex(x, y);
+        let enbate7_takes = |x, y| on_pill(origin, pill, 1.0, x, y) || engine_says_enbate7(x, y);
         // At 150% DPI on Windows, origin and pointer are physical pixels while pill is logical points.
         assert!(on_pill(
             [100.0, 200.0],
@@ -2281,10 +2281,10 @@ mod tests {
             280.0
         ));
 
-        assert!(hex_takes(864.0, 36.0), "the pill");
-        assert!(!hex_takes(600.0, 300.0), "the panel's empty part");
-        assert!(!hex_takes(864.0, 100.0), "just under the pill");
-        assert!(!hex_takes(1500.0, 900.0), "under the ink overlay only");
+        assert!(enbate7_takes(864.0, 36.0), "the pill");
+        assert!(!enbate7_takes(600.0, 300.0), "the panel's empty part");
+        assert!(!enbate7_takes(864.0, 100.0), "just under the pill");
+        assert!(!enbate7_takes(1500.0, 900.0), "under the ink overlay only");
         assert_eq!(panel_origin(&windows, 99), None, "a panel not on screen");
     }
 
@@ -2323,7 +2323,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        std::env::temp_dir().join(format!("hex-capture-{name}-{unique}"))
+        std::env::temp_dir().join(format!("enbate7-capture-{name}-{unique}"))
     }
 
     /// A temp `audio.wav` in its own folder, with the folder made.
@@ -2732,7 +2732,7 @@ mod tests {
     }
 
     #[test]
-    fn controls_are_idempotent_and_stop_writes_a_hex_annotation() {
+    fn controls_are_idempotent_and_stop_writes_a_enbate7_annotation() {
         // Paste Last lists an annotation finished while Annotate is on.
         crate::app_settings::set_capture_on(true);
         let dir = temp_dir("control");
@@ -3021,8 +3021,8 @@ mod tests {
     }
 
     #[test]
-    fn the_engine_config_comes_from_hex() {
-        let config = HexConfig.engine_config().unwrap();
+    fn the_engine_config_comes_from_enbate7() {
+        let config = Enbate7Config.engine_config().unwrap();
         assert_eq!(
             scrawl_capture::autocrop::Settings::from_engine_config(&config),
             Some(Default::default()),
@@ -3471,7 +3471,7 @@ mod tests {
     }
 
     #[test]
-    fn an_iphone_capture_narrates_with_hex_audio_and_finishes_when_its_mirror_ends() {
+    fn an_iphone_capture_narrates_with_enbate7_audio_and_finishes_when_its_mirror_ends() {
         let dir = temp_dir("phone");
         let audio = FakeTimeline::default();
         let engine = Arc::new(FakeEngine {
@@ -3614,7 +3614,7 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     #[test]
-    fn a_capture_stays_quiet_until_it_stops_is_cancelled_or_hex_quits() {
+    fn a_capture_stays_quiet_until_it_stops_is_cancelled_or_enbate7_quits() {
         use crate::audio::recording_environment::Effect::Mute;
         use crate::audio::recording_environment::observed::{
             self,
@@ -3945,8 +3945,8 @@ mod tests {
         // Capture ending while the Annotate key is held resets drawing so the
         // next capture's tap finishes cleanly instead of reading as Drew.
         let live = LiveInput::shared().expect("capture-input thread");
-        let first = PathBuf::from("/tmp/hex-draw-reset-1");
-        let second = PathBuf::from("/tmp/hex-draw-reset-2");
+        let first = PathBuf::from("/tmp/enbate7-draw-reset-1");
+        let second = PathBuf::from("/tmp/enbate7-draw-reset-2");
         live.recording(Some(&first));
         assert_eq!(
             shortcut.input(key(true, chord), hotkeys, recording(3_000)),
@@ -4215,7 +4215,7 @@ mod tests {
                 word_lag(*model),
                 Some(lag),
                 "{} has a new pinned file: measure its word lag again \
-                 (docs/hex-annotation.md) before keeping the correction",
+                 (docs/enbate7-annotation.md) before keeping the correction",
                 model.as_str()
             );
         }

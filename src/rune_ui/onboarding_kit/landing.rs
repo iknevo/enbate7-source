@@ -6,8 +6,8 @@ use rune_kit::{Button, ButtonVariant};
 use crate::desktop::i18n::tr;
 
 use super::super::controls::{KeySize, Paint, PushSize, key_tray, keycap};
+use super::enbate7_meter::{app_mark, enbate7_logo};
 use super::fixture::Language;
-use super::hex_meter::{app_mark, hex_logo};
 use super::pill::{FLY, PILL};
 
 /// One display heading style across every onboarding step (`26 pt`, softened
@@ -235,7 +235,7 @@ pub(crate) fn ready(
     motion: Motion,
     home: Home,
 ) -> El {
-    let mark = hex_logo(p, "meter", 64.0, age, reduced, matched.is_some());
+    let mark = enbate7_logo(p, "meter", 64.0, age, reduced, matched.is_some());
     let mark = match matched {
         Some(id) => el().key(id).matched(id).motion(FLY).child(mark),
         None => motion.staggered(mark.key("mark"), 0.0, 8.0),
@@ -313,7 +313,7 @@ fn menubar_hint(p: Paint, home: Home) -> El {
         .radius(15.0)
         .fill(k.c.surface_raised)
         .border(p.hair, k.c.border_weak)
-        .child(app_mark(p, "menubar-hex", 14.0))
+        .child(app_mark(p, "menubar-enbate7", 14.0))
         .child(el().key("sep").size(p.hair, 12.0).fill(k.c.border_base))
         .child(
             text(home.copy())

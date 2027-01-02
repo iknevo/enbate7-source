@@ -395,7 +395,7 @@ mod tests {
     /// parallel in one process and share `TMPDIR`.
     fn temp(name: &str) -> std::path::PathBuf {
         std::env::temp_dir().join(format!(
-            "hex-transcribe-cli-{name}-{}.wav",
+            "enbate7-transcribe-cli-{name}-{}.wav",
             std::process::id()
         ))
     }
@@ -533,7 +533,7 @@ mod tests {
     #[test]
     fn a_damaged_model_is_told_from_one_that_is_not_here() {
         let models =
-            std::env::temp_dir().join(format!("hex-transcribe-models-{}", std::process::id()));
+            std::env::temp_dir().join(format!("enbate7-transcribe-models-{}", std::process::id()));
         std::fs::create_dir_all(&models).unwrap();
         crate::transcription::models::set_test_models_dir(Some(models.clone()));
         for (model, file) in [
@@ -566,7 +566,7 @@ mod tests {
     }
 
     #[test]
-    fn a_refusal_follows_hexs_code_rather_than_its_status() {
+    fn a_refusal_follows_enbate7s_code_rather_than_its_status() {
         let (code, message) = error(refusal(415, "unsupported-audio", "parakeet_v2"));
         assert_eq!(code, "failed");
         assert!(message.contains("update Enbate7"), "{message}");

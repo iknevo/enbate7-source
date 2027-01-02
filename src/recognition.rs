@@ -23,7 +23,7 @@ use crate::feedback::{self, Tone};
 use crate::parakeet::{DictationWorker, TranscriptionTarget, WorkerEvent};
 use crate::suppression::{DictationHotkey, DiscardCause, HotkeyAction, InputMonitor, TapPolicy};
 
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub(crate) mod cancelled_words;
 mod capture_actions;
 mod context_watch;
@@ -31,7 +31,7 @@ mod events;
 mod guards;
 mod hotkeys;
 mod output;
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 mod paste_picker;
 mod programmatic;
 mod stop_phrase;
@@ -39,7 +39,7 @@ mod stop_phrase;
 use capture_actions::{control_dictation, handle_hotkey_action, paste_last};
 use context_watch::ContextWatch;
 use events::{emit_engine_state, emit_state, handle_dictation_event};
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 use guards::paste_picker_paused;
 use guards::{Release, WarmRelease, capture_boundary, capture_refusal, paste_last_refusal};
 use hotkeys::{Hotkeys, Shortcut};
@@ -102,13 +102,13 @@ pub enum RecognitionControl {
     /// locked mode (Labs › Liquid Glass HUD, macOS).
     LockActive,
     /// `enbate7 capture` (the `capture` experiment; see `capture_host`).
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ScrawlCapture {
         action: crate::control::ScrawlCaptureAction,
         reply: SyncSender<ControlReply>,
     },
     /// The capture capsule's switch chips and picker (`capture_host`).
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     CaptureCommand {
         command: crate::capture_host::CaptureCommand,
         reply: SyncSender<ControlReply>,
@@ -207,16 +207,16 @@ pub fn listen(
     let hud = indicator;
     let indicator = DictationSink { hud: hud.as_ref() };
     let recording_environment = RecordingEnvironmentController::start();
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     let capture_environment = recording_environment.clone();
     let (mut microphone_revision, microphone) = crate::app_settings::microphone_selection();
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     let paste_history = history.clone();
     let dictation_worker =
         DictationWorker::start(input_monitor.activity.clone(), history, wake.clone());
     // The Paste Last picker; Labs › Keep cancelled words follows its switch
     // on every pass, so turning it on or off applies without a restart.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     let mut paste_lab = paste_picker::Lab::new(paste_history, dictation_worker.engine());
     let input = DictationAudio::open(
         device_override,
@@ -231,10 +231,10 @@ pub fn listen(
         dictation_worker.engine(),
     )?;
     release = warm_release.reconcile(&input, release);
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     let mut capture_host =
         crate::capture_host::CaptureHost::start(dictation_worker.engine(), &capture_environment);
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     let mut capture_shortcut = crate::capture_host::CaptureShortcut::default();
     let (mut transcription_revision, _) = crate::app_settings::transcription_selection();
     let mut next_programmatic_id = 1_u64;
@@ -275,14 +275,14 @@ pub fn listen(
 
     while !shutdown.load(Ordering::Relaxed) {
         release = warm_release.reconcile(&input, release);
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         crate::capture_host::CaptureHost::reconcile(
             &mut capture_host,
             dictation_worker.engine().as_ref(),
             &capture_environment,
             &input,
         );
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         paste_lab.sync(crate::labs::keep_cancelled_words());
         if let Some(controls) = &controls {
             while let Ok(control) = controls.try_recv() {
@@ -291,7 +291,7 @@ pub fn listen(
                         let capture_active = programmatic.is_some()
                             || hotkeys.suppresses_recognition()
                             || input.is_recording();
-                        #[cfg(hex_capture)]
+                        #[cfg(enbate7_capture)]
                         let capture_active = capture_active || paste_lab.busy();
                         let answer = match paste_last_refusal(capture_active) {
                             Some(refusal) => refusal,
@@ -303,7 +303,7 @@ pub fn listen(
                             let _ = reply.send(answer);
                         }
                     }
-                    #[cfg(hex_capture)]
+                    #[cfg(enbate7_capture)]
                     RecognitionControl::ScrawlCapture { action, reply } => {
                         let answer = match capture_host.as_mut() {
                             Some(host) => host.control(action, &input),
@@ -315,7 +315,7 @@ pub fn listen(
                         };
                         let _ = reply.send(answer);
                     }
-                    #[cfg(hex_capture)]
+                    #[cfg(enbate7_capture)]
                     RecognitionControl::CaptureCommand { command, reply } => {
                         let answer = match capture_host.as_mut() {
                             Some(host) => host.command(command, &input),
@@ -707,7 +707,7 @@ pub fn listen(
         // The capture shortcut ignores keys while shortcuts are suspended, a
         // programmatic dictation holds them, or Annotate is off, so their
         // releases go unseen.
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         if hotkey_capture_suspended || programmatic.is_some() || !crate::app_settings::capture_on()
         {
             capture_shortcut.reset();
@@ -725,7 +725,7 @@ pub fn listen(
             if hotkey_capture_suspended {
                 continue;
             }
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             if let Err(error) = paste_lab
                 .picker()
                 .edge(input_event, capture_at, &dictation_worker)
@@ -737,7 +737,7 @@ pub fn listen(
             if input_event.is_escape_down() {
                 crate::dictation::yolo_mode::note_escape();
             }
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             if let Some(host) = capture_host.as_mut() {
                 if crate::app_settings::capture_on() {
                     // Escape while drawing stops drawing, never the recording.
@@ -763,7 +763,7 @@ pub fn listen(
             }
             // Escape closes the capsule's picker. It never ends a dictation or a
             // recording capture: it may be meant for the app in front (#786).
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             if input_event.is_escape_down()
                 && crate::capture_host::capsule_key(crate::capture_host::CapsuleKey::Escape)
             {
@@ -776,7 +776,7 @@ pub fn listen(
                 let (raw, print) = hotkeys.resolve_action(shortcut, action);
                 // Only a physical edge from the owner of a shortcut recording.
                 // Control requests also use CancelShortcut, but never come here.
-                #[cfg(hex_capture)]
+                #[cfg(enbate7_capture)]
                 if action == HotkeyAction::CancelShortcut
                     && dictation_worker.started_by_shortcut()
                     && let Some(writer) = paste_lab.writer()
@@ -793,7 +793,7 @@ pub fn listen(
                     )?;
                     continue;
                 }
-                #[cfg(hex_capture)]
+                #[cfg(enbate7_capture)]
                 if action == HotkeyAction::PasteLast
                     && let Some(binding) = crate::app_settings::runtime_hotkeys().paste_last
                 {
@@ -858,7 +858,7 @@ pub fn listen(
             was_holding = now_holding;
             indicator.send(DictationIndicatorEvent::Holding(now_holding));
         }
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         if let Err(error) = paste_lab.picker().tick(
             paste_picker_paused(
                 hotkey_capture_suspended,
@@ -918,11 +918,11 @@ pub fn listen(
         // A recording capture takes Escape only while it draws (Escape stops
         // drawing); otherwise only the capture shortcut's press before it
         // starts, and the capsule's picker.
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         let capture_escape = capture_host.is_some()
             && crate::app_settings::capture_on()
             && capture_shortcut.takes_escape();
-        #[cfg(not(hex_capture))]
+        #[cfg(not(enbate7_capture))]
         let capture_escape = false;
         // A held Hold capture takes Escape once it is past the hold threshold;
         // Toggle's cancel key (and extra rows' cancel keys) is
@@ -1109,7 +1109,7 @@ pub fn listen(
         }
     }
 
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     if let Some(host) = &mut capture_host {
         host.shutdown(&input);
     }
@@ -1590,7 +1590,7 @@ mod tests {
     /// dictation, or a shortcut dictation, and for nothing else: an Annotate
     /// capture isn't even an input, so a tap or a hold works over it and
     /// leaves it recording.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     #[test]
     fn the_paste_picker_works_over_annotate() {
         assert!(!paste_picker_paused(false, false, false));
@@ -1698,7 +1698,7 @@ mod tests {
     fn a_refused_paste_last_reaches_the_hud_notice() {
         let (hud, notices) = crate::dictation::indicator::channel();
         let path = std::env::temp_dir().join(format!(
-            "hex-paste-last-refusal-{}-{}.ndjson",
+            "enbate7-paste-last-refusal-{}-{}.ndjson",
             std::process::id(),
             now_ms()
         ));
@@ -1743,7 +1743,7 @@ mod tests {
         let (mut owner, input) =
             crate::dictation::audio::OwnerForTest::interrupted_hold(pressed_at);
         let path = std::env::temp_dir().join(format!(
-            "hex-kept-hotkey-{}-{}.ndjson",
+            "enbate7-kept-hotkey-{}-{}.ndjson",
             std::process::id(),
             now_ms()
         ));

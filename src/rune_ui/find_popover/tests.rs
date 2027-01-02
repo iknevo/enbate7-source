@@ -140,9 +140,9 @@ fn indexed_settings_focus_their_own_control_without_saving() {
         "windows-settings",
         "portal",
         "commands",
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         "mac-annotate",
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         "mac-scrawl-off",
     ] {
         let mut rt = runtime(scene);
@@ -227,7 +227,7 @@ fn english_words_find_rows_in_another_interface_language() {
     );
 }
 
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 #[test]
 fn settings_of_a_feature_that_is_off_lead_to_turning_it_on() {
     let mut rt = runtime("mac-scrawl-off");
@@ -343,7 +343,7 @@ fn an_unavailable_shortcut_is_not_a_setting_hit() {
         ))));
 }
 
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 #[test]
 fn annotate_only_lists_when_the_store_has_its_card() {
     let mut rt = runtime("mac-scrawl");

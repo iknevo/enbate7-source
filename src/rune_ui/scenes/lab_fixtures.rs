@@ -43,7 +43,7 @@ pub(super) fn shortcuts(ui: &mut Ui, query: &str) {
             label: "M".into(),
         }),
     });
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     {
         settings.capture.enabled = true;
         ui.platform.scrawl = Some(platform::ScrawlView::preview());
@@ -76,7 +76,7 @@ pub(super) fn labs_with_some_on(ui: &mut Ui) {
     ] {
         feature.set(&mut ui.settings, true);
     }
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     {
         ui.platform.scrawl = Some(platform::ScrawlView::preview());
     }

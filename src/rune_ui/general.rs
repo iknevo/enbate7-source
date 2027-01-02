@@ -133,7 +133,7 @@ fn basics_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
         }
         // Annotate's shortcut beside dictation's on Linux, where the desktop
         // lists both and a lone F9 is otherwise easy to miss (#723).
-        #[cfg(all(target_os = "linux", hex_capture))]
+        #[cfg(all(target_os = "linux", enbate7_capture))]
         if ui.platform.scrawl.is_some() && ui.settings.capture.enabled {
             rows.extend(shortcut_rows(
                 ui,

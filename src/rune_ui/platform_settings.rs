@@ -223,7 +223,7 @@ pub(super) fn update_shown_permissions(ui: &mut Ui) {
             shown.push(PermissionKind::Accessibility);
         }
         if ui.tour.is_none() && !ui.labs_open {
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             if ui.pane == Pane::Annotate
                 && ui.settings.capture.enabled
                 && ui

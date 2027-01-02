@@ -166,7 +166,7 @@ enum OutputJob {
     Skipped {
         sequence: u64,
     },
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     Recent {
         ticket: OutputTicket,
         request: crate::paste::recent::Request,
@@ -179,9 +179,9 @@ enum OutputJob {
         result: Box<Result<CompletedTranscript, String>>,
     },
     /// Paste Last's text alone. Every macOS build pastes the newest item
-    /// through [`Self::Recent`] now, so only a build without `hex_capture`
+    /// through [`Self::Recent`] now, so only a build without `enbate7_capture`
     /// and the output-order tests still make one.
-    #[cfg_attr(all(hex_capture, not(test)), allow(dead_code))]
+    #[cfg_attr(all(enbate7_capture, not(test)), allow(dead_code))]
     Paste {
         ticket: OutputTicket,
         kind: PasteKind,
@@ -193,7 +193,7 @@ impl OutputJob {
         match self {
             Self::PreparePaste => u64::MAX,
             Self::Skipped { sequence } => *sequence,
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             Self::Recent { ticket, .. } => ticket.sequence(),
             Self::Completed { ticket, .. } => ticket.sequence(),
             Self::Paste { ticket, .. } => ticket.sequence(),
@@ -203,7 +203,7 @@ impl OutputJob {
     fn disarm_ticket(self) {
         match self {
             Self::PreparePaste | Self::Skipped { .. } => {}
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             Self::Recent { ticket, .. } => ticket.disarm(),
             Self::Completed { ticket, .. } => ticket.disarm(),
             Self::Paste { ticket, .. } => ticket.disarm(),
@@ -381,7 +381,7 @@ impl DictationWorker {
         state.started_by_shortcut = by_shortcut;
     }
 
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     pub(crate) fn started_by_shortcut(&self) -> bool {
         self.state
             .lock()
@@ -630,23 +630,23 @@ impl DictationWorker {
     /// Pastes the newest dictation or Annotate capture, as a tap of Paste
     /// Last does.
     pub fn paste_last(&self) -> Result<(), &'static str> {
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         return self.paste_recent(crate::paste::recent::Request {
             id: None,
             version: Default::default(),
             target: crate::paste::recent::Target::capture()
                 .ok_or("could not confirm the paste target")?,
         });
-        #[cfg(not(hex_capture))]
+        #[cfg(not(enbate7_capture))]
         self.submit_paste(PasteKind::LastTranscript)
     }
 
-    #[cfg(not(hex_capture))]
+    #[cfg(not(enbate7_capture))]
     fn submit_paste(&self, kind: PasteKind) -> Result<(), &'static str> {
         self.enqueue_paste(kind, |ticket| OutputJob::Paste { ticket, kind })
     }
 
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     pub(crate) fn paste_recent(
         &self,
         request: crate::paste::recent::Request,
@@ -784,7 +784,7 @@ fn run_output_worker(
         for job in ready {
             let event = match job {
                 OutputJob::PreparePaste | OutputJob::Skipped { .. } => continue,
-                #[cfg(hex_capture)]
+                #[cfg(enbate7_capture)]
                 OutputJob::Recent { ticket, request } => {
                     let result = request
                         .insert(&mut paster, history.as_ref())
@@ -882,11 +882,11 @@ fn run_processor_worker(
         }
     }
 }
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 mod words;
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub use words::transcribe_with_words;
-#[cfg(all(test, hex_capture))]
+#[cfg(all(test, enbate7_capture))]
 use words::{WORD_CHUNK_SAMPLES, transcribe_in_chunks};
 
 pub(crate) fn prioritize_inference_thread() {
@@ -1312,11 +1312,12 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires HEX_COHERE_MODEL and HEX_COHERE_FIXTURES synthetic audio"]
+    #[ignore = "requires ENBATE7_COHERE_MODEL and ENBATE7_COHERE_FIXTURES synthetic audio"]
     fn cohere_long_form_keeps_all_sections_with_and_without_pauses() {
-        let model_path = PathBuf::from(std::env::var_os("HEX_COHERE_MODEL").expect("model path"));
+        let model_path =
+            PathBuf::from(std::env::var_os("ENBATE7_COHERE_MODEL").expect("model path"));
         let fixtures =
-            PathBuf::from(std::env::var_os("HEX_COHERE_FIXTURES").expect("fixture path"));
+            PathBuf::from(std::env::var_os("ENBATE7_COHERE_FIXTURES").expect("fixture path"));
         let selection = TranscriptionSelection {
             model: TranscriptionModelId::CohereTranscribe,
             language: "en".into(),
@@ -1536,7 +1537,7 @@ mod tests {
             (TranscriptionTarget::RawCopyOnlyPaste, HistoryKind::Raw),
         ] {
             let directory = std::env::temp_dir().join(format!(
-                "hex-parakeet-salvage-{}-{target:?}",
+                "enbate7-parakeet-salvage-{}-{target:?}",
                 std::process::id()
             ));
             let _ = std::fs::remove_dir_all(&directory);
@@ -1618,7 +1619,7 @@ mod tests {
         // Escape, a moved app, and a cancel are `pending_return`'s tests;
         // here History tells a send from a dictation.
         let directory =
-            std::env::temp_dir().join(format!("hex-parakeet-yolo-{}", std::process::id()));
+            std::env::temp_dir().join(format!("enbate7-parakeet-yolo-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).unwrap();
         let history = History::new(crate::history::HistoryStore::open(
@@ -1740,13 +1741,13 @@ mod tests {
     /// blocks, the last 200 ms held back as the release tail) and compares
     /// the stream's release latency and text with whole-clip transcription.
     #[test]
-    #[ignore = "requires HEX_STREAM_MODEL (Unified English GGUF) and HEX_STREAM_WAVS (comma-separated)"]
+    #[ignore = "requires ENBATE7_STREAM_MODEL (Unified English GGUF) and ENBATE7_STREAM_WAVS (comma-separated)"]
     fn metal_stream_tracks_offline_transcription() {
         use crate::transcription::engine::{Offline, Source, TranscriptionEngine};
         use crate::transcription::{Transcriber, WarmTranscriber};
 
         let selection = TranscriptionSelection::default();
-        let path = PathBuf::from(std::env::var("HEX_STREAM_MODEL").unwrap());
+        let path = PathBuf::from(std::env::var("ENBATE7_STREAM_MODEL").unwrap());
         let mut model = Parakeet::load_from(&path, false, Some(&selection)).unwrap();
         model
             .session
@@ -1756,14 +1757,14 @@ mod tests {
             Box::new(model),
         )))
         .unwrap();
-        // `HEX_STREAM_LIVE_TEXT=0` checks that a dictation without live text
+        // `ENBATE7_STREAM_LIVE_TEXT=0` checks that a dictation without live text
         // opens no Unified English stream and decodes the whole clip once.
-        if std::env::var("HEX_STREAM_LIVE_TEXT").is_ok_and(|value| value == "0") {
+        if std::env::var("ENBATE7_STREAM_LIVE_TEXT").is_ok_and(|value| value == "0") {
             assert!(engine.begin().is_none(), "no stream without live text");
             return;
         }
         let engine = engine.with_live_text();
-        let speed = std::env::var("HEX_STREAM_SPEED")
+        let speed = std::env::var("ENBATE7_STREAM_SPEED")
             .ok()
             .and_then(|speed| speed.parse::<f64>().ok())
             .unwrap_or(4.0);
@@ -1787,7 +1788,7 @@ mod tests {
                 .filter(|word| !word.is_empty())
                 .collect::<Vec<_>>()
         };
-        for path in std::env::var("HEX_STREAM_WAVS").unwrap().split(',') {
+        for path in std::env::var("ENBATE7_STREAM_WAVS").unwrap().split(',') {
             let mut reader = WavReader::open(path).unwrap();
             let rate = reader.spec().sample_rate;
             let channels = usize::from(reader.spec().channels);
@@ -1921,14 +1922,14 @@ mod tests {
     /// post-release latency, verifies exact parity against synchronous pause-split
     /// offline decoding, and confirms short clips stay on the untouched offline path.
     #[test]
-    #[ignore = "requires HEX_STREAM_MODEL pointing to parakeet-unified-en-0.6b-Q8_0.gguf"]
+    #[ignore = "requires ENBATE7_STREAM_MODEL pointing to parakeet-unified-en-0.6b-Q8_0.gguf"]
     fn pause_chunks_cut_long_dictation_release_latency() {
         use crate::transcription::engine::{Offline, Source, TranscriptionEngine};
         use crate::transcription::pause_segmenter::PauseSegmenter;
         use crate::transcription::{Transcriber, WarmTranscriber};
 
         let selection = TranscriptionSelection::default();
-        let path = PathBuf::from(std::env::var("HEX_STREAM_MODEL").unwrap());
+        let path = PathBuf::from(std::env::var("ENBATE7_STREAM_MODEL").unwrap());
         let mut model = Parakeet::load_from(&path, false, Some(&selection)).unwrap();
         model
             .session
@@ -2124,7 +2125,7 @@ mod tests {
         );
     }
 
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     #[test]
     fn chunked_word_transcription_keeps_word_times_across_chunks() {
         use crate::transcription::{Transcript, TranscriptSegment};
@@ -2186,7 +2187,7 @@ mod tests {
         assert_eq!(merged.segments[2].start_ms, third_ms);
     }
 
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     #[test]
     fn word_chunk_cap_never_exceeds_whisper_max_audio_chunk_samples() {
         let whisper_cap =
@@ -2207,7 +2208,7 @@ mod tests {
         assert!(sizes.iter().all(|&len| len > 0 && len <= whisper_cap));
     }
 
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     #[test]
     fn word_transcription_is_a_foreground_request_on_the_shared_engine() {
         use crate::transcription::engine::Command as EngineCommand;
@@ -2271,9 +2272,9 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires HEX_STUTTER_FIXTURE and the installed Parakeet model"]
+    #[ignore = "requires ENBATE7_STUTTER_FIXTURE and the installed Parakeet model"]
     fn tdt_decoder_does_not_repeat_single_letter_tokens() {
-        let path = PathBuf::from(std::env::var("HEX_STUTTER_FIXTURE").unwrap());
+        let path = PathBuf::from(std::env::var("ENBATE7_STUTTER_FIXTURE").unwrap());
         let mut reader = WavReader::open(path).unwrap();
         let sample_rate = reader.spec().sample_rate;
         let samples = reader

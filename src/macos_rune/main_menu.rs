@@ -22,11 +22,11 @@ pub(super) fn install_main_menu(target: &MenuTarget, mtm: MainThreadMarker) {
     application.extend([
         Some(("Settings…", sel!(showSettings:), ",")),
         None,
-        Some((hide.as_str(), sel!(hideHex:), "h")),
+        Some((hide.as_str(), sel!(hideEnbate7:), "h")),
         None,
         // ⌘Q leaves Enbate7 listening in the menu bar; see `quit`.
         Some(("Close to Menu Bar", sel!(closeToMenuBar:), "q")),
-        Some((quit.as_str(), sel!(quitHex:), "")),
+        Some((quit.as_str(), sel!(quitEnbate7:), "")),
     ]);
     let menus = [
         (name, application),

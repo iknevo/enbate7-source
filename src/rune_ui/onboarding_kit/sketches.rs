@@ -117,7 +117,7 @@ pub(crate) fn watch(s: &mut Onboard) {
     };
     let scene = Scene::play(&timing, script(index));
     let from = s.now + LEAD_IN;
-    s.sfx.on_without_hex(from, &scene);
+    s.sfx.on_without_enbate7(from, &scene);
     s.sketches.playing = Some(Playing { index, scene, from });
     s.sketches.played += 1;
     s.sketches.sent_seen = 0;
@@ -204,12 +204,12 @@ pub(super) fn card(p: Paint, s: &Onboard) -> Option<El> {
 }
 
 /// Scenes: `"Watch another one"` pressed on `"Almost ready"`, `secs` into
-/// the first sketch (`HEX_SKETCH_SECS` moves it).
+/// the first sketch (`ENBATE7_SKETCH_SECS` moves it).
 pub(in crate::rune_ui) fn fixture(ui: &mut super::super::Ui, secs: f64) {
     let Some(s) = ui.first_run.as_mut() else {
         return;
     };
-    let secs = std::env::var("HEX_SKETCH_SECS")
+    let secs = std::env::var("ENBATE7_SKETCH_SECS")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(secs);

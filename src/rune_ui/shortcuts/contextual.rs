@@ -4,7 +4,7 @@
 use super::{Entry, Ui};
 
 mod annotate;
-mod in_hex;
+mod in_enbate7;
 mod keys;
 mod lists;
 mod paste_last;
@@ -14,7 +14,7 @@ pub(super) fn append(ui: &Ui, rows: &mut Vec<Entry>) {
     // groups themselves.
     annotate::append(ui, rows);
     paste_last::append(ui, rows);
-    in_hex::append(ui, rows);
+    in_enbate7::append(ui, rows);
     lists::append(ui, rows);
 }
 
@@ -24,7 +24,7 @@ mod tests {
 
     fn mac() -> Ui {
         let mut ui = crate::rune_ui::mac_fixture();
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         {
             ui.settings.capture.enabled = true;
         }
@@ -192,7 +192,7 @@ mod tests {
     #[test]
     fn annotate_rows_follow_the_shortcut_and_enabled_state() {
         let mut ui = mac();
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         {
             use crate::app_settings::{HotkeyBinding, HotkeyKey, HotkeyModifiers};
             let custom = HotkeyBinding {
@@ -260,7 +260,7 @@ mod tests {
         );
 
         // Turning Annotate off removes them.
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         {
             ui.settings.capture.enabled = false;
             let rows = catalogue(&ui);

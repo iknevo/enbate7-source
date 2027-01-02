@@ -77,7 +77,8 @@ mod tests {
     use super::*;
 
     fn temporary(name: &str) -> PathBuf {
-        let path = std::env::temp_dir().join(format!("hex-staging-{name}-{}", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("enbate7-staging-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&path);
         fs::create_dir_all(&path).unwrap();
         path
@@ -87,7 +88,7 @@ mod tests {
     fn bundle(root: &Path) -> PathBuf {
         let bundle = root.join("Enbate7.app");
         fs::create_dir_all(bundle.join("Contents/MacOS")).unwrap();
-        fs::write(bundle.join("Contents/MacOS/hex"), "running").unwrap();
+        fs::write(bundle.join("Contents/MacOS/enbate7"), "running").unwrap();
         bundle
     }
 
@@ -118,7 +119,7 @@ mod tests {
         );
         assert!(bundle.exists(), "the running bundle survives");
         assert_eq!(
-            fs::read_to_string(bundle.join("Contents/MacOS/hex")).unwrap(),
+            fs::read_to_string(bundle.join("Contents/MacOS/enbate7")).unwrap(),
             "running"
         );
         assert!(root.join("Other.app").exists(), "another app is not ours");

@@ -71,7 +71,7 @@ fn settings_rows_follow_each_os() {
         "terminal-paste",
         "toggle-listening",
         "enable-on-launch",
-        "hex-mic-driver",
+        "enbate7-mic-driver",
         "command-model-notice",
     ] {
         assert!(!present(&mac, key), "macOS General has no {key}");
@@ -855,7 +855,7 @@ fn esc_stays_on_the_recorder_however_many_keys_are_held() {
 }
 
 #[test]
-fn the_practice_game_follows_hex_s_own_dictation_on_every_os() {
+fn the_practice_game_follows_enbate7_s_own_dictation_on_every_os() {
     for scene in ["mac-onboarding-try", "onboarding-try"] {
         let mut rt = runtime(scene, true, PANE_SIZE);
         let holding = |rt: &Runtime<Ui>| {
@@ -1202,7 +1202,7 @@ fn the_mac_first_run_asks_each_permission_then_practices() {
     );
     // Done leaves the game at any point; Start using Enbate7 closes onboarding.
     tap(&mut rt, "done");
-    tap(&mut rt, "start-using-hex");
+    tap(&mut rt, "start-using-enbate7");
     assert!(rt.state.tour.is_none());
     assert!(rt.state.first_run.is_none());
 }
@@ -1218,12 +1218,12 @@ fn a_listener_that_will_not_start_relaunches_once_then_asks_to_reopen() {
     );
     assert_eq!(asked(&rt), [PlatformRequest::Relaunch]);
     let mut rt = runtime("mac-onboarding-reopen", true, PANE_SIZE);
-    tap(&mut rt, "reopen-hex");
+    tap(&mut rt, "reopen-enbate7");
     assert_eq!(asked(&rt), [PlatformRequest::Relaunch]);
 }
 
 #[test]
-fn a_grant_waiting_for_a_restart_makes_setup_restart_hex() {
+fn a_grant_waiting_for_a_restart_makes_setup_restart_enbate7() {
     let mut rt = runtime("mac-onboarding-restart", true, PANE_SIZE);
     assert_eq!(rt.state.tour.as_ref().unwrap().flow.step(), Step::Setup);
     tap(&mut rt, "restart");
@@ -1376,7 +1376,7 @@ fn visible_untrusted_permission_rows_are_reported_for_legacy_cleanup() {
         [PermissionKind::Accessibility]
     );
 
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     {
         let mut rt = runtime("mac-scrawl-permission", true, PANE_SIZE);
         refresh(&mut rt);

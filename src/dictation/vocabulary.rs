@@ -617,7 +617,7 @@ pub(crate) fn correct_sounds_like_in(
     transcript: &mut crate::transcription::transcript::Transcript,
 ) {
     if let Some(corrections) = sounds_like_corrections() {
-        correct_hex(transcript, &corrections);
+        correct_enbate7(transcript, &corrections);
     }
 }
 
@@ -680,7 +680,7 @@ fn sound_alike_texts<'a>(
     }
 }
 
-fn correct_hex(
+fn correct_enbate7(
     transcript: &mut crate::transcription::transcript::Transcript,
     corrections: &SoundsLikeCorrections,
 ) {
@@ -1570,7 +1570,7 @@ mod tests {
             segments: vec![segment("Open well simple today.")],
             words: vec![segment("well"), segment("simple")],
         };
-        correct_hex(&mut transcript, &corrections);
+        correct_enbate7(&mut transcript, &corrections);
         assert_eq!(transcript.text, "Open Wealthsimple today.");
         assert_eq!(transcript.segments[0].text, "Open Wealthsimple today.");
         // A two-word spelling never matches inside one timed word.
@@ -1704,7 +1704,8 @@ mod tests {
 
     #[test]
     fn saved_entries_read_without_loading_settings() {
-        let directory = std::env::temp_dir().join(format!("hex-vocabulary-{}", std::process::id()));
+        let directory =
+            std::env::temp_dir().join(format!("enbate7-vocabulary-{}", std::process::id()));
         std::fs::create_dir_all(&directory).unwrap();
         let path = directory.join("settings.json");
         assert_eq!(read_from(&path).unwrap(), []);

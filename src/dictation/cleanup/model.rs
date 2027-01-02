@@ -99,7 +99,7 @@ pub(super) fn fetch(artifact: &Artifact, partial: &Path) -> Result<()> {
     crate::net::download(
         &crate::net::Download {
             url: &artifact.url(),
-            user_agent: &format!("hex/{}", crate::VERSION),
+            user_agent: &format!("enbate7/{}", crate::VERSION),
             size: Some(artifact.bytes),
             canceled: Some(&canceled),
         },
@@ -182,7 +182,7 @@ pub(super) fn start_install() {
         return;
     }
     let spawned = std::thread::Builder::new()
-        .name("hex-cleanup-model".into())
+        .name("enbate7-cleanup-model".into())
         .spawn(|| {
             let started = Instant::now();
             #[cfg(target_os = "macos")]

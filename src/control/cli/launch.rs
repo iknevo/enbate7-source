@@ -30,7 +30,7 @@ const START_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
 const STILL_STARTING: &str =
     "Started Enbate7; it isn't answering yet (it may be loading its model)";
 
-/// `enbate7 start` on macOS: `open`s the Enbate7.app this `hex` belongs to, then
+/// `enbate7 start` on macOS: `open`s the Enbate7.app this `enbate7` belongs to, then
 /// waits until it answers.
 #[cfg(target_os = "macos")]
 pub(super) fn start(output: Output) -> u8 {
@@ -117,11 +117,13 @@ fn start_reply() -> ControlReply {
     }
     #[cfg(target_os = "linux")]
     if crate::linux::service::instance_answers() {
-        return super::older_hex();
+        return super::older_enbate7();
     }
     let executable = match std::env::current_exe() {
         Ok(executable) => executable,
-        Err(error) => return ControlReply::error("failed", format!("couldn't find hex: {error}")),
+        Err(error) => {
+            return ControlReply::error("failed", format!("couldn't find enbate7: {error}"));
+        }
     };
     let mut command = std::process::Command::new(executable);
     command
@@ -132,7 +134,7 @@ fn start_reply() -> ControlReply {
     #[cfg(target_os = "linux")]
     std::os::unix::process::CommandExt::process_group(&mut command, 0);
     #[cfg(target_os = "windows")]
-    keep_standard_handles_from_hex();
+    keep_standard_handles_from_enbate7();
     #[cfg(target_os = "windows")]
     let spawned = spawn_outside_job(&mut command);
     #[cfg(not(target_os = "windows"))]
@@ -159,7 +161,7 @@ fn start_reply() -> ControlReply {
             && let Ok(Some(status)) = child.try_wait()
         {
             exited = Some(status);
-            if !forwards_to_hex(status) {
+            if !forwards_to_enbate7(status) {
                 // Keep watching for the short grace, but never past the
                 // ordinary wait.
                 give_up_at = (Instant::now() + START_GRACE).min(started + Duration::from_secs(20));
@@ -173,7 +175,7 @@ fn start_reply() -> ControlReply {
     match exited {
         // The Enbate7 such a launch starts may only be starting; answer as the
         // ordinary wait does rather than calling the handoff a failure.
-        Some(status) if forwards_to_hex(status) => ControlReply::done(STILL_STARTING),
+        Some(status) if forwards_to_enbate7(status) => ControlReply::done(STILL_STARTING),
         // A successful launch that yielded found another Enbate7 holding the
         // instance; a failed one never became Enbate7 at all.
         Some(status) if status.success() => ControlReply::error(
@@ -192,14 +194,14 @@ fn start_reply() -> ControlReply {
 }
 
 /// Windows hands a child every inheritable handle its parent holds, not only
-/// the standard ones it was given. This `hex`'s standard handles are
+/// the standard ones it was given. This `enbate7`'s standard handles are
 /// inheritable when a shell started `enbate7.exe` with a pipe. Left so, the
 /// resident Enbate7 would hold the caller's pipe open for as long as it runs,
 /// and a shell, `| head`, or `timeout` reading it would wait for Enbate7 to
 /// quit. Enbate7 gets NUL for all three, so none of them is needed past this
 /// process.
 #[cfg(target_os = "windows")]
-fn keep_standard_handles_from_hex() {
+fn keep_standard_handles_from_enbate7() {
     use windows_sys::Win32::Foundation::{
         HANDLE_FLAG_INHERIT, INVALID_HANDLE_VALUE, SetHandleInformation,
     };
@@ -243,12 +245,12 @@ fn spawn_outside_job(command: &mut std::process::Command) -> std::io::Result<std
 /// Whether a `enbate7 app` that exited successfully can still become the Enbate7 the
 /// caller waited for: on Linux it forwards to the systemd unit.
 #[cfg(not(target_os = "macos"))]
-fn forwards_to_hex(status: std::process::ExitStatus) -> bool {
+fn forwards_to_enbate7(status: std::process::ExitStatus) -> bool {
     status.success() && cfg!(target_os = "linux")
 }
 
-/// `open` arguments for `enbate7 start`: the caller's `HEX_*` environment, then
-/// the Enbate7.app this `hex` belongs to, or the installed app by bundle id.
+/// `open` arguments for `enbate7 start`: the caller's `ENBATE7_*` environment, then
+/// the Enbate7.app this `enbate7` belongs to, or the installed app by bundle id.
 #[cfg(target_os = "macos")]
 fn open_arguments(
     bundle: Option<&std::path::Path>,
@@ -262,7 +264,7 @@ fn open_arguments(
     arguments
 }
 
-/// The Enbate7.app this `hex` belongs to, when it runs from (or links into) one.
+/// The Enbate7.app this `enbate7` belongs to, when it runs from (or links into) one.
 #[cfg(target_os = "macos")]
 fn installed_bundle() -> Option<std::path::PathBuf> {
     let executable = std::fs::canonicalize(std::env::current_exe().ok()?).ok()?;
@@ -278,12 +280,12 @@ mod tests {
     use super::open_arguments;
 
     #[test]
-    fn start_forwards_the_callers_hex_environment() {
+    fn start_forwards_the_callers_enbate7_environment() {
         let vars = || {
             [
                 ("HOME", "/Users/alex"),
-                ("HEX_RETAIN_DICTATION_AUDIO", "1"),
-                ("HEX_DISABLE_UPDATES", "1"),
+                ("ENBATE7_RETAIN_DICTATION_AUDIO", "1"),
+                ("ENBATE7_DISABLE_UPDATES", "1"),
             ]
             .map(|(key, value)| (key.into(), value.into()))
         };
@@ -295,9 +297,9 @@ mod tests {
         };
         let env = [
             "--env",
-            "HEX_DISABLE_UPDATES=1",
+            "ENBATE7_DISABLE_UPDATES=1",
             "--env",
-            "HEX_RETAIN_DICTATION_AUDIO=1",
+            "ENBATE7_RETAIN_DICTATION_AUDIO=1",
         ];
         let bundle = std::path::Path::new("/Applications/Enbate7.app");
         assert_eq!(

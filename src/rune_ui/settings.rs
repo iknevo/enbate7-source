@@ -484,7 +484,7 @@ pub(super) fn refresh_microphones(ui: &mut Ui) {
     ui.microphones_route = Some(crate::audio::input_listing_generation());
     let (sender, receiver) = std::sync::mpsc::sync_channel(1);
     let spawned = std::thread::Builder::new()
-        .name("hex-microphones".into())
+        .name("enbate7-microphones".into())
         .spawn(move || {
             let _ = sender.send(crate::audio::input_devices().map_err(|error| error.to_string()));
         });
@@ -800,7 +800,7 @@ pub(super) fn desktop_commands(ui: &Ui, p: Paint) -> El {
     }
     // Annotate's shortcut goes through the same portal, so it needs a command
     // here too while the feature is on.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     if ui.platform.scrawl.is_some() && ui.settings.capture.enabled {
         rows.push(command_row(
             p,
@@ -1029,7 +1029,7 @@ pub(super) fn hotkey_key(target: ShortcutTarget) -> &'static str {
         #[cfg(any(target_os = "windows", target_os = "linux"))]
         ShortcutTarget::TerminalPaste => "terminal-paste-hotkey",
         ShortcutTarget::Cancel => "cancel-hotkey",
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         ShortcutTarget::Capture => "capture-hotkey",
         ShortcutTarget::SecondDictation => "second-dictation-hotkey",
         ShortcutTarget::ModelSwitch => "model-switch-hotkey",

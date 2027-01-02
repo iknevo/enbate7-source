@@ -307,7 +307,7 @@ fn reveal(ui: &mut Ui, tx: &mut Tx, link: Link) -> bool {
             match pane {
                 // Clear both the local filter and its field before scrolling.
                 Pane::Shortcuts => ui.shortcuts = Default::default(),
-                #[cfg(hex_capture)]
+                #[cfg(enbate7_capture)]
                 Pane::Annotate => capture::open_fold_for_key(ui, key),
                 _ => {}
             }

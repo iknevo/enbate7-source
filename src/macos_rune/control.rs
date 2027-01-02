@@ -1,4 +1,4 @@
-//! The macOS host of `hex` control commands ([`crate::control`]). The main
+//! The macOS host of `enbate7` control commands ([`crate::control`]). The main
 //! thread answers what it owns (the window, settings saves) and hands commands that wait on the listener or the
 //! window to a short-lived thread, so a slow answer never stalls the run loop.
 //! Commands only the listener answers (`enbate7 dictation`, `enbate7 paste-last`)
@@ -91,7 +91,7 @@ impl Pump {
                 });
                 None
             }
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             ControlCommand::ScrawlCapture { action } => {
                 background(reply, move || {
                     listener_ready(&runtime)?;
@@ -102,17 +102,17 @@ impl Pump {
                 });
                 None
             }
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             ControlCommand::ScrawlCaptureList { limit } => {
                 background(reply, move || crate::capture_host::list_captures(limit));
                 None
             }
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             ControlCommand::ScrawlCaptureShow { capture } => {
                 background(reply, move || crate::capture_host::show_capture(&capture));
                 None
             }
-            #[cfg(not(hex_capture))]
+            #[cfg(not(enbate7_capture))]
             ControlCommand::ScrawlCapture { .. }
             | ControlCommand::ScrawlCaptureList { .. }
             | ControlCommand::ScrawlCaptureShow { .. } => Some(ControlReply::error(
@@ -385,14 +385,14 @@ fn reply_with(result: Result<ControlReply, ControlError>) -> ControlReply {
 
 fn spawn(work: impl FnOnce() + Send + 'static) {
     if let Err(error) = thread::Builder::new()
-        .name("hex-control".into())
+        .name("enbate7-control".into())
         .spawn(work)
     {
         tracing::error!(%error, "could not start a control thread");
     }
 }
 
-/// Answers a call that needs only the listener (`enbate7 dictation`, `hex
+/// Answers a call that needs only the listener (`enbate7 dictation`, `enbate7
 /// paste-last`) from a thread of its own, or returns it for the main thread,
 /// whose pump drains its channels on a timer.
 pub(super) fn answer_off_main(runtime: &RuntimeHandle, call: ControlCall) -> Option<ControlCall> {

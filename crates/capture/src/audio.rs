@@ -582,7 +582,8 @@ mod tests {
 
     #[test]
     fn audio_streamed_to_disk_counts_its_samples_and_can_be_read_back() {
-        let dir = std::env::temp_dir().join(format!("hex-audio-streamed-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("enbate7-audio-streamed-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join(crate::recover::PARTIAL_AUDIO);
@@ -642,7 +643,7 @@ mod tests {
     #[test]
     fn a_streamed_recording_whose_file_is_gone_has_no_samples() {
         let missing =
-            std::env::temp_dir().join(format!("hex-audio-gone-{}.wav", std::process::id()));
+            std::env::temp_dir().join(format!("enbate7-audio-gone-{}.wav", std::process::id()));
         let _ = std::fs::remove_file(&missing);
         let shifted = RecordedAudio::on_disk(&missing, 16_000, 16_000, 0, Vec::new())
             .since(500)

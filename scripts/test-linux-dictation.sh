@@ -3,7 +3,7 @@ set -euo pipefail
 
 if [[ ${1:-} != --inside ]]; then
   if [[ $# != 3 || $(id -u) == 0 ]]; then
-    echo "Usage: $0 /path/to/hex /path/to/model.gguf /path/to/jfk.wav (non-root)" >&2
+    echo "Usage: $0 /path/to/enbate7 /path/to/model.gguf /path/to/jfk.wav (non-root)" >&2
     exit 1
   fi
   for command in cc pkg-config pulseaudio pactl paplay xdotool xvfb-run timeout; do
@@ -45,21 +45,21 @@ trap finish EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 export HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime"
-export HEX_APPLICATION_SUPPORT_DIR="$work/support" NO_COLOR=1
-export PULSE_SERVER="unix:$work/pulse" PULSE_SOURCE=hex-fixture.monitor
+export ENBATE7_APPLICATION_SUPPORT_DIR="$work/support" NO_COLOR=1
+export PULSE_SERVER="unix:$work/pulse" PULSE_SOURCE=enbate7-fixture.monitor
 # The window uses software Vulkan on Xvfb; only inference uses the CPU in this fixture.
 export GDK_BACKEND=x11 GGML_VK_VISIBLE_DEVICES=""
 unset WAYLAND_DISPLAY VK_ICD_FILENAMES
-mkdir -m 700 "$HOME" "$XDG_RUNTIME_DIR" "$HEX_APPLICATION_SUPPORT_DIR"
-mkdir "$HEX_APPLICATION_SUPPORT_DIR/models"
+mkdir -m 700 "$HOME" "$XDG_RUNTIME_DIR" "$ENBATE7_APPLICATION_SUPPORT_DIR"
+mkdir "$ENBATE7_APPLICATION_SUPPORT_DIR/models"
 # This GTK target uses Ctrl-V. Omitting the preference from an existing settings
 # file deliberately selects the legacy terminal Ctrl-Shift-V behavior.
-printf '{"sound_effects":false,"paste_with_shift":false,"migrations":["streaming-english-model"]}\n' > "$HEX_APPLICATION_SUPPORT_DIR/settings.json"
-ln -s "$model" "$HEX_APPLICATION_SUPPORT_DIR/models/$(basename "$model")"
+printf '{"sound_effects":false,"paste_with_shift":false,"migrations":["streaming-english-model"]}\n' > "$ENBATE7_APPLICATION_SUPPORT_DIR/settings.json"
+ln -s "$model" "$ENBATE7_APPLICATION_SUPPORT_DIR/models/$(basename "$model")"
 printf 'pcm.!default { type pulse server "%s" }\n' "$PULSE_SERVER" > "$HOME/.asoundrc"
 pulseaudio -n --daemonize=no --use-pid-file=no --exit-idle-time=-1 \
   --load="module-native-protocol-unix socket=$work/pulse auth-anonymous=1" \
-  --load='module-null-sink sink_name=hex-fixture rate=16000 channels=1' \
+  --load='module-null-sink sink_name=enbate7-fixture rate=16000 channels=1' \
   >"$work/pulse.log" 2>&1 &
 pulse=$!
 for ((attempt = 0; attempt < 100; attempt++)); do
@@ -93,7 +93,7 @@ dictate() {
   echo 'Replaying speech through the held dictation shortcut...'
   xdotool keydown Alt_L keydown space
   sleep 0.5
-  paplay --device=hex-fixture "$audio"
+  paplay --device=enbate7-fixture "$audio"
   sleep 0.5
   xdotool keyup space keyup Alt_L
   echo 'Waiting for transcribed text in the focused GTK target...'
@@ -113,7 +113,7 @@ kill -TERM "$listener"
 wait "$listener"
 # Force a live stream on the CPU to exercise capture-time feeding, the finish,
 # and (when the stream lags behind real time) the whole-clip fallback.
-HEX_STREAMING=1 "$binary" service >"$work/stream.log" 2>&1 &
+ENBATE7_STREAMING=1 "$binary" service >"$work/stream.log" 2>&1 &
 listener=$!
 for ((attempt = 0; attempt < 1200; attempt++)); do
   kill -0 "$listener"

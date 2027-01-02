@@ -245,7 +245,7 @@ fn downloaded_total(
 }
 
 /// Whether Enbate7 keeps `model`'s file in its own models folder.
-fn owned_by_hex(model: &ModelDefinition) -> bool {
+fn owned_by_enbate7(model: &ModelDefinition) -> bool {
     if model.id.is_custom() {
         return !crate::transcription::custom_models::imported()
             .iter()
@@ -845,7 +845,7 @@ fn downloaded_row(ui: &Ui, p: Paint, language: &str) -> El {
     let total = downloaded_total(
         &transcription_models::picker_models(language),
         |model| is_downloaded(ui, model),
-        owned_by_hex,
+        owned_by_enbate7,
     );
     let label = tr("Only downloaded models");
     let toggle = pressable_row(
@@ -1204,7 +1204,7 @@ mod tests {
     }
 
     #[test]
-    fn the_downloaded_total_adds_up_hexs_own_files() {
+    fn the_downloaded_total_adds_up_enbate7s_own_files() {
         let models = transcription_models::picker_models("en");
         let installed = [
             TranscriptionModelId::ParakeetUnifiedEnglish,

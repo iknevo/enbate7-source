@@ -12,8 +12,8 @@ use objc2_foundation::NSString;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum MenuIcon {
     Dictate,
-    PauseHex,
-    ResumeHex,
+    PauseEnbate7,
+    ResumeEnbate7,
     Annotate,
     PasteLast,
     CopyAudio,
@@ -27,8 +27,8 @@ impl MenuIcon {
     pub(super) fn symbol_name(self) -> &'static str {
         match self {
             Self::Dictate => "waveform",
-            Self::PauseHex => "pause.circle",
-            Self::ResumeHex => "play.circle",
+            Self::PauseEnbate7 => "pause.circle",
+            Self::ResumeEnbate7 => "play.circle",
             Self::Annotate => "pencil.tip.crop.circle",
             Self::PasteLast => "doc.on.clipboard",
             Self::CopyAudio => "waveform.circle",
@@ -63,8 +63,8 @@ mod tests {
 
     const EVERY_ICON: [MenuIcon; 9] = [
         MenuIcon::Dictate,
-        MenuIcon::PauseHex,
-        MenuIcon::ResumeHex,
+        MenuIcon::PauseEnbate7,
+        MenuIcon::ResumeEnbate7,
         MenuIcon::Annotate,
         MenuIcon::PasteLast,
         MenuIcon::CopyAudio,

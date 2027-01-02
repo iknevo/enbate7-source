@@ -1,4 +1,4 @@
-//! The Linux adapter `hex` control commands from the local API run through
+//! The Linux adapter `enbate7` control commands from the local API run through
 //! ([`crate::control::host`]).
 
 use std::sync::Arc;

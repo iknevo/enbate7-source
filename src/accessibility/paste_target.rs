@@ -84,7 +84,7 @@ mod tests {
     }
 
     #[test]
-    fn hex_is_never_a_paste_target() {
+    fn enbate7_is_never_a_paste_target() {
         assert!(PasteTarget::capture(std::process::id() as i32).is_none());
     }
 }

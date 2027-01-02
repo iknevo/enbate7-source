@@ -149,10 +149,10 @@ pub enum Tone {
     /// A first-run onboarding cue (typing clacks, shortcut keycap, motion landings).
     Onboarding(OnboardingTone),
     /// A Scrawl capture started recording.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     CaptureStart,
     /// It stopped and is being written.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     CaptureStop,
 }
 
@@ -934,9 +934,9 @@ impl Sounds {
             }
             Tone::Onboarding(cue) => return self.onboarding.get(cue),
             Tone::Error => return sounds.error.as_ref(),
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             Tone::CaptureStart => &sounds.start,
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             Tone::CaptureStop => &sounds.stop,
         })
     }
@@ -1616,7 +1616,7 @@ mod tests {
 
         // Offline mix with gain 0.0 writes pure silence; gain 0.5 writes audible cues.
         let dir = std::env::temp_dir().join(format!(
-            "hex-sfx-test-{}-{}",
+            "enbate7-sfx-test-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -2053,7 +2053,7 @@ mod tests {
     /// until that sample is presented. Route the default output to a virtual
     /// device first so nothing sounds aloud.
     #[test]
-    #[ignore = "opens the native default output; route it to a silent device or set HEX_TONE_MUTED"]
+    #[ignore = "opens the native default output; route it to a silent device or set ENBATE7_TONE_MUTED"]
     fn native_start_tone_path_latency() {
         use std::sync::Mutex;
 
@@ -2084,7 +2084,7 @@ mod tests {
         }
 
         // A muted probe times a real speaker path without sounding.
-        let gain = if std::env::var_os("HEX_TONE_MUTED").is_some() {
+        let gain = if std::env::var_os("ENBATE7_TONE_MUTED").is_some() {
             0.0
         } else {
             1.0

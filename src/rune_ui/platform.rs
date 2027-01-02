@@ -50,7 +50,7 @@ pub(super) struct Capabilities {
     /// Learn from corrections: watch the pasted field through Accessibility
     /// and add corrected names to Vocabulary (macOS).
     pub(super) learn_from_corrections: bool,
-    /// Enbate7 links its own `hex` onto PATH: General's Control with an agent
+    /// Enbate7 links its own `enbate7` onto PATH: General's Control with an agent
     /// installs the link and its sheet has a Command-line tool row (macOS).
     pub(super) cli_link: bool,
 }
@@ -123,7 +123,7 @@ impl Capabilities {
 }
 
 /// What the Annotate pane shows.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct ScrawlView {
     /// Screen Recording, which a capture needs to record the screen.
@@ -141,7 +141,7 @@ pub(super) struct ScrawlView {
     pub(super) enable_error: Option<String>,
 }
 
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 impl ScrawlView {
     /// Screen Recording allowed and Scrawl not running.
     pub(super) fn preview() -> Self {
@@ -153,7 +153,7 @@ impl ScrawlView {
 }
 
 /// What the Annotate pane asks the host for.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ScrawlRequest {
     /// Read Screen Recording and Scrawl's app again now (the pane opened
@@ -230,7 +230,7 @@ pub(super) struct PlatformState {
     /// the reset flow, so a grant that never lands cannot restart forever.
     pub(super) accessibility_restart_done: bool,
     /// The Annotate and Capture panes' host state; `None` hides them.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     pub(super) scrawl: Option<ScrawlView>,
 }
 
@@ -270,7 +270,7 @@ impl PlatformState {
             accessibility_drag_supported: true,
             accessibility_split: false,
             accessibility_restart_done: false,
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             scrawl: None,
         }
     }
@@ -421,7 +421,7 @@ pub(super) enum PlatformRequest {
     RefreshLoginItem,
     /// Quit and reopen Enbate7 so macOS applies new permissions.
     Relaunch,
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     Scrawl(ScrawlRequest),
 }
 
@@ -622,7 +622,7 @@ const DIFFERENCES: &[(&str, Difference)] = &[
     (
         "cli_link",
         Difference::OsPattern(
-            "hex stays inside Enbate7.app on macOS; the Linux and Windows installers put it on PATH",
+            "enbate7 stays inside Enbate7.app on macOS; the Linux and Windows installers put it on PATH",
         ),
     ),
 ];

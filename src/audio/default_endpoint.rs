@@ -92,7 +92,7 @@ fn requests() -> Option<&'static Sender<Request>> {
         .get_or_init(|| {
             let (requests, receiver) = mpsc::channel();
             std::thread::Builder::new()
-                .name("hex-audio-endpoints".into())
+                .name("enbate7-audio-endpoints".into())
                 .spawn(move || run(receiver))
                 .inspect_err(|error| {
                     tracing::warn!(%error, "could not start the audio endpoint thread");

@@ -431,7 +431,7 @@ pub(super) fn validate_hotkey(
     {
         return Err(tr("Add a key"));
     }
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     if target == ShortcutTarget::Capture && binding.key.is_none() {
         return Err(tr("Add a key"));
     }
@@ -489,7 +489,7 @@ struct MacHost {
     resetting: [bool; 2],
     reset_tx: mpsc::Sender<PermissionKind>,
     reset_rx: Receiver<PermissionKind>,
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     scrawl: ScrawlHost,
 }
 
@@ -510,7 +510,7 @@ impl MacHost {
             resetting: [false; 2],
             reset_tx,
             reset_rx,
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             scrawl: ScrawlHost::default(),
         };
         let _ = host.request_login(LoginItemRequest::Status);
@@ -541,7 +541,7 @@ impl MacHost {
                 }
             }
             PermissionKind::ScreenRecording => {
-                #[cfg(hex_capture)]
+                #[cfg(enbate7_capture)]
                 crate::capture_host::invalidate_screen_access();
                 if !crate::capture_host::screen_recording_permitted() {
                     let _ = crate::capture_host::request_screen_recording();
@@ -637,7 +637,7 @@ impl NativeHost for MacHost {
                 }
                 crate::macos_rune::quit();
             }
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             PlatformRequest::Scrawl(request) => self.scrawl.send(request),
         }
         // Show the result of an action at once, not on the next refresh.
@@ -674,7 +674,7 @@ impl NativeHost for MacHost {
                 }
             }
         }
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         {
             changed |= self.scrawl.poll(state, Instant::now() >= self.refresh_at);
         }
@@ -819,14 +819,14 @@ impl NativeHost for MacHost {
 
 /// The Scrawl pane's OS work: Scrawl's own app and the captures folder.
 /// Its Screen Recording Allow opens the permission guide.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 #[derive(Default)]
 struct ScrawlHost {
     folder_choice: Option<crate::desktop::file_dialog::Pending>,
     folder_error: Option<String>,
 }
 
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 impl ScrawlHost {
     fn send(&mut self, request: super::platform::ScrawlRequest) {
         use super::platform::ScrawlRequest;
@@ -908,7 +908,7 @@ impl ScrawlHost {
 
 /// Saves one change to the settings; the runtime publishes it to the
 /// window.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub(in crate::rune_ui) fn save_settings(
     change: impl FnOnce(&mut crate::app_settings::AppSettings),
 ) -> Result<(), String> {

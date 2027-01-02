@@ -224,7 +224,7 @@ fn send(
             request.push_str(&format!("User-Agent: {agent}\r\n"));
         }
         ureq::config::AutoHeaderValue::Default => {
-            request.push_str(&format!("User-Agent: hex/{}\r\n", crate::VERSION));
+            request.push_str(&format!("User-Agent: enbate7/{}\r\n", crate::VERSION));
         }
         ureq::config::AutoHeaderValue::None => {}
     }

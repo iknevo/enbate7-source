@@ -25,7 +25,7 @@ pub(crate) enum Menu {
     /// The language of Transcribe again's chosen model, for that run.
     HistoryAgainLanguage,
     /// How long annotations are kept (the Annotate pane).
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     CaptureRetention,
     /// A settings row's quiet select, by the row's key.
     Pick(&'static str),

@@ -1,6 +1,6 @@
 // A home seed for dictation benches: the default English model (as the
 // listening seed) and `speech.wav`, one spoken sentence and then silence,
-// which the copy hears instead of a microphone (HEX_AUDIO_FIXTURE). The
+// which the copy hears instead of a microphone (ENBATE7_AUDIO_FIXTURE). The
 // speech comes from this machine's own text-to-speech voice (Windows and
 // macOS at 48 kHz, a microphone's usual rate; Linux through espeak-ng), so
 // no one is recorded. Returns null without a model or a voice.

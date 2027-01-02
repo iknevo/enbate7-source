@@ -13,15 +13,15 @@ use crate::desktop::onboarding::{
 };
 
 unsafe extern "C" {
-    fn hex_show_permission_guide(permission: i32);
-    fn hex_close_permission_guide(permission: i32);
-    fn hex_permission_guide_active(permission: i32) -> bool;
-    fn hex_permission_list_name(permission: i32) -> *const std::ffi::c_char;
-    fn hex_permission_drag_supported(permission: i32) -> bool;
-    fn hex_permission_split_accessibility() -> bool;
-    fn hex_permission_settings_state() -> i32;
-    fn hex_prompt_accessibility_trust() -> bool;
-    fn hex_running_app_bundle_id(buf: *mut u8, cap: usize) -> usize;
+    fn enbate7_show_permission_guide(permission: i32);
+    fn enbate7_close_permission_guide(permission: i32);
+    fn enbate7_permission_guide_active(permission: i32) -> bool;
+    fn enbate7_permission_list_name(permission: i32) -> *const std::ffi::c_char;
+    fn enbate7_permission_drag_supported(permission: i32) -> bool;
+    fn enbate7_permission_split_accessibility() -> bool;
+    fn enbate7_permission_settings_state() -> i32;
+    fn enbate7_prompt_accessibility_trust() -> bool;
+    fn enbate7_running_app_bundle_id(buf: *mut u8, cap: usize) -> usize;
 }
 
 #[link(name = "CoreGraphics", kind = "framework")]
@@ -50,20 +50,20 @@ pub(crate) fn show(kind: PermissionKind) {
         crate::capture_host::invalidate_screen_access();
     }
     if MainThreadMarker::new().is_some() {
-        unsafe { hex_show_permission_guide(code(kind)) };
+        unsafe { enbate7_show_permission_guide(code(kind)) };
     }
 }
 
 /// Whether the native guide for `kind` is open. Main thread only.
 pub(crate) fn active(kind: PermissionKind) -> bool {
-    MainThreadMarker::new().is_some() && unsafe { hex_permission_guide_active(code(kind)) }
+    MainThreadMarker::new().is_some() && unsafe { enbate7_permission_guide_active(code(kind)) }
 }
 
 /// Dismisses the native guide for `kind` once Enbate7 has what it asked for.
 /// Main thread only.
 pub(crate) fn close(kind: PermissionKind) {
     if MainThreadMarker::new().is_some() {
-        unsafe { hex_close_permission_guide(code(kind)) };
+        unsafe { enbate7_close_permission_guide(code(kind)) };
     }
 }
 
@@ -76,7 +76,7 @@ pub(crate) fn screen_recording_answered(access: crate::capture_host::ScreenAcces
 /// What System Settings calls the list: macOS 27 renamed Accessibility, and
 /// 27.3 renamed it again to "System & App Protection Override".
 pub(crate) fn list_name(kind: PermissionKind) -> &'static str {
-    let name = unsafe { CStr::from_ptr(hex_permission_list_name(code(kind))) };
+    let name = unsafe { CStr::from_ptr(enbate7_permission_list_name(code(kind))) };
     name.to_str().unwrap_or("Accessibility")
 }
 
@@ -87,14 +87,14 @@ pub(crate) fn list_name(kind: PermissionKind) -> &'static str {
 /// are added with the pane's own + control. The Microphone list never takes a
 /// tile either, because it only holds apps that already asked.
 pub(crate) fn drag_supported(kind: PermissionKind) -> bool {
-    unsafe { hex_permission_drag_supported(code(kind)) }
+    unsafe { enbate7_permission_drag_supported(code(kind)) }
 }
 
 /// Whether macOS 27.3 split Accessibility into Accessibility and System & App
 /// Protection Override. There the Accessibility grant no longer covers posting
 /// key events, so setup and paste ask about that privilege separately.
 pub(crate) fn split_accessibility() -> bool {
-    unsafe { hex_permission_split_accessibility() }
+    unsafe { enbate7_permission_split_accessibility() }
 }
 
 /// Whether macOS lets this process post key events: the privilege behind ⌘V,
@@ -128,25 +128,25 @@ pub(crate) fn settings_focus() -> SettingsFocus {
     if MainThreadMarker::new().is_none() {
         return SettingsFocus::default();
     }
-    let bits = unsafe { hex_permission_settings_state() };
+    let bits = unsafe { enbate7_permission_settings_state() };
     SettingsFocus {
         settings_open: bits & 1 != 0,
         settings_frontmost: bits & 2 != 0,
-        hex_active: bits & 4 != 0,
+        enbate7_active: bits & 4 != 0,
     }
 }
 
 /// Registers the running binary in TCC's Accessibility list and triggers
 /// macOS's prompt when untrusted.
 pub(crate) fn prompt_accessibility_trust() -> bool {
-    unsafe { hex_prompt_accessibility_trust() }
+    unsafe { enbate7_prompt_accessibility_trust() }
 }
 
 /// The running `.app` bundle's `CFBundleIdentifier`, or the build's default
 /// Enbate7 identifier (`io.github.iknevo.oolha`) outside a bundle.
 pub(crate) fn running_bundle_id() -> String {
     let mut buf = [0u8; 256];
-    let len = unsafe { hex_running_app_bundle_id(buf.as_mut_ptr(), buf.len()) };
+    let len = unsafe { enbate7_running_app_bundle_id(buf.as_mut_ptr(), buf.len()) };
     if len > 0
         && let Ok(id) = std::str::from_utf8(&buf[..len])
     {
@@ -214,7 +214,7 @@ pub(crate) fn reset_and_reopen_async(
     }
     let bundle_id = running_bundle_id();
     if let Err(error) = std::thread::Builder::new()
-        .name("hex-tcc-reset".into())
+        .name("enbate7-tcc-reset".into())
         .spawn(move || {
             for service in own_services {
                 reset_bundle_service(service, &bundle_id);

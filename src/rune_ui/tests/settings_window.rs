@@ -27,7 +27,7 @@ fn leaving_a_recorder_releases_the_keyboard() {
     key(&mut general, Key::Command('f'), Mods::default());
     assert!(general.state.lab_store.search.focused);
 
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     {
         let mut annotate = runtime("mac-scrawl", true, PANE_SIZE);
         settings::begin_capture(&mut annotate.state, ShortcutTarget::Capture);
@@ -40,7 +40,7 @@ fn leaving_a_recorder_releases_the_keyboard() {
     }
 }
 
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 #[test]
 fn search_has_a_visible_anchor_even_during_setup() {
     let mut rt = runtime("mac-scrawl-off", true, (860.0, 560.0));
@@ -198,7 +198,7 @@ fn system_text_scale_zooms_the_window_and_keeps_panes_unclipped() {
 
     // Setup screens fit inside the panel gutters at 1.5× and 2.0×.
     for scene in [
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         "mac-scrawl-off",
     ] {
         for scale in [1.5_f32, 2.0] {

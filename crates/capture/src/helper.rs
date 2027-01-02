@@ -1,4 +1,4 @@
-//! `scrawl-helper`, the Swift executable shipped beside `hex` (see `helper/main.swift`).
+//! `scrawl-helper`, the Swift executable shipped beside `enbate7` (see `helper/main.swift`).
 //!
 //! It owns the Apple frameworks that are Swift-only or absent from the objc2 bindings Enbate7
 //! uses: SpeechAnalyzer transcription, CoreMediaIO/AVFoundation iPhone capture with a live
@@ -16,7 +16,8 @@ use serde::Deserialize;
 use crate::model::{RgbaFrame, TranscriptData, TranscriptSegment, WordTiming};
 
 pub fn path() -> Result<PathBuf> {
-    if let Some(path) = std::env::var_os("HEX_HELPER").or_else(|| std::env::var_os("SCRAWL_HELPER"))
+    if let Some(path) =
+        std::env::var_os("ENBATE7_HELPER").or_else(|| std::env::var_os("SCRAWL_HELPER"))
     {
         return Ok(PathBuf::from(path));
     }
@@ -447,7 +448,7 @@ mod tests {
 
     #[test]
     fn run_program_drains_large_stderr_and_enforces_deadline_after_stdout_closes() {
-        let dir = std::env::temp_dir().join(format!("hex-helper-err-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("enbate7-helper-err-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let script = dir.join("loud.sh");
         std::fs::write(

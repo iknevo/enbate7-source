@@ -91,7 +91,7 @@ jobs:
     runs-on: windows-2025-vs2026
     timeout-minutes: 120
     env:
-      HEX_WINDOWS_ARCH: x86_64
+      ENBATE7_WINDOWS_ARCH: x86_64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -138,7 +138,7 @@ jobs:
           export ENBATE7_RELEASE_KEY="$RUNNER_TEMP/update-test/key.pem"
           openssl genpkey -algorithm ed25519 -out "$ENBATE7_RELEASE_KEY"
           {
-            echo "HEX_VERSION=0.0.1"
+            echo "ENBATE7_VERSION=0.0.1"
             echo "ENBATE7_TEST_KEY=$(source/scripts/release-key.sh public)"
             echo "ENBATE7_TEST_LATEST=https://127.0.0.1:8443/latest.json"
             echo "ENBATE7_TEST_FILES=https://127.0.0.1:8443/"
@@ -146,10 +146,10 @@ jobs:
       - name: Build the app
         shell: bash
         run: |
-          export HEX_RELEASE_DIST="$(cygpath -u "$RUNNER_TEMP")/dist"
+          export ENBATE7_RELEASE_DIST="$(cygpath -u "$RUNNER_TEMP")/dist"
           source/scripts/build-windows.sh
           mkdir -p dist
-          cp "$HEX_RELEASE_DIST"/hex-*-windows-x64.exe dist/Enbate7.exe
+          cp "$ENBATE7_RELEASE_DIST"/enbate7-*-windows-x64.exe dist/Enbate7.exe
           cp source/LICENSE source/THIRD_PARTY_NOTICES.md dist/
           if [ -n "${ENBATE7_TEST_KEY:-}" ]; then cp "$(cygpath -u "$RUNNER_TEMP")/update-test/key.pem" dist/; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -202,14 +202,14 @@ jobs:
           export ENBATE7_RELEASE_KEY="$RUNNER_TEMP/update-test/key.pem"
           openssl genpkey -algorithm ed25519 -out "$ENBATE7_RELEASE_KEY"
           {
-            echo "HEX_VERSION=0.0.1"
+            echo "ENBATE7_VERSION=0.0.1"
             echo "ENBATE7_TEST_KEY=$(scripts/release-key.sh public)"
             echo "ENBATE7_TEST_LATEST=https://127.0.0.1:8443/latest.json"
             echo "ENBATE7_TEST_FILES=https://127.0.0.1:8443/"
           } >> "$GITHUB_ENV"
       - name: Build the app
         env:
-          HEX_RELEASE_DIST: ${{ runner.temp }}/dist
+          ENBATE7_RELEASE_DIST: ${{ runner.temp }}/dist
           CARGO_BUILD_JOBS: 4
           OPENSSL_NO_VENDOR: 1
           CC: clang

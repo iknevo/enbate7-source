@@ -79,7 +79,7 @@ impl Paint {
     /// readers move between sections by it.
     pub(in crate::rune_ui) fn section_label(self, title: &str) -> El {
         let label = text(title);
-        #[cfg(hex_live_knobs)]
+        #[cfg(enbate7_live_knobs)]
         let label = label.data(super::super::knobs::Part::Heading);
         label
             .key("header")
@@ -149,7 +149,7 @@ pub(in crate::rune_ui) fn panel_surface(p: Paint, panel: El) -> El {
 /// A page of cards. Section labels and their controls sit `row_px` in.
 pub(in crate::rune_ui) fn page(p: Paint, key: &str) -> El {
     let page = col().key(key).px(page_edge(p)).gap(section_gap(p));
-    #[cfg(hex_live_knobs)]
+    #[cfg(enbate7_live_knobs)]
     let page = page.data(super::super::knobs::Part::Page {
         inset: page_edge(p),
         gap: section_gap(p),
@@ -180,7 +180,7 @@ pub(in crate::rune_ui) fn page_edge(p: Paint) -> f32 {
 /// keeps its own gap even when painted with the new theme.
 pub(in crate::rune_ui) fn section_stack(key: &str, gap: f32) -> El {
     let section = col().key(key).gap(gap);
-    #[cfg(hex_live_knobs)]
+    #[cfg(enbate7_live_knobs)]
     let section = section.data(super::super::knobs::Part::Section { gap });
     section
 }

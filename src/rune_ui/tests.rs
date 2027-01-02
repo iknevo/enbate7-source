@@ -508,14 +508,14 @@ fn the_interface_language_menu_is_system_first_then_alphabetical() {
 }
 
 #[test]
-fn quit_hex_in_the_sidebar_asks_the_host_to_quit() {
+fn quit_enbate7_in_the_sidebar_asks_the_host_to_quit() {
     let mut rt = runtime("portal", true, PANE_SIZE);
     tap(&mut rt, "quit");
     assert!(rt.state.quit_requested);
 }
 
 #[test]
-fn ctrl_q_quits_hex() {
+fn ctrl_q_quits_enbate7() {
     let mut rt = runtime("portal", true, PANE_SIZE);
     key(&mut rt, Key::Command('q'), Mods::default());
     assert!(rt.state.quit_requested);
@@ -1342,7 +1342,7 @@ fn history_clear_removes_a_usage_rollup_with_no_entries() {
     use crate::history::{History, HistoryRetention, HistoryStore};
 
     let directory =
-        std::env::temp_dir().join(format!("hex-rune-history-usage-{}", std::process::id()));
+        std::env::temp_dir().join(format!("enbate7-rune-history-usage-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&directory);
     std::fs::create_dir_all(&directory).unwrap();
     let path = directory.join("history.json");
@@ -1379,8 +1379,10 @@ fn history_clear_removes_a_usage_rollup_with_no_entries() {
 #[test]
 fn history_delete_confirmation_stops_when_the_pane_moves_on() {
     use crate::history::{History, HistoryDraft, HistoryKind, HistoryRetention, HistoryStore};
-    let directory =
-        std::env::temp_dir().join(format!("hex-rune-history-disarm-{}", std::process::id()));
+    let directory = std::env::temp_dir().join(format!(
+        "enbate7-rune-history-disarm-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&directory);
     std::fs::create_dir_all(&directory).unwrap();
     let history = History::new(HistoryStore::open(
@@ -2304,7 +2306,8 @@ fn history_copy_writes_the_clipboard() {
 #[test]
 fn history_search_without_matches_says_so() {
     use crate::history::{History, HistoryDraft, HistoryKind, HistoryRetention, HistoryStore};
-    let directory = std::env::temp_dir().join(format!("hex-rune-history-{}", std::process::id()));
+    let directory =
+        std::env::temp_dir().join(format!("enbate7-rune-history-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&directory);
     std::fs::create_dir_all(&directory).unwrap();
     let store = HistoryStore::open(
@@ -2397,7 +2400,7 @@ fn transcribe_again_shows_only_with_its_lab_and_replace_updates_the_entry() {
     use crate::history::{
         History, HistoryDraft, HistoryKind, HistoryRetention, HistoryStore, Recording,
     };
-    let directory = std::env::temp_dir().join(format!("hex-rune-again-{}", std::process::id()));
+    let directory = std::env::temp_dir().join(format!("enbate7-rune-again-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&directory);
     std::fs::create_dir_all(&directory).unwrap();
     let history = History::new(HistoryStore::open(
@@ -2506,7 +2509,7 @@ fn copy_audio_shows_only_with_its_lab_and_keep_recordings() {
         History, HistoryDraft, HistoryKind, HistoryRetention, HistoryStore, Recording,
     };
     let directory =
-        std::env::temp_dir().join(format!("hex-rune-copy-audio-{}", std::process::id()));
+        std::env::temp_dir().join(format!("enbate7-rune-copy-audio-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&directory);
     std::fs::create_dir_all(&directory).unwrap();
     let history = History::new(HistoryStore::open(
@@ -2746,7 +2749,7 @@ fn choosing_the_selected_installed_but_unchecked_model_checks_it() {
     use crate::transcription::models::{self, ModelRuntime};
 
     let directory =
-        std::env::temp_dir().join(format!("hex-picker-unchecked-{}", std::process::id()));
+        std::env::temp_dir().join(format!("enbate7-picker-unchecked-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&directory);
     std::fs::create_dir_all(&directory).unwrap();
     models::set_test_models_dir(Some(directory.clone()));
@@ -3437,7 +3440,7 @@ fn onboarding_downloads_the_model_through_the_service() {
     assert_eq!(step(&rt), crate::desktop::onboarding::Step::TryIt);
     // The practice can be left with Done; Start using Enbate7 closes onboarding.
     tap(&mut rt, "done");
-    tap(&mut rt, "start-using-hex");
+    tap(&mut rt, "start-using-enbate7");
     assert!(rt.state.tour.is_none(), "Start using Enbate7 closes setup");
     assert!(rt.state.first_run.is_none());
 }
@@ -3932,12 +3935,12 @@ fn a_listing_change_lists_the_microphones_again() {
     assert!(settings::microphones_outdated(&rt.state));
 }
 
-/// `HEX_ANNOTATE_SNAPS=<folder>` writes the Annotate pane, light and dark,
+/// `ENBATE7_ANNOTATE_SNAPS=<folder>` writes the Annotate pane, light and dark,
 /// tall enough to show How it works.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 #[test]
 fn annotate_pane_snapshots() {
-    let Some(folder) = std::env::var_os("HEX_ANNOTATE_SNAPS") else {
+    let Some(folder) = std::env::var_os("ENBATE7_ANNOTATE_SNAPS") else {
         return;
     };
     let folder = std::path::PathBuf::from(folder);
@@ -3956,9 +3959,9 @@ fn annotate_pane_snapshots() {
 
 // ---------------------------------------------------------------------------
 // Goldens: offscreen GPU renders compared with checked-in PNGs. Set
-// HEX_UPDATE_GOLDENS=1 to rewrite them. Without a GPU adapter they skip,
-// unless HEX_REQUIRE_GPU is set (scripts/check-onboarding.sh).
-// HEX_GOLDEN_RENDERS=<folder> also writes every render there.
+// ENBATE7_UPDATE_GOLDENS=1 to rewrite them. Without a GPU adapter they skip,
+// unless ENBATE7_REQUIRE_GPU is set (scripts/check-onboarding.sh).
+// ENBATE7_GOLDEN_RENDERS=<folder> also writes every render there.
 
 /// One device for every golden, used one render at a time: creating Vulkan
 /// devices from parallel test threads crashed Mesa's RADV on Linux.
@@ -4033,8 +4036,8 @@ fn check_render(scene: &str, dark: bool, pixels: Option<(u32, u32, Vec<u8>)>) {
     let name = format!("{scene}-{}", if dark { "dark" } else { "light" });
     let Some((width, height, pixels)) = pixels else {
         assert!(
-            std::env::var_os("HEX_REQUIRE_GPU").is_none(),
-            "golden {name}: no GPU adapter, and HEX_REQUIRE_GPU is set"
+            std::env::var_os("ENBATE7_REQUIRE_GPU").is_none(),
+            "golden {name}: no GPU adapter, and ENBATE7_REQUIRE_GPU is set"
         );
         eprintln!("skipping golden {name}: no GPU adapter");
         return;

@@ -7,7 +7,7 @@ const GROUP: &str = "In Enbate7";
 
 pub(super) fn append(ui: &Ui, rows: &mut Vec<Entry>) {
     rows.push(Entry::new(
-        "shortcuts-hex-find-setting",
+        "shortcuts-enbate7-find-setting",
         GROUP,
         "Find a setting",
         "",
@@ -15,7 +15,7 @@ pub(super) fn append(ui: &Ui, rows: &mut Vec<Entry>) {
         "search settings command palette find labs ctrl k",
     ));
     rows.push(Entry::new(
-        "shortcuts-hex-focus-search",
+        "shortcuts-enbate7-focus-search",
         GROUP,
         "Focus search",
         "",
@@ -23,7 +23,7 @@ pub(super) fn append(ui: &Ui, rows: &mut Vec<Entry>) {
         "search labs find from general sidebar search command f ctrl f",
     ));
     rows.push(Entry::new(
-        "shortcuts-hex-open-pane",
+        "shortcuts-enbate7-open-pane",
         GROUP,
         "Open a pane by position",
         "",
@@ -32,7 +32,7 @@ pub(super) fn append(ui: &Ui, rows: &mut Vec<Entry>) {
     ));
     if keys::is_mac(ui) {
         rows.push(Entry::new(
-            "shortcuts-hex-open-settings",
+            "shortcuts-enbate7-open-settings",
             GROUP,
             "Open Settings",
             "",
@@ -40,7 +40,7 @@ pub(super) fn append(ui: &Ui, rows: &mut Vec<Entry>) {
             "preferences settings command comma",
         ));
         rows.push(Entry::new(
-            "shortcuts-hex-close-window",
+            "shortcuts-enbate7-close-window",
             GROUP,
             "Close the window",
             "",
@@ -48,7 +48,7 @@ pub(super) fn append(ui: &Ui, rows: &mut Vec<Entry>) {
             "close window keep running command w",
         ));
         rows.push(Entry::new(
-            "shortcuts-hex-minimize",
+            "shortcuts-enbate7-minimize",
             GROUP,
             "Minimize",
             "",
@@ -56,7 +56,7 @@ pub(super) fn append(ui: &Ui, rows: &mut Vec<Entry>) {
             "minimize window command m",
         ));
         rows.push(Entry::new(
-            "shortcuts-hex-hide",
+            "shortcuts-enbate7-hide",
             GROUP,
             "Hide Enbate7",
             "",
@@ -64,21 +64,21 @@ pub(super) fn append(ui: &Ui, rows: &mut Vec<Entry>) {
             "hide enbate7 window command h",
         ));
         rows.push(Entry::new(
-            "shortcuts-hex-quit",
+            "shortcuts-enbate7-quit",
             GROUP,
             "Quit Enbate7",
             "",
             keys::parts(&["⌘", "Q"]),
-            "quit exit hex command q",
+            "quit exit enbate7 command q",
         ));
     } else if keys::is_linux(ui) {
         rows.push(Entry::new(
-            "shortcuts-hex-quit",
+            "shortcuts-enbate7-quit",
             GROUP,
             "Quit Enbate7",
             "",
             keys::parts(&["Ctrl", "Q"]),
-            "quit exit hex ctrl q",
+            "quit exit enbate7 ctrl q",
         ));
     }
 }

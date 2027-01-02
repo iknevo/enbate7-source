@@ -4,7 +4,7 @@
 use super::*;
 
 mod base_fixtures;
-#[cfg(hex_live_knobs)]
+#[cfg(enbate7_live_knobs)]
 mod knobs_preview;
 mod lab_fixtures;
 mod refined_nav;
@@ -133,7 +133,7 @@ pub(super) const SCENES: &[Scene] = &[
         history::fix::fixture(ui);
         history::fix::open(ui, 2, history::fix::Side::Written, 4);
     }),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("history-annotation", |ui| {
         *ui = portal_fixture();
         ui.history = history::HistoryPane::fixture();
@@ -141,7 +141,7 @@ pub(super) const SCENES: &[Scene] = &[
         history::fix::fixture(ui);
         history::unified::show_annotation(ui, 4);
     }),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("history-saved-words", |ui| {
         *ui = portal_fixture();
         ui.history = history::HistoryPane::fixture();
@@ -182,7 +182,7 @@ pub(super) const SCENES: &[Scene] = &[
         ui.pane = Pane::History;
     }),
     // Annotate's settings with an annotation in History.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("mac-annotate", |ui| {
         *ui = mac_fixture();
         ui.settings.capture.enabled = true;
@@ -196,20 +196,20 @@ pub(super) const SCENES: &[Scene] = &[
         ui.pane = Pane::History;
     }),
     // Dictations and annotations in one History.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("mac-history", |ui| {
         unified_history(ui);
         // The words a deliberate cancel kept: History-only, never pasted.
         ui.history.entries[2].cancelled = true;
     }),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("mac-history-filtered", |ui| {
         unified_history(ui);
         ui.history
             .unified
             .set_filter(history::unified::Filter::Annotations);
     }),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("mac-history-capture", |ui| {
         unified_history(ui);
         ui.history.selected = None;
@@ -221,43 +221,43 @@ pub(super) const SCENES: &[Scene] = &[
     // The Paste Last picker a held Paste Last opens, centred over the
     // window as it is over the display: the newest row, a capture, selected
     // with its picture in the preview.
-    #[cfg(all(target_os = "macos", hex_capture))]
+    #[cfg(all(target_os = "macos", enbate7_capture))]
     ("mac-paste-picker", |ui| {
         *ui = mac_fixture();
         ui.paste_preview = paste_picker::Preview::capture();
     }),
     // A cleaned-up dictation selected: its whole text in the inspector,
     // with what it took and its Cleaned and Raw versions.
-    #[cfg(all(target_os = "macos", hex_capture))]
+    #[cfg(all(target_os = "macos", enbate7_capture))]
     ("mac-paste-picker-dictation", |ui| {
         *ui = mac_fixture();
         ui.paste_preview = paste_picker::Preview::dictation();
     }),
     // The same dictation on Raw: its transcript before processing.
-    #[cfg(all(target_os = "macos", hex_capture))]
+    #[cfg(all(target_os = "macos", enbate7_capture))]
     ("mac-paste-picker-raw", |ui| {
         *ui = mac_fixture();
         ui.paste_preview = paste_picker::Preview::raw();
     }),
     // Words typed over the list: only the rows that hold them, counted.
-    #[cfg(all(target_os = "macos", hex_capture))]
+    #[cfg(all(target_os = "macos", enbate7_capture))]
     ("mac-paste-picker-search", |ui| {
         *ui = mac_fixture();
         ui.paste_preview = paste_picker::Preview::search();
     }),
     // The Cancelled scope: words a cancel kept, and why they never pasted.
-    #[cfg(all(target_os = "macos", hex_capture))]
+    #[cfg(all(target_os = "macos", enbate7_capture))]
     ("mac-paste-picker-cancelled", |ui| {
         *ui = mac_fixture();
         ui.paste_preview = paste_picker::Preview::cancelled();
     }),
     // Words typed that no row holds: the empty state, and Escape clears.
-    #[cfg(all(target_os = "macos", hex_capture))]
+    #[cfg(all(target_os = "macos", enbate7_capture))]
     ("mac-paste-picker-empty", |ui| {
         *ui = mac_fixture();
         ui.paste_preview = paste_picker::Preview::empty();
     }),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("mac-history-empty", |ui| {
         unified_history(ui);
         ui.history.entries.clear();
@@ -265,7 +265,7 @@ pub(super) const SCENES: &[Scene] = &[
     }),
     // A search with matches, as the store and the captures' own words
     // answer it.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("mac-history-search", |ui| {
         unified_history(ui);
         ui.history.search = rune::TextEdit::new("deploy".to_string());
@@ -277,7 +277,7 @@ pub(super) const SCENES: &[Scene] = &[
     }),
     // A search with nothing to show: the list keeps its field and says so,
     // and no card stays open.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("mac-history-search-empty", |ui| {
         unified_history(ui);
         ui.history.search = rune::TextEdit::new("quarterly budget".to_string());
@@ -515,7 +515,7 @@ pub(super) const SCENES: &[Scene] = &[
     }),
     // Local Knobs preview: `mac-settings-rows` with Annotate available
     // in the sidebar.
-    #[cfg(hex_live_knobs)]
+    #[cfg(enbate7_live_knobs)]
     ("mac-settings-rows-knobs", knobs_preview::scene),
     ("mac-settings-rows-no-icons", |ui| {
         *ui = mac_fixture();
@@ -757,24 +757,24 @@ pub(super) const SCENES: &[Scene] = &[
         ui.host = platform::PlatformHost::Fixture(Vec::new());
         ui.settings.paste_with_shift = false;
     }),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("mac-scrawl-off", |ui| scrawl_fixture(ui, false, |_| {})),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("mac-scrawl", |ui| scrawl_fixture(ui, true, |_| {})),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("mac-scrawl-open", |ui| {
         scrawl_fixture(ui, true, |_| {});
         ui.capture_folds.how_it_works = true;
     }),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("mac-scrawl-running", |ui| {
         scrawl_fixture(ui, true, |view| view.scrawl_running = true)
     }),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("mac-scrawl-permission", |ui| {
         scrawl_fixture(ui, true, |view| view.screen_recording = false)
     }),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("mac-scrawl-restart", |ui| {
         scrawl_fixture(ui, true, |view| {
             view.screen_recording = false;
@@ -784,7 +784,7 @@ pub(super) const SCENES: &[Scene] = &[
     ("mac-labs", labs_with_some_on),
     ("mac-labs-refined", refined_nav::labs),
     ("mac-labs-refined-enabled", refined_nav::labs_enabled),
-    // Where hex://labs/live-text lands: its group's chip.
+    // Where enbate7://labs/live-text lands: its group's chip.
     ("mac-labs-link", |ui| {
         *ui = mac_fixture();
         ui.labs_open = true;
@@ -921,7 +921,7 @@ pub(super) const SCENES: &[Scene] = &[
 
 /// The Annotate pane with captures `enabled`, a 3-day video retention, and
 /// `adjust` applied to what the host shows.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 fn scrawl_fixture(ui: &mut Ui, enabled: bool, adjust: fn(&mut platform::ScrawlView)) {
     *ui = mac_fixture();
     ui.settings.capture.enabled = enabled;
@@ -933,7 +933,7 @@ fn scrawl_fixture(ui: &mut Ui, enabled: bool, adjust: fn(&mut platform::ScrawlVi
 }
 
 /// The mixed History over fixture dictations and an annotation, as the pane draws it.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 fn unified_history(ui: &mut Ui) {
     *ui = mac_fixture();
     ui.settings.capture.enabled = true;

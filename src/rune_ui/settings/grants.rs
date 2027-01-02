@@ -52,7 +52,7 @@ pub(in crate::rune_ui) fn portal_grant(
         // The portal never holds the cancel key.
         ShortcutTarget::Cancel => return None,
         // The portal lists Annotate's shortcut under that name.
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         ShortcutTarget::Capture => "Annotate",
         // Only Linux lists this one under its own name; macOS and Windows
         // have no shortcuts portal.

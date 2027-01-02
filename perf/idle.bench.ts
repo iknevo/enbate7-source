@@ -25,9 +25,9 @@ export default bench({
   targets: {
     // The Settings window open on General. Needs an unlocked session. A block
     // on another screen (a first-run dialog, another pane) is refused.
-    window: native("hex", { expect: { title: "Enbate7", heading: "General" } }),
+    window: native("enbate7", { expect: { title: "Enbate7", heading: "General" } }),
     // A login launch: the tray only, no window. Runs on a locked session too.
-    tray: native("hex", { args: ["--hidden"], window: false }),
+    tray: native("enbate7", { args: ["--hidden"], window: false }),
   },
   // Startup work (fonts, GPU, first frames) finishes before any run.
   async setup({ page, target }) {

@@ -38,7 +38,7 @@ pub(super) fn paste_last_refusal(capture_active: bool) -> Option<ControlReply> {
 /// shortcuts are suspended, a programmatic dictation holds the keys, or a
 /// shortcut dictation records. An Annotate capture never does: it doesn't
 /// own the paste target, so a tap or a hold works over it and it goes on.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub(super) fn paste_picker_paused(
     shortcuts_suspended: bool,
     programmatic: bool,

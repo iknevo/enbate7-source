@@ -10,7 +10,7 @@ explain parts of the code:
 - [`cli.md`](cli.md) and [`transcript-cli.md`](transcript-cli.md): the command
   line.
 - [`streams.md`](streams.md): transcribing pushed audio.
-- [`hex-annotation.md`](hex-annotation.md): the files Annotate saves.
+- [`enbate7-annotation.md`](enbate7-annotation.md): the files Annotate saves.
 - [`local-model.md`](local-model.md): Gemma 4, the English written on this
   computer.
 - [`tinyasr.md`](tinyasr.md): TinyASR Arabic, the small speech model.

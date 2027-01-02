@@ -727,7 +727,7 @@ impl<E: Engine> Worker<E> {
                     return End::Cancelled;
                 }
                 if self.engine.quitting() {
-                    return failed("hex-quitting", "Enbate7 is quitting");
+                    return failed("enbate7-quitting", "Enbate7 is quitting");
                 }
                 if state.phase.lease_expired(Instant::now()) {
                     return failed("lease-expired", "no audio or heartbeat within the lease");

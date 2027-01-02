@@ -59,7 +59,7 @@ fn disc_points(centre: Point, radius: f32) -> Vec<Point> {
         .collect()
 }
 
-pub(crate) fn hex_meter(p: Paint, key: &str, size: f32, progress: f32, closed: f32) -> El {
+pub(crate) fn enbate7_meter(p: Paint, key: &str, size: f32, progress: f32, closed: f32) -> El {
     canvas(meter_shape(p, size, progress, closed))
         .key(key)
         .size(size, size)
@@ -104,7 +104,7 @@ fn settle(t: f64) -> f32 {
 /// the page appears, each of its three steps springing in from just beyond its
 /// place. `handed`: the first step arrives from the download pill already
 /// drawn. Reduced Motion shows it built.
-pub(crate) fn hex_logo(
+pub(crate) fn enbate7_logo(
     p: Paint,
     key: &str,
     size: f32,

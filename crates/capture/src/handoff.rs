@@ -456,9 +456,9 @@ pub struct EngineConfig {
     #[serde(default)]
     pub transcriber: Option<String>,
     #[serde(default)]
-    pub hex_model: Option<String>,
+    pub enbate7_model: Option<String>,
     #[serde(default)]
-    pub hex_language: Option<String>,
+    pub enbate7_language: Option<String>,
     #[serde(default)]
     pub apple_locale: Option<String>,
     #[serde(default, deserialize_with = "lenient_experiments")]
@@ -484,8 +484,8 @@ impl EngineConfig {
         self.experiments.get(name).copied().unwrap_or(false)
     }
 
-    pub fn hex_model(&self) -> Option<String> {
-        self.hex_model
+    pub fn enbate7_model(&self) -> Option<String> {
+        self.enbate7_model
             .as_deref()
             .map(str::trim)
             .filter(|m| !m.is_empty())
@@ -829,7 +829,10 @@ mod tests {
         }"#;
         let engine = parse_scrawl_config(raw);
         assert_eq!(engine.transcriber.as_deref(), Some("hex"));
-        assert_eq!(engine.hex_model().as_deref(), Some("parakeet-tdt-0.6b-v3"));
+        assert_eq!(
+            engine.enbate7_model().as_deref(),
+            Some("parakeet-tdt-0.6b-v3")
+        );
         assert!(engine.experiment("clipboardImage"));
     }
 

@@ -131,7 +131,7 @@ pub fn set_enabled(enabled: bool) -> Result<()> {
         }
         bail!(
             "Enbate7 starts at login through its systemd user service (oolha.service); \
-             turn it off where it was enabled, such as programs.hex.autostart in \
+             turn it off where it was enabled, such as programs.enbate7.autostart in \
              Home Manager or `systemctl --user disable oolha.service`"
         );
     }
@@ -293,8 +293,8 @@ fn nix_wrapper(executable: &Path, profiles: &[PathBuf]) -> Option<PathBuf> {
         .or(Some(wrapper))
 }
 
-/// A version manager's shim for `executable` (mise, asdf: `<root>/shims/hex`
-/// beside `<root>/installs/…/hex`), which outlives the version it runs: only
+/// A version manager's shim for `executable` (mise, asdf: `<root>/shims/enbate7`
+/// beside `<root>/installs/…/enbate7`), which outlives the version it runs: only
 /// one inside the home directory, the user's own and writable by no one else,
 /// that runs Enbate7 from the home directory (a shim whose tool has no version set
 /// there fails).
@@ -313,7 +313,7 @@ fn shim(executable: &Path) -> Option<PathBuf> {
     {
         return runs.then_some(shim);
     }
-    let runs = trusted(&shim) && runs_hex(&shim, &home);
+    let runs = trusted(&shim) && runs_enbate7(&shim, &home);
     *checked = Some((shim.clone(), runs));
     runs.then_some(shim)
 }
@@ -351,8 +351,8 @@ fn trusted(shim: &Path) -> bool {
 }
 
 /// Whether `shim --help`, run from `home`, says it's Enbate7 (other tools are
-/// called `hex` too).
-fn runs_hex(shim: &Path, home: &Path) -> bool {
+/// called `enbate7` too).
+fn runs_enbate7(shim: &Path, home: &Path) -> bool {
     use std::process::{Command, Stdio};
     let Ok(mut child) = Command::new(shim)
         .arg("--help")
@@ -439,38 +439,38 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_entry_starts_hex_with_a_quoted_path() {
-        let entry = entry(Path::new("/home/a b/100%/hex$"));
-        assert!(entry.contains("Exec=\"/home/a b/100%%/hex\\\\$\" start\n"));
+    fn the_entry_starts_enbate7_with_a_quoted_path() {
+        let entry = entry(Path::new("/home/a b/100%/enbate7$"));
+        assert!(entry.contains("Exec=\"/home/a b/100%%/enbate7\\\\$\" start\n"));
         assert!(entry.contains("X-Oolha-Managed=true\n"));
         assert!(starts(&entry));
     }
 
     #[test]
     fn a_version_managers_shim_outlives_the_version() {
-        let root = std::env::temp_dir().join(format!("hex-login-shim-{}", std::process::id()));
-        let executable = root.join("mise/installs/hex/3.1.1/hex");
+        let root = std::env::temp_dir().join(format!("enbate7-login-shim-{}", std::process::id()));
+        let executable = root.join("mise/installs/enbate7/3.1.1/enbate7");
         fs::create_dir_all(executable.parent().unwrap()).unwrap();
         fs::write(&executable, "").unwrap();
         assert_eq!(shim_path(&executable, &root), None);
         fs::create_dir_all(root.join("mise/shims")).unwrap();
-        fs::write(root.join("mise/shims/hex"), "").unwrap();
+        fs::write(root.join("mise/shims/enbate7"), "").unwrap();
         assert_eq!(
             shim_path(&executable, &root),
-            Some(root.join("mise/shims/hex"))
+            Some(root.join("mise/shims/enbate7"))
         );
-        assert_eq!(shim_path(Path::new("/usr/bin/hex"), &root), None);
+        assert_eq!(shim_path(Path::new("/usr/bin/enbate7"), &root), None);
         // Outside the home directory a shim is nobody's to trust.
         assert_eq!(shim_path(&executable, Path::new("/home/nobody")), None);
         // The entry's program reads back through both levels of escaping.
-        let odd = Path::new("/tmp/my $dir/100%/a\"b\\c/hex");
+        let odd = Path::new("/tmp/my $dir/100%/a\"b\\c/enbate7");
         assert_eq!(program(&entry(odd)).as_deref(), Some(odd));
         fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
     fn a_nix_package_starts_through_its_wrapper() {
-        let root = std::env::temp_dir().join(format!("hex-login-nix-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("enbate7-login-nix-{}", std::process::id()));
         let package = |version: &str| {
             let package = root.join("store").join(version);
             for file in ["bin/enbate7", "libexec/enbate7/enbate7"] {
@@ -514,8 +514,8 @@ mod tests {
     }
 
     #[test]
-    fn a_symlinked_entry_is_never_hexs() {
-        let root = std::env::temp_dir().join(format!("hex-login-link-{}", std::process::id()));
+    fn a_symlinked_entry_is_never_enbate7s() {
+        let root = std::env::temp_dir().join(format!("enbate7-login-link-{}", std::process::id()));
         fs::create_dir_all(&root).unwrap();
         let target = root.join("target.desktop");
         fs::write(
@@ -537,7 +537,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let directory = std::env::temp_dir().join(format!("hex-autostart-{unique}"));
+        let directory = std::env::temp_dir().join(format!("enbate7-autostart-{unique}"));
         fs::create_dir_all(&directory).unwrap();
         let entry = directory.join("io.github.iknevo.oolha.desktop");
         fs::write(
@@ -553,22 +553,22 @@ mod tests {
     }
 
     #[test]
-    fn an_entry_whose_program_is_gone_starts_this_hex() {
+    fn an_entry_whose_program_is_gone_starts_this_enbate7() {
         assert_eq!(
-            program(&entry(Path::new("/home/a b/100%/hex$"))),
-            Some(PathBuf::from("/home/a b/100%/hex$"))
+            program(&entry(Path::new("/home/a b/100%/enbate7$"))),
+            Some(PathBuf::from("/home/a b/100%/enbate7$"))
         );
         let unique = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let directory = std::env::temp_dir().join(format!("hex-autostart-refresh-{unique}"));
+        let directory = std::env::temp_dir().join(format!("enbate7-autostart-refresh-{unique}"));
         fs::create_dir_all(&directory).unwrap();
-        let launcher = directory.join("hex");
+        let launcher = directory.join("enbate7");
         fs::write(&launcher, "").unwrap();
         let path = directory.join("io.github.iknevo.oolha.desktop");
         // A downloaded binary that has since moved.
-        fs::write(&path, entry(&directory.join("Downloads/hex"))).unwrap();
+        fs::write(&path, entry(&directory.join("Downloads/enbate7"))).unwrap();
         refresh_in(&directory, &launcher).unwrap();
         assert_eq!(fs::read_to_string(&path).unwrap(), entry(&launcher));
         // Turned off in the desktop's settings: left off.
@@ -580,12 +580,12 @@ mod tests {
     }
 
     #[test]
-    fn an_enabled_systemd_unit_starts_hex_at_login() {
+    fn an_enabled_systemd_unit_starts_enbate7_at_login() {
         let unique = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let units = std::env::temp_dir().join(format!("hex-login-units-{unique}"));
+        let units = std::env::temp_dir().join(format!("enbate7-login-units-{unique}"));
         assert!(!service_enabled_in(&units));
         fs::create_dir_all(&units).unwrap();
         fs::write(units.join("oolha.service"), "[Unit]\n").unwrap();

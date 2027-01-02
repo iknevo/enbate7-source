@@ -124,7 +124,7 @@ impl Backoff {
         keyboard_generation: u32,
         session_last_ms: Option<u32>,
         hook_last_ms: u32,
-        hex_foreground: bool,
+        enbate7_foreground: bool,
     ) -> Decision {
         if keyboard_generation != self.seen_keyboard_generation {
             self.seen_keyboard_generation = keyboard_generation;
@@ -148,7 +148,7 @@ impl Backoff {
             hook_last_ms,
             self.last_rearm_ms,
             self.wait_ms,
-            hex_foreground,
+            enbate7_foreground,
         ) {
             return Decision::Idle;
         }
@@ -294,7 +294,7 @@ fn rearm_silent(now_ms: u32, hook_last_ms: u32, first: bool) {
     let elevated = in_front.elevation.label();
     let hooks_silent_ms = silence_since(now_ms, hook_last_ms);
     let keyboard_silent_ms = silence_since(now_ms, LAST_KEYBOARD_EVENT_MS.load(Ordering::Relaxed));
-    if foreground::blocks_hooks(in_front.elevation, foreground::hex_elevation()) {
+    if foreground::blocks_hooks(in_front.elevation, foreground::enbate7_elevation()) {
         let note = BACKOFF
             .lock()
             .unwrap_or_else(|error| error.into_inner())
@@ -390,9 +390,9 @@ fn should_rearm(
     hook_last_ms: u32,
     last_rearm_ms: u32,
     wait_ms: u32,
-    hex_foreground: bool,
+    enbate7_foreground: bool,
 ) -> bool {
-    !hex_foreground
+    !enbate7_foreground
         && now_ms.wrapping_sub(session_last_ms) <= SESSION_INPUT_MS
         && now_ms.wrapping_sub(hook_last_ms) >= HOOK_SILENCE_MS
         && (last_rearm_ms == 0 || now_ms.wrapping_sub(last_rearm_ms) >= wait_ms)

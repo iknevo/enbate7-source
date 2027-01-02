@@ -206,7 +206,7 @@ mod tests {
     #[test]
     fn downloads_are_checked_against_size_and_sha256() {
         let directory =
-            std::env::temp_dir().join(format!("hex-update-verify-{}", std::process::id()));
+            std::env::temp_dir().join(format!("enbate7-update-verify-{}", std::process::id()));
         fs::create_dir_all(&directory).unwrap();
         let path = directory.join("file");
         fs::write(&path, b"new").unwrap();
@@ -227,7 +227,7 @@ mod tests {
     #[test]
     fn a_finished_download_is_reused_without_the_network() {
         let directory =
-            std::env::temp_dir().join(format!("hex-update-reuse-{}", std::process::id()));
+            std::env::temp_dir().join(format!("enbate7-update-reuse-{}", std::process::id()));
         let _ = fs::remove_dir_all(&directory);
         let source = directory.join("source");
         fs::create_dir_all(&directory).unwrap();

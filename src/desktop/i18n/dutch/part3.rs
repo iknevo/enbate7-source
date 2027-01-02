@@ -365,7 +365,7 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("Needs a shortcut with a key, like {}", "Vereist een sneltoets met een toets, zoals {}"),
     ("How it works", "Hoe het werkt"),
     ("Turn Enbate7 on in every app whenever it opens", "Schakel Enbate7 in elke app in zodra die opent"),
-    ("Configure mouse shortcuts in your Wayland desktop using the enbate7 commands", "Stel muissneltoetsen in je Wayland-bureaublad in met de hex-commando’s"),
+    ("Configure mouse shortcuts in your Wayland desktop using the enbate7 commands", "Stel muissneltoetsen in je Wayland-bureaublad in met de enbate7-commando’s"),
     ("Accessibility", "Toegankelijkheid"),
     ("Allow", "Sta toe"),
     ("Enbate7 cannot recognize the dictation shortcut or paste into other apps.", "Enbate7 kan de dictatiesneltoets niet herkennen en niet plakken in andere apps."),

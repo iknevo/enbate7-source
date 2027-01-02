@@ -1,13 +1,13 @@
 //! Capture settings, present only in builds with the `capture` build option.
 
 use super::Key;
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 use super::{Kind, key, optional};
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 use crate::app_settings::HotkeySlot;
 
 /// Captures exist only in builds with the `capture` build option.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 pub const CAPTURE_KEYS: &[Key] = &[
     key(
         "capture.enabled",
@@ -45,7 +45,7 @@ pub const CAPTURE_KEYS: &[Key] = &[
         "Let screen recordings, captures included, show Enbate7's capsules, ink, and HUD (for demos)",
     ),
 ];
-#[cfg(not(hex_capture))]
+#[cfg(not(enbate7_capture))]
 pub const CAPTURE_KEYS: &[Key] = &[];
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 const RETENTION_DAYS: Kind = Kind::Integer { min: 1, max: 3650 };

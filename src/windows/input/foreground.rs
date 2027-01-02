@@ -107,18 +107,18 @@ impl Foreground {
 
 /// Whether Enbate7 itself runs elevated, read once: it cannot change while the
 /// process runs.
-pub(super) fn hex_elevation() -> Elevation {
-    static HEX: OnceLock<Elevation> = OnceLock::new();
+pub(super) fn enbate7_elevation() -> Elevation {
+    static OWN: OnceLock<Elevation> = OnceLock::new();
     // SAFETY: the pseudo-handle of the current process needs no closing.
-    *HEX.get_or_init(|| unsafe { process_elevation(GetCurrentProcess()) })
+    *OWN.get_or_init(|| unsafe { process_elevation(GetCurrentProcess()) })
 }
 
 /// Whether Windows surely keeps the foreground's input from Enbate7's hooks:
 /// its token says elevated and Enbate7's says not. Anything less certain
 /// re-arms, since a needless re-arm is cheap and a wrong skip leaves the
 /// shortcut dead.
-pub(super) fn blocks_hooks(foreground: Elevation, hex: Elevation) -> bool {
-    foreground == Elevation::Elevated && hex == Elevation::NotElevated
+pub(super) fn blocks_hooks(foreground: Elevation, enbate7: Elevation) -> bool {
+    foreground == Elevation::Elevated && enbate7 == Elevation::NotElevated
 }
 
 /// The file name of `process`'s executable.
@@ -183,7 +183,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_a_readable_elevated_window_over_a_plain_hex_skips_the_rearm() {
+    fn only_a_readable_elevated_window_over_a_plain_enbate7_skips_the_rearm() {
         use Elevation::*;
         assert!(blocks_hooks(Elevated, NotElevated));
         // A refused token proves no extra rights: an anti-cheat game behind

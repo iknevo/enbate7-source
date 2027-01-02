@@ -11,9 +11,9 @@ export default bench({
     // Needs an unlocked session: it ends on the window's first painted frame.
     // A returning user's launch: the GPU shader caches stay warm (strobe's
     // default), as after any earlier launch (docs/perf.md).
-    window: native("hex"),
+    window: native("enbate7"),
     // A login launch with no window. Runs on a locked session too.
-    tray: native("hex", { args: ["--hidden"], window: false }),
+    tray: native("enbate7", { args: ["--hidden"], window: false }),
   },
   cases: {
     "cold-launch": {

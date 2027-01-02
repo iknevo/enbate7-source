@@ -1,9 +1,9 @@
 //! The single-instance socket: one Enbate7 process per user and data root.
 //!
 //! The running process binds `service.sock` next to its `service.lock`. A
-//! later `hex` forwards `Activate` (with the launcher's activation token) and
+//! later `enbate7` forwards `Activate` (with the launcher's activation token) and
 //! exits; Annotate's recording commands and `Status` ride the same socket.
-//! The `hex` control commands (`crate::control`) reach Enbate7 through its local
+//! The `enbate7` control commands (`crate::control`) reach Enbate7 through its local
 //! API instead, answered by `linux_app`'s control host; dictation commands go
 //! from there straight to the listener's command queue, never through the
 //! window's thread. This module also owns the
@@ -345,7 +345,7 @@ impl Session {
     }
 }
 
-/// Where the socket hands a `hex` shortcut command: the running listener's
+/// Where the socket hands an `enbate7` shortcut command: the running listener's
 /// queue, once it reports its session.
 #[derive(Clone)]
 pub(crate) struct ShortcutRoute {
@@ -857,7 +857,7 @@ pub(crate) fn notify(state: &str) {
 }
 
 fn unit() -> String {
-    std::env::var("HEX_SYSTEMD_UNIT")
+    std::env::var("ENBATE7_SYSTEMD_UNIT")
         .ok()
         .filter(|unit| !unit.is_empty())
         .unwrap_or_else(|| {
@@ -887,12 +887,12 @@ pub(crate) fn supervised() -> bool {
 }
 
 /// A custom data root uses only its supplied desktop environment, not the
-/// user's manager or discovered display sockets. `HEX_SYSTEMD_UNIT` opts an
+/// user's manager or discovered display sockets. `ENBATE7_SYSTEMD_UNIT` opts an
 /// isolated test into a managed unit explicitly. A root that names the
 /// default folder (Home Manager's unit sets it, #1140) is not custom.
 fn custom_root() -> bool {
-    std::env::var_os("HEX_SYSTEMD_UNIT").is_none()
-        && std::env::var_os("HEX_APPLICATION_SUPPORT_DIR")
+    std::env::var_os("ENBATE7_SYSTEMD_UNIT").is_none()
+        && std::env::var_os("ENBATE7_APPLICATION_SUPPORT_DIR")
             .is_some_and(|root| !default_root(Path::new(&root), dirs::data_dir().as_deref()))
 }
 
@@ -983,7 +983,7 @@ pub(crate) fn another_instance_answers() -> bool {
     false
 }
 
-/// `hex`, `enbate7 app`, and `enbate7 start`: forward to the running instance, start
+/// `enbate7`, `enbate7 app`, and `enbate7 start`: forward to the running instance, start
 /// the systemd unit, or tell the caller to become the instance.
 pub(crate) fn launch(activation: &Activation, show: bool) -> Result<Launch> {
     let activate = || Request::Activate {
@@ -1245,16 +1245,16 @@ mod tests {
     fn the_default_folder_named_explicitly_is_not_a_custom_root() {
         let data = Path::new("/home/alex/.local/share");
         assert!(default_root(
-            Path::new("/home/alex/.local/share/hex"),
+            Path::new("/home/alex/.local/share/enbate7"),
             Some(data)
         ));
         assert!(default_root(
-            Path::new("/home/alex/.local/share/hex/"),
+            Path::new("/home/alex/.local/share/enbate7/"),
             Some(data)
         ));
-        assert!(!default_root(Path::new("/tmp/hex-test"), Some(data)));
+        assert!(!default_root(Path::new("/tmp/enbate7-test"), Some(data)));
         assert!(!default_root(
-            Path::new("/home/alex/.local/share/hex"),
+            Path::new("/home/alex/.local/share/enbate7"),
             None
         ));
     }

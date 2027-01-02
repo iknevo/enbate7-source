@@ -1,4 +1,4 @@
-//! `hex` control: the typed command/reply protocol an agent uses to drive the
+//! `enbate7` control: the typed command/reply protocol an agent uses to drive the
 //! one running Enbate7, the settings registry behind `enbate7 settings`, and the CLI
 //! client. Transports (the macOS local API's `POST /control`) only move
 //! [`ControlRequest`]s and [`ControlResponse`]s; the app's host carries out
@@ -561,7 +561,7 @@ pub struct ControlCall {
     pub reply: SyncSender<ControlResponse>,
 }
 
-/// Rejects a request from a `hex` built for another protocol version.
+/// Rejects a request from an `enbate7` built for another protocol version.
 pub fn check_version(request: &ControlRequest) -> Result<(), ControlError> {
     if request.version == CONTROL_VERSION {
         return Ok(());
@@ -573,8 +573,8 @@ pub fn version_mismatch(version: u64) -> ControlError {
     ControlError::new(
         "version-mismatch",
         format!(
-            "this hex speaks control version {version}, but the running Enbate7 speaks \
-             {CONTROL_VERSION}; use the hex inside the running app or restart Enbate7"
+            "this enbate7 speaks control version {version}, but the running Enbate7 speaks \
+             {CONTROL_VERSION}; use the enbate7 inside the running app or restart Enbate7"
         ),
     )
 }
@@ -778,7 +778,7 @@ pub struct ModelInfo {
     /// which is what recognition hints became. Use `vocabulary`.
     pub supports_recognition_hints: bool,
     /// Where the file is or comes from: `download` (Enbate7 downloads it),
-    /// `hex` (Enbate7's own download), `imported` (Enbate7's copy of a file you
+    /// `enbate7` (Enbate7's own download), `imported` (Enbate7's copy of a file you
     /// added), or `found: owner/name@abcdef1` (another app's download in the
     /// Hugging Face cache, used where it is).
     #[serde(default)]
@@ -1252,7 +1252,7 @@ mod tests {
 
     /// The newer fields are optional, so a reply from an older Enbate7 still reads.
     #[test]
-    fn a_model_listing_from_an_older_hex_reads_without_the_newer_fields() {
+    fn a_model_listing_from_an_older_enbate7_reads_without_the_newer_fields() {
         let info: ModelInfo = serde_json::from_value(serde_json::json!({
             "id": "parakeet_v3", "name": "Parakeet", "languages": ["en"],
             "size": "640 MB", "installed": true, "selected": true, "streams": false,
@@ -1274,7 +1274,7 @@ mod tests {
         use crate::transcription::gguf_header::TensorTypes;
         use crate::transcription::gguf_header::tests::gguf;
         let models =
-            std::env::temp_dir().join(format!("hex-control-models-{}", std::process::id()));
+            std::env::temp_dir().join(format!("enbate7-control-models-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&models);
         std::fs::create_dir_all(&models).unwrap();
         crate::transcription::models::set_test_models_dir(Some(models.clone()));

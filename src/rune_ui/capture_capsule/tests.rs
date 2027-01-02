@@ -1,6 +1,6 @@
-//! The capsule's states at rest (goldens, and `HEX_CAPSULE_SNAPS` stills)
+//! The capsule's states at rest (goldens, and `ENBATE7_CAPSULE_SNAPS` stills)
 //! and its changes played frame by frame (motion checks, and with
-//! `HEX_CAPSULE_MOTION` the frames and motion-lint traces).
+//! `ENBATE7_CAPSULE_MOTION` the frames and motion-lint traces).
 
 use std::sync::Arc;
 #[cfg(target_os = "macos")]
@@ -616,7 +616,7 @@ const GOLDENS: &[&str] = &[
 const GOLDENS: &[&str] = &["saved"];
 
 /// States against `tests/golden/capture-capsule-*.png`;
-/// `HEX_UPDATE_GOLDENS=1` rewrites them. Without a GPU adapter they skip.
+/// `ENBATE7_UPDATE_GOLDENS=1` rewrites them. Without a GPU adapter they skip.
 #[test]
 fn capture_capsule_goldens() {
     super::surface::FIXTURE_SHORTCUT.set(true);
@@ -644,15 +644,15 @@ fn capture_capsule_goldens() {
     assert!(misses.is_empty(), "{}", misses.join("\n"));
 }
 
-/// `HEX_CAPSULE_SNAPS=<folder>` writes every state, light and dark;
-/// `HEX_CAPSULE_LANGUAGE=de` (any interface language code) in that language.
+/// `ENBATE7_CAPSULE_SNAPS=<folder>` writes every state, light and dark;
+/// `ENBATE7_CAPSULE_LANGUAGE=de` (any interface language code) in that language.
 #[test]
 fn capture_capsule_snapshots() {
     super::surface::FIXTURE_SHORTCUT.set(true);
-    let Some(folder) = std::env::var_os("HEX_CAPSULE_SNAPS") else {
+    let Some(folder) = std::env::var_os("ENBATE7_CAPSULE_SNAPS") else {
         return;
     };
-    if let Ok(language) = std::env::var("HEX_CAPSULE_LANGUAGE") {
+    if let Ok(language) = std::env::var("ENBATE7_CAPSULE_LANGUAGE") {
         crate::desktop::i18n::apply(Some(&language));
     }
     let Ok(gpu) = rune::render::Gpu::try_new(rune::render::Gpu::instance(), None) else {

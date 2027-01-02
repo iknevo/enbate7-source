@@ -23,7 +23,7 @@ use serde::Deserialize;
 /// Properties every PipeWire ALSA stream Enbate7 opens carries: no remembered
 /// target, so a move lasts only for that stream, and Enbate7's PID to find it.
 const STREAM_PROPERTIES: &str = "PIPEWIRE_ALSA";
-const PID_PROPERTY: &str = "hex.process.id";
+const PID_PROPERTY: &str = "enbate7.process.id";
 /// The PID every sound server stream carries, which streams through
 /// PulseAudio's ALSA plugin have without [`STREAM_PROPERTIES`].
 const APPLICATION_PID_PROPERTY: &str = "application.process.id";
@@ -42,7 +42,7 @@ pub(crate) fn mark_streams() {
     unsafe { std::env::set_var(STREAM_PROPERTIES, properties) };
 }
 
-/// The stream properties: a stable `hex` application and node name (the
+/// The stream properties: a stable `enbate7` application and node name (the
 /// ALSA plugin otherwise names it after the binary with spaces, which
 /// varies by packaging), so tools such as audio idle inhibitors can tell
 /// Enbate7's microphone stream apart and ignore it. `media.role` is deliberately
@@ -55,7 +55,7 @@ fn stream_properties(pid: u32) -> String {
     )
 }
 
-const STREAM_NAME: &str = "hex";
+const STREAM_NAME: &str = "enbate7";
 
 #[derive(Deserialize)]
 struct Source {
@@ -594,7 +594,7 @@ mod tests {
     fn own_streams_are_found_by_either_process_id() {
         let outputs: Vec<SourceOutput> = serde_json::from_str(
             r#"[
-              {"index": 10, "source": 3, "properties": {"hex.process.id": "42"}},
+              {"index": 10, "source": 3, "properties": {"enbate7.process.id": "42"}},
               {"index": 11, "source": 3, "properties": {"application.process.id": "42"}},
               {"index": 12, "source": 3, "properties": {"application.process.id": "7"}},
               {"index": 13, "source": 3}
@@ -611,10 +611,10 @@ mod tests {
     #[test]
     fn streams_carry_a_stable_name_without_spaces() {
         let properties = stream_properties(42);
-        assert!(properties.contains("application.name = \"hex\""));
-        assert!(properties.contains("node.name = \"hex\""));
+        assert!(properties.contains("application.name = \"enbate7\""));
+        assert!(properties.contains("node.name = \"enbate7\""));
         assert!(properties.contains("state.restore-target = false"));
-        assert!(properties.contains("hex.process.id = 42"));
+        assert!(properties.contains("enbate7.process.id = 42"));
         assert!(!properties.contains("media.role"));
     }
 

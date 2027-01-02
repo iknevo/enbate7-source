@@ -6,7 +6,7 @@ use super::*;
 use crate::desktop::process_exit::{PendingWork, arm_deadline, set_pending_work};
 
 impl LinuxDesktopHost {
-    /// Stops listening because Enbate7 is quitting (a restart, an update, `hex
+    /// Stops listening because Enbate7 is quitting (a restart, an update, `enbate7
     /// quit`), not because the person disabled it, so Enbate7's GNOME custom
     /// shortcuts stay as they are: rewriting them on every restart can leave
     /// GNOME's shortcut daemon holding a stale key (#3207, #3681).

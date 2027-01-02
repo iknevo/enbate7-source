@@ -202,54 +202,54 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("Or click the pen on the bar, then drag to draw. Click it again or press Esc to stop.", ["Albo kliknij pióro na pasku i przeciągnij, aby rysować. Kliknij je ponownie lub naciśnij Esc, aby zakończyć.", "或点击栏上的画笔，然后拖动绘制。再次点击或按 Esc 停止。", "またはバーのペンをクリックし、ドラッグして描きます。もう一度クリックするか Esc で終了します", "Oder klicke auf den Stift in der Leiste und ziehe zum Zeichnen. Klicke erneut oder drücke Esc zum Beenden.", "O haz clic en el lápiz de la barra y arrastra para dibujar. Haz clic de nuevo o pulsa Esc para parar.", "Або натисніть перо на панелі й перетягуйте, щоб малювати. Натисніть його знову або Esc, щоб зупинити."]),
     ("Tap the shortcut again: the annotation is copied, ready to paste", ["Stuknij skrót ponownie: adnotacja zostaje skopiowana i jest gotowa do wklejenia", "再次轻按快捷键：批注已复制，可直接粘贴", "もう一度ショートカットをタップすると、注釈がコピーされ、貼り付けられる状態になります", "Tippe erneut auf das Kürzel: Die Annotation wird kopiert und ist bereit zum Einfügen", "Vuelve a tocar el atajo: la anotación se copia, lista para pegar", "Торкніться сполучення клавіш ще раз: анотацію скопійовано, її можна вставити"]),
     ("Draw", ["Rysuj", "绘制", "描く", "Zeichnen", "Dibujar", "Малювати"]),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("Could not update Annotate:", ["Nie udało się zaktualizować Adnotacji:", "无法更新 Annotate：", "Annotate を更新できませんでした:", "Annotate konnte nicht aktualisiert werden:", "No se pudo actualizar Annotate:", "Не вдалося оновити Annotate:"]),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("Dictation model", ["Model dyktowania", "听写模型", "音声入力モデル", "Diktiermodell", "Modelo de dictado", "Модель диктування"]),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("Uses Enbate7's dictation model", ["Używa modelu dyktowania Enbate7", "使用 Enbate7 的听写模型", "Enbate7 の音声入力モデルを使用", "Verwendet Enbate7' Diktiermodell", "Usa el modelo de dictado de Enbate7", "Використовує модель диктування Enbate7"]),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("Apple's speech recognizer", ["Rozpoznawanie mowy Apple", "Apple 语音识别", "Apple の音声認識", "Apples Spracherkennung", "Reconocimiento de voz de Apple", "Розпізнавання мовлення Apple"]),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("Video for 7 days", ["Wideo przez 7 dni", "视频保留 7 天", "ビデオは 7 日間", "Video 7 Tage", "Vídeo durante 7 días", "Відео 7 днів"]),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("Video for 30 days", ["Wideo przez 30 dni", "视频保留 30 天", "ビデオは 30 日間", "Video 30 Tage", "Vídeo durante 30 días", "Відео 30 днів"]),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("Video for {} days", ["Wideo przez {} dni", "视频保留 {} 天", "ビデオは {} 日間", "Video {} Tage", "Vídeo durante {} días", "Відео {} дн."]),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("Annotations for {} days", ["Adnotacje przez {} dni", "批注保留 {} 天", "注釈は {} 日間", "Annotationen {} Tage", "Anotaciones durante {} días", "Анотації {} дн."]),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("Annotations stay until you remove them", ["Adnotacje zostają, dopóki ich nie usuniesz", "批注会保留到你删除为止", "注釈は削除するまで残ります", "Annotationen bleiben, bis du sie entfernst", "Las anotaciones se quedan hasta que las elimines", "Анотації лишаються, доки ви їх не видалите"]),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("Enbate7 leaves the Annotate shortcut to Scrawl until you switch", ["Enbate7 zostawia skrót Adnotacji aplikacji Scrawl, dopóki nie przełączysz", "在你切换之前，Enbate7 会把 Annotate 快捷键留给 Scrawl", "切り替えるまで、Enbate7 は Annotate のショートカットを Scrawl に任せます", "Enbate7 überlässt Scrawl das Annotate-Kürzel, bis du wechselst", "Enbate7 deja el atajo de Annotate a Scrawl hasta que cambies", "Enbate7 залишає комбінацію Annotate для Scrawl, доки ви не перемкнетеся"]),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("Waiting for Scrawl to quit…", ["Czekam na zamknięcie Scrawl…", "正在等待 Scrawl 退出…", "Scrawl の終了を待っています…", "Warten, bis Scrawl beendet ist…", "Esperando a que Scrawl se cierre…", "Очікування завершення Scrawl…"]),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("Scrawl is running", ["Scrawl jest uruchomiony", "Scrawl 正在运行", "Scrawl が実行中です", "Scrawl läuft", "Scrawl está abierto", "Scrawl запущено"]),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("Use Enbate7 for annotations", ["Używaj Enbate7 do adnotacji", "用 Enbate7 批注", "注釈に Enbate7 を使う", "Enbate7 für Annotationen verwenden", "Usar Enbate7 para anotar", "Використовувати Enbate7 для анотацій"]),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("Tap {}, talk and draw. Tap again and it's copied.", ["Stuknij {}, mów i rysuj. Stuknij ponownie, a zostanie skopiowane.", "轻按 {}，边说边画。再按一次即复制。", "{} をタップして話しながら描き、もう一度タップするとコピーされます", "Tippe {}, sprich und zeichne. Tippe erneut und es ist kopiert.", "Toca {}, habla y dibuja. Vuelve a tocar y se copia.", "Торкніться {}, говоріть і малюйте. Торкніться ще раз, і все скопійовано."]),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("Hold while recording to draw", ["Podczas nagrywania przytrzymaj, aby rysować", "录制时按住即可绘制", "録画中に押したままで描画", "Während der Aufnahme halten zum Zeichnen", "Mantén pulsado mientras graba para dibujar", "Під час запису утримуйте, щоб малювати"]),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("Enbate7 can't see your screen yet", ["Enbate7 jeszcze nie widzi twojego ekranu", "Enbate7 还看不到你的屏幕", "Enbate7 はまだ画面を見られません", "Enbate7 kann deinen Bildschirm noch nicht sehen", "Enbate7 aún no puede ver tu pantalla", "Enbate7 ще не бачить ваш екран"]),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("After an annotation", ["Po adnotacji", "批注之后", "注釈のあと", "Nach einer Annotation", "Después de una anotación", "Після анотації"]),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("Folder", ["Folder", "文件夹", "フォルダ", "Ordner", "Carpeta", "Папка"]),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("Change…", ["Zmień…", "更改…", "変更…", "Ändern…", "Cambiar…", "Змінити…"]),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("Show Enbate7 in screen recordings", ["Pokazuj Enbate7 w nagraniach ekranu", "在屏幕录制中显示 Enbate7", "画面収録に Enbate7 を表示", "Enbate7 in Bildschirmaufnahmen zeigen", "Mostrar Enbate7 en grabaciones de pantalla", "Показувати Enbate7 у записах екрана"]),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("Include the capsule, ink, and HUD", ["Uwzględnij kapsułę, atrament i HUD", "包含胶囊、墨迹和 HUD", "カプセル、インク、HUD を含める", "Kapsel, Tinte und HUD einschließen", "Incluir la cápsula, la tinta y el HUD", "Включити капсулу, чорнило й HUD"]),
     ("Screen Recording", ["Nagrywanie ekranu", "屏幕录制", "画面収録", "Bildschirmaufnahme", "Grabación de pantalla", "Запис екрана"]),
     ("Lets Annotate record your screen", ["Pozwala Adnotacjom nagrywać ekran", "允许 Annotate 录制你的屏幕", "Annotate に画面の録画を許可します", "Erlaubt Annotate, deinen Bildschirm aufzunehmen", "Permite que Annotate grabe tu pantalla", "Дозволяє Annotate записувати ваш екран"]),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("Transcriber", ["Transkrypcja", "转写引擎", "文字起こし", "Transkription", "Transcriptor", "Транскрибатор"]),
     ("Annotations folder", ["Folder adnotacji", "批注文件夹", "注釈フォルダ", "Annotationsordner", "Carpeta de anotaciones", "Папка анотацій"]),
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     ("Keep", ["Przechowuj", "保留", "保持期間", "Behalten", "Conservar", "Зберігати"]),
     ("Add application", ["Dodaj aplikację", "添加应用", "アプリを追加", "App hinzufügen", "Añadir aplicación", "Додати програму"]),
     ("Close", ["Zamknij", "关闭", "閉じる", "Schließen", "Cerrar", "Закрити"]),
@@ -514,7 +514,7 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("Needs a shortcut with a key, like {}", ["Wymaga skrótu z klawiszem, np. {}", "需要带按键的快捷键，例如 {}", "キーを含むショートカットが必要です（例: {}）", "Braucht ein Kürzel mit einer Taste, etwa {}", "Necesita un atajo con una tecla, como {}", "Потрібна комбінація з клавішею, наприклад {}"]),
     ("How it works", ["Jak to działa", "工作原理", "仕組み", "So funktioniert es", "Cómo funciona", "Як це працює"]),
     ("Turn Enbate7 on in every app whenever it opens", ["Włączaj Enbate7 we wszystkich aplikacjach przy każdym uruchomieniu", "每次打开时在所有应用中启用 Enbate7", "起動するたびに、すべてのアプリで Enbate7 をオンにする", "Enbate7 bei jedem Start in allen Apps einschalten", "Activar Enbate7 en todas las apps cada vez que se abra", "Вмикати Enbate7 в усіх програмах під час кожного запуску"]),
-    ("Configure mouse shortcuts in your Wayland desktop using the enbate7 commands", ["Skonfiguruj skróty myszy w ustawieniach pulpitu Wayland za pomocą poleceń hex", "使用 hex 命令在 Wayland 桌面设置中配置鼠标快捷键", "hex コマンドを使って Wayland デスクトップでマウスショートカットを設定してください", "Maus-Shortcuts in den Wayland-Desktop-Einstellungen mit den hex-Befehlen konfigurieren", "Configura los atajos del ratón en tu escritorio Wayland mediante los comandos hex", "Налаштуйте сполучення з мишею у своєму робочому столі Wayland за допомогою команд hex"]),
+    ("Configure mouse shortcuts in your Wayland desktop using the enbate7 commands", ["Skonfiguruj skróty myszy w ustawieniach pulpitu Wayland za pomocą poleceń enbate7", "使用 enbate7 命令在 Wayland 桌面设置中配置鼠标快捷键", "enbate7 コマンドを使って Wayland デスクトップでマウスショートカットを設定してください", "Maus-Shortcuts in den Wayland-Desktop-Einstellungen mit den enbate7-Befehlen konfigurieren", "Configura los atajos del ratón en tu escritorio Wayland mediante los comandos enbate7", "Налаштуйте сполучення з мишею у своєму робочому столі Wayland за допомогою команд enbate7"]),
     ("Accessibility", ["Dostępność", "辅助功能", "アクセシビリティ", "Bedienungshilfen", "Accesibilidad", "Доступність"]),
     ("Allow", ["Zezwól", "允许", "許可", "Erlauben", "Permitir", "Дозволити"]),
     ("Enbate7 cannot recognize the dictation shortcut or paste into other apps.", ["Enbate7 nie rozpozna skrótu dyktowania ani nie wklei tekstu w innych aplikacjach.", "Enbate7 无法在其他应用中识别听写快捷键或粘贴文字。", "Enbate7 はほかのアプリで音声入力ショートカットを認識できず、貼り付けもできません。", "Enbate7 erkennt das Diktierkürzel in anderen Apps nicht und kann dort nichts einfügen.", "Enbate7 no puede reconocer el atajo de dictado ni pegar en otras apps.", "Enbate7 не може розпізнати сполучення клавіш для диктування або вставити текст в інші програми."]),

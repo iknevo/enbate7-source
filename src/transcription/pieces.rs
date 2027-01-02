@@ -1,6 +1,6 @@
 //! A saved recording read as pieces: streaming decode, downmix, 16 kHz
 //! resampling, and the quiet-point cut the GGUF adapters use for a long clip,
-//! so a caller holds about one 30 s piece instead of the whole file. `hex
+//! so a caller holds about one 30 s piece instead of the whole file. `enbate7
 //! transcribe` and a finished capture's transcription share it.
 //!
 //! WAV reads through Hound, as the local API reads an upload; every other
@@ -421,7 +421,7 @@ mod tests {
     /// parallel in one process and share `TMPDIR`.
     fn temp(name: &str) -> std::path::PathBuf {
         std::env::temp_dir().join(format!(
-            "hex-transcribe-pieces-{name}-{}.wav",
+            "enbate7-transcribe-pieces-{name}-{}.wav",
             std::process::id()
         ))
     }
@@ -650,7 +650,7 @@ mod tests {
     /// Each fixture is half a second of a 440 Hz sine, with video beside it
     /// in `sine-video.mp4`.
     #[test]
-    fn every_container_hex_reads_decodes_to_its_sixteen_kilohertz_audio() {
+    fn every_container_enbate7_reads_decodes_to_its_sixteen_kilohertz_audio() {
         for name in [
             "sine-aac.m4a",
             "sine-aac.caf",
@@ -735,7 +735,7 @@ mod tests {
 
     #[test]
     fn a_missing_file_keeps_its_own_error() {
-        let error = Pieces::open(Path::new("/nonexistent/hex-transcribe.wav")).unwrap_err();
+        let error = Pieces::open(Path::new("/nonexistent/enbate7-transcribe.wav")).unwrap_err();
         assert!(matches!(error, PieceError::Io(_)), "{error:?}");
     }
 

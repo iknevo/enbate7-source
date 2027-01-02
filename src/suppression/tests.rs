@@ -155,7 +155,7 @@ fn a_keyless_flags_change_never_presses_or_releases_fn() {
     );
 }
 
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 #[test]
 fn a_capture_logs_only_keys_that_reach_the_app() {
     const ESCAPE: u16 = 53;
@@ -4036,7 +4036,7 @@ fn short_taps_chords_and_other_bindings_never_break_the_chord() {
 }
 
 #[test]
-fn locked_and_toggle_captures_break_the_chord_only_for_presses_hex_owns() {
+fn locked_and_toggle_captures_break_the_chord_only_for_presses_enbate7_owns() {
     let now = capture_time();
     let at = |ms| now + Duration::from_millis(ms);
 
@@ -4310,7 +4310,7 @@ fn the_dictation_tap_queues_a_recording_press_for_the_recorder() {
 
 /// Enbate7's own synthetic events are not the user's key, even when it is bound.
 #[test]
-fn the_dictation_tap_passes_hexs_own_synthetic_microphone_key_through() {
+fn the_dictation_tap_passes_enbate7s_own_synthetic_microphone_key_through() {
     let test = MicrophoneKeyTest::new(true);
     test.bind_dictation();
     let (mut context, receiver) = test_tap_context(false);
@@ -5028,7 +5028,7 @@ fn hid_evidence_while_locked_is_ignored() {
 }
 
 #[test]
-fn chord_evidence_skips_escape_and_hex_shortcuts() {
+fn chord_evidence_skips_escape_and_enbate7_shortcuts() {
     let hotkeys = RuntimeHotkeys::default();
     assert!(is_chord_evidence(18, OPTION_KEY_MASK, hotkeys));
     assert!(is_chord_evidence(49, OPTION_KEY_MASK, hotkeys));
@@ -5114,7 +5114,7 @@ fn escape_ends_a_held_capture_only_after_the_hold_threshold() {
 /// Escape during a dictation hold while a screen capture records ends
 /// neither: the capture shortcut lets it pass, and the dictation keeps
 /// recording.
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 #[test]
 fn escape_during_a_capture_ends_nothing() {
     use crate::capture_host::{CaptureShortcut, ShortcutAction, ShortcutActivity};
@@ -5142,7 +5142,7 @@ fn escape_during_a_capture_ends_nothing() {
 /// shortcut answers nothing to either edge, so the listener hands both to
 /// dictation, which starts on the press and finishes on the release. The
 /// capture keeps recording (its shortcut neither finished nor drew).
-#[cfg(hex_capture)]
+#[cfg(enbate7_capture)]
 #[test]
 fn holding_option_dictates_while_a_capture_records() {
     use crate::capture_host::{CaptureShortcut, ShortcutAction, ShortcutActivity};
@@ -5172,7 +5172,7 @@ fn holding_option_dictates_while_a_capture_records() {
 }
 
 #[test]
-fn escape_is_suppressed_only_while_hex_takes_it() {
+fn escape_is_suppressed_only_while_enbate7_takes_it() {
     let mut suppression = ShortcutSuppression::default();
     let hotkeys = RuntimeHotkeys::default();
     let down = InputEvent::Key {

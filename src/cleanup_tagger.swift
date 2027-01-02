@@ -60,8 +60,8 @@ private func compile(_ source: URL) -> Result<URL, Error> {
 /// Compiles the model package at `package` and moves the compiled model to
 /// `compiled`, which must not exist. Core ML compiles into a temporary folder
 /// of its own; a failed move leaves nothing at `compiled`.
-@_cdecl("hex_cleanup_tagger_compile")
-public func hexCleanupTaggerCompile(
+@_cdecl("enbate7_cleanup_tagger_compile")
+public func enbate7CleanupTaggerCompile(
     _ package: UnsafePointer<CChar>?,
     _ compiled: UnsafePointer<CChar>?,
     _ errorOutput: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?
@@ -89,9 +89,9 @@ public func hexCleanupTaggerCompile(
 }
 
 /// Loads the compiled model at `compiled` on the CPU. The caller owns the
-/// answer and gives it back to `hex_cleanup_tagger_release` exactly once.
-@_cdecl("hex_cleanup_tagger_load")
-public func hexCleanupTaggerLoad(
+/// answer and gives it back to `enbate7_cleanup_tagger_release` exactly once.
+@_cdecl("enbate7_cleanup_tagger_load")
+public func enbate7CleanupTaggerLoad(
     _ compiled: UnsafePointer<CChar>?,
     _ errorOutput: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?
 ) -> UnsafeMutableRawPointer? {
@@ -157,8 +157,8 @@ private func copyHead(
 /// `length` token ids, [CLS] ids [SEP], with nothing padded. Writes each
 /// head's logits row by row: `action` holds `length` × 5 values,
 /// `punct` × 8, `casing` × 4, and `span` × 11.
-@_cdecl("hex_cleanup_tagger_v2_run")
-public func hexCleanupTaggerV2Run(
+@_cdecl("enbate7_cleanup_tagger_v2_run")
+public func enbate7CleanupTaggerV2Run(
     _ tagger: UnsafeMutableRawPointer?,
     _ inputIDs: UnsafePointer<Int32>?,
     _ length: Int32,
@@ -204,8 +204,8 @@ public func hexCleanupTaggerV2Run(
 }
 
 /// Schema v3: 15 action states and surviving-pair projections.
-@_cdecl("hex_cleanup_tagger_v3_run")
-public func hexCleanupTaggerV3Run(
+@_cdecl("enbate7_cleanup_tagger_v3_run")
+public func enbate7CleanupTaggerV3Run(
     _ tagger: UnsafeMutableRawPointer?,
     _ inputIDs: UnsafePointer<Int32>?,
     _ length: Int32,
@@ -252,14 +252,14 @@ public func hexCleanupTaggerV3Run(
     }
 }
 
-/// Frees a model `hex_cleanup_tagger_load` returned.
-@_cdecl("hex_cleanup_tagger_release")
-public func hexCleanupTaggerRelease(_ tagger: UnsafeMutableRawPointer?) {
+/// Frees a model `enbate7_cleanup_tagger_load` returned.
+@_cdecl("enbate7_cleanup_tagger_release")
+public func enbate7CleanupTaggerRelease(_ tagger: UnsafeMutableRawPointer?) {
     guard let tagger else { return }
     Unmanaged<Tagger>.fromOpaque(tagger).release()
 }
 
-@_cdecl("hex_cleanup_tagger_free_string")
-public func hexCleanupTaggerFreeString(_ string: UnsafeMutablePointer<CChar>?) {
+@_cdecl("enbate7_cleanup_tagger_free_string")
+public func enbate7CleanupTaggerFreeString(_ string: UnsafeMutablePointer<CChar>?) {
     free(string)
 }

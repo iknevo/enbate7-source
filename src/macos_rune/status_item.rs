@@ -225,7 +225,7 @@ enum Row {
     /// Labs › Dictate from menu bar: hidden until the menu opens with it on.
     Dictate,
     /// Labs › Pause from menu bar: hidden until the menu opens with it on.
-    PauseHex,
+    PauseEnbate7,
     /// Annotate (or Stop Annotating while recording), shown while Annotate is
     /// on and Scrawl.app is not owning it.
     Annotate,
@@ -246,7 +246,7 @@ enum Row {
 
 const ROWS: [Row; 13] = [
     Row::Dictate,
-    Row::PauseHex,
+    Row::PauseEnbate7,
     Row::Annotate,
     Row::PasteLast,
     Row::CopyLastDictationAudio,
@@ -267,11 +267,11 @@ impl Row {
         Some(match self {
             Row::Separator => return None,
             Row::Dictate => dictate::title(false),
-            Row::PauseHex => pause_title(false),
+            Row::PauseEnbate7 => pause_title(false),
             Row::Annotate => annotate_title(false),
-            #[cfg(hex_capture)]
+            #[cfg(enbate7_capture)]
             Row::PasteLast => label("Paste Last", tr("Paste last")),
-            #[cfg(not(hex_capture))]
+            #[cfg(not(enbate7_capture))]
             Row::PasteLast => label("Paste Last Dictation", tr("Paste last dictation")),
             Row::CopyLastDictationAudio => {
                 label("Copy Last Dictation Audio", tr("Copy last dictation audio"))
@@ -292,14 +292,14 @@ impl Row {
     fn titled_by_state(self) -> bool {
         matches!(
             self,
-            Row::Dictate | Row::PauseHex | Row::Annotate | Row::Update
+            Row::Dictate | Row::PauseEnbate7 | Row::Annotate | Row::Update
         )
     }
 
     fn action(self) -> Option<Sel> {
         Some(match self {
             Row::Dictate => sel!(toggleDictation:),
-            Row::PauseHex => sel!(togglePause:),
+            Row::PauseEnbate7 => sel!(togglePause:),
             Row::Annotate => sel!(toggleAnnotate:),
             Row::PasteLast => sel!(pasteLast:),
             Row::CopyLastDictationAudio => sel!(copyLastDictationAudio:),
@@ -328,7 +328,7 @@ impl Row {
         matches!(
             self,
             Row::Dictate
-                | Row::PauseHex
+                | Row::PauseEnbate7
                 | Row::Annotate
                 | Row::CopyLastDictationAudio
                 | Row::CopyRecentDictation
@@ -341,7 +341,7 @@ impl Row {
     fn icon(self) -> Option<MenuIcon> {
         Some(match self {
             Row::Dictate => MenuIcon::Dictate,
-            Row::PauseHex => MenuIcon::PauseHex,
+            Row::PauseEnbate7 => MenuIcon::PauseEnbate7,
             Row::Annotate => MenuIcon::Annotate,
             Row::PasteLast => MenuIcon::PasteLast,
             Row::CopyLastDictationAudio => MenuIcon::CopyAudio,
@@ -583,7 +583,7 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
             paste_last: row(Row::PasteLast),
             paste_last_key: RefCell::new(None),
             copy_last_dictation_audio: row(Row::CopyLastDictationAudio),
-            pause: row(Row::PauseHex),
+            pause: row(Row::PauseEnbate7),
             pause_state: RefCell::new((None, pause_title(false))),
             recent: row(Row::CopyRecentDictation),
             recent_menu,
@@ -686,10 +686,10 @@ struct AnnotateMenu {
 }
 
 fn annotate_menu(settings: &AppSettings, scrawl_running: bool, recording: bool) -> AnnotateMenu {
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     let shown = !crate::policy::Policy::current().locks(crate::policy::Lock::Annotate)
         && (recording || (settings.capture.enabled && !scrawl_running));
-    #[cfg(not(hex_capture))]
+    #[cfg(not(enbate7_capture))]
     let shown = {
         let _ = (settings, scrawl_running, recording);
         false
@@ -842,9 +842,9 @@ pub fn update_pause() {
             icons::apply_icon(
                 &controller.pause,
                 Some(if crate::shortcut_pause::suspended() {
-                    MenuIcon::ResumeHex
+                    MenuIcon::ResumeEnbate7
                 } else {
-                    MenuIcon::PauseHex
+                    MenuIcon::PauseEnbate7
                 }),
             );
             state.1 = title;
@@ -867,12 +867,12 @@ fn apply_key_equivalent(item: &NSMenuItem, key: Option<&KeyEquivalent>) {
 /// Shows Annotate (or Stop Annotating while recording) with its shortcut
 /// while Annotate is on and Scrawl.app is not owning it.
 pub fn update_annotate(settings: &AppSettings) {
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     let (scrawl_running, recording) = (
         crate::capture_host::scrawl_running(),
         crate::capture_host::snapshot().recording.is_some(),
     );
-    #[cfg(not(hex_capture))]
+    #[cfg(not(enbate7_capture))]
     let (scrawl_running, recording) = (false, false);
     let menu = annotate_menu(settings, scrawl_running, recording);
     STATUS_ITEM.with(|c| {
@@ -1006,7 +1006,7 @@ mod tests {
         assert_eq!(menu_key("F99"), None);
     }
 
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     #[test]
     fn annotate_menu_shows_shortcut_when_enabled_and_hides_for_scrawl() {
         let mut settings = AppSettings::default();
@@ -1060,9 +1060,9 @@ mod tests {
         // keyboard, so the row never says Pause Enbate7 while keys are inert.
         assert_eq!(pause_title(false), "Pause Enbate7");
         assert_eq!(pause_title(true), "Resume Enbate7");
-        assert_eq!(Row::PauseHex.title().as_deref(), Some("Pause Enbate7"));
-        assert!(Row::PauseHex.action().is_some());
-        assert!(Row::PauseHex.starts_hidden());
+        assert_eq!(Row::PauseEnbate7.title().as_deref(), Some("Pause Enbate7"));
+        assert!(Row::PauseEnbate7.action().is_some());
+        assert!(Row::PauseEnbate7.starts_hidden());
     }
 
     #[test]

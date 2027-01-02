@@ -44,7 +44,7 @@ impl Said {
 
 /// `"With Enbate7"`'s beats, in seconds after the shortcut goes down.
 #[derive(Clone, Debug)]
-pub(crate) struct HexBeats {
+pub(crate) struct Enbate7Beats {
     /// Your line leaving the field.
     pub(crate) send: f64,
     /// The boss typing before a first reply.
@@ -60,10 +60,10 @@ pub(crate) struct HexBeats {
     pub(crate) done: f64,
 }
 
-impl HexBeats {
+impl Enbate7Beats {
     /// The scene's cheers laid out after your line goes out at `send`.
     pub(crate) fn plan(script: &'static Script<'static>, send: f64, t: &Timing) -> Self {
-        let mut b = HexBeats {
+        let mut b = Enbate7Beats {
             send,
             dots: None,
             taps: Vec::new(),
@@ -86,7 +86,7 @@ impl HexBeats {
                     }
                 }
                 Cheer::Says { who, text, gap } => {
-                    let gap = gap.unwrap_or(if replied { t.cheer } else { t.hex_reply });
+                    let gap = gap.unwrap_or(if replied { t.cheer } else { t.enbate7_reply });
                     if !replied && gap > DOTS_FROM + 0.3 && who != Speaker::You {
                         b.dots = Some((at + DOTS_FROM, at + gap));
                     }
@@ -154,7 +154,7 @@ pub(crate) const MAX_TAPS: usize = 4;
 /// What a scene's payoff breaks, sent `send` seconds after the shortcut.
 #[cfg(test)]
 pub(crate) fn check(script: &'static Script<'static>, send: f64, t: &Timing) -> Vec<String> {
-    let beats = HexBeats::plan(script, send, t);
+    let beats = Enbate7Beats::plan(script, send, t);
     let mut problems = Vec::new();
     if beats.done > MAX_SECS {
         problems.push(format!(
@@ -280,7 +280,7 @@ fn fireworks_slot(mark: u32, key: &str) -> El {
 /// stage of `size`.
 pub(crate) fn effects(
     p: Paint,
-    beats: &HexBeats,
+    beats: &Enbate7Beats,
     t: f64,
     size: [f32; 2],
     reduced: bool,
@@ -338,7 +338,7 @@ mod tests {
     #[test]
     fn every_payoff_fits_in_eight_seconds() {
         for (name, _) in SCENES {
-            let beats = HexBeats::plan(leaked(name), 2.2, &Timing::default());
+            let beats = Enbate7Beats::plan(leaked(name), 2.2, &Timing::default());
             assert!(beats.done <= 8.0, "{name}: {}", beats.done);
             assert!(beats.lines.windows(2).all(|w| w[0].0 <= w[1].0));
         }
@@ -347,7 +347,7 @@ mod tests {
     #[test]
     fn the_cheers_cascade_and_the_effects_follow() {
         let t = Timing::default();
-        let beats = HexBeats::plan(leaked("C-plus.scene"), 2.0, &t);
+        let beats = Enbate7Beats::plan(leaked("C-plus.scene"), 2.0, &t);
         let replies: Vec<f64> = beats
             .lines
             .iter()

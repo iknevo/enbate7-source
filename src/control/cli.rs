@@ -1,4 +1,4 @@
-//! The `hex` control client: parses a command, sends it to the running Enbate7,
+//! The `enbate7` control client: parses a command, sends it to the running Enbate7,
 //! and prints the answer for a person or, with `--json`, the versioned reply.
 //!
 //! Exit codes: 0 when the command ran (or there was nothing to change), 1
@@ -34,7 +34,7 @@ pub struct Output {
     pub json: bool,
 }
 
-/// The control commands at the top of `hex`.
+/// The control commands at the top of `enbate7`.
 #[derive(Subcommand, Debug)]
 pub enum ControlCli {
     /// Show what the running Enbate7 is doing.
@@ -177,7 +177,7 @@ pub enum ControlCli {
         #[command(subcommand)]
         command: CaptureCommand,
     },
-    /// Print a shell completion script for `hex` (bash, zsh, fish, elvish,
+    /// Print a shell completion script for `enbate7` (bash, zsh, fish, elvish,
     /// or PowerShell).
     Completions {
         /// The shell to print a completion script for.
@@ -383,7 +383,7 @@ pub fn finish(code: u8) -> ! {
     std::process::exit(code.into())
 }
 
-/// Runs `command`. `top_level` builds this OS's whole `hex` command tree, and
+/// Runs `command`. `top_level` builds this OS's whole `enbate7` command tree, and
 /// only `completions` asks for it, so no other command pays for it.
 pub fn run(command: ControlCli, top_level: impl FnOnce() -> clap::Command) -> u8 {
     match command {
@@ -394,7 +394,7 @@ pub fn run(command: ControlCli, top_level: impl FnOnce() -> clap::Command) -> u8
             if !running() {
                 #[cfg(target_os = "linux")]
                 if crate::linux::service::instance_answers() {
-                    return print(restart_older_hex(), output);
+                    return print(restart_older_enbate7(), output);
                 }
                 return launch::start(output);
             }
@@ -578,7 +578,7 @@ fn select_installed(
         return 0;
     }
     let handoff = hand_off(
-        || select_in_running_hex(selection, output),
+        || select_in_running_enbate7(selection, output),
         || match save_selection(selection) {
             Ok(message) => {
                 println!("{message}");
@@ -592,7 +592,7 @@ fn select_installed(
     match handoff {
         Handoff::Done(code) => code,
         #[cfg(target_os = "linux")]
-        Handoff::OlderHex => fail(&format!(
+        Handoff::OlderEnbate7 => fail(&format!(
             "the model is installed, but an older Enbate7 is still running; \
              run `enbate7 restart`, then `enbate7 model use {}`",
             selection.model.as_str()
@@ -606,7 +606,7 @@ fn select_installed(
 }
 
 /// Hands a downloaded model to an Enbate7 that started while it downloaded.
-fn select_in_running_hex(
+fn select_in_running_enbate7(
     selection: &crate::transcription::models::TranscriptionSelection,
     output: Output,
 ) -> u8 {
@@ -825,7 +825,7 @@ pub fn capture(command: CaptureCommand) -> u8 {
             return print(crate::linux::service::capture_draw(), output);
         }
     };
-    #[cfg(not(hex_capture))]
+    #[cfg(not(enbate7_capture))]
     {
         let _ = command;
         print(
@@ -833,9 +833,9 @@ pub fn capture(command: CaptureCommand) -> u8 {
             output,
         )
     }
-    #[cfg(all(hex_capture, any(target_os = "macos", target_os = "windows")))]
+    #[cfg(all(enbate7_capture, any(target_os = "macos", target_os = "windows")))]
     return send(command, output);
-    #[cfg(all(hex_capture, target_os = "linux"))]
+    #[cfg(all(enbate7_capture, target_os = "linux"))]
     {
         let reply = match command {
             C::ScrawlCaptureList { limit } => crate::capture_host::list_captures(limit),
@@ -865,9 +865,9 @@ enum Handoff {
     /// The running Enbate7 took the work, or the lock was free and the work was
     /// written here; holds that command's exit code.
     Done(u8),
-    /// On Linux, an Enbate7 too old for `hex` commands answers on its socket.
+    /// On Linux, an Enbate7 too old for `enbate7` commands answers on its socket.
     #[cfg(target_os = "linux")]
-    OlderHex,
+    OlderEnbate7,
     /// An Enbate7 held the settings lock and didn't answer before the deadline.
     Deadline,
 }
@@ -892,7 +892,7 @@ fn hand_off(send: impl FnOnce() -> u8, write: impl FnOnce() -> u8) -> Handoff {
             Ok(_lock) if !running() => return Handoff::Done(write()),
             Ok(_) => {}
             #[cfg(target_os = "linux")]
-            Err(_) if crate::linux::service::instance_answers() => return Handoff::OlderHex,
+            Err(_) if crate::linux::service::instance_answers() => return Handoff::OlderEnbate7,
             Err(_) if std::time::Instant::now() >= deadline => return Handoff::Deadline,
             Err(_) => std::thread::sleep(std::time::Duration::from_millis(100)),
         }
@@ -932,7 +932,7 @@ fn apply_settings(file: &std::path::Path, output: Output) -> u8 {
     match handoff {
         Handoff::Done(code) => code,
         #[cfg(target_os = "linux")]
-        Handoff::OlderHex => print(older_hex(), output),
+        Handoff::OlderEnbate7 => print(older_enbate7(), output),
         Handoff::Deadline => print(
             ControlReply::error(
                 "busy",
@@ -993,7 +993,7 @@ fn running() -> bool {
 
 /// `enbate7 settings set key value` in the running Enbate7, which saves and applies
 /// it; `None` when no Enbate7 runs.
-pub(crate) fn set_in_running_hex(key: &str, value: &str) -> Option<ControlReply> {
+pub(crate) fn set_in_running_enbate7(key: &str, value: &str) -> Option<ControlReply> {
     running().then(|| {
         call(ControlRequest::new(ControlCommand::SettingsSet {
             key: key.into(),
@@ -1020,24 +1020,24 @@ pub(crate) fn not_running() -> ControlReply {
 fn absent() -> ControlReply {
     #[cfg(target_os = "linux")]
     if crate::linux::service::instance_answers() {
-        return older_hex();
+        return older_enbate7();
     }
     not_running()
 }
 
-/// An older Enbate7 that predates `hex` commands over the local API.
+/// An older Enbate7 that predates `enbate7` commands over the local API.
 #[cfg(target_os = "linux")]
-fn older_hex() -> ControlReply {
+fn older_enbate7() -> ControlReply {
     ControlReply::error(
         "outdated",
-        "an older Enbate7 is still running (Enbate7 was updated) and doesn't take `hex` commands; run `enbate7 restart`",
+        "an older Enbate7 is still running (Enbate7 was updated) and doesn't take `enbate7` commands; run `enbate7 restart`",
     )
 }
 
 /// `enbate7 restart` with an older Enbate7 running: restarts its systemd unit into
 /// the installed build, then waits until the new Enbate7 answers.
 #[cfg(target_os = "linux")]
-fn restart_older_hex() -> ControlReply {
+fn restart_older_enbate7() -> ControlReply {
     use std::time::{Duration, Instant};
 
     if !crate::linux::service::supervised() {
@@ -1172,8 +1172,8 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     #[test]
-    fn an_older_hex_is_not_reported_as_not_running() {
-        let reply = older_hex();
+    fn an_older_enbate7_is_not_reported_as_not_running() {
+        let reply = older_enbate7();
         assert_eq!(exit_code(&reply), EXIT_REFUSED);
         assert!(matches!(
             &reply,

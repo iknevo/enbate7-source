@@ -764,7 +764,7 @@ impl HotkeyBinding {
     /// defaults (Alt+Space, Ctrl+Alt+V) and in the common desktops', where
     /// F10 opens GTK's menu bar, F11 is full screen and F12 is often a
     /// dropdown terminal.
-    #[cfg(hex_capture)]
+    #[cfg(enbate7_capture)]
     pub fn capture_default() -> Self {
         #[cfg(target_os = "macos")]
         let binding = Self {
@@ -1202,7 +1202,7 @@ pub fn hotkey_conflicts(
 pub struct RuntimeHotkeys {
     pub dictation: RuntimeHotkey,
     pub paste_last: Option<RuntimeHotkey>,
-    /// The capture shortcut, while captures are on (`cfg(hex_capture)`).
+    /// The capture shortcut, while captures are on (`cfg(enbate7_capture)`).
     pub capture: Option<RuntimeHotkey>,
     /// Dictate without processing, while it is bound.
     pub raw_dictation: Option<RuntimeHotkey>,
@@ -1435,7 +1435,7 @@ mod tests {
     #[test]
     fn a_custom_cancel_key_and_its_lab_survive_save_and_load() {
         let directory = std::env::temp_dir().join(format!(
-            "hex-cancel-any-mode-{}-{}",
+            "enbate7-cancel-any-mode-{}-{}",
             std::process::id(),
             SETTINGS_TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed)
         ));

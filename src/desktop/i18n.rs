@@ -768,40 +768,40 @@ mod tests {
         include_str!("../rune_ui/onboarding_kit/versus.rs"),
         include_str!("../rune_ui/output.rs"),
         include_str!("../rune_ui/output/cleanup.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         include_str!("../rune_ui/captures.rs"),
         include_str!("../rune_ui/picker.rs"),
         include_str!("../rune_ui/picker/compare.rs"),
         include_str!("../rune_ui/picker/facts.rs"),
         include_str!("../rune_ui/picker/list.rs"),
         include_str!("../rune_ui/platform_settings.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         include_str!("../rune_ui/scrawl.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         include_str!("../rune_ui/capture/mod.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         include_str!("../rune_ui/capture/shortcuts.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         include_str!("../rune_ui/capture/annotate.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         include_str!("../rune_ui/capture_capsule/mod.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         include_str!("../rune_ui/capture_capsule/flow.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         include_str!("../rune_ui/capture_capsule/flow/step.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         include_str!("../rune_ui/capture_capsule/flow/done.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         include_str!("../rune_ui/capture_capsule/flow/press.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         include_str!("../rune_ui/capture_capsule/flow/words.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         include_str!("../rune_ui/capture_capsule/surface.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         include_str!("../rune_ui/capture_capsule/view.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         include_str!("../rune_ui/capture_capsule/picker.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(enbate7_capture)]
         include_str!("../rune_ui/capture_capsule/picker/badge_layout.rs"),
         include_str!("../rune_ui/settings.rs"),
         include_str!("../rune_ui/settings/grants.rs"),

@@ -6,7 +6,7 @@
 //! Threads: the main thread runs Rune's event loop; the host thread
 //! refreshes [`LinuxDesktopHost`] (at once when a request changes it, else on
 //! a short idle tick) and publishes its status; the socket's workers answer
-//! `hex` commands from that published status and hand shortcut commands
+//! `enbate7` commands from that published status and hand shortcut commands
 //! straight to the listener.
 
 use std::path::PathBuf;
@@ -93,7 +93,7 @@ struct Listener {
     worker: JoinHandle<ListenerResult>,
     startup: ListenerStartup,
     hotkey_status: crate::linux::input::HotkeyStatus,
-    /// `hex` commands for the listener's shortcut state machine.
+    /// `enbate7` commands for the listener's shortcut state machine.
     commands: mpsc::SyncSender<ListenerCommand>,
     /// Settings, models, and shortcut suspension the listener applies in place.
     updates: mpsc::Sender<crate::linux::dictation::ListenerUpdate>,
@@ -454,7 +454,7 @@ pub(crate) fn run(
     }
     // Off the main thread: the portal may take a moment to answer.
     let _ = std::thread::Builder::new()
-        .name("hex-background-portal".into())
+        .name("enbate7-background-portal".into())
         .spawn(crate::linux::login_item::announce_background);
     crate::labs::log_launch();
     // Once: a Wayland session without wl-copy can't copy or paste, and one without
@@ -511,7 +511,7 @@ pub(crate) fn run(
         let host = host.clone();
         let tray = tray.clone();
         std::thread::Builder::new()
-            .name("hex-host".into())
+            .name("enbate7-host".into())
             .spawn(move || {
                 host::run_host(
                     host,
@@ -821,7 +821,7 @@ impl LinuxDesktopHost {
     /// Keeps Enbate7's GNOME custom shortcuts (#781) in step: written while Enbate7
     /// listens with them on, for its current shortcuts; removed when Enbate7 is
     /// disabled or they're turned off. Quitting leaves them in place: they
-    /// only run `hex` commands, which do nothing while Enbate7 isn't running.
+    /// only run `enbate7` commands, which do nothing while Enbate7 isn't running.
     fn sync_gnome_shortcuts(&mut self) {
         if self.quitting || !self.settings_valid || !crate::linux::portal::gnome() {
             return;
@@ -841,8 +841,9 @@ impl LinuxDesktopHost {
             return;
         }
         let result = if wanted {
-            crate::linux::login_item::launcher()
-                .and_then(|hex| crate::linux::gnome_shortcuts::install(&self.settings, &hex))
+            crate::linux::login_item::launcher().and_then(|enbate7| {
+                crate::linux::gnome_shortcuts::install(&self.settings, &enbate7)
+            })
         } else {
             crate::linux::gnome_shortcuts::remove()
         };
@@ -1388,7 +1389,7 @@ impl LinuxDesktopHost {
         }
     }
 
-    /// Where `hex` shortcut commands go: the listener, once it reports its
+    /// Where `enbate7` shortcut commands go: the listener, once it reports its
     /// session (a listener still loading its model would replay them late).
     fn shortcut_route(&self) -> Option<ShortcutRoute> {
         self.listener
