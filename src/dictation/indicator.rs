@@ -19,21 +19,12 @@ const SILENT: f32 = -120.0;
 /// the job completes, so the HUD leaves with the pasted text rather than
 /// holding a processing look after it.
 const COMPLETED_VISIBLE_DURATION: Duration = Duration::from_millis(100);
-/// How long the notch indicator holds its checkmark before folding back,
-/// as long as a system confirmation stays up.
-const EARS_COMPLETED_VISIBLE_DURATION: Duration = Duration::from_millis(700);
 const FAILED_VISIBLE_DURATION: Duration = Duration::from_millis(600);
 
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 #[derive(Clone, Debug)]
 pub enum DictationIndicatorEvent {
     Reset,
-    /// Dot scope follows a synthetic voice instead of the meter
-    /// until the next `Reset`.
-    DemoVoice,
-    /// Whether the active dictation is currently held (finger down in Hold
-    /// mode) rather than hands-free locked/toggle.
-    Holding(bool),
     Started,
     Meter {
         average: f32,
@@ -66,11 +57,11 @@ pub enum DictationIndicatorEvent {
     },
     JobFailed {
         job_id: u64,
-        /// Why it failed, for Labs › Failure notices; the HUD ignores it.
+        /// Why it failed, for the failure notice; the HUD ignores it.
         message: Option<String>,
     },
     Failed {
-        /// Why it failed, for Labs › Failure notices; the HUD ignores it.
+        /// Why it failed, for the failure notice; the HUD ignores it.
         message: Option<String>,
     },
 }
@@ -212,10 +203,9 @@ fn field_edge(tuning: &Tuning) -> f32 {
 /// its padding, recording and processing alike, at the same dot spacing.
 /// The width snaps to whole columns, with the outer columns as far in from
 /// the ends as the outermost rows that show are from the top and bottom,
-/// so the island (which follows the field) is even all round. The notch
-/// indicator's ears draw no field, so they leave the tuning alone.
+/// so the island (which follows the field) is even all round.
 fn fill_island(tuning: Tuning, island: Option<Island>) -> Tuning {
-    let Some(island) = island.filter(|island| !island.ears) else {
+    let Some(island) = island else {
         return tuning;
     };
     let pitch = tuning.spacing;
@@ -241,10 +231,6 @@ pub struct IndicatorModel {
     island: Option<Island>,
     /// The microphone's loudness, dBFS.
     loudness: f32,
-    /// A demo's synthetic voice and how far into it Dot scope is.
-    demo_voice: Option<f32>,
-    /// Whether the current recording is actively held (finger down, not locked).
-    holding: bool,
     /// Since an event, until a step finds everything settled out of sight.
     active: bool,
 }
@@ -258,32 +244,8 @@ impl IndicatorModel {
             tuning,
             island: None,
             loudness: SILENT,
-            demo_voice: None,
-            holding: false,
             active: false,
         }
-    }
-
-    /// Whether the HUD is actively recording and the user is holding the key
-    /// (not locked/toggle).
-    pub fn is_holding(&self) -> bool {
-        self.holding && matches!(self.state, HudState::Recording { .. })
-    }
-
-    /// Whether the HUD is recording hands-free (locked from the HUD, a double
-    /// tap, or `enbate7 dictation start`): its hover control is Submit.
-    pub fn is_hands_free(&self) -> bool {
-        !self.holding && matches!(self.state, HudState::Recording { .. })
-    }
-
-    /// Whether this is a demo rather than a live dictation.
-    pub fn is_demo(&self) -> bool {
-        self.demo_voice.is_some()
-    }
-
-    /// Updates holding state immediately (for example when Lock is clicked on the HUD).
-    pub fn set_holding(&mut self, holding: bool) {
-        self.holding = holding;
     }
 
     /// Whether the HUD wants frames: from an event until a step finds it
@@ -345,40 +307,23 @@ impl IndicatorModel {
     }
 
     pub fn handle(&mut self, event: DictationIndicatorEvent, now: Instant, reduce: bool) {
-        if let DictationIndicatorEvent::Holding(holding) = event {
-            self.holding = holding;
-            if matches!(self.state, HudState::Recording { .. }) {
-                self.active = true;
-            }
-            return;
-        }
         self.active = true;
         match event {
-            DictationIndicatorEvent::Holding(_) => unreachable!(),
             DictationIndicatorEvent::Reset => {
                 self.state = HudState::Hidden;
                 self.loudness = SILENT;
-                self.demo_voice = None;
-                self.holding = false;
-            }
-            DictationIndicatorEvent::DemoVoice => {
-                self.demo_voice = Some(0.0);
             }
             DictationIndicatorEvent::Started => {
-                // A demo sends `DemoVoice` after this.
-                self.demo_voice = None;
                 let jobs = self.state.take_jobs();
                 self.state = HudState::Recording { jobs };
                 self.loudness = SILENT;
                 self.stage = Stage::Recording;
-                self.scope.set_crisp_start(crate::labs::liquid_glass_hud());
                 self.scope.restart(reduce);
             }
             DictationIndicatorEvent::Meter { average, .. } => {
                 self.loudness = dot_scope::loudness(average);
             }
             DictationIndicatorEvent::Submitted { job_id } => {
-                self.holding = false;
                 let mut jobs = self.state.take_jobs();
                 jobs.insert(job_id);
                 self.state = HudState::Transcribing { jobs };
@@ -404,7 +349,6 @@ impl IndicatorModel {
     }
 
     fn finish_capture(&mut self, now: Instant, failed: bool) {
-        self.holding = false;
         match std::mem::replace(&mut self.state, HudState::Hidden) {
             HudState::Recording { jobs } if !jobs.is_empty() => {
                 self.state = HudState::Transcribing { jobs };
@@ -444,30 +388,10 @@ impl IndicatorModel {
     /// Advances `dt` seconds to `now` and returns what to draw. Once
     /// everything has settled out of sight, [`Self::active`] turns false.
     pub fn step(&mut self, now: Instant, dt: f32, reduce: bool) -> DotFrame {
-        self.step_with_start(now, dt, reduce, false)
-    }
-
-    /// Advances `dt` seconds to `now`; a recording starts crisp when
-    /// `crisp_start` is true (Labs › Liquid Glass HUD on macOS), and as
-    /// stock otherwise.
-    pub fn step_with_start(
-        &mut self,
-        now: Instant,
-        dt: f32,
-        reduce: bool,
-        crisp_start: bool,
-    ) -> DotFrame {
-        self.scope.set_crisp_start(crisp_start);
         let dt = dt.clamp(1.0 / 240.0, 1.0 / 20.0);
-        let ears = self.island.is_some_and(|island| island.ears);
-        let completed_duration = if ears {
-            EARS_COMPLETED_VISIBLE_DURATION
-        } else {
-            COMPLETED_VISIBLE_DURATION
-        };
         match self.state {
             HudState::Completed { started }
-                if now.saturating_duration_since(started) >= completed_duration =>
+                if now.saturating_duration_since(started) >= COMPLETED_VISIBLE_DURATION =>
             {
                 self.state = HudState::Hidden;
             }
@@ -482,13 +406,7 @@ impl IndicatorModel {
         if let Some(stage) = self.state.stage() {
             self.stage = stage;
         }
-        let loudness = match &mut self.demo_voice {
-            Some(time) => {
-                *time += dt;
-                dot_scope::demo_loudness(*time)
-            }
-            None => self.loudness,
-        };
+        let loudness = self.loudness;
         self.scope.advance(
             dt,
             dot_scope::Frame {
@@ -550,10 +468,8 @@ mod tests {
         assert_eq!(fill_island(tuning, None), tuning);
         let island = Island {
             notch: [185.0, 32.0],
-            bar: 0.0,
             width: 241.0,
             top: -64.0,
-            ears: false,
         };
         let filled = fill_island(tuning, Some(island)).clamped();
         assert_eq!((filled.columns, filled.rows), (84.0, tuning.rows));
@@ -702,7 +618,14 @@ mod tests {
         let start = Instant::now();
         let mut model = IndicatorModel::new(Tuning::default(), start);
         model.handle(DictationIndicatorEvent::Started, start, false);
-        model.handle(DictationIndicatorEvent::DemoVoice, start, false);
+        model.handle(
+            DictationIndicatorEvent::Meter {
+                average: 0.1,
+                peak: 0.3,
+            },
+            start,
+            false,
+        );
         let frames = run(&mut model, start, 0.0, 1.0);
         let frame = frames.last().unwrap();
         assert_eq!(frame.dots.len(), frame.columns * frame.rows);
@@ -777,47 +700,6 @@ mod tests {
         );
         run(&mut model, start, 1.0, 1.0 / 60.0);
         assert_eq!(model.stage, Stage::Done);
-    }
-
-    #[test]
-    fn the_notch_indicator_holds_done_for_its_checkmark() {
-        // How shown the HUD is `seconds` after done begins.
-        let shown_after = |island: Option<Island>, seconds: f32| {
-            let start = Instant::now();
-            let mut model = IndicatorModel::new(Tuning::default(), start);
-            model.set_island(island);
-            model.handle(DictationIndicatorEvent::Started, start, false);
-            run(&mut model, start, 0.0, 0.5);
-            for event in [
-                DictationIndicatorEvent::Submitted { job_id: 1 },
-                DictationIndicatorEvent::JobCompleted { job_id: 1 },
-            ] {
-                model.handle(event, at(start, 0.5), false);
-            }
-            let frames = run(&mut model, start, 0.5, seconds);
-            let pose = frames.last().unwrap().pose;
-            assert_eq!(pose.done, 1.0);
-            pose.opacity
-        };
-        let ears = Island {
-            notch: [185.0, 32.0],
-            bar: 34.0,
-            width: 253.0,
-            top: -64.0,
-            ears: true,
-        };
-        assert!(
-            shown_after(Some(ears), 0.6) > 0.95,
-            "the checkmark stays up"
-        );
-        assert!(
-            shown_after(Some(ears), 1.3) < 0.05,
-            "then the ears fold back"
-        );
-        assert!(
-            shown_after(None, 0.6) < 0.05,
-            "Dot scope still collapses at once"
-        );
     }
 
     #[test]

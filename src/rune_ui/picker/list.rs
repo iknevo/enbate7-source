@@ -3,7 +3,7 @@
 //! those that would change the language folded away at the end.
 
 use rune::{El, col, el, row, text};
-use rune_kit::{Badge, ButtonVariant, ControlSize, IconButton, IconButtonVariant};
+use rune_kit::{ButtonVariant, ControlSize, IconButton, IconButtonVariant};
 
 use super::facts::{self as facts, Entry, State, tnum};
 use super::{self as picker, delete};
@@ -20,13 +20,11 @@ const PROGRESS_WIDTH: f32 = 196.0;
 pub(super) fn body(ui: &Ui, p: Paint, entries: &[Entry], language: &str) -> El {
     let mut body = col().key("all-view").px(16.0).pb(16.0);
     // Files other apps downloaded that aren't catalog models; a catalog
-    // one shows on its own row. Labs › Downloaded models only leaves them out.
-    if !picker::downloaded_filter(ui)
-        && let Some(found) = crate::rune_ui::found::section(ui, p)
-    {
+    // one shows on its own row.
+    if let Some(found) = crate::rune_ui::found::section(ui, p) {
         body = body.child(found.pb(16.0));
     }
-    let Groups { leading, others } = groups(entries, picker::list_first(ui));
+    let Groups { leading, others } = groups(entries, picker::pinned(ui));
 
     let mut first = true;
     for (key, models) in &leading {
@@ -192,17 +190,13 @@ fn facts_line(entry: &Entry) -> String {
 fn model_row(ui: &Ui, p: Paint, entry: &Entry) -> El {
     let def = &entry.def;
     // The row is named by the model; its other lines stay readable inside.
-    let mut title = row().key("title").gap(8.0).center_y().child(
+    let title = row().key("title").gap(8.0).center_y().child(
         text(def.name.as_ref())
             .key("name")
             .font(p.k.ty.ui_medium)
             .color(p.text())
             .a11y_hidden(),
     );
-    // A catalog model behind its own Labs toggle says so.
-    if def.id == TranscriptionModelId::ParakeetUltra {
-        title = title.child(Badge::new(tr("Labs")).build(p.k));
-    }
     let line = |key: &str, copy: String, color| {
         text(copy)
             .key(key.to_owned())
@@ -237,20 +231,6 @@ fn model_row(ui: &Ui, p: Paint, entry: &Entry) -> El {
                 &[("language", language_name(def.default_language()))],
             ),
             p.warning(),
-        ));
-    }
-    // Labs › Model test details: raw error rates with their provenance.
-    if picker::benchmark_details_on(ui)
-        && let Some(record) = transcription_models::benchmark(def)
-    {
-        below = below.child(line(
-            "benchmark",
-            format!(
-                "{} · {}",
-                picker::benchmark_rate(&record),
-                picker::benchmark_detail(&record)
-            ),
-            p.muted(),
         ));
     }
     if let Some(note) = crate::rune_ui::model_import::note(p, def) {

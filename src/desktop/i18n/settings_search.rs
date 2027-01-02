@@ -1,5 +1,4 @@
-//! Settings search: the sidebar field (Labs › New settings window) and its
-//! results. Not yet reviewed by native speakers, like
+//! Settings search: its notices when a result can't be opened. Not yet reviewed by native speakers, like
 //! their neighbouring tables.
 
 /// Columns: Polish, Chinese (Simplified), Japanese, German, Spanish, Ukrainian.
@@ -7,9 +6,6 @@
 pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("Annotate is off", ["Adnotacje są wyłączone", "Annotate 已关闭", "Annotate はオフです", "Annotate ist aus", "Annotate está desactivado", "Annotate вимкнено"]),
     ("Enbate7 is still saving what you typed. Try again in a moment.", ["Enbate7 wciąż zapisuje to, co wpisano. Spróbuj ponownie za chwilę.", "Enbate7 仍在保存你输入的内容。请稍后再试。", "Enbate7 はまだ入力内容を保存しています。しばらくしてからもう一度お試しください。", "Enbate7 speichert deine Eingabe noch. Versuche es gleich noch einmal.", "Enbate7 aún está guardando lo que escribiste. Inténtalo de nuevo en un momento.", "Enbate7 ще зберігає введене. Спробуйте ще раз за мить."]),
-    ("1 result", ["1 wynik", "1 个结果", "1 件の結果", "1 Ergebnis", "1 resultado", "1 результат"]),
-    ("{} results", ["Wyniki: {}", "{} 个结果", "{} 件の結果", "{} Ergebnisse", "{} resultados", "Результатів: {}"]),
-    ("Show all {} labs", ["Pokaż wszystkie laboratoria ({})", "显示全部 {} 个实验功能", "ラボをすべて表示（{} 件）", "Alle {} Labs anzeigen", "Mostrar los {} labs", "Показати всі лабораторії ({})"]),
 ];
 
 pub(super) const FRENCH: &[(&str, &str)] = &[
@@ -18,9 +14,6 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
         "Enbate7 is still saving what you typed. Try again in a moment.",
         "Enbate7 enregistre encore ce que vous avez saisi. Réessayez dans un instant.",
     ),
-    ("1 result", "1 résultat"),
-    ("{} results", "{} résultats"),
-    ("Show all {} labs", "Afficher les {} Labs"),
 ];
 
 pub(super) const PORTUGUESE: &[(&str, &str)] = &[
@@ -29,9 +22,6 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
         "Enbate7 is still saving what you typed. Try again in a moment.",
         "O Enbate7 ainda está salvando o que você digitou. Tente de novo em instantes.",
     ),
-    ("1 result", "1 resultado"),
-    ("{} results", "{} resultados"),
-    ("Show all {} labs", "Mostrar todos os {} Labs"),
 ];
 
 pub(super) const RUSSIAN: &[(&str, &str)] = &[
@@ -40,9 +30,6 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
         "Enbate7 is still saving what you typed. Try again in a moment.",
         "Enbate7 всё ещё сохраняет введённое. Повторите попытку через мгновение.",
     ),
-    ("1 result", "1 результат"),
-    ("{} results", "Результатов: {}"),
-    ("Show all {} labs", "Показать все лаборатории ({})"),
 ];
 
 pub(super) const HUNGARIAN: &[(&str, &str)] = &[
@@ -51,9 +38,6 @@ pub(super) const HUNGARIAN: &[(&str, &str)] = &[
         "Enbate7 is still saving what you typed. Try again in a moment.",
         "Az Enbate7 még menti a beírt szöveget. Próbálja újra egy pillanat múlva.",
     ),
-    ("1 result", "1 találat"),
-    ("{} results", "{} találat"),
-    ("Show all {} labs", "Összes {} Labor megjelenítése"),
 ];
 
 pub(super) const TURKISH: &[(&str, &str)] = &[
@@ -62,7 +46,4 @@ pub(super) const TURKISH: &[(&str, &str)] = &[
         "Enbate7 is still saving what you typed. Try again in a moment.",
         "Enbate7 yazdıklarınızı hâlâ kaydediyor. Birazdan tekrar deneyin.",
     ),
-    ("1 result", "1 sonuç"),
-    ("{} results", "{} sonuç"),
-    ("Show all {} labs", "Tüm {} labı göster"),
 ];

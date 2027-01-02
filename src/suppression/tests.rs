@@ -1,8 +1,7 @@
 use super::*;
 use crate::app_settings::{
-    COMMAND_KEY_MASK, CONTROL_KEY_MASK, FUNCTION_KEY_MASK, LEFT_COMMAND_MASK, LEFT_CONTROL_MASK,
-    LEFT_OPTION_MASK, MICROPHONE_KEY_CODE, MicrophoneKey, MicrophoneKeyTap, OPTION_KEY_MASK,
-    RIGHT_OPTION_MASK, SHIFT_KEY_MASK,
+    COMMAND_KEY_MASK, CONTROL_KEY_MASK, FUNCTION_KEY_MASK, LEFT_OPTION_MASK, OPTION_KEY_MASK,
+    SHIFT_KEY_MASK,
 };
 
 #[link(name = "ApplicationServices", kind = "framework")]
@@ -27,15 +26,11 @@ fn test_tap_context(takes_escape: bool) -> (EventTapContext, mpsc::Receiver<Obse
             false,
             takes_escape,
             false,
-            false,
-            None,
             None,
         ))),
         key_tap: AtomicPtr::new(ptr::null_mut()),
         observation_tap: AtomicPtr::new(ptr::null_mut()),
         physical_tap: AtomicPtr::new(ptr::null_mut()),
-        dictation_key_tap: AtomicPtr::new(ptr::null_mut()),
-        microphone_key: Mutex::new(crate::app_settings::MicrophoneKey::default()),
         shortcut_suppression: Mutex::new(ShortcutSuppression::default()),
         function_held: AtomicBool::new(false),
     };
@@ -482,95 +477,6 @@ fn function_keys_match_despite_the_fn_flag_macos_adds() {
     assert!(!space.matches_key_press(49, COMMAND_KEY_MASK | FUNCTION_KEY_MASK));
 }
 
-/// Issue 181: a laptop keyboard's microphone (dictation) key reports virtual
-/// key code 176 with SecondaryFn always set (observed flags 0x800100), so a
-/// lone 176 binding ignores that flag like a function key does. Fn stays
-/// significant everywhere else.
-#[test]
-fn the_microphone_key_matches_with_the_fn_flag_macos_adds() {
-    // 0x800100: SecondaryFn plus NonCoalesced, as the key was observed.
-    const OBSERVED: u64 = 0x800100;
-    let microphone = RuntimeHotkey {
-        modifiers: crate::app_settings::HotkeyModifiers::default(),
-        key_code: Some(MICROPHONE_KEY_CODE),
-    };
-    assert!(microphone.matches_key_press(MICROPHONE_KEY_CODE, OBSERVED));
-    assert!(!microphone.matches_key_press(MICROPHONE_KEY_CODE, OBSERVED | SHIFT_KEY_MASK));
-    assert!(
-        !microphone.matches_key_press(49, OBSERVED),
-        "space is another key"
-    );
-    let now = capture_time();
-    let mut hotkey = DictationHotkey::with_binding(false, now, false, microphone);
-    let key = |down| InputEvent::Key {
-        code: MICROPHONE_KEY_CODE,
-        down,
-        flags: OBSERVED,
-    };
-    assert_eq!(
-        hotkey.process(key(true), now + Duration::from_millis(10)),
-        Some(HotkeyAction::Start)
-    );
-    assert_eq!(
-        hotkey.process(key(false), now + Duration::from_secs(1)),
-        Some(HotkeyAction::Finish)
-    );
-    // Fn is still significant for a key macOS does not mark with it.
-    let space = RuntimeHotkey {
-        modifiers: crate::app_settings::HotkeyModifiers::default(),
-        key_code: Some(49),
-    };
-    assert!(!space.matches_key_press(49, FUNCTION_KEY_MASK));
-}
-
-/// Issue 181: the session tap takes a bound microphone key's press and its
-/// release, and those feed the same dictation state machine every other key
-/// does.
-#[test]
-fn the_microphone_key_taken_at_the_session_tap_starts_and_finishes_a_dictation() {
-    const OBSERVED: u64 = 0x800100;
-    let mut microphone_key = MicrophoneKey::default();
-    let mut hotkey = DictationHotkey::with_binding(
-        false,
-        capture_time(),
-        false,
-        RuntimeHotkey {
-            modifiers: crate::app_settings::HotkeyModifiers::default(),
-            key_code: Some(MICROPHONE_KEY_CODE),
-        },
-    );
-    // Lab on, bound, not recording.
-    let press = microphone_key.take(MICROPHONE_KEY_CODE, true, true, false, false, true);
-    assert_eq!(press, MicrophoneKeyTap::Listener { down: true });
-    let now = capture_time();
-    assert_eq!(
-        hotkey.process(
-            InputEvent::Key {
-                code: MICROPHONE_KEY_CODE,
-                down: true,
-                flags: OBSERVED,
-            },
-            now + Duration::from_millis(10),
-        ),
-        Some(HotkeyAction::Start)
-    );
-    // The release is the tap's even though nothing is bound by the time it
-    // arrives.
-    let release = microphone_key.take(MICROPHONE_KEY_CODE, false, true, false, false, false);
-    assert_eq!(release, MicrophoneKeyTap::Listener { down: false });
-    assert_eq!(
-        hotkey.process(
-            InputEvent::Key {
-                code: MICROPHONE_KEY_CODE,
-                down: false,
-                flags: OBSERVED,
-            },
-            now + Duration::from_secs(1),
-        ),
-        Some(HotkeyAction::Finish)
-    );
-}
-
 #[test]
 fn callback_hold_and_double_tap_boundaries_are_milliseconds() {
     for duration_ms in [299, 300, 301] {
@@ -601,18 +507,6 @@ fn callback_hold_and_double_tap_boundaries_are_milliseconds() {
     }
 }
 
-fn mouse_hotkeys() -> RuntimeHotkeys {
-    RuntimeHotkeys {
-        dictation: HotkeyBinding {
-            modifiers: Default::default(),
-            key: crate::app_settings::HotkeyKey::mouse(3),
-        }
-        .runtime(),
-        paste_last: None,
-        ..RuntimeHotkeys::default()
-    }
-}
-
 #[test]
 fn a_tap_macos_keeps_disabled_is_rebuilt_less_often_up_to_once_a_minute() {
     // A tap rebuilt every health check piled up registrations (#2968).
@@ -621,200 +515,6 @@ fn a_tap_macos_keeps_disabled_is_rebuilt_less_often_up_to_once_a_minute() {
         .collect();
     assert_eq!(seconds, [5.0, 10.0, 20.0, 40.0, 60.0, 60.0, 60.0]);
     assert_eq!(disabled_retry_skips(u32::MAX), MAX_DISABLED_RETRY_SKIPS);
-}
-
-#[test]
-fn mouse_events_reach_the_filtering_tap_only_while_a_mouse_shortcut_is_bound() {
-    // Idle clicks and drags on a filtering tap broke dragging windows
-    // between displays and Spaces (#1215).
-    assert!(!filters_mouse(RuntimeHotkeys::default()));
-    let (key, observation) = tap_masks(false);
-    assert_eq!(key & MOUSE_MASK, 0);
-    assert_eq!(observation & MOUSE_MASK, MOUSE_MASK);
-    assert!(filters_mouse(mouse_hotkeys()));
-    let (key, observation) = tap_masks(true);
-    assert_eq!(key & MOUSE_MASK, MOUSE_MASK);
-    assert_eq!(observation & MOUSE_MASK, 0);
-    for filter in [false, true] {
-        let (key, observation) = tap_masks(filter);
-        assert_eq!(key & KEY_MASK, KEY_MASK);
-        assert_eq!(observation & OBSERVATION_MASK, OBSERVATION_MASK);
-    }
-
-    // Labs › More dictation shortcuts' mouse buttons filter clicks too.
-    let mut extra_mouse = RuntimeHotkeys::default();
-    extra_mouse.extra_dictation[0] = Some(
-        HotkeyBinding {
-            modifiers: Default::default(),
-            key: crate::app_settings::HotkeyKey::mouse(3),
-        }
-        .runtime(),
-    );
-    assert!(filters_mouse(extra_mouse));
-    let mouse_code = crate::app_settings::HotkeyKey::mouse_code(3).expect("mouse code");
-    assert!(matches!(
-        mouse_input(3, true, 0, extra_mouse),
-        Some(InputEvent::Key {
-            code,
-            down: true,
-            flags: 0,
-        }) if code == mouse_code
-    ));
-}
-
-#[test]
-fn mouse_hold_and_release_use_the_dictation_state_machine() {
-    let now = capture_time();
-    let bindings = mouse_hotkeys();
-    let mut hotkey = DictationHotkey::new(now, false, bindings.dictation);
-    assert_eq!(
-        hotkey.process(mouse_input(3, true, 0, bindings).unwrap(), now),
-        Some(HotkeyAction::Start)
-    );
-    assert_eq!(
-        hotkey.process(
-            mouse_input(3, false, 0, bindings).unwrap(),
-            now + Duration::from_secs(1)
-        ),
-        Some(HotkeyAction::Finish)
-    );
-    assert!(matches!(
-        mouse_input(0, true, 0, bindings),
-        Some(InputEvent::MouseDown)
-    ));
-    assert!(mouse_input(0, false, 0, bindings).is_none());
-}
-
-#[test]
-fn mouse_toggle_uses_the_same_capture_controls() {
-    let now = capture_time();
-    let bindings = mouse_hotkeys();
-    let mut hotkey = DictationHotkey::new(now, false, bindings.dictation);
-    hotkey.set_toggle(true);
-    assert_eq!(
-        hotkey.process(mouse_input(3, true, 0, bindings).unwrap(), now),
-        Some(HotkeyAction::Start)
-    );
-    assert_eq!(
-        hotkey.process(
-            mouse_input(3, false, 0, bindings).unwrap(),
-            now + Duration::from_millis(100)
-        ),
-        None
-    );
-    assert!(hotkey.is_recording());
-    assert_eq!(
-        hotkey.process(
-            InputEvent::Key {
-                code: ESCAPE_KEY_CODE,
-                down: true,
-                flags: 0
-            },
-            now + Duration::from_secs(1)
-        ),
-        None
-    );
-    assert!(hotkey.is_recording());
-}
-
-#[test]
-fn mouse_held_during_stale_keyboard_recovery_is_not_forgotten() {
-    let now = capture_time();
-    let bindings = mouse_hotkeys();
-    let mut hotkey = DictationHotkey::new(now, false, bindings.dictation);
-    let code = bindings.dictation.key_code.unwrap();
-    hotkey.state = State::Dirty;
-    hotkey.held.press(0, now);
-    hotkey.held.press(code, now);
-    for millis in [0, 200] {
-        hotkey.recover_stale_keys_with(
-            || now + Duration::from_millis(millis),
-            || 0,
-            |key| key == code,
-        );
-    }
-    assert!(hotkey.held.contains_key(code));
-    assert!(matches!(hotkey.state, State::Dirty));
-    recover_after_neutral_window(&mut hotkey, now + Duration::from_secs(1), 0);
-    assert!(hotkey.held.keys_empty());
-}
-
-#[test]
-fn mouse_double_tap_locks_and_a_fresh_press_finishes() {
-    let now = capture_time();
-    let bindings = mouse_hotkeys();
-    let mut hotkey = DictationHotkey::new(now, true, bindings.dictation);
-    for (millis, down, expected) in [
-        (0, true, Some(HotkeyAction::Start)),
-        (50, false, Some(HotkeyAction::Finish)),
-        (100, true, Some(HotkeyAction::Start)),
-        (150, false, None),
-        (1000, true, Some(HotkeyAction::Finish)),
-    ] {
-        assert_eq!(
-            hotkey.process(
-                mouse_input(3, down, 0, bindings).unwrap(),
-                now + Duration::from_millis(millis)
-            ),
-            expected
-        );
-    }
-}
-
-#[test]
-fn mouse_release_stays_balanced_after_its_binding_is_removed() {
-    let bindings = mouse_hotkeys();
-    let mut suppression = ShortcutSuppression::default();
-    assert!(suppression.process_all(
-        mouse_input(3, true, 0, bindings).unwrap(),
-        bindings,
-        true,
-        false
-    ));
-    let removed = RuntimeHotkeys::default();
-    assert!(mouse_input(3, false, 0, removed).is_none());
-    let release = suppression.tracked_mouse_release(3, 0).unwrap();
-    assert!(suppression.process_all(release, removed, true, false));
-    assert!(suppression.tracked_mouse_release(3, 0).is_none());
-    assert!(!suppression.suppresses_mouse_drag(3));
-}
-
-#[test]
-fn mouse_suppression_balances_release_and_drag_even_after_modifiers_change() {
-    let mut bindings = mouse_hotkeys();
-    bindings.dictation.modifiers = crate::app_settings::HotkeyModifiers::option();
-    let mut suppression = ShortcutSuppression::default();
-    let activity = InputActivity::default();
-    let down = mouse_input(3, true, OPTION_KEY_MASK, bindings).unwrap();
-    let suppressed = suppression.process_all(down, bindings, true, false);
-    assert!(suppressed);
-    activity.observe(down, suppressed);
-    assert_eq!(activity.revision(), 0);
-    assert!(suppression.suppresses_mouse_drag(3));
-    assert!(!suppression.suppresses_mouse_drag(0));
-    assert!(suppression.process_all(
-        mouse_input(3, false, 0, bindings).unwrap(),
-        bindings,
-        true,
-        false
-    ));
-    assert!(!suppression.suppresses_mouse_drag(3));
-    // Wrong modifiers and failed delivery must leave the ordinary click alone.
-    for (flags, delivered) in [(0, true), (OPTION_KEY_MASK, false)] {
-        assert!(!suppression.process_all(
-            mouse_input(3, true, flags, bindings).unwrap(),
-            bindings,
-            delivered,
-            false
-        ));
-        assert!(!suppression.suppresses_mouse_drag(3));
-        assert!(!suppression.process_all(
-            mouse_input(3, false, flags, bindings).unwrap(),
-            bindings,
-            true,
-            false
-        ));
-    }
 }
 
 const NO_FLAGS: u64 = 0;
@@ -969,12 +669,6 @@ fn globe_key_events_are_not_a_chord_with_the_function_shortcut() {
     };
     assert!(!is_chord_evidence(GLOBE_KEY_CODE, FUNCTION_KEY_MASK, raw));
     assert!(is_chord_evidence(0, FUNCTION_KEY_MASK, raw));
-    let extra = RuntimeHotkeys {
-        extra_dictation: [Some(function_binding()), None, None, None],
-        ..RuntimeHotkeys::default()
-    };
-    assert!(!is_chord_evidence(GLOBE_KEY_CODE, FUNCTION_KEY_MASK, extra));
-    assert!(is_chord_evidence(0, FUNCTION_KEY_MASK, extra));
     // Only the dictation shortcuts own Globe: any other shortcut holding Fn
     // leaves it as chord evidence.
     let paste_last = RuntimeHotkeys {
@@ -1005,46 +699,18 @@ fn test_hotkey(trigger_down: bool, now: CaptureInstant) -> DictationHotkey {
     DictationHotkey::with_binding(trigger_down, now, true, option_binding())
 }
 
-fn toggle_hotkey(now: CaptureInstant, tap_or_hold: bool) -> DictationHotkey {
+fn toggle_hotkey(now: CaptureInstant) -> DictationHotkey {
     let mut hotkey = test_hotkey(false, now);
     hotkey.set_toggle(true);
-    hotkey.tap_or_hold = if tap_or_hold { || true } else { || false };
     hotkey
 }
 
 #[test]
-fn tap_or_hold_locks_a_short_tap_and_finishes_a_long_hold_on_release() {
+fn toggle_discards_a_chord_and_locks_after_a_long_press() {
     let now = capture_time();
     let ms = |millis| now + Duration::from_millis(millis);
     let press = InputEvent::Flags(OPTION_KEY_MASK);
-    let release = InputEvent::Flags(NO_FLAGS);
-    // A short tap locks, and the next press finishes, as plain Toggle.
-    let mut hotkey = toggle_hotkey(now, true);
-    assert_eq!(hotkey.process(press, ms(0)), Some(HotkeyAction::Start));
-    assert_eq!(hotkey.process(release, ms(299)), None);
-    assert!(hotkey.is_locked());
-    assert_eq!(hotkey.process(press, ms(2_000)), Some(HotkeyAction::Finish));
-    assert_eq!(hotkey.process(release, ms(2_080)), None);
-    assert!(!hotkey.is_recording());
-    // A hold past the threshold finishes on release.
-    let mut hotkey = toggle_hotkey(now, true);
-    assert_eq!(hotkey.process(press, ms(0)), Some(HotkeyAction::Start));
-    assert_eq!(hotkey.process(release, ms(300)), Some(HotkeyAction::Finish));
-    assert!(!hotkey.is_recording());
-    // The next press starts afresh.
-    assert_eq!(hotkey.process(press, ms(2_000)), Some(HotkeyAction::Start));
-    assert_eq!(
-        hotkey.process(release, ms(4_000)),
-        Some(HotkeyAction::Finish)
-    );
-}
-
-#[test]
-fn tap_or_hold_still_discards_a_chord_and_off_keeps_plain_toggle() {
-    let now = capture_time();
-    let ms = |millis| now + Duration::from_millis(millis);
-    let press = InputEvent::Flags(OPTION_KEY_MASK);
-    let mut hotkey = toggle_hotkey(now, true);
+    let mut hotkey = toggle_hotkey(now);
     assert_eq!(hotkey.process(press, ms(0)), Some(HotkeyAction::Start));
     assert_eq!(
         hotkey.process(
@@ -1058,63 +724,11 @@ fn tap_or_hold_still_discards_a_chord_and_off_keeps_plain_toggle() {
         Some(HotkeyAction::Discard(DiscardCause::Key))
     );
     assert!(!hotkey.is_recording());
-    // Off, a long hold still locks.
-    let mut hotkey = toggle_hotkey(now, false);
+    // A long press still locks.
+    let mut hotkey = toggle_hotkey(now);
     assert_eq!(hotkey.process(press, ms(0)), Some(HotkeyAction::Start));
     assert_eq!(hotkey.process(InputEvent::Flags(NO_FLAGS), ms(2_000)), None);
     assert!(hotkey.is_locked());
-    // Hold mode ignores it: a long hold finishes either way.
-    let mut hotkey = test_hotkey(false, now);
-    hotkey.tap_or_hold = || true;
-    assert_eq!(hotkey.process(press, ms(0)), Some(HotkeyAction::Start));
-    assert_eq!(
-        hotkey.process(InputEvent::Flags(NO_FLAGS), ms(2_000)),
-        Some(HotkeyAction::Finish)
-    );
-}
-
-#[test]
-fn stop_immediately_marks_only_toggles_stopping_press() {
-    let now = capture_time();
-    let ms = |millis| now + Duration::from_millis(millis);
-    let press = InputEvent::Flags(OPTION_KEY_MASK);
-    let release = InputEvent::Flags(NO_FLAGS);
-    for on in [false, true] {
-        let finish = if on {
-            HotkeyAction::FinishNow
-        } else {
-            HotkeyAction::Finish
-        };
-        // Toggle's second press stops without a tail while the lab is on.
-        let mut hotkey = toggle_hotkey(now, true);
-        hotkey.toggle_stop_immediately = if on { || true } else { || false };
-        assert_eq!(hotkey.process(press, ms(0)), Some(HotkeyAction::Start));
-        assert_eq!(hotkey.process(release, ms(120)), None);
-        assert!(hotkey.is_locked());
-        assert_eq!(hotkey.process(press, ms(2_000)), Some(finish), "on={on}");
-        assert_eq!(hotkey.process(release, ms(2_080)), None);
-        assert!(!hotkey.is_recording());
-        // Tap or hold's push-to-talk still finishes on release with its tail.
-        assert_eq!(hotkey.process(press, ms(4_000)), Some(HotkeyAction::Start));
-        assert_eq!(
-            hotkey.process(release, ms(6_000)),
-            Some(HotkeyAction::Finish),
-            "on={on}"
-        );
-        // Hold mode's double-tap lock keeps its tail too.
-        let mut hotkey = test_hotkey(false, now);
-        hotkey.toggle_stop_immediately = if on { || true } else { || false };
-        assert_eq!(hotkey.process(press, ms(0)), Some(HotkeyAction::Start));
-        assert_eq!(hotkey.process(release, ms(80)), Some(HotkeyAction::Finish));
-        assert_eq!(hotkey.process(press, ms(150)), Some(HotkeyAction::Start));
-        assert_eq!(hotkey.process(release, ms(230)), None);
-        assert!(hotkey.is_locked());
-        assert_eq!(
-            hotkey.process(press, ms(1_000)),
-            Some(HotkeyAction::Finish),
-            "on={on}"
-        );
-    }
 }
 
 fn key_binding(code: u16) -> RuntimeHotkey {
@@ -2603,24 +2217,24 @@ fn programmatic_lock_finishes_on_the_next_press() {
 }
 
 #[test]
-fn a_stop_phrase_finishes_a_locked_capture_and_leaves_the_next_press_free() {
+fn the_cap_finishes_a_locked_capture_and_leaves_the_next_press_free() {
     let now = capture_time();
     let ms = |millis| now + Duration::from_millis(millis);
     let press = InputEvent::Flags(OPTION_KEY_MASK);
     let release = InputEvent::Flags(NO_FLAGS);
 
     // An idle machine has nothing to finish.
-    let mut hotkey = toggle_hotkey(now, false);
+    let mut hotkey = toggle_hotkey(now);
     assert_eq!(hotkey.finish_hands_free(), None);
-    // A held press records on: the words are speech.
-    let mut held = toggle_hotkey(now, false);
+    // A held press records on.
+    let mut held = toggle_hotkey(now);
     assert_eq!(held.process(press, ms(0)), Some(HotkeyAction::Start));
     assert_eq!(held.finish_hands_free(), None);
     assert!(held.is_recording());
 
-    // Toggle's release locks the capture; the words finish it with no key
+    // Toggle's release locks the capture; the cap finishes it with no key
     // down, so the next press starts afresh instead of recovering stale keys.
-    let mut hotkey = toggle_hotkey(now, false);
+    let mut hotkey = toggle_hotkey(now);
     assert_eq!(hotkey.process(press, ms(0)), Some(HotkeyAction::Start));
     assert_eq!(hotkey.process(release, ms(80)), None);
     assert!(hotkey.is_locked());
@@ -3006,11 +2620,10 @@ fn custom_cancel_while_held() -> InputEvent {
     }
 }
 
-/// A cancel shortcut the person recorded (F13 here) cancels their recording
-/// in every trigger mode, once Labs › Cancel in any mode arms it there, and
-/// Escape keeps cancelling a held Hold capture.
+/// A cancel shortcut the person recorded (F13 here) cancels their toggled
+/// recording.
 #[test]
-fn a_custom_cancel_key_cancels_a_recording_in_every_trigger_mode() {
+fn a_custom_cancel_key_cancels_a_toggled_recording() {
     let now = capture_time();
     let ms = |millis| now + Duration::from_millis(millis);
 
@@ -3031,74 +2644,12 @@ fn a_custom_cancel_key_cancels_a_recording_in_every_trigger_mode() {
         Some(HotkeyAction::CancelShortcut)
     );
     assert!(!hotkey.is_recording());
-
-    // Hold, with Labs › Cancel in any mode: the same custom key cancels
-    // while the shortcut is held, though shift is still down with it.
-    let mut hotkey = DictationHotkey::with_binding(false, now, true, shift_space_binding());
-    hotkey.set_cancel(Some(custom_cancel()));
-    hotkey.set_cancel_in_any_mode(true);
-    assert_eq!(
-        hotkey.process(shift_space_event(true), ms(0)),
-        Some(HotkeyAction::Start)
-    );
-    assert!(hotkey.is_recording());
-    assert_eq!(hotkey.recording_cancel(), Some(custom_cancel()));
-    assert_eq!(hotkey.held_cancel(), Some(custom_cancel()));
-    assert_eq!(
-        hotkey.process(custom_cancel_while_held(), ms(600)),
-        Some(HotkeyAction::CancelShortcut),
-        "a custom cancel key cancels a held Hold recording"
-    );
-    assert!(!hotkey.is_recording());
-    // The release after a cancelled hold starts nothing.
-    assert_eq!(hotkey.process(shift_space_event(false), ms(700)), None);
-    assert!(!hotkey.is_recording());
-
-    // Escape still cancels a held Hold capture past the hold threshold.
-    let mut hotkey = DictationHotkey::with_binding(false, now, true, shift_space_binding());
-    hotkey.set_cancel(Some(custom_cancel()));
-    hotkey.set_cancel_in_any_mode(true);
-    assert_eq!(
-        hotkey.process(shift_space_event(true), ms(0)),
-        Some(HotkeyAction::Start)
-    );
-    assert_eq!(
-        hotkey.process(
-            InputEvent::Key {
-                code: ESCAPE_KEY_CODE,
-                down: true,
-                flags: NO_FLAGS,
-            },
-            ms(600)
-        ),
-        Some(HotkeyAction::CancelShortcut)
-    );
-
-    // Double-tap: after the second tap locks the capture, the custom key
-    // cancels it as it does a Tap recording.
-    let mut hotkey = DictationHotkey::with_binding(false, now, true, shift_space_binding());
-    hotkey.set_double_tap_enabled(true);
-    hotkey.set_cancel(Some(custom_cancel()));
-    hotkey.set_cancel_in_any_mode(true);
-    // A double tap: press, release, press again within the window.
-    hotkey.process(shift_space_event(true), ms(0));
-    hotkey.process(shift_space_event(false), ms(80));
-    hotkey.process(shift_space_event(true), ms(180));
-    hotkey.process(shift_space_event(false), ms(260));
-    assert!(hotkey.is_locked(), "the second tap locks the capture");
-    assert_eq!(
-        hotkey.process(custom_cancel_event(), ms(900)),
-        Some(HotkeyAction::CancelShortcut),
-        "a double-tap lock takes the cancel shortcut too"
-    );
-    assert!(!hotkey.is_recording());
 }
 
-/// With Labs › Cancel in any mode off, a Hold recording ignores the saved
-/// cancel shortcut, as it always has: only Escape, past the hold threshold,
-/// cancels it.
+/// A Hold recording ignores the saved cancel shortcut: only Escape, past the
+/// hold threshold, cancels it.
 #[test]
-fn a_hold_recording_without_cancel_any_mode_ignores_the_saved_cancel_key() {
+fn a_hold_recording_ignores_the_saved_cancel_key() {
     let now = capture_time();
     let ms = |millis| now + Duration::from_millis(millis);
     let mut hotkey = DictationHotkey::with_binding(false, now, true, shift_space_binding());
@@ -3108,7 +2659,6 @@ fn a_hold_recording_without_cancel_any_mode_ignores_the_saved_cancel_key() {
         Some(HotkeyAction::Start)
     );
     assert_eq!(hotkey.recording_cancel(), None);
-    assert_eq!(hotkey.held_cancel(), None);
     assert_eq!(hotkey.process(custom_cancel_while_held(), ms(600)), None);
     assert!(hotkey.is_recording(), "the custom key cancels nothing");
     assert_eq!(
@@ -3146,72 +2696,10 @@ fn the_cancel_key_is_suppressed_only_while_armed() {
     assert!(suppression.process_all(escape(false), armed, true, false));
 }
 
-/// A held capture under Labs › Cancel in any mode keeps the cancel key from
-/// the app by its key alone: the trigger's modifiers are still down, so an
-/// exact match would fail.
+/// A Hold-or-double-tap capture never takes the cancel binding, held or
+/// locked.
 #[test]
-fn a_held_capture_claims_the_cancel_key_whatever_modifiers_are_down() {
-    let mut suppression = ShortcutSuppression::default();
-    let held = InputEvent::Key {
-        code: CANCEL_KEY_CODE,
-        down: true,
-        flags: FUNCTION_KEY_MASK | SHIFT_KEY_MASK,
-    };
-    let armed = RuntimeHotkeys {
-        cancel: Some(custom_cancel()),
-        cancel_any_mode: true,
-        ..RuntimeHotkeys::default()
-    };
-    assert!(
-        suppression.process_all(held, armed, true, false),
-        "the held capture keeps the cancel key from the app"
-    );
-    let exact_only = RuntimeHotkeys {
-        cancel_any_mode: false,
-        ..armed
-    };
-    let mut suppression = ShortcutSuppression::default();
-    assert!(
-        !suppression.process_all(held, exact_only, true, false),
-        "without a held capture, only the exact binding is Enbate7's"
-    );
-}
-
-/// Each extra-mode trigger sets the three switches the dictation shortcut's
-/// own mode sets; double-tap only still needs a keyed binding.
-#[test]
-fn an_extra_mode_sets_its_trigger_switches() {
-    use crate::app_settings::ExtraDictationMode;
-    let now = capture_time();
-    let keyed = RuntimeHotkey {
-        modifiers: crate::app_settings::HotkeyModifiers::option(),
-        key_code: Some(49),
-    };
-    for mode in ExtraDictationMode::ALL {
-        let mut hotkey = DictationHotkey::with_binding(false, now, false, keyed);
-        hotkey.set_trigger(mode);
-        let (toggle, double_tap_enabled, double_tap_only) = mode.switches();
-        assert_eq!(hotkey.toggle, toggle, "{mode:?}");
-        assert_eq!(hotkey.double_tap_enabled, double_tap_enabled, "{mode:?}");
-        assert_eq!(hotkey.double_tap_only, double_tap_only, "{mode:?}");
-    }
-    let mut modifier_only = DictationHotkey::with_binding(false, now, true, option_binding());
-    modifier_only.set_trigger(ExtraDictationMode::DoubleTap);
-    assert!(
-        !modifier_only.double_tap_only,
-        "double-tap only folds away without a key, as the dictation mode does"
-    );
-    modifier_only.set_trigger(ExtraDictationMode::Tap);
-    assert!(modifier_only.toggle);
-    assert!(modifier_only.double_tap_enabled);
-    assert!(!modifier_only.double_tap_only);
-}
-
-/// A machine set to cancel in any mode takes its cancel binding while a
-/// locked Hold-or-double-tap capture records; an ordinary machine keeps
-/// ignoring it.
-#[test]
-fn a_cancel_in_any_mode_machine_takes_its_cancel_in_hold_mode() {
+fn a_hold_mode_machine_never_takes_its_cancel() {
     let now = capture_time();
     let escape = |flags| InputEvent::Key {
         code: ESCAPE_KEY_CODE,
@@ -3252,8 +2740,7 @@ fn a_cancel_in_any_mode_machine_takes_its_cancel_in_hold_mode() {
     );
     assert!(plain.is_recording());
 
-    // A lock is hands-free, but only the flag lets a non-toggle machine
-    // take the cancel.
+    // A lock is hands-free, but not a toggle.
     let mut locked = test_hotkey(false, now);
     locked.set_cancel(Some(cancel));
     lock(&mut locked);
@@ -3262,16 +2749,6 @@ fn a_cancel_in_any_mode_machine_takes_its_cancel_in_hold_mode() {
         None
     );
     assert!(locked.is_recording());
-
-    let mut extra = test_hotkey(false, now);
-    extra.set_cancel(Some(cancel));
-    extra.set_cancel_in_any_mode(true);
-    lock(&mut extra);
-    assert_eq!(
-        extra.process(escape(NO_FLAGS), now + Duration::from_millis(200)),
-        Some(HotkeyAction::CancelShortcut)
-    );
-    assert!(!extra.is_recording());
 }
 
 #[test]
@@ -3379,235 +2856,7 @@ fn double_tap_only_timeout_and_unrelated_chord_never_start_capture() {
 }
 
 #[test]
-fn double_tap_only_with_the_lab_starts_from_a_lone_modifier() {
-    let now = capture_time();
-    let ms = |millis| now + Duration::from_millis(millis);
-    let option = OPTION_KEY_MASK | LEFT_OPTION_MASK;
-    for (binding, flags) in [
-        (option_binding(), option),
-        (function_binding(), FUNCTION_KEY_MASK),
-    ] {
-        let mut hotkey = DictationHotkey::with_binding(false, now, true, binding);
-        hotkey.double_tap_modifiers = || true;
-        hotkey.set_double_tap_only(true);
-
-        // One complete tap arms the window and records nothing.
-        assert_eq!(hotkey.process(InputEvent::Flags(flags), ms(0)), None);
-        assert_eq!(hotkey.process(InputEvent::Flags(NO_FLAGS), ms(80)), None);
-        assert!(!hotkey.is_recording());
-
-        // A hold records nothing either, and keeps the modifier's own use.
-        assert_eq!(hotkey.process(InputEvent::Flags(flags), ms(400)), None);
-        assert_eq!(hotkey.process(InputEvent::Flags(NO_FLAGS), ms(1_000)), None);
-        assert!(!hotkey.is_recording());
-
-        // Two complete taps inside the window lock a hands-free capture.
-        assert_eq!(hotkey.process(InputEvent::Flags(flags), ms(1_400)), None);
-        assert_eq!(hotkey.process(InputEvent::Flags(NO_FLAGS), ms(1_480)), None);
-        assert_eq!(hotkey.process(InputEvent::Flags(flags), ms(1_580)), None);
-        assert_eq!(
-            hotkey.process(InputEvent::Flags(NO_FLAGS), ms(1_660)),
-            Some(HotkeyAction::Start)
-        );
-        assert!(hotkey.is_locked());
-
-        // A fresh press finishes it.
-        assert_eq!(
-            hotkey.process(InputEvent::Flags(flags), ms(2_200)),
-            Some(HotkeyAction::Finish)
-        );
-        assert_eq!(hotkey.process(InputEvent::Flags(NO_FLAGS), ms(2_280)), None);
-        assert!(!hotkey.is_recording());
-    }
-}
-
-#[test]
-fn double_tap_only_with_the_lab_still_discards_a_lone_modifier_chord() {
-    let now = capture_time();
-    let ms = |millis| now + Duration::from_millis(millis);
-    let option = OPTION_KEY_MASK | LEFT_OPTION_MASK;
-    let mut hotkey = DictationHotkey::with_binding(false, now, true, option_binding());
-    hotkey.double_tap_modifiers = || true;
-    hotkey.set_double_tap_only(true);
-
-    // One complete tap.
-    assert_eq!(hotkey.process(InputEvent::Flags(option), ms(0)), None);
-    assert_eq!(hotkey.process(InputEvent::Flags(NO_FLAGS), ms(80)), None);
-    // The second press, then a key joining it while Option is held: a chord
-    // meant for another app, so the gesture goes dirty and records nothing.
-    assert_eq!(hotkey.process(InputEvent::Flags(option), ms(120)), None);
-    for (at, down) in [(ms(140), true), (ms(160), false)] {
-        assert_eq!(
-            hotkey.process(
-                InputEvent::Key {
-                    code: 0,
-                    down,
-                    flags: option,
-                },
-                at,
-            ),
-            None
-        );
-    }
-    assert_eq!(hotkey.process(InputEvent::Flags(NO_FLAGS), ms(180)), None);
-    // The next complete tap is a fresh first tap, not the second of a pair.
-    assert_eq!(hotkey.process(InputEvent::Flags(option), ms(220)), None);
-    assert_eq!(hotkey.process(InputEvent::Flags(NO_FLAGS), ms(300)), None);
-    assert!(!hotkey.is_recording());
-}
-
-#[test]
-fn double_tap_only_with_the_lab_does_not_take_a_held_first_press_as_a_tap() {
-    let now = capture_time();
-    let ms = |millis| now + Duration::from_millis(millis);
-    let option = OPTION_KEY_MASK | LEFT_OPTION_MASK;
-    let mut hotkey = DictationHotkey::with_binding(false, now, true, option_binding());
-    hotkey.double_tap_modifiers = || true;
-    hotkey.set_double_tap_only(true);
-
-    // A lone modifier held past the hold threshold is a hold, not a tap.
-    assert_eq!(hotkey.process(InputEvent::Flags(option), ms(0)), None);
-    assert_eq!(hotkey.process(InputEvent::Flags(NO_FLAGS), ms(400)), None);
-    // The tap right after it must not complete the held press as a pair.
-    assert_eq!(hotkey.process(InputEvent::Flags(option), ms(450)), None);
-    assert_eq!(hotkey.process(InputEvent::Flags(NO_FLAGS), ms(520)), None);
-    assert!(!hotkey.is_recording());
-}
-
-#[test]
-fn double_tap_only_with_the_lab_discards_a_different_modifier_between_taps() {
-    let now = capture_time();
-    let ms = |millis| now + Duration::from_millis(millis);
-    let option = OPTION_KEY_MASK | LEFT_OPTION_MASK;
-    let command = COMMAND_KEY_MASK | LEFT_COMMAND_MASK;
-    let mut hotkey = DictationHotkey::with_binding(false, now, true, option_binding());
-    hotkey.double_tap_modifiers = || true;
-    hotkey.set_double_tap_only(true);
-
-    assert_eq!(hotkey.process(InputEvent::Flags(option), ms(0)), None);
-    assert_eq!(hotkey.process(InputEvent::Flags(NO_FLAGS), ms(80)), None);
-    // Command between the Option taps is a chord, not part of the pair.
-    assert_eq!(hotkey.process(InputEvent::Flags(command), ms(120)), None);
-    assert!(matches!(hotkey.state, State::Dirty));
-    assert_eq!(hotkey.process(InputEvent::Flags(NO_FLAGS), ms(160)), None);
-    // The next Option tap is a fresh first tap, so the pair before Command
-    // never locks.
-    assert_eq!(hotkey.process(InputEvent::Flags(option), ms(200)), None);
-    assert_eq!(hotkey.process(InputEvent::Flags(NO_FLAGS), ms(280)), None);
-    assert!(!hotkey.is_recording());
-}
-
-#[test]
-fn double_tap_only_with_the_lab_locks_a_keyless_control_option_chord() {
-    let now = capture_time();
-    let ms = |millis| now + Duration::from_millis(millis);
-    let control = CONTROL_KEY_MASK | LEFT_CONTROL_MASK;
-    let option = OPTION_KEY_MASK | LEFT_OPTION_MASK;
-    let binding = RuntimeHotkey {
-        modifiers: crate::app_settings::HotkeyModifiers::control_option(),
-        key_code: None,
-    };
-    let mut hotkey = DictationHotkey::with_binding(false, now, true, binding);
-    hotkey.double_tap_modifiers = || true;
-    hotkey.set_double_tap_only(true);
-
-    // First chord: one flags event per key, released one key at a time.
-    assert_eq!(hotkey.process(InputEvent::Flags(control), ms(0)), None);
-    assert_eq!(
-        hotkey.process(InputEvent::Flags(control | option), ms(40)),
-        None
-    );
-    assert_eq!(hotkey.process(InputEvent::Flags(control), ms(90)), None);
-    assert_eq!(hotkey.process(InputEvent::Flags(NO_FLAGS), ms(140)), None);
-    assert!(!hotkey.is_recording());
-
-    // The second chord starts with Control alone: it is the binding's own
-    // key, not a different modifier, so the pending tap stays live.
-    assert_eq!(hotkey.process(InputEvent::Flags(control), ms(200)), None);
-    assert_eq!(
-        hotkey.process(InputEvent::Flags(control | option), ms(240)),
-        None
-    );
-    assert_eq!(
-        hotkey.process(InputEvent::Flags(control), ms(280)),
-        Some(HotkeyAction::Start)
-    );
-    assert!(hotkey.is_locked());
-}
-
-#[test]
-fn double_tap_only_with_the_lab_locks_a_both_options_chord() {
-    let now = capture_time();
-    let ms = |millis| now + Duration::from_millis(millis);
-    let left = OPTION_KEY_MASK | LEFT_OPTION_MASK;
-    let right = OPTION_KEY_MASK | RIGHT_OPTION_MASK;
-    let binding = RuntimeHotkey {
-        modifiers: crate::app_settings::HotkeyModifiers {
-            option: Some(crate::app_settings::ModifierSide::Both),
-            ..Default::default()
-        },
-        key_code: None,
-    };
-    let mut hotkey = DictationHotkey::with_binding(false, now, true, binding);
-    hotkey.double_tap_modifiers = || true;
-    hotkey.set_double_tap_only(true);
-
-    // First chord: both sides go down together, then come up one at a time.
-    assert_eq!(hotkey.process(InputEvent::Flags(left), ms(0)), None);
-    assert_eq!(
-        hotkey.process(InputEvent::Flags(left | right), ms(40)),
-        None
-    );
-    assert_eq!(hotkey.process(InputEvent::Flags(right), ms(90)), None);
-    assert_eq!(hotkey.process(InputEvent::Flags(NO_FLAGS), ms(140)), None);
-    assert!(!hotkey.is_recording());
-
-    // The second chord starts on one side: its own key, not a different
-    // modifier.
-    assert_eq!(hotkey.process(InputEvent::Flags(left), ms(200)), None);
-    assert_eq!(
-        hotkey.process(InputEvent::Flags(left | right), ms(240)),
-        None
-    );
-    assert_eq!(
-        hotkey.process(InputEvent::Flags(left), ms(280)),
-        Some(HotkeyAction::Start)
-    );
-    assert!(hotkey.is_locked());
-}
-
-#[test]
-fn double_tap_only_with_the_lab_discards_the_other_option_side_between_taps() {
-    let now = capture_time();
-    let ms = |millis| now + Duration::from_millis(millis);
-    let left = OPTION_KEY_MASK | LEFT_OPTION_MASK;
-    let right = OPTION_KEY_MASK | RIGHT_OPTION_MASK;
-    let binding = RuntimeHotkey {
-        modifiers: crate::app_settings::HotkeyModifiers {
-            option: Some(crate::app_settings::ModifierSide::Right),
-            ..Default::default()
-        },
-        key_code: None,
-    };
-    let mut hotkey = DictationHotkey::with_binding(false, now, true, binding);
-    hotkey.double_tap_modifiers = || true;
-    hotkey.set_double_tap_only(true);
-
-    // A Right Option tap arms the window.
-    assert_eq!(hotkey.process(InputEvent::Flags(right), ms(0)), None);
-    assert_eq!(hotkey.process(InputEvent::Flags(NO_FLAGS), ms(80)), None);
-    // Left Option is a side the binding doesn't name: a chord.
-    assert_eq!(hotkey.process(InputEvent::Flags(left), ms(120)), None);
-    assert!(matches!(hotkey.state, State::Dirty));
-    assert_eq!(hotkey.process(InputEvent::Flags(NO_FLAGS), ms(160)), None);
-    // The next Right Option tap is a fresh first tap, not a second one.
-    assert_eq!(hotkey.process(InputEvent::Flags(right), ms(200)), None);
-    assert_eq!(hotkey.process(InputEvent::Flags(NO_FLAGS), ms(280)), None);
-    assert!(!hotkey.is_recording());
-}
-
-#[test]
-fn without_the_lab_double_tap_only_stays_off_for_a_lone_modifier() {
+fn double_tap_only_stays_off_for_a_lone_modifier() {
     let now = capture_time();
     let option = OPTION_KEY_MASK | LEFT_OPTION_MASK;
     for (binding, flags) in [
@@ -3615,9 +2864,8 @@ fn without_the_lab_double_tap_only_stays_off_for_a_lone_modifier() {
         (function_binding(), FUNCTION_KEY_MASK),
     ] {
         let mut hotkey = DictationHotkey::with_binding(false, now, true, binding);
-        hotkey.double_tap_modifiers = || false;
         hotkey.set_double_tap_only(true);
-        // The press is an ordinary hold, exactly as before the lab.
+        // The press is an ordinary hold.
         assert_eq!(
             hotkey.process(InputEvent::Flags(flags), now),
             Some(HotkeyAction::Start)
@@ -4134,221 +3382,6 @@ fn marked_chord_breaker_never_reaches_the_shortcut_machines_or_the_app() {
     }
 }
 
-/// Labs › Microphone key alone: these drive the session tap's callback with
-/// real CGEvents, like the annotated tap's own callback tests above. The labs
-/// gate, the process-wide hotkeys, and the recorder feed are global, so the
-/// tests share one lock and put them back.
-static MICROPHONE_KEY_TESTS: Mutex<()> = Mutex::new(());
-
-/// The microphone key's flags as observed: SecondaryFn and NonCoalesced.
-const MICROPHONE_KEY_FLAGS: u64 = 0x800100;
-
-struct MicrophoneKeyTest {
-    _lock: std::sync::MutexGuard<'static, ()>,
-}
-
-impl MicrophoneKeyTest {
-    /// Turns Labs › Microphone key alone on (or off) and clears everything the
-    /// callback reads.
-    fn new(lab: bool) -> Self {
-        let lock = MICROPHONE_KEY_TESTS
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        crate::labs::apply(&crate::app_settings::LabsSettings {
-            microphone_key: lab,
-            ..Default::default()
-        });
-        crate::app_settings::install_test_hotkeys(RuntimeHotkeys::default());
-        crate::app_settings::set_hotkey_capture_active(false);
-        crate::shortcut_pause::reconcile(false);
-        crate::suppression::dictation_key::clear_captured();
-        Self { _lock: lock }
-    }
-
-    /// Binds the microphone key to Dictation alone, like the recorder saves.
-    fn bind_dictation(&self) {
-        crate::app_settings::install_test_hotkeys(RuntimeHotkeys {
-            dictation: RuntimeHotkey {
-                modifiers: crate::app_settings::HotkeyModifiers::default(),
-                key_code: Some(MICROPHONE_KEY_CODE),
-            },
-            ..RuntimeHotkeys::default()
-        });
-    }
-}
-
-impl Drop for MicrophoneKeyTest {
-    fn drop(&mut self) {
-        crate::labs::apply(&crate::app_settings::LabsSettings::default());
-        crate::app_settings::install_test_hotkeys(RuntimeHotkeys::default());
-        crate::app_settings::set_hotkey_capture_active(false);
-        crate::shortcut_pause::reconcile(false);
-        crate::suppression::dictation_key::clear_captured();
-    }
-}
-
-/// One microphone-key event as macOS sends it, released by the caller.
-fn microphone_key_event(event_type: u32) -> EventRef {
-    // SAFETY: a locally created event, released by the caller.
-    unsafe {
-        let event = CGEventCreate(ptr::null_mut());
-        assert!(!event.is_null());
-        CGEventSetType(event, event_type);
-        CGEventSetFlags(event, MICROPHONE_KEY_FLAGS);
-        CGEventSetTimestamp(event, 0);
-        CGEventSetIntegerValueField(
-            event,
-            KEYBOARD_EVENT_KEYCODE,
-            i64::from(MICROPHONE_KEY_CODE),
-        );
-        event
-    }
-}
-
-fn run_dictation_callback(
-    context: &mut EventTapContext,
-    event_type: u32,
-    event: EventRef,
-) -> EventRef {
-    // SAFETY: the context and event live through the call.
-    unsafe {
-        dictation_key::dictation_key_callback(
-            ptr::null_mut(),
-            event_type,
-            event,
-            (context as *mut EventTapContext).cast(),
-        )
-    }
-}
-
-/// Whether the tap consumed a fresh microphone-key event of this type.
-fn dictation_press(context: &mut EventTapContext, event_type: u32) -> bool {
-    let event = microphone_key_event(event_type);
-    let consumed = run_dictation_callback(context, event_type, event).is_null();
-    // SAFETY: the event was created here and is released once.
-    unsafe { CFRelease(event.cast_const()) };
-    consumed
-}
-
-fn dictation_events(receiver: &mpsc::Receiver<ObservedInputEvent>) -> Vec<InputEvent> {
-    receiver.try_iter().map(|observed| observed.event).collect()
-}
-
-/// A bound press is consumed and drives the listener; its release follows it
-/// even after the state changes, so the app never sees half a key.
-#[test]
-fn the_dictation_tap_takes_a_bound_microphone_key_and_its_release() {
-    let test = MicrophoneKeyTest::new(true);
-    test.bind_dictation();
-    let (mut context, receiver) = test_tap_context(false);
-    assert!(dictation_press(&mut context, EVENT_KEY_DOWN));
-    // The binding is gone by the release, and the press this tap took still
-    // owns it.
-    crate::app_settings::install_test_hotkeys(RuntimeHotkeys::default());
-    assert!(dictation_press(&mut context, EVENT_KEY_UP));
-    let events = dictation_events(&receiver);
-    assert_eq!(events.len(), 2);
-    assert!(matches!(
-        events[0],
-        InputEvent::Key {
-            code: MICROPHONE_KEY_CODE,
-            down: true,
-            flags: MICROPHONE_KEY_FLAGS,
-        }
-    ));
-    assert!(matches!(
-        events[1],
-        InputEvent::Key {
-            code: MICROPHONE_KEY_CODE,
-            down: false,
-            ..
-        }
-    ));
-}
-
-/// With the lab on but nothing bound, macOS keeps the key: both events pass.
-#[test]
-fn the_dictation_tap_passes_an_unbound_microphone_key_through() {
-    let _test = MicrophoneKeyTest::new(true);
-    let (mut context, receiver) = test_tap_context(false);
-    assert!(!dictation_press(&mut context, EVENT_KEY_DOWN));
-    assert!(!dictation_press(&mut context, EVENT_KEY_UP));
-    assert!(dictation_events(&receiver).is_empty());
-}
-
-/// Labs › Pause from menu bar suspends every shortcut, microphone key too.
-#[test]
-fn the_dictation_tap_passes_a_paused_microphone_key_through() {
-    let test = MicrophoneKeyTest::new(true);
-    test.bind_dictation();
-    crate::shortcut_pause::toggle();
-    assert!(crate::shortcut_pause::suspended());
-    let (mut context, receiver) = test_tap_context(false);
-    assert!(!dictation_press(&mut context, EVENT_KEY_DOWN));
-    assert!(!dictation_press(&mut context, EVENT_KEY_UP));
-    assert!(dictation_events(&receiver).is_empty());
-}
-
-/// While the window records a shortcut, the press goes to the recorder and
-/// the listener never sees it; the release is consumed and queued nothing.
-#[test]
-fn the_dictation_tap_queues_a_recording_press_for_the_recorder() {
-    let test = MicrophoneKeyTest::new(true);
-    // Recording takes the key before the binding it is replacing.
-    test.bind_dictation();
-    crate::app_settings::set_hotkey_capture_active(true);
-    let (mut context, receiver) = test_tap_context(false);
-    assert!(dictation_press(&mut context, EVENT_KEY_DOWN));
-    assert!(dictation_press(&mut context, EVENT_KEY_UP));
-    assert!(dictation_events(&receiver).is_empty());
-    let captured = crate::suppression::dictation_key::take_captured();
-    assert_eq!(captured.len(), 1, "one press, no release");
-    assert_eq!(captured[0].code, MICROPHONE_KEY_CODE);
-    assert_eq!(captured[0].flags, MICROPHONE_KEY_FLAGS);
-    assert!(!captured[0].repeat);
-}
-
-/// Enbate7's own synthetic events are not the user's key, even when it is bound.
-#[test]
-fn the_dictation_tap_passes_hexs_own_synthetic_microphone_key_through() {
-    let test = MicrophoneKeyTest::new(true);
-    test.bind_dictation();
-    let (mut context, receiver) = test_tap_context(false);
-    let event = microphone_key_event(EVENT_KEY_DOWN);
-    // SAFETY: the event was created here and is released once.
-    unsafe {
-        CGEventSetIntegerValueField(
-            event,
-            EVENT_SOURCE_USER_DATA,
-            crate::keyboard::SYNTHETIC_EVENT_MARKER,
-        );
-    }
-    let consumed = run_dictation_callback(&mut context, EVENT_KEY_DOWN, event);
-    // SAFETY: as above.
-    unsafe { CFRelease(event.cast_const()) };
-    assert!(!consumed.is_null());
-    assert!(dictation_events(&receiver).is_empty());
-}
-
-/// macOS can disable the tap at any moment; the pseudo event has no event to
-/// read, and a press whose release may have been missed is forgotten.
-#[test]
-fn the_dictation_tap_recovers_from_a_disable_and_forgets_its_press() {
-    let test = MicrophoneKeyTest::new(true);
-    test.bind_dictation();
-    let (mut context, receiver) = test_tap_context(false);
-    assert!(dictation_press(&mut context, EVENT_KEY_DOWN));
-    let returned =
-        run_dictation_callback(&mut context, EVENT_TAP_DISABLED_BY_TIMEOUT, ptr::null_mut());
-    assert!(returned.is_null());
-    // The press is forgotten, so its release passes to the app.
-    assert!(!dictation_press(&mut context, EVENT_KEY_UP));
-    assert!(matches!(
-        dictation_events(&receiver).last(),
-        Some(InputEvent::TapDisabled)
-    ));
-}
-
 #[test]
 fn option_double_tap_locks_until_option_is_pressed_again() {
     let now = capture_time();
@@ -4830,97 +3863,6 @@ fn held_modifier_only_shortcut_plus_any_key_discards_after_the_hold_threshold() 
     assert!(hotkey.is_recording());
 }
 
-/// Labs › Hold through other keys: with the lab on, a key joining a held
-/// modifier-only press a second or more in reaches the app and the capture
-/// keeps recording, and the release still finishes it. Inside the first
-/// second the chord still discards, and off, every chord does.
-#[test]
-fn hold_through_keys_keeps_a_long_hold_through_a_joining_key() {
-    let now = capture_time();
-    let press = InputEvent::Flags(OPTION_KEY_MASK);
-    let release = InputEvent::Flags(NO_FLAGS);
-    for (chord_ms, hidden) in [(0, true), (500, true), (500, false), (999, false)] {
-        let mut hotkey = test_hotkey(false, now);
-        hotkey.hold_through_keys = || true;
-        hotkey.process(press, now);
-        let chord = now + Duration::from_millis(chord_ms);
-        let event = if hidden {
-            hid_key(18)
-        } else {
-            option_key(18, true, OPTION_KEY_MASK)
-        };
-        assert_eq!(
-            hotkey.process(event, chord),
-            Some(HotkeyAction::Discard(if hidden {
-                DiscardCause::HidKey
-            } else {
-                DiscardCause::Key
-            })),
-            "hidden={hidden} at {chord_ms} ms, before the first second"
-        );
-        assert!(!hotkey.is_recording());
-    }
-    // At and after one second the key is the app's, hidden or visible, as
-    // long as the shortcut is held.
-    for (chord_ms, hidden) in [(1_000, true), (1_000, false), (5_000, true), (5_000, false)] {
-        let mut hotkey = test_hotkey(false, now);
-        hotkey.hold_through_keys = || true;
-        hotkey.process(press, now);
-        let chord = now + Duration::from_millis(chord_ms);
-        let event = if hidden {
-            hid_key(18)
-        } else {
-            option_key(18, true, OPTION_KEY_MASK)
-        };
-        assert_eq!(
-            hotkey.process(event, chord),
-            None,
-            "hidden={hidden} at {chord_ms} ms keeps recording"
-        );
-        assert!(hotkey.is_recording());
-        // The extra key is still down as the shortcut lets go: Finish.
-        let released = chord + Duration::from_millis(200);
-        assert_eq!(
-            hotkey.process(release, released),
-            Some(HotkeyAction::Finish)
-        );
-        assert!(!hotkey.is_recording());
-    }
-    // Once both are up, the next press pairs with that release as any press
-    // after a release does: it starts, and its release inside the double-tap
-    // window locks the capture for hands-free dictation.
-    let mut hotkey = test_hotkey(false, now);
-    hotkey.hold_through_keys = || true;
-    hotkey.process(press, now);
-    hotkey.process(
-        option_key(18, true, OPTION_KEY_MASK),
-        now + Duration::from_millis(1_500),
-    );
-    let released = now + Duration::from_millis(2_000);
-    assert_eq!(
-        hotkey.process(release, released),
-        Some(HotkeyAction::Finish)
-    );
-    hotkey.process(option_key(18, false, OPTION_KEY_MASK), released);
-    assert_eq!(
-        hotkey.process(press, released + Duration::from_millis(100)),
-        Some(HotkeyAction::Start)
-    );
-    assert_eq!(
-        hotkey.process(release, released + Duration::from_millis(200)),
-        None
-    );
-    assert!(hotkey.is_locked());
-    // Off, a long hold still discards the key.
-    let mut hotkey = test_hotkey(false, now);
-    hotkey.process(press, now);
-    assert_eq!(
-        hotkey.process(hid_key(18), now + Duration::from_millis(5_000)),
-        Some(HotkeyAction::Discard(DiscardCause::HidKey))
-    );
-    assert!(!hotkey.is_recording());
-}
-
 /// Return pressed while dictating (the session event and its HID echo) keeps
 /// the capture once the hold made the press Enbate7's; inside the threshold it is
 /// still Option-Return, a chord.
@@ -4998,7 +3940,7 @@ fn escape_cancels_a_held_capture_after_the_hold_threshold() {
     assert!(hotkey.is_recording());
 
     // Toggle keeps its own cancel shortcut.
-    let mut hotkey = toggle_hotkey(now, false);
+    let mut hotkey = toggle_hotkey(now);
     hotkey.process(InputEvent::Flags(OPTION_KEY_MASK), now);
     assert!(!hotkey.takes_escape(ms(1_000)));
     assert_eq!(hotkey.process(escape(true), ms(1_000)), None);
@@ -5529,38 +4471,6 @@ fn one_sided_options_never_start_with_both_held_but_either_side_does() {
     );
 }
 
-// Labs › Pause from menu bar's resume waits on `neutral_with`, which runs on
-// the real keyboard only in macOS builds; these pin its rules.
-#[test]
-fn a_toggled_caps_lock_still_reads_neutral() {
-    // CoreGraphics reports Caps Lock as a held key, and sets alpha shift,
-    // for as long as it is toggled on.
-    assert!(neutral_with(
-        || ALPHA_SHIFT_MASK,
-        |code| code == CAPS_LOCK_KEY_CODE
-    ));
-    assert_eq!(held_key_with(|code| code == CAPS_LOCK_KEY_CODE), None);
-}
-
-#[test]
-fn a_held_key_reads_not_neutral() {
-    const K: u16 = 40;
-    assert!(!neutral_with(|| 0, |code| code == K));
-    assert_eq!(held_key_with(|code| code == K), Some(K));
-}
-
-#[test]
-fn a_held_modifier_reads_not_neutral() {
-    const LEFT_SHIFT: u16 = 56;
-    assert!(!neutral_with(|| SHIFT_KEY_MASK, |code| code == LEFT_SHIFT));
-}
-
-#[test]
-fn a_stuck_function_flag_still_reads_neutral() {
-    // Arrow-key metadata can leave SecondaryFn set after the key is up.
-    assert!(neutral_with(|| FUNCTION_KEY_MASK, |_| false));
-}
-
 #[test]
 fn lock_clears_modifier_side_down_times() {
     use crate::app_settings::{HotkeyModifiers, ModifierSide};
@@ -5591,135 +4501,23 @@ fn tap_policy_claims_nothing_during_programmatic_and_combines_escape_with_cancel
         key_code: Some(1),
     };
     assert_eq!(
-        TapPolicy::for_listener(false, false, false, false, None, None),
+        TapPolicy::for_listener(false, false, false, None),
         TapPolicy::None
     );
     // Programmatic capture claims neither Escape nor a cancel shortcut.
     assert_eq!(
-        TapPolicy::for_listener(true, true, true, true, Some(cancel), None),
+        TapPolicy::for_listener(true, true, true, Some(cancel)),
         TapPolicy::None
     );
-    let both = TapPolicy::for_listener(false, true, false, false, Some(cancel), None);
+    let both = TapPolicy::for_listener(false, true, false, Some(cancel));
     assert!(both.takes_escape());
     assert_eq!(both.cancel(), Some(cancel));
-    let held_escape = TapPolicy::for_listener(false, false, true, false, None, None);
+    let held_escape = TapPolicy::for_listener(false, false, true, None);
     assert!(held_escape.takes_escape());
     assert_eq!(held_escape.cancel(), None);
-    let yolo_escape = TapPolicy::for_listener(false, false, false, true, None, None);
-    assert!(yolo_escape.takes_escape());
-    assert_eq!(yolo_escape.cancel(), None);
-    let toggle_cancel = TapPolicy::for_listener(false, false, false, false, Some(cancel), None);
+    let toggle_cancel = TapPolicy::for_listener(false, false, false, Some(cancel));
     assert!(!toggle_cancel.takes_escape());
     assert_eq!(toggle_cancel.cancel(), Some(cancel));
-}
-
-/// Labs › Model switch shortcut's key is swallowed while a capture records,
-/// so the press cannot strand it: a held capture still finishes on release,
-/// and a locked one still finishes on the next press.
-#[test]
-fn a_switch_press_never_strands_a_capture() {
-    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    struct Guard {
-        _lock: std::sync::MutexGuard<'static, ()>,
-    }
-    impl Drop for Guard {
-        fn drop(&mut self) {
-            crate::app_settings::install_test_hotkeys(RuntimeHotkeys::default());
-        }
-    }
-    let _guard = Guard {
-        _lock: LOCK.lock().unwrap_or_else(|error| error.into_inner()),
-    };
-    let code = 46;
-    crate::app_settings::install_test_hotkeys(RuntimeHotkeys {
-        model_switch: Some(RuntimeHotkey {
-            modifiers: crate::app_settings::modifiers_from_flags(
-                OPTION_KEY_MASK | CONTROL_KEY_MASK,
-            ),
-            key_code: Some(code),
-        }),
-        ..RuntimeHotkeys::default()
-    });
-    let now = capture_time();
-    let switch_down = InputEvent::Key {
-        code,
-        down: true,
-        flags: OPTION_KEY_MASK | CONTROL_KEY_MASK,
-    };
-    let switch_up = InputEvent::Key {
-        code,
-        down: false,
-        flags: OPTION_KEY_MASK | CONTROL_KEY_MASK,
-    };
-
-    // Hold: the switch press is swallowed and the release still finishes.
-    let mut held = test_hotkey(false, now);
-    assert_eq!(
-        held.process(InputEvent::Flags(OPTION_KEY_MASK), now),
-        Some(HotkeyAction::Start)
-    );
-    let held_at = now + Duration::from_millis(600);
-    assert_eq!(held.process(switch_down, held_at), None);
-    assert!(held.is_recording());
-    assert_eq!(
-        held.process(switch_up, held_at + Duration::from_millis(20)),
-        None
-    );
-    assert_eq!(
-        held.process(
-            InputEvent::Flags(NO_FLAGS),
-            held_at + Duration::from_millis(100)
-        ),
-        Some(HotkeyAction::Finish)
-    );
-
-    // A locked capture holds no modifier, so its switch chord needn't name
-    // the dictation one.
-    crate::app_settings::install_test_hotkeys(RuntimeHotkeys {
-        model_switch: Some(RuntimeHotkey {
-            modifiers: crate::app_settings::modifiers_from_flags(CONTROL_KEY_MASK),
-            key_code: Some(code),
-        }),
-        ..RuntimeHotkeys::default()
-    });
-    let switch_down = InputEvent::Key {
-        code,
-        down: true,
-        flags: CONTROL_KEY_MASK,
-    };
-    let switch_up = InputEvent::Key {
-        code,
-        down: false,
-        flags: CONTROL_KEY_MASK,
-    };
-
-    // Locked: the switch press leaves it locked, and the next press finishes.
-    let mut locked = toggle_hotkey(now, false);
-    assert_eq!(
-        locked.process(InputEvent::Flags(OPTION_KEY_MASK), now),
-        Some(HotkeyAction::Start)
-    );
-    assert_eq!(
-        locked.process(InputEvent::Flags(NO_FLAGS), now + Duration::from_millis(80)),
-        None
-    );
-    assert!(locked.is_locked());
-    assert_eq!(
-        locked.process(switch_down, now + Duration::from_millis(200)),
-        None
-    );
-    assert_eq!(
-        locked.process(switch_up, now + Duration::from_millis(220)),
-        None
-    );
-    assert!(locked.is_locked());
-    assert_eq!(
-        locked.process(
-            InputEvent::Flags(OPTION_KEY_MASK),
-            now + Duration::from_millis(400)
-        ),
-        Some(HotkeyAction::Finish)
-    );
 }
 
 /// Confirm long cancels: on a hands-free capture past the long-recording
@@ -5759,45 +4557,6 @@ fn escape_on_a_long_hands_free_capture_asks_first() {
     assert_eq!(
         hotkey.process(escape, now + Duration::from_millis(500)),
         Some(HotkeyAction::CancelShortcut)
-    );
-    assert!(!hotkey.is_recording());
-}
-
-#[test]
-fn lock_active_transitions_hold_to_locked_so_key_release_keeps_recording() {
-    let now = capture_time();
-    let mut hotkey = DictationHotkey::new(now, false, option_binding());
-    assert_eq!(
-        hotkey.process(InputEvent::Flags(OPTION_KEY_MASK), now),
-        Some(HotkeyAction::Start)
-    );
-    assert!(hotkey.is_holding());
-    assert!(!hotkey.is_locked());
-
-    // Clicking Lock on the HUD transitions active hold into Locked hands-free mode.
-    assert!(hotkey.lock_active());
-    assert!(hotkey.is_locked());
-    assert!(!hotkey.is_holding());
-    assert!(hotkey.is_recording());
-
-    // Lifting the finger off Option keeps recording.
-    assert_eq!(
-        hotkey.process(
-            InputEvent::Flags(NO_FLAGS),
-            now + Duration::from_millis(500)
-        ),
-        None
-    );
-    assert!(hotkey.is_locked());
-    assert!(hotkey.is_recording());
-
-    // A subsequent press of Option finishes the hands-free dictation normally.
-    assert_eq!(
-        hotkey.process(
-            InputEvent::Flags(OPTION_KEY_MASK),
-            now + Duration::from_millis(900),
-        ),
-        Some(HotkeyAction::Finish)
     );
     assert!(!hotkey.is_recording());
 }

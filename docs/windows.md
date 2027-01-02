@@ -24,25 +24,15 @@ press before anything is transcribed, and AltGr keeps typing on the layouts
 that use it. A mouse click or a modifier joining a hold that is already 300 ms
 old keeps recording instead, as on macOS (a modifier that starts another Enbate7
 shortcut, such as Ctrl toward Paste Last, still hands the hold over), and a
-click keeps Alt's release swallowed. With Labs › Hold through other keys, a hold that is already a
-second old keeps recording through other keys too. Windows opens its
+click keeps Alt's release swallowed. Windows opens its
 menus on an Alt tap, so Enbate7 swallows Alt's release when nothing joined it,
 the way macOS keeps Option from opening its menus. A hold another key or
 modifier joined leaves the release to the app, unless Enbate7 swallowed a key of
 that chord too (Paste Last's V, say), which brings the mask back. Rebind it in
-Settings if you rely on a bare Alt elsewhere. To let another app use the same
-key, such as a Discord push-to-talk key, turn on **Share dictation shortcut
-with other apps** in General: Enbate7 still reacts to it but passes its
-key-down and key-up on, which can also trigger that binding in other apps.
-It covers every dictation shortcut: the main one, Dictate without processing,
-Second dictation, and Terminal paste. A key Enbate7 swallows while Alt or Windows
-is held (Paste Last, Annotate, or the model switch) still masks that release
-when shared.
+Settings if you rely on a bare Alt elsewhere.
 In Hold mode, tap the shortcut twice within
 300 ms to lock recording, then press it again to finish. Paste Last defaults to
-`Ctrl+Alt+V`. After **Transcribe again › Replace** or **Use this version** on
-the last dictation in History, Paste Last pastes the text History now shows, as
-on macOS (#4197). Settings changes apply live or through an automatic listener
+`Ctrl+Alt+V`. Settings changes apply live or through an automatic listener
 restart.
 
 The Settings card reads **Enabled** when the shortcut works system-wide in every
@@ -250,11 +240,7 @@ enbate7 app
   own dark or light caption from `DWMWA_USE_IMMERSIVE_DARK_MODE`, and builds
   before 19041 keep the OS caption) and draws its text and buttons in the
   window's light or dark mode. The view re-applies both when the window's
-  theme changes, and a window subclass re-applies that caption after a
-  `WM_SETTINGCHANGE` while Appearance forces a theme different from the OS:
-  winit repaints the frame from the OS theme on each one, and only reports
-  `ThemeChanged` when the OS theme actually changed. The subclass removes
-  itself when the window is destroyed.
+  theme changes.
 - Without a tray (creation failed) closing the window quits Enbate7.
 
 Automated checks do not replace physical smoke checks on native x64 and ARM64

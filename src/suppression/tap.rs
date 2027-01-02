@@ -91,72 +91,20 @@ pub(super) const MOUSE_MASK: u64 = (1_u64 << EVENT_LEFT_MOUSE_DOWN)
     | (1_u64 << EVENT_OTHER_MOUSE_DRAGGED);
 pub(super) const OBSERVATION_MASK: u64 = 1_u64 << EVENT_FLAGS_CHANGED;
 
-/// The shortcuts whose mouse button the session tap may consume.
-fn mouse_bindable(hotkeys: RuntimeHotkeys) -> impl Iterator<Item = RuntimeHotkey> {
-    [
-        Some(hotkeys.dictation),
-        hotkeys.raw_dictation,
-        hotkeys.second_dictation,
-        hotkeys.model_switch,
-        hotkeys.paste_last,
-    ]
-    .into_iter()
-    .flatten()
-    .chain(hotkeys.extra_dictation.into_iter().flatten())
-}
-
-/// Whether any shortcut is a mouse button, so clicks must pass through the
-/// filtering key tap to be consumed. Otherwise mouse events only ever reach
-/// the passive tap: a filtering tap on clicks and drags, even one returning
-/// every event unchanged, breaks dragging windows between displays and
-/// Spaces (#1215).
-pub(super) fn filters_mouse(hotkeys: RuntimeHotkeys) -> bool {
-    mouse_bindable(hotkeys).any(|binding| {
-        binding
-            .key_code
-            .is_some_and(|code| crate::app_settings::HotkeyKey::mouse_button(code).is_some())
-    })
-}
-
 /// The key tap's and the passive observation tap's event masks. Mouse
-/// events go to exactly one of them.
-pub(super) fn tap_masks(filter_mouse: bool) -> (u64, u64) {
-    if filter_mouse {
-        (KEY_MASK | MOUSE_MASK, observation_mask())
-    } else {
-        (KEY_MASK, observation_mask() | MOUSE_MASK)
-    }
-}
-
-/// Translate only configured mouse triggers into the shared shortcut reducer.
-/// Ordinary clicks retain their cancellation/activity semantics.
-pub(super) fn mouse_input(
-    button: u16,
-    down: bool,
-    flags: u64,
-    hotkeys: RuntimeHotkeys,
-) -> Option<InputEvent> {
-    let code = crate::app_settings::HotkeyKey::mouse_code(button)?;
-    let bound = mouse_bindable(hotkeys).any(|binding| binding.key_code == Some(code));
-    if bound {
-        Some(InputEvent::Key { code, down, flags })
-    } else {
-        down.then_some(InputEvent::MouseDown)
-    }
+/// events only ever reach the passive tap: a filtering tap on clicks and
+/// drags, even one returning every event unchanged, breaks dragging windows
+/// between displays and Spaces (#1215).
+pub(super) fn tap_masks() -> (u64, u64) {
+    (KEY_MASK, observation_mask() | MOUSE_MASK)
 }
 
 pub(super) fn input_is_down(state: u32, code: u16) -> bool {
-    // SAFETY: both functions are read-only CoreGraphics state queries; mouse
-    // codes are decoded before crossing the native keyboard API boundary.
-    unsafe {
-        match crate::app_settings::HotkeyKey::mouse_button(code) {
-            Some(button) => CGEventSourceButtonState(state, u32::from(button)),
-            None => CGEventSourceKeyState(state, code),
-        }
-    }
+    // SAFETY: a read-only CoreGraphics state query.
+    unsafe { CGEventSourceKeyState(state, code) }
 }
 
-/// Whether a key or mouse button the shortcut machine tracks still reads as
+/// Whether a key the shortcut machine tracks still reads as
 /// held. Combined-session state can keep a key down for good after a system
 /// shortcut swallows its release (Tab after Command-Tab, Q after Command-Q;
 /// #612), which blocked every shortcut press until Enbate7 restarted, so a
@@ -166,13 +114,11 @@ pub(super) fn input_is_held(code: u16) -> bool {
 }
 
 pub(super) fn reads_held(code: u16, down: impl Fn(u32, u16) -> bool) -> bool {
-    down(COMBINED_SESSION_STATE, code)
-        && (crate::app_settings::HotkeyKey::mouse_button(code).is_some()
-            || down(HID_SYSTEM_STATE, code))
+    down(COMBINED_SESSION_STATE, code) && down(HID_SYSTEM_STATE, code)
 }
 
-/// What the observation tap adds in builds with captures, while the
-/// `capture` experiment is on: the pointer moving and scrolling. Clicks and
+/// What the observation tap adds in builds with captures, while
+/// Annotate is on: the pointer moving and scrolling. Clicks and
 /// drags already reach one of the session taps (`tap_masks`). The callback drops
 /// them at once unless a capture records (`capture_host::wants_input`); they
 /// never reach the listener.
@@ -205,21 +151,15 @@ pub(super) fn run_event_tap(
         key_tap: AtomicPtr::new(ptr::null_mut()),
         observation_tap: AtomicPtr::new(ptr::null_mut()),
         physical_tap: AtomicPtr::new(ptr::null_mut()),
-        dictation_key_tap: AtomicPtr::new(ptr::null_mut()),
-        microphone_key: Mutex::new(crate::app_settings::MicrophoneKey::default()),
         shortcut_suppression: Mutex::new(ShortcutSuppression::default()),
         function_held: AtomicBool::new(false),
     });
     let context_ptr = &raw mut *context;
     // SAFETY: This is the dedicated event-tap thread's current run loop.
     let current_run_loop = unsafe { CFRunLoopGetCurrent() };
-    let filter_mouse = filters_mouse(crate::app_settings::runtime_hotkeys());
-    let dictation_key = crate::labs::microphone_key();
     let mut taps = Box::new(TapSet {
         context: context_ptr,
         run_loop: current_run_loop,
-        filter_mouse,
-        dictation_key,
         taps: TapKind::ALL.map(|kind| ManagedTap {
             kind,
             attached: None,
@@ -229,11 +169,8 @@ pub(super) fn run_event_tap(
         }),
     });
     for tap in &mut taps.taps {
-        if !tap.kind.wanted(dictation_key) {
-            continue;
-        }
         // SAFETY: `context` outlives `taps`, which is declared after it.
-        if let Err(message) = unsafe { tap.attach(context_ptr, current_run_loop, filter_mouse) } {
+        if let Err(message) = unsafe { tap.attach(context_ptr, current_run_loop) } {
             match tap.kind {
                 TapKind::Key => {
                     let _ = ready.send(Err(eyre!(
@@ -249,13 +186,6 @@ pub(super) fn run_event_tap(
                     tap.failing = true;
                     tracing::warn!(
                         "could not observe HID key presses; global-shortcut chords cannot cancel"
-                    );
-                }
-                TapKind::DictationKey => {
-                    tap.failing = true;
-                    tracing::warn!(
-                        error = message,
-                        "could not take the microphone key at the session tap; macOS keeps it"
                     );
                 }
             }
@@ -294,32 +224,17 @@ pub(super) enum TapKind {
     Key,
     Observation,
     Physical,
-    /// Labs › Microphone key alone's session tap. It exists only while that
-    /// lab is on; with it off the microphone key stays macOS's.
-    DictationKey,
 }
 
 impl TapKind {
-    const ALL: [Self; 4] = [
-        Self::Key,
-        Self::Observation,
-        Self::Physical,
-        Self::DictationKey,
-    ];
+    const ALL: [Self; 3] = [Self::Key, Self::Observation, Self::Physical];
 
     pub(super) fn as_str(self) -> &'static str {
         match self {
             Self::Key => "key",
             Self::Observation => "modifier",
             Self::Physical => "hid",
-            Self::DictationKey => "dictation",
         }
-    }
-
-    /// Whether this tap should exist now. Only the microphone key's tap comes
-    /// and goes with a lab.
-    pub(super) fn wanted(self, microphone_key: bool) -> bool {
-        !matches!(self, Self::DictationKey) || microphone_key
     }
 
     pub(super) fn slot(self, context: &EventTapContext) -> &AtomicPtr<c_void> {
@@ -327,11 +242,10 @@ impl TapKind {
             Self::Key => &context.key_tap,
             Self::Observation => &context.observation_tap,
             Self::Physical => &context.physical_tap,
-            Self::DictationKey => &context.dictation_key_tap,
         }
     }
 
-    /// The key, modifier, and microphone-key taps carry shortcut state; a gap
+    /// The key and modifier taps carry shortcut state; a gap
     /// in them makes the input history untrustworthy. The HID tap only adds
     /// chord evidence.
     pub(super) fn tracks_shortcuts(self) -> bool {
@@ -357,11 +271,10 @@ impl ManagedTap {
         &mut self,
         context: *mut EventTapContext,
         run_loop: *mut c_void,
-        filter_mouse: bool,
     ) -> Result<(), &'static str> {
         // SAFETY: the caller keeps `context` alive; the slot lives in it.
         let slot = self.kind.slot(unsafe { &*context });
-        let (key_mask, observation_mask) = tap_masks(filter_mouse);
+        let (key_mask, observation_mask) = tap_masks();
         let (location, options, mask, callback): (u32, u32, u64, EventTapCallback) = match self.kind
         {
             TapKind::Key => (
@@ -372,8 +285,7 @@ impl ManagedTap {
             ),
             // A modifying tap disrupts Finder's Option-driven alternate menu items even
             // when it returns flagsChanged events unchanged. Observe modifiers with a
-            // passive tap; mouse events too, unless a mouse shortcut needs the
-            // filtering tap to consume its button.
+            // passive tap; mouse events too.
             TapKind::Observation => (
                 ANNOTATED_SESSION_EVENT_TAP,
                 LISTEN_ONLY_EVENT_TAP,
@@ -389,22 +301,6 @@ impl ManagedTap {
                 1_u64 << EVENT_KEY_DOWN,
                 physical_event_callback,
             ),
-            // The microphone (dictation) key: macOS's own symbolic hot keys are
-            // matched before the app and before the annotated-session tap, so
-            // only the session boundary still has the press. Filtering, so a
-            // press Enbate7 takes does not also reach the app. handy-computer/
-            // handy-keys ships this key: its `src/platform/macos/listener.rs`
-            // lines 567-569 create the tap with
-            // `CGEventTapLocation::SessionEventTap`,
-            // `CGEventTapPlacement::HeadInsertEventTap`, and
-            // `CGEventTapOptions::Default`, and blocking the press there is
-            // what its users report keeps the system Dictation popup shut.
-            TapKind::DictationKey => (
-                SESSION_EVENT_TAP,
-                DEFAULT_EVENT_TAP,
-                KEY_MASK,
-                dictation_key::dictation_key_callback,
-            ),
         };
         // SAFETY: forwarded from the caller.
         let attached = unsafe {
@@ -419,66 +315,19 @@ impl ManagedTap {
 pub(super) struct TapSet {
     pub(super) context: *mut EventTapContext,
     pub(super) run_loop: *mut c_void,
-    /// Whether the key tap, rather than the passive one, receives mouse
-    /// events (`tap_masks`).
-    pub(super) filter_mouse: bool,
-    /// Whether Labs › Microphone key alone was on when the set last checked;
-    /// its tap exists only then.
-    pub(super) dictation_key: bool,
-    pub(super) taps: [ManagedTap; 4],
+    pub(super) taps: [ManagedTap; 3],
 }
 
 impl TapSet {
     /// Re-enables a disabled tap and recreates an invalidated or missing one.
-    /// Also moves mouse events between the session taps once a mouse
-    /// shortcut is bound or unbound, and adds or drops the microphone key's
-    /// tap as its lab turns on or off.
     pub(super) fn check(&mut self) {
         // SAFETY: `context` outlives this set (see `run_event_tap`).
         let context = unsafe { &*self.context };
         let mut interrupted = false;
-        let filter_mouse = filters_mouse(crate::app_settings::runtime_hotkeys());
-        let remask = filter_mouse != self.filter_mouse;
-        if remask {
-            tracing::info!(filter_mouse, "moving mouse events between event taps");
-            self.filter_mouse = filter_mouse;
-        }
-        let dictation_key = crate::labs::microphone_key();
-        if dictation_key != self.dictation_key {
-            tracing::info!(
-                microphone_key = dictation_key,
-                "Labs › Microphone key alone changed; its session tap follows"
-            );
-            self.dictation_key = dictation_key;
-        }
         for tap in &mut self.taps {
             let kind = tap.kind.as_str();
-            if !tap.kind.wanted(self.dictation_key) {
-                if tap.attached.take().is_some() {
-                    tap.kind
-                        .slot(context)
-                        .store(ptr::null_mut(), Ordering::Release);
-                    tracing::info!(tap = kind, "removed the event tap its lab turned off");
-                    // Only this tap comes and goes, and only a press the
-                    // listener took has a release to lose: end that capture.
-                    // Removing the recorder's press cancels nothing.
-                    let mut microphone_key = context
-                        .microphone_key
-                        .lock()
-                        .unwrap_or_else(|error| error.into_inner());
-                    interrupted |= microphone_key.holds_listener_press();
-                    microphone_key.clear();
-                }
-                tap.failing = false;
-                continue;
-            }
             let recreate = match &tap.attached {
                 None => true,
-                Some(_)
-                    if remask && !matches!(tap.kind, TapKind::Physical | TapKind::DictationKey) =>
-                {
-                    true
-                }
                 // SAFETY: `tap.tap` is a live CFMachPort owned by `AttachedTap`.
                 Some(attached) if unsafe { CFMachPortIsValid(attached.tap) } == 0 => {
                     tracing::warn!(tap = kind, "event tap was invalidated; recreating it");
@@ -530,7 +379,7 @@ impl TapSet {
                 .store(ptr::null_mut(), Ordering::Release);
             let was_attached = tap.attached.take().is_some();
             // SAFETY: `context` and the run loop outlive this set.
-            match unsafe { tap.attach(self.context, self.run_loop, filter_mouse) } {
+            match unsafe { tap.attach(self.context, self.run_loop) } {
                 Ok(()) => {
                     if was_attached || tap.failing {
                         tracing::warn!(tap = kind, "recreated event tap");

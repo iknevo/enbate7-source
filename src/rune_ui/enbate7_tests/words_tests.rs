@@ -198,7 +198,7 @@ fn opened(store: &History, id: u64) -> Runtime<Ui> {
             .post_processing
             .enabled = true;
         ui.history.store = Some(store.clone());
-        ui.history.reload(false);
+        ui.history.reload();
         ui.history.selected = Some(id);
     });
     settle(&mut rt);

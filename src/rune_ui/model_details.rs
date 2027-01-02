@@ -1,6 +1,6 @@
 //! A catalog model's details in the Local transcription picker, for models
-//! whose licence or provenance needs more than the card (Parakeet Ultra,
-//! Orukeet, and Fluid Speech Pro): its languages, measured peak memory, the
+//! whose licence or provenance needs more than the card (Orukeet
+//! and Fluid Speech Pro): its languages, measured peak memory, the
 //! credit word for word with source and licence links, the publisher's
 //! notice, and a folded table of the publisher's own benchmarks, labelled as
 //! not measured in Enbate7.
@@ -24,7 +24,8 @@ pub(super) struct DetailsState {
 }
 
 impl DetailsState {
-    /// `model`'s details open with the benchmark table unfolded, for scenes.
+    /// `model`'s details open with the benchmark table unfolded.
+    #[cfg(all(test, target_os = "linux"))]
     pub(super) fn open_with_table(model: TranscriptionModelId) -> Self {
         Self {
             open: Some(model),
@@ -105,9 +106,7 @@ pub(super) fn section(ui: &Ui, p: Paint, model: &ModelDefinition) -> Option<El> 
     // These hear the language from the audio; the list rows leave it to here.
     if matches!(
         model.id,
-        TranscriptionModelId::Orukeet
-            | TranscriptionModelId::FluidSpeechPro
-            | TranscriptionModelId::ParakeetUltra
+        TranscriptionModelId::Orukeet | TranscriptionModelId::FluidSpeechPro
     ) && ui.settings.transcription.language != AUTO_LANGUAGE
     {
         section = section.child(line(

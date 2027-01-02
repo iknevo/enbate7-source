@@ -27,7 +27,7 @@ pub(super) fn stays_in_menu_bar(window_visible: bool, icon_shown: bool) -> bool 
 /// ⌘Q or the Dock's Quit: closes the window, or quits when that would leave
 /// nothing to close or no way back.
 pub(super) fn by_hand() {
-    let icon_shown = super::status_item::installed() && !crate::labs::hide_menu_bar_icon();
+    let icon_shown = super::status_item::installed();
     if stays_in_menu_bar(window_visible(), icon_shown) {
         tracing::info!("closing the window; Enbate7 stays in the menu bar");
         with_window(|window| window.close());

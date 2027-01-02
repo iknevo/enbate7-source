@@ -44,7 +44,6 @@ use self::surface::{
 };
 use self::view::*;
 use super::controls::Paint;
-use super::glass;
 use crate::desktop::i18n::tr;
 
 /// Peak blur (pt) of the picker's badge softening in place.
@@ -362,12 +361,9 @@ pub(crate) struct CapsuleState {
     presence: Presence,
     /// Its place on the screen's edge (`desktop::overlay_dock`).
     dock: dock::Docked,
-    /// The keys Enbate7's tap hands the capsule ([`Flow::keys`]): the overlay
-    /// never takes focus.
-    keys: Option<(
-        crate::capture_host::CapsuleKeys,
-        crate::capture_host::CapsuleKeyGrab,
-    )>,
+    /// The keys Enbate7's tap hands the capsule while its picker is open
+    /// ([`Flow::picking`]): the overlay never takes focus.
+    keys: Option<crate::capture_host::CapsuleKeyGrab>,
     /// The attached on-screen picker, if any.
     picker: Option<AttachedPicker>,
     /// A still for goldens: it rests, nothing plays.
@@ -517,8 +513,6 @@ fn poll(s: &mut CapsuleState, now: f64, tx: &mut Tx) -> bool {
     }
     s.now = now;
     s.surface.reduced = s.reduced.get();
-    s.flow
-        .set_shortcut_pastes(crate::labs::annotate_shortcut_pastes());
     let mut changed = false;
     let mut replaced = false;
     for input in std::mem::take(&mut s.inbox) {
@@ -661,34 +655,25 @@ fn place(overlay: &OverlayHandle<CapsuleState>, margin: f32) {
     }));
 }
 
-/// Takes, changes, or lets go of the keys the capsule wants from Enbate7's tap.
+/// Takes the keys the capsule's picker wants from Enbate7's tap, or lets them go.
 fn take_keys(s: &mut CapsuleState) {
-    let wanted = s.flow.keys();
-    match (wanted, &mut s.keys) {
-        (None, held) => *held = None,
-        (Some(keys), Some((held, grab))) => {
-            if *held != keys {
-                grab.set(keys);
-                *held = keys;
-            }
-        }
-        (Some(keys), held @ None) => {
-            if let Some(overlay) = &s.overlay {
-                let capsule = CaptureCapsule {
-                    overlay: overlay.clone(),
-                };
-                let grab = crate::capture_host::take_keys(keys, move |key| {
-                    capsule.input(key_input(key));
-                });
-                *held = Some((keys, grab));
-            }
-        }
+    if !s.flow.picking() {
+        s.keys = None;
+    } else if s.keys.is_none()
+        && let Some(overlay) = &s.overlay
+    {
+        let capsule = CaptureCapsule {
+            overlay: overlay.clone(),
+        };
+        s.keys = Some(crate::capture_host::take_keys(move |key| {
+            capsule.input(key_input(key));
+        }));
     }
 }
 
 /// Linux: lets the capsule's next show float on XWayland where Wayland has
-/// no layer-shell, only by Labs › Annotate on GNOME. Off, Rune can't open it
-/// there and a capture records with no capsule.
+/// no layer-shell (GNOME) and XWayland already runs. Otherwise Rune can't open
+/// it there and a capture records with no capsule.
 fn float_on_xwayland(overlay: &OverlayHandle<CapsuleState>) {
     #[cfg(target_os = "linux")]
     overlay.set_xwayland_input(crate::linux::annotate_overlays::on_xwayland());

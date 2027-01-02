@@ -82,17 +82,7 @@ struct Rig {
 
 impl Rig {
     fn keyless(binding: WindowsHotkey, paste_last: Option<WindowsHotkey>, toggle: bool) -> Self {
-        Self::keyless_shared(binding, paste_last, toggle, false)
-    }
-
-    /// [`Rig::keyless`] with Labs › Share shortcut set as `share`.
-    fn keyless_shared(
-        binding: WindowsHotkey,
-        paste_last: Option<WindowsHotkey>,
-        toggle: bool,
-        share: bool,
-    ) -> Self {
-        let (mut state, events) = callback_state_value(binding, share);
+        let (mut state, events) = callback_state_value(binding);
         // A modifier-only binding has no key for the hook to watch.
         state.trigger_vk = None;
         if let Some(paste) = &paste_last {
@@ -129,7 +119,7 @@ impl Rig {
             |held| keys.is_down(held),
         );
         self.keys.set(key, is_down);
-        handled.disposition
+        handled
     }
 
     fn next(&mut self) -> Option<HotkeyAction> {
@@ -325,35 +315,6 @@ fn modifiers_the_chord_names_never_cancel_it() {
     assert_eq!(rig.next(), Some(HotkeyAction::Finish));
 }
 
-/// Labs › Share shortcut passes a modifier-only shortcut's lone Alt release
-/// on to the app, but a key Enbate7 swallowed in the chord (Paste Last's V) still
-/// masks it, or the release would open the app's menu bar (#3253).
-#[test]
-fn a_shared_shortcut_still_masks_alt_after_a_swallowed_key() {
-    let _state = state_lock();
-    let paste = WindowsHotkey {
-        alt: Some(ModifierSide::Either),
-        key: Some("v".into()),
-        ..WindowsHotkey::default()
-    };
-    let mut rig = Rig::keyless_shared(WindowsHotkey::default(), Some(paste), false, true);
-    assert_eq!(rig.down(VK_LMENU), Disposition::Pass);
-    assert_eq!(rig.next(), Some(HotkeyAction::Start));
-    assert_eq!(
-        rig.up(VK_LMENU),
-        Disposition::Pass,
-        "a shared modifier-only release reaches the app"
-    );
-    assert_eq!(rig.next(), Some(HotkeyAction::Finish));
-
-    rig.keys.set(VK_LMENU, true);
-    let v = u16::try_from(virtual_key("v").unwrap()).unwrap();
-    assert_eq!(rig.down(v), Disposition::Suppress, "Enbate7's paste key");
-    assert_eq!(rig.next(), Some(HotkeyAction::PasteLast));
-    rig.up(v);
-    assert_eq!(rig.up(VK_LMENU), Disposition::Mask);
-}
-
 /// A key released while a settings chord capture inhibits the hook never
 /// reaches its flag, so entering the capture clears them all: the next press
 /// is a press again, not a swallowed release (#3253).
@@ -391,7 +352,6 @@ fn inhibiting_shortcuts_forgets_every_held_key() {
         assert!(
             !state.annotate_trigger_down
                 && !state.cancel_down
-                && !state.model_switch_down
                 && !state.drawing_escape_down
                 && !state.mask_release
         );
@@ -405,20 +365,13 @@ fn inhibiting_shortcuts_forgets_every_held_key() {
     );
 }
 
-/// Labs › Share shortcut passes Dictate without processing's key on to the
-/// app like the main shortcut's, so a Discord Push to Mute on the same chord
-/// still fires, and an Alt chord's release is left to the app with it
-/// (#4527). Sharing off, the key stays Enbate7's and Alt's release is masked.
+/// Dictate without processing's key stays Enbate7's, and an Alt chord's release
+/// is masked.
 #[test]
-fn a_shared_shortcut_passes_dictate_without_processing_on() {
+fn dictate_without_processing_keeps_its_key() {
     let _state = state_lock();
     let space = u16::try_from(virtual_key("space").unwrap()).unwrap();
-    for (modifier, share) in [
-        (VK_LCONTROL, true),
-        (VK_LCONTROL, false),
-        (VK_LMENU, true),
-        (VK_LMENU, false),
-    ] {
+    for modifier in [VK_LCONTROL, VK_LMENU] {
         let alt = modifier == VK_LMENU;
         let raw = WindowsHotkey {
             control: (!alt).then_some(ModifierSide::Either),
@@ -430,7 +383,7 @@ fn a_shared_shortcut_passes_dictate_without_processing_on() {
             shift: Some(ModifierSide::Either),
             ..raw.clone()
         };
-        let (mut state, events) = callback_state_value(main, share);
+        let (mut state, events) = callback_state_value(main);
         state.raw = Some(raw);
         state.raw_trigger_vk = Some(u32::from(space));
         *CALLBACK_STATE
@@ -441,22 +394,17 @@ fn a_shared_shortcut_passes_dictate_without_processing_on() {
             events,
             at: 1_000,
         };
-        let key = if share {
-            Disposition::Pass
-        } else {
-            Disposition::Suppress
-        };
         // Held without its event, which would warm the HUD's GPU.
         rig.keys.set(modifier, true);
-        assert_eq!(rig.down(space), key, "{modifier:#x} shared: {share}");
+        assert_eq!(rig.down(space), Disposition::Suppress, "{modifier:#x}");
         assert_eq!(rig.next(), Some(HotkeyAction::Start));
-        assert_eq!(rig.up(space), key, "{modifier:#x} shared: {share}");
+        assert_eq!(rig.up(space), Disposition::Suppress, "{modifier:#x}");
         assert_eq!(rig.next(), Some(HotkeyAction::Finish));
-        let release = if alt && !share {
+        let release = if alt {
             Disposition::Mask
         } else {
             Disposition::Pass
         };
-        assert_eq!(rig.up(modifier), release, "{modifier:#x} shared: {share}");
+        assert_eq!(rig.up(modifier), release, "{modifier:#x}");
     }
 }

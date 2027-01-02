@@ -141,8 +141,8 @@ impl Pump {
                 ControlReply::Models { models }
             }))),
             ControlCommand::ModelUse { model, language } => {
-                let (selection, languages) = match load().and_then(|settings| {
-                    control::model_request(&settings, &model, language.as_deref())
+                let selection = match load().and_then(|settings| {
+                    control::model_selection(&settings, &model, language.as_deref())
                 }) {
                     Ok(request) => request,
                     Err(error) => return Some(error.into()),
@@ -159,26 +159,15 @@ impl Pump {
                         ),
                     ));
                 }
-                // `--language en,es`: the languages Auto picks among.
-                if let Some(list) = languages
-                    && let Err(error) = self.set_setting("labs.auto_languages", &list.join(","))
-                {
-                    return Some(error.into());
-                }
                 start_model_use(runtime, selection, reply)
             }
             ControlCommand::ModelInstall { model, language } => {
-                let (selection, languages) = match load().and_then(|settings| {
-                    control::model_request(&settings, &model, language.as_deref())
+                let selection = match load().and_then(|settings| {
+                    control::model_selection(&settings, &model, language.as_deref())
                 }) {
                     Ok(request) => request,
                     Err(error) => return Some(error.into()),
                 };
-                if let Some(list) = languages
-                    && let Err(error) = self.set_setting("labs.auto_languages", &list.join(","))
-                {
-                    return Some(error.into());
-                }
                 let definition = crate::transcription::models::definition(selection.model);
                 if crate::transcription::readiness::readiness(&definition).installed {
                     return start_model_use(runtime, selection, reply);
@@ -199,48 +188,6 @@ impl Pump {
                             ))
                         }),
                 ))
-            }
-            ControlCommand::ModelSwitch => {
-                use crate::transcription::other_model;
-                let settings = match load() {
-                    Ok(settings) => settings,
-                    Err(error) => return Some(error.into()),
-                };
-                let capture = match capture_snapshot(&runtime) {
-                    Ok(capture) => capture,
-                    Err(error) => return Some(error.into()),
-                };
-                if capture.recording.is_some() || capture.pending_jobs > 0 {
-                    return Some(ControlReply::error(
-                        "busy",
-                        "Enbate7 is dictating; try again once it finishes",
-                    ));
-                }
-                let plan = match other_model::planned(&settings) {
-                    Ok(Some(plan)) => plan,
-                    Ok(None) => {
-                        return Some(ControlReply::unchanged(format!(
-                            "Already using {} · {}",
-                            crate::transcription::models::definition(settings.transcription.model)
-                                .name,
-                            crate::transcription::models::language_name(
-                                &settings.transcription.language
-                            )
-                        )));
-                    }
-                    Err(error) => return Some(switch_error_reply(error)),
-                };
-                if let Err(error) = other_model::installed(&plan) {
-                    return Some(switch_error_reply(error));
-                }
-                match runtime.send(Request::SwapModel) {
-                    Ok(()) => Some(ControlReply::done(format!(
-                        "Switching to {} · {}; Enbate7 keeps the current model if it fails",
-                        crate::transcription::models::definition(plan.to.model).name,
-                        crate::transcription::models::language_name(&plan.to.language)
-                    ))),
-                    Err(error) => Some(ControlReply::error("unavailable", error.to_string())),
-                }
             }
             ControlCommand::ModelCancel => {
                 let preparing = runtime
@@ -422,12 +369,10 @@ fn listener_command(
             action,
             print: true,
             raw,
-            mic,
         } => background(reply, move || {
-            let action = control::check_flags(action, true, raw, mic.is_some())?;
+            let action = control::check_flags(action, true, raw)?;
             let printing_start = action == control::CaptureAction::Start;
             listener_ready(&runtime)?;
-            let microphone = connected_microphone(mic.as_deref())?;
             let (print, printed) = control::PrintReply::channel();
             // A printing start waits inside the recording's bounded length; a
             // printing stop has no deadline and waits for the transcript.
@@ -436,24 +381,19 @@ fn listener_command(
                 action,
                 print: Some(print),
                 raw: printing_start && raw,
-                microphone,
                 reply,
             })? {
                 ControlReply::Done { .. } => Ok(control::await_printed(&printed, wait)),
                 refused => Ok(refused),
             }
         }),
-        ControlCommand::Dictation {
-            action, raw, mic, ..
-        } => background(reply, move || {
-            let action = control::check_flags(action, false, raw, mic.is_some())?;
+        ControlCommand::Dictation { action, raw, .. } => background(reply, move || {
+            let action = control::check_flags(action, false, raw)?;
             listener_ready(&runtime)?;
-            let microphone = connected_microphone(mic.as_deref())?;
             ask(&runtime, |reply| RecognitionControl::Capture {
                 action,
                 print: None,
                 raw,
-                microphone,
                 reply,
             })
         }),
@@ -479,42 +419,10 @@ fn background(
     });
 }
 
-/// A refused `enbate7 model switch`, with the code the CLI prints.
-fn switch_error_reply(error: crate::transcription::other_model::SwitchError) -> ControlReply {
-    let code = if matches!(
-        &error,
-        crate::transcription::other_model::SwitchError::NotInstalled(_)
-    ) {
-        "not-installed"
-    } else {
-        "unavailable"
-    };
-    ControlReply::error(code, error.message())
-}
-
 fn load() -> Result<AppSettings, ControlError> {
     AppSettings::load().map_err(|error| {
         ControlError::new("internal", format!("couldn't read settings: {error:#}"))
     })
-}
-
-/// `enbate7 dictation --mic`: the connected input the name picks, as Settings
-/// lists inputs.
-fn connected_microphone(requested: Option<&str>) -> Result<Option<String>, ControlError> {
-    let Some(requested) = requested else {
-        return Ok(None);
-    };
-    if !crate::labs::dictation_mic() {
-        return Err(ControlError::new(
-            "disabled",
-            "Labs › Pick the microphone from the CLI is off; turn it on with \
-             `enbate7 labs on dictation-mic`",
-        ));
-    }
-    let devices = crate::audio::input_devices().map_err(|error| {
-        ControlError::new("failed", format!("couldn't list microphones: {error:#}"))
-    })?;
-    control::resolve_microphone(requested, &devices.names).map(Some)
 }
 
 fn listener_ready(runtime: &RuntimeHandle) -> Result<(), ControlError> {
@@ -565,16 +473,12 @@ fn clear_history(runtime: &RuntimeHandle) -> Result<ControlReply, ControlError> 
         .history()
         .ok_or_else(|| ControlError::new("unavailable", "history couldn't be opened"))?;
     let count = history.search("").len();
-    let rollup = history.has_usage();
-    if count == 0 && !rollup {
+    if count == 0 {
         return Ok(ControlReply::unchanged("History is already empty"));
     }
     history
         .clear()
         .map_err(|error| ControlError::new("failed", format!("couldn't clear history: {error}")))?;
-    if count == 0 {
-        return Ok(ControlReply::done("Cleared history stats"));
-    }
     Ok(ControlReply::done(format!(
         "Cleared {count} dictation{}",
         if count == 1 { "" } else { "s" }
@@ -812,7 +716,6 @@ fn status(
             pane: open.then(|| current_pane(window)).flatten(),
         },
         update: control::update_label(&published.update_status).into(),
-        labs: crate::labs::active_names(settings),
         capabilities: crate::rune_ui::capabilities(),
     })))
 }
@@ -841,13 +744,6 @@ mod tests {
         ));
         let mut runtime = super::super::runtime::Runtime {
             settings: Default::default(),
-            keyboard_switcher: crate::transcription::keyboard_model_switching::Switcher::new(
-                Default::default(),
-                None,
-            ),
-            automatic_preparation: None,
-            pending_swap: None,
-            hud: crate::dictation::indicator::channel().0,
             preparation,
             recognition_start: None,
             listener_failure: Default::default(),

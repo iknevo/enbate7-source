@@ -13,7 +13,6 @@ use crate::desktop::i18n::{tr, tr_fill};
 
 use super::tuning;
 mod done;
-mod keys;
 mod press;
 mod step;
 mod words;
@@ -307,9 +306,6 @@ pub(crate) struct Flow {
     silent: bool,
     /// The capture shown isn't on the clipboard: its copy failed.
     uncopied: bool,
-    /// The capture shortcut presses Paste while it shows (Labs › Shortcut
-    /// pastes a capture).
-    shortcut_pastes: bool,
     /// Annotate draws now.
     drawing: bool,
     /// A capture that just finished with no screen asked for the
@@ -334,7 +330,6 @@ impl Flow {
             cues: Vec::new(),
             silent: false,
             uncopied: false,
-            shortcut_pastes: false,
             drawing: false,
             helper_next: None,
         }
@@ -384,10 +379,14 @@ impl Flow {
         }
     }
 
+    /// Whether the picker is open, which takes the capture shortcut and
+    /// Escape from Enbate7's tap. Never Escape over a finished capture: it goes
+    /// to the app in front.
+    pub(crate) fn picking(&self) -> bool {
+        matches!(self.phase, Phase::Selecting(_))
+    }
+
     pub(crate) fn input(&mut self, input: Input, now: f64) -> Vec<Action> {
-        if input == Input::Record && self.shortcut_pastes_now() {
-            return self.click(super::surface::Id::Paste, now);
-        }
         let input = match input {
             Input::Written(bundle) => {
                 self.written = Some(bundle);
@@ -544,16 +543,15 @@ mod tests {
 
     #[test]
     fn the_capsule_takes_only_the_keys_its_state_needs() {
-        use crate::capture_host::CapsuleKeys;
         let mut flow = Flow::new();
         flow.input(Input::Stage(Stage::Recording), 0.0);
-        assert_eq!(flow.keys(), None);
+        assert!(!flow.picking());
         flow.click(Id::Source, 0.5);
         flow.click(Id::Mode(Mode::Window), 1.0);
-        assert_eq!(flow.keys(), Some(CapsuleKeys::Picker));
+        assert!(flow.picking());
 
         flow.input(Input::Stage(Stage::Done), 20.0);
-        assert_eq!(flow.keys(), None);
+        assert!(!flow.picking());
         // The capture shortcut still records over a finished capture.
         assert!(flow.input(Input::Record, 20.5).is_empty());
         assert!(matches!(flow.pres(20.5), Pres::Done(_)));
@@ -889,7 +887,7 @@ mod tests {
         };
         let mut flow = Flow::new();
         flow.input(Input::Stage(Stage::Recording), 0.0);
-        assert_eq!(flow.keys(), None, "Escape stays the app's");
+        assert!(!flow.picking(), "Escape stays the app's");
         assert!(flow.input(Input::Escape, 0.5).is_empty());
         assert!(matches!(flow.pres(0.5), Pres::Recording { .. }));
         assert!(flow.click(Id::Discard, 0.6).is_empty(), "not asked yet");
@@ -898,7 +896,7 @@ mod tests {
         assert!(discarding(&flow, 1.0));
         assert!(flow.input(Input::Escape, 1.5).is_empty());
         assert!(discarding(&flow, 1.5));
-        assert_eq!(flow.keys(), None);
+        assert!(!flow.picking());
         // Nothing clicked: back to recording on its own.
         assert_eq!(flow.next_due(), Some(1.0 + DISCARD_ASK_S));
         assert!(!flow.tick(1.0 + DISCARD_ASK_S - 0.1));
@@ -934,7 +932,7 @@ mod tests {
             flow.input(Input::Stage(Stage::Recording), 0.0);
             flow.click(Id::Source, 0.5);
             flow.click(Id::Mode(Mode::Window), 1.0);
-            assert_eq!(flow.keys(), Some(crate::capture_host::CapsuleKeys::Picker));
+            assert!(flow.picking());
             if close == Input::Escape {
                 assert_eq!(flow.input(close, 2.0), [Action::Cancel]);
             } else {
@@ -982,7 +980,7 @@ mod tests {
         assert_eq!(shown.text, "Enbate7 needs Screen Recording");
         assert_eq!(shown.why, None);
         assert_eq!(shown.ask.as_deref(), Some("Allow"));
-        assert_eq!(flow.keys(), None);
+        assert!(!flow.picking());
 
         assert_eq!(flow.click(Id::Ask, 2.0), vec![Action::Allow(screen)]);
         // Still off: it waits on System Settings, and the shortcut again

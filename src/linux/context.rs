@@ -82,7 +82,7 @@ pub(crate) fn begin_capture(read_page: bool) -> PendingContext {
     let desktop_name = window
         .app_id
         .as_deref()
-        .and_then(crate::application_catalog::desktop_application_name);
+        .and_then(super::desktop_entry::desktop_application_name);
     let needs_process = desktop_name.is_none() && window.pid.is_none();
     let accessible = (read_page || needs_process)
         .then(|| {

@@ -57,10 +57,6 @@ pub(crate) trait Host {
     /// Prepares `selection` (downloading it when missing) and switches to
     /// it once it is ready.
     fn choose_model(&self, selection: TranscriptionSelection) -> Result<(), ControlError>;
-    /// Labs › Model switch shortcut from `enbate7 model switch`: swaps the
-    /// dictation model with the saved other one, through the same
-    /// installed-only preparation as a picker choice.
-    fn model_switch(&self) -> Result<(), ControlError>;
     fn cancel_model(&self);
     fn check_for_updates(&self) -> Result<(), ControlError>;
     /// Launch at login, after setting it when `enabled` is given; `None`
@@ -114,44 +110,6 @@ pub(crate) fn answer(host: &dyn Host, request: ControlRequest) -> ControlRespons
     .into()
 }
 
-/// `enbate7 model switch`: the same installed-only preparation as a picker
-/// choice, refused while Enbate7 records. A failed preparation keeps the running
-/// model and the saved selection.
-fn switch_model(host: &dyn Host) -> Result<ControlReply, ControlError> {
-    use crate::transcription::other_model::{self, SwitchError};
-    let state = host.state()?;
-    let capture = host.capture()?;
-    if capture.recording.is_some() || capture.pending_jobs > 0 {
-        return Err(ControlError::new(
-            "busy",
-            "Enbate7 is dictating; try again once it finishes",
-        ));
-    }
-    let plan = match other_model::planned(&state.settings).map_err(|error| match error {
-        SwitchError::NotInstalled(message) => ControlError::new("not-installed", message),
-        other => ControlError::new("unavailable", other.message()),
-    })? {
-        Some(plan) => plan,
-        None => {
-            return Ok(ControlReply::unchanged(format!(
-                "Already using {} · {}",
-                crate::transcription::models::definition(state.settings.transcription.model).name,
-                crate::transcription::models::language_name(&state.settings.transcription.language)
-            )));
-        }
-    };
-    other_model::installed(&plan).map_err(|error| match error {
-        SwitchError::NotInstalled(message) => ControlError::new("not-installed", message),
-        other => ControlError::new("unavailable", other.message()),
-    })?;
-    host.model_switch()?;
-    Ok(ControlReply::done(format!(
-        "Switching to {} · {}; Enbate7 keeps the current model if it fails",
-        crate::transcription::models::definition(plan.to.model).name,
-        crate::transcription::models::language_name(&plan.to.language)
-    )))
-}
-
 fn command(host: &dyn Host, command: ControlCommand) -> ControlReply {
     let reply =
         |result: Result<ControlReply, ControlError>| result.unwrap_or_else(ControlReply::from);
@@ -180,35 +138,26 @@ fn command(host: &dyn Host, command: ControlCommand) -> ControlReply {
             "`enbate7 dictation start --print` is macOS only; `enbate7 dictation stop --print` \
              still prints here",
         ),
-        ControlCommand::Dictation { mic: Some(_), .. } => ControlReply::error(
-            "unsupported",
-            "`enbate7 dictation --mic` is macOS only so far; set the microphone with \
-             `enbate7 settings set microphone <name>` instead",
-        ),
         ControlCommand::Dictation {
             action,
             print: true,
             raw,
-            ..
-        } => reply(
-            super::check_flags(action, true, raw, false).and_then(|action| {
-                let (print, printed) = PrintReply::channel();
-                host.dictation(action, Some(print), false)?;
-                // A printing stop has no fixed deadline.
-                Ok(super::await_printed(&printed, None))
-            }),
-        ),
-        ControlCommand::Dictation { action, raw, .. } => reply(
-            super::check_flags(action, false, raw, false).and_then(|action| {
+        } => reply(super::check_flags(action, true, raw).and_then(|action| {
+            let (print, printed) = PrintReply::channel();
+            host.dictation(action, Some(print), false)?;
+            // A printing stop has no fixed deadline.
+            Ok(super::await_printed(&printed, None))
+        })),
+        ControlCommand::Dictation { action, raw, .. } => {
+            reply(super::check_flags(action, false, raw).and_then(|action| {
                 host.dictation(action, None, raw)
                     .map(|()| ControlReply::done(dictation_message(action)))
-            }),
-        ),
+            }))
+        }
         ControlCommand::PasteLast => reply(
             host.paste_last()
                 .map(|()| ControlReply::done("Pasting the last dictation")),
         ),
-        ControlCommand::ModelSwitch => reply(switch_model(host)),
         ControlCommand::SettingsGet { key } => reply(load().and_then(|settings| {
             Ok(ControlReply::Settings {
                 settings: match key {
@@ -364,30 +313,19 @@ fn use_model(
     language: Option<&str>,
     install: bool,
 ) -> Result<ControlReply, ControlError> {
-    let (selection, languages) = super::model_request(settings, model, language)?;
+    let selection = super::model_selection(settings, model, language)?;
     let definition = crate::transcription::models::definition(selection.model);
     let status = crate::transcription::readiness::readiness(&definition);
     if !status.installed && !install {
         return Err(not_installed(&definition, &selection));
     }
-    // `--language en,es`: the languages Auto picks among, saved first.
-    let listed = match languages {
-        Some(list) if list != settings.labs.auto_languages => {
-            set_setting(host, "labs.auto_languages", &list.join(","))?;
-            true
-        }
-        _ => false,
-    };
     let state = host.state()?;
     if same_model(&state.settings.transcription, &selection) && status.ready {
         let message = format!(
             "{} ({}) is already in use",
             definition.name, selection.language
         );
-        return Ok(match listed {
-            true => ControlReply::done(format!("Saved your languages; {message}")),
-            false => ControlReply::unchanged(message),
-        });
+        return Ok(ControlReply::unchanged(message));
     }
     host.choose_model(selection.clone())?;
     if !status.installed {
@@ -477,16 +415,12 @@ fn clear_history(host: &dyn Host) -> Result<ControlReply, ControlError> {
         .history()
         .ok_or_else(|| ControlError::new("unavailable", "history couldn't be opened"))?;
     let count = history.search("").len();
-    let rollup = history.has_usage();
-    if count == 0 && !rollup {
+    if count == 0 {
         return Ok(ControlReply::unchanged("History is already empty"));
     }
     history
         .clear()
         .map_err(|error| ControlError::new("failed", format!("couldn't clear history: {error}")))?;
-    if count == 0 {
-        return Ok(ControlReply::done("Cleared history stats"));
-    }
     Ok(ControlReply::done(format!(
         "Cleared {count} dictation{}",
         if count == 1 { "" } else { "s" }
@@ -596,7 +530,6 @@ fn status(host: &dyn Host) -> Result<ControlReply, ControlError> {
             pane: None,
         },
         update: super::update_label(&state.update).into(),
-        labs: crate::labs::active_names(settings),
         capabilities: crate::rune_ui::capabilities(),
     })))
 }
@@ -697,9 +630,6 @@ mod tests {
             self.chosen.lock().unwrap().push(selection);
             Ok(())
         }
-        fn model_switch(&self) -> Result<(), ControlError> {
-            Ok(())
-        }
         fn cancel_model(&self) {}
         fn check_for_updates(&self) -> Result<(), ControlError> {
             Ok(())
@@ -731,38 +661,6 @@ mod tests {
     }
 
     #[test]
-    fn clearing_history_with_only_a_usage_rollup_still_deletes_it() {
-        let directory =
-            std::env::temp_dir().join(format!("hex-control-clear-usage-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&directory);
-        std::fs::create_dir_all(&directory).unwrap();
-        let path = directory.join("history.json");
-        let history = crate::history::History::new(crate::history::HistoryStore::open(
-            path.clone(),
-            crate::history::HistoryRetention::Week,
-            crate::history::now_ms(),
-        ));
-        crate::history::usage::count(
-            &crate::history::usage::path(&path),
-            crate::history::now_ms(),
-            4,
-            1_000,
-        )
-        .unwrap();
-        assert!(history.has_usage());
-
-        let host = FakeHost {
-            history: Some(history.clone()),
-            ..Default::default()
-        };
-        let reply = ask(&host, ControlCommand::HistoryClear);
-        assert!(matches!(reply, ControlReply::Done { changed: true, .. }));
-        assert!(!history.has_usage());
-        assert!(history.search("").is_empty());
-        let _ = std::fs::remove_dir_all(&directory);
-    }
-
-    #[test]
     fn quitting_waits_for_a_recording_unless_forced() {
         let host = FakeHost {
             recording: true,
@@ -780,33 +678,11 @@ mod tests {
         assert_eq!(*host.quits.lock().unwrap(), [true]);
     }
 
-    /// A switch never disturbs a recording or an accepted dictation job.
-    #[test]
-    fn model_switch_is_busy_while_dictation_is_pending() {
-        for host in [
-            FakeHost {
-                recording: true,
-                ..Default::default()
-            },
-            FakeHost {
-                pending_jobs: 1,
-                ..Default::default()
-            },
-        ] {
-            assert_eq!(
-                code(&ask(&host, ControlCommand::ModelSwitch)),
-                "busy",
-                "recording or a pending job refuses the switch"
-            );
-        }
-    }
-
     /// An import is a model Enbate7 can run, so a test reaches a ready pair
     /// without downloading or loading anything.
     fn imported_model(
         directory: &std::path::Path,
     ) -> crate::transcription::custom_models::CustomModelId {
-        use crate::transcription::gguf_header::TensorTypes;
         use crate::transcription::gguf_header::tests::gguf;
         let path = directory.join("fixture.gguf");
         std::fs::write(
@@ -822,11 +698,10 @@ mod tests {
             ),
         )
         .unwrap();
-        crate::transcription::custom_models::import_with_types(
+        crate::transcription::custom_models::import(
             &path,
             None,
             &std::sync::atomic::AtomicBool::new(false),
-            TensorTypes::STANDARD,
         )
         .unwrap()
     }
@@ -952,7 +827,6 @@ mod tests {
             action: CaptureAction::Stop,
             print,
             raw: false,
-            mic: None,
         };
         assert_eq!(
             ask(&host, stop(true)),
@@ -965,16 +839,8 @@ mod tests {
             action: CaptureAction::Start,
             print: true,
             raw: false,
-            mic: None,
         };
         assert_eq!(code(&ask(&host, start_print)), "unsupported");
-        let start_mic = ControlCommand::Dictation {
-            action: CaptureAction::Start,
-            print: false,
-            raw: false,
-            mic: Some("Shure MV7".into()),
-        };
-        assert_eq!(code(&ask(&host, start_mic)), "unsupported");
         assert_eq!(
             *host.dictations.lock().unwrap(),
             [CaptureAction::Stop, CaptureAction::Stop]

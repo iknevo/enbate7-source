@@ -15,7 +15,6 @@ use std::sync::atomic::Ordering;
 use std::sync::mpsc::SyncSender;
 use std::time::{Duration, Instant};
 
-use super::FinishTail;
 use crate::audio::recording_environment::RecordingEnvironmentSession;
 use crate::audio::{CaptureInstant, RecoveringAudioInput};
 use crate::dictation::Finish;
@@ -150,20 +149,14 @@ impl super::Owner {
     pub(super) fn finish_capture(
         &mut self,
         at: CaptureInstant,
-        finish_tail: FinishTail,
+        tail: Duration,
         reply: SyncSender<Finish>,
     ) {
-        // Labs › Stop immediately in Toggle mode keeps a late buffer that
-        // holds the press, then nothing after it: no tail, and no wait for one.
-        let (tail, waits) = match finish_tail {
-            FinishTail::After(tail) => (tail, !tail.is_zero()),
-            FinishTail::Immediate => (Duration::ZERO, false),
-        };
         self.capture.limit_stream_to(at, tail);
         self.drain_through(at);
         let bluetooth = self.is_bluetooth();
         let announced = matches!(self.slot, super::CaptureSlot::Recording { .. })
-            && (waits || finish_tail == FinishTail::Immediate)
+            && !tail.is_zero()
             && self.capture.would_transcribe(at);
         if !bluetooth && announced {
             self.capture
@@ -174,7 +167,7 @@ impl super::Owner {
         } else {
             feedback::stop_tone_length()
         };
-        let (tail, deferred) = if announced && waits {
+        let (tail, deferred) = if announced {
             self.drain_tail(at, tone)
         } else {
             (tail, None)

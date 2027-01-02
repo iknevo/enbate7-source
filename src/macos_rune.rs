@@ -68,7 +68,7 @@ use launch::{
 use main_menu::install_main_menu;
 use runtime::run_runtime;
 use wake::{PumpPace, pump_now, relay, start_pump_timer};
-use window::{bring_forward, show, show_update_check, show_vocabulary, window_visible};
+use window::{bring_forward, show, show_update_check, window_visible};
 
 pub(crate) use request::{Request, ShortcutTarget};
 pub(crate) use wake::wake_pump;
@@ -104,9 +104,6 @@ pub(crate) struct Published {
     pub(crate) settings: AppSettings,
     preparation: crate::transcription::preparation::PreparationStatus,
     model_menu: Vec<crate::desktop::tray_menu::ModelMenuEntry>,
-    /// A dictation records, from the listener's event log; read only by
-    /// Labs › Dictate from menu bar's row, so it stays false with that off.
-    pub(crate) dictating: bool,
 }
 
 type Wake = Arc<dyn Fn() + Send + Sync>;
@@ -148,22 +145,6 @@ impl RuntimeHandle {
     }
 
     pub(crate) fn send(&self, request: Request) -> Result<()> {
-        if matches!(
-            &request,
-            Request::ChooseModel { .. }
-                | Request::SelectInstalledModel(_)
-                | Request::UseInstalledSelection(_)
-                | Request::CancelModel
-                | Request::ReloadSettings
-        ) && let Some(mtm) = MainThreadMarker::new()
-            && let Some(source) = crate::keyboard_input_sources::take_change(mtm)
-        {
-            // Deliver a source change not yet pumped before this UI/control
-            // choice, so it cannot later undo the newer manual choice.
-            self.requests
-                .send(Request::InputSourceChanged(source))
-                .map_err(|_| eyre!("Enbate7's runtime stopped"))?;
-        }
         self.requests
             .send(request)
             .map_err(|_| eyre!("Enbate7's runtime stopped"))
@@ -311,13 +292,6 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
     // sheet play immediately even before permissions let `recognition` start.
     // Opens no audio output device until a tone actually plays.
     let _ = crate::feedback::preload();
-    // Known before the observer's first report, so launching keeps the saved
-    // model instead of applying the current source's mapping.
-    let initial_input_source = settings
-        .keyboard_model_switching
-        .enabled
-        .then(|| crate::keyboard_input_sources::current(mtm))
-        .flatten();
     // A file that only awaits its pinned check is here, and macOS runs it as
     // it is: setup is not what an upgrade needs to reopen, but a missing
     // permission still is.
@@ -343,7 +317,6 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
             developer_control: crate::DEVELOPER_FEATURES_ENABLED.then(|| developer_sender.clone()),
             dictation_control: Some(recognition_controls.clone()),
             control: Some(control_sender),
-            processing: crate::local_api::processing::profiles_processing(),
             ..Default::default()
         },
     )?;
@@ -421,13 +394,11 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
         .spawn(move || {
             run_runtime(
                 runtime_settings,
-                initial_input_source,
                 request_receiver,
                 &shared,
                 shutdown,
                 (!setup_ready).then_some(recognition_start),
                 listener_failure,
-                indicator.clone(),
             )
         })?;
     // The first-run tour opens centred at one size; a tiling window manager
@@ -451,7 +422,6 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
     } else {
         LaunchWindow::decide(
             hidden,
-            crate::labs::start_in_menu_bar(),
             settings.show_dock_icon,
             setup_ready,
             onboarding_completed,
@@ -506,7 +476,6 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
         developer_calls: developer_receiver,
         control_calls: pump_call_receiver,
         open_menu_at: Instant::now(),
-        last_hide_icon: crate::labs::hide_menu_bar_icon(),
         last_published: None,
         show_dock_icon: settings.show_dock_icon,
     };
@@ -619,7 +588,6 @@ struct Pump {
     developer_calls: Receiver<crate::control::developer_control::DeveloperCall>,
     control_calls: Receiver<crate::control::ControlCall>,
     open_menu_at: Instant,
-    last_hide_icon: bool,
     last_published: Option<Arc<Published>>,
     show_dock_icon: bool,
 }
@@ -817,21 +785,14 @@ impl Pump {
             }
             crate::macos_rune::status_item::update_paste_last(&published.settings);
             crate::macos_rune::status_item::update_software(&published.update_status);
-            crate::macos_rune::status_item::update_pause();
             if menu_open {
                 crate::macos_rune::status_item::update_annotate(&published.settings);
             }
             self.last_published = Some(published);
         }
         let now = Instant::now();
-        let hide_icon = crate::labs::hide_menu_bar_icon();
-        if hide_icon != self.last_hide_icon {
-            crate::macos_rune::status_item::refresh_status_button();
-            self.last_hide_icon = hide_icon;
-        }
         if menu_open && now >= self.open_menu_at {
             crate::macos_rune::status_item::update_software(&update_status());
-            crate::macos_rune::status_item::update_pause();
             if let Some(published) = &self.last_published {
                 crate::macos_rune::status_item::update_annotate(&published.settings);
             }
@@ -848,40 +809,6 @@ impl Pump {
             StatusItemAction::OpenWindow => bring_forward(&self.window),
             StatusItemAction::OpenSettings => show(&self.window, Destination::Settings),
             StatusItemAction::OpenModels => show(&self.window, Destination::Models),
-            // Labs › Vocabulary menu: Settings' Vocabulary sheet, with a
-            // term row already focused at its end.
-            StatusItemAction::AddVocabularyTerm => {
-                if !crate::labs::vocabulary_menu() {
-                    return;
-                }
-                show_vocabulary(&self.window, true);
-            }
-            // Labs › Vocabulary menu: the sheet alone.
-            StatusItemAction::OpenVocabulary => {
-                if !crate::labs::vocabulary_menu() {
-                    return;
-                }
-                show_vocabulary(&self.window, false);
-            }
-            // Labs › Dictate from menu bar: what the dictation shortcut and
-            // `enbate7 dictation toggle` do, into the app in front.
-            StatusItemAction::ToggleDictation => {
-                let ready = self
-                    .runtime
-                    .published()
-                    .is_some_and(|published| published.listener.running);
-                if !crate::labs::dictation_menu() || !ready {
-                    return;
-                }
-                let (reply, _) = std::sync::mpsc::sync_channel(1);
-                let _ = self.runtime.recognition(RecognitionControl::Capture {
-                    action: crate::control::CaptureAction::Toggle,
-                    print: None,
-                    raw: false,
-                    microphone: None,
-                    reply,
-                });
-            }
             StatusItemAction::SelectModel(model) => {
                 let _ = self.runtime.send(Request::SelectInstalledModel(model));
             }
@@ -903,36 +830,6 @@ impl Pump {
                     .runtime
                     .recognition(RecognitionControl::PasteLast { reply: None });
             }
-            // Labs › Copy dictation audio: the newest kept recording as a
-            // file on the clipboard, never pasted.
-            StatusItemAction::CopyLastDictationAudio => {
-                if !crate::labs::copy_dictation_audio() {
-                    return;
-                }
-                if let Err(error) =
-                    crate::history::recordings::copy_newest(self.runtime.history().as_ref())
-                {
-                    tracing::warn!(%error, "could not copy the last dictation's audio");
-                }
-            }
-            // Labs › Copy recent dictations: copied, never pasted.
-            StatusItemAction::CopyRecentDictation(id) => {
-                if !crate::labs::recent_dictations() {
-                    return;
-                }
-                let copied = self
-                    .runtime
-                    .history()
-                    .and_then(|history| history.final_text(id))
-                    .ok_or_else(|| eyre!("that dictation is no longer in History"))
-                    .and_then(|text| {
-                        arboard::Clipboard::new()?.set_text(text)?;
-                        Ok(())
-                    });
-                if let Err(error) = copied {
-                    tracing::warn!(%error, "could not copy a recent dictation");
-                }
-            }
             StatusItemAction::Update => {
                 let Some(updater) = UPDATER.get() else {
                     return;
@@ -946,17 +843,6 @@ impl Pump {
                 if let Err(error) = update_action(&action) {
                     tracing::warn!(error = %format!("{error:#}"), "the update menu item failed");
                 }
-            }
-            // Labs › Pause from menu bar: only keyboard shortcuts stop; the
-            // menu's own actions keep working. The row says Resume Enbate7 while
-            // a resume waits, and choosing it again leaves it waiting.
-            StatusItemAction::TogglePause => {
-                crate::shortcut_pause::toggle();
-                // Carbon hotkeys register for secure input, so a pause must
-                // drop them and a resume re-add them now, not at the next
-                // quarter-second poll.
-                crate::suppression::secure_input::refresh();
-                crate::macos_rune::status_item::update_pause();
             }
             StatusItemAction::Quit => {
                 self.runtime_cancel();

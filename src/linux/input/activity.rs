@@ -306,14 +306,14 @@ mod tests {
             let revision = self.bursts.revision(self.now);
             let text = self
                 .continuation
-                .join(revision, true, text)
+                .join(revision, text)
                 .unwrap_or_else(|| text.to_owned());
             self.bursts.own(self.now);
             self.wait(10);
             self.input();
             self.wait(10);
             self.bursts.own(self.now);
-            self.continuation.record(revision, true, text.clone());
+            self.continuation.record(revision, text.clone());
             text
         }
 

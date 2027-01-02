@@ -10,11 +10,8 @@ use crate::paste::recent::{Entry, Id};
 pub(crate) enum Scope {
     #[default]
     All,
-    /// Dictations that were pasted, not cancelled ones.
     Dictations,
     Annotations,
-    /// Words a deliberate cancel kept, never pasted.
-    Cancelled,
 }
 
 impl Scope {
@@ -22,25 +19,20 @@ impl Scope {
         let capture = matches!(entry.row.id, Id::Capture(_));
         match self {
             Self::All => true,
-            Self::Dictations => !capture && !entry.row.cancelled,
+            Self::Dictations => !capture,
             Self::Annotations => capture,
-            Self::Cancelled => entry.row.cancelled,
         }
     }
 }
 
 /// The scopes worth offering for `rows`: All and Dictations always, then
-/// Annotations and Cancelled while any row is one, so the filter never
-/// offers a kind with nothing in it.
+/// Annotations while any row is one, so the filter never offers a kind with
+/// nothing in it.
 pub(crate) fn scopes(rows: &[Entry]) -> Arc<[Scope]> {
-    let has = |scope: Scope| rows.iter().any(|entry| scope.keeps(entry));
+    let annotated = rows.iter().any(|entry| Scope::Annotations.keeps(entry));
     [Scope::All, Scope::Dictations]
         .into_iter()
-        .chain(
-            [Scope::Annotations, Scope::Cancelled]
-                .into_iter()
-                .filter(|scope| has(*scope)),
-        )
+        .chain(annotated.then_some(Scope::Annotations))
         .collect()
 }
 
@@ -80,10 +72,9 @@ mod tests {
     use crate::history::paste_source;
     use crate::paste::recent::{Detail, Row};
 
-    fn dictation(id: u64, text: &str, app: Option<&str>, cancelled: bool) -> Entry {
+    fn dictation(id: u64, text: &str, app: Option<&str>) -> Entry {
         Entry {
             row: Row {
-                cancelled,
                 id: Id::Dictation(paste_source::Id::Retained(id)),
                 preview: text.chars().take(100).collect(),
                 ready_at: id,
@@ -100,7 +91,7 @@ mod tests {
     /// version, or the app's name.
     #[test]
     fn every_typed_word_matches_the_text_its_raw_version_or_its_app() {
-        let mut entry = dictation(1, "Move the Launch review", Some("Slack"), false);
+        let mut entry = dictation(1, "Move the Launch review", Some("Slack"));
         entry.detail.raw_text = Some("um move the launch review uh".into());
         assert!(matches(&entry, ""));
         assert!(matches(&entry, "  "));
@@ -111,20 +102,24 @@ mod tests {
         assert!(!matches(&entry, "launch friday"));
     }
 
-    /// Scopes split cancelled words from dictations, and only kinds the
-    /// list holds are offered.
+    /// Scopes split annotations from dictations, and only kinds the list
+    /// holds are offered.
     #[test]
     fn scopes_offer_only_the_kinds_the_list_holds() {
         let rows = [
-            dictation(3, "one", None, false),
-            dictation(2, "two", None, true),
+            dictation(3, "one", None),
+            Entry::from(Row {
+                id: Id::Capture(crate::capture_host::paste_source::Id::fixture(2)),
+                preview: "two".into(),
+                ready_at: 2,
+            }),
         ];
         assert_eq!(
             &*scopes(&rows),
-            [Scope::All, Scope::Dictations, Scope::Cancelled]
+            [Scope::All, Scope::Dictations, Scope::Annotations]
         );
         assert_eq!(keep(&rows, Scope::Dictations, "").len(), 1);
-        assert_eq!(keep(&rows, Scope::Cancelled, "")[0].detail.text, "two");
+        assert_eq!(keep(&rows, Scope::Annotations, "")[0].detail.text, "two");
         assert_eq!(keep(&rows, Scope::All, "o").len(), 2);
         assert_eq!(&*scopes(&rows[..1]), [Scope::All, Scope::Dictations]);
     }

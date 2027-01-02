@@ -22,7 +22,7 @@ fn main() {
     if std::env::var_os("CARGO_CFG_DEBUG_ASSERTIONS").is_some() {
         println!("cargo::rustc-cfg=hex_dev_onboarding");
     }
-    // `hex_capture`: the `capture` experiment's code, in every macOS, Linux,
+    // `hex_capture`: Annotate's code, in every macOS, Linux,
     // and Windows build (`scrawl-capture` is their dependency).
     println!("cargo::rustc-check-cfg=cfg(hex_capture)");
     if matches!(
@@ -72,7 +72,7 @@ fn main() {
     // only a newer macOS has then resolves to null on an older one, instead
     // of keeping Enbate7 from starting there (#4144).
     println!("cargo:rustc-link-arg=-Wl,-weak_framework,ScreenCaptureKit");
-    // Labs › Clean up what I say runs Enbate7's cleanup tagger through Core ML,
+    // "Clean up what I say" runs Enbate7's cleanup tagger through Core ML,
     // on the CPU.
     compile_swift_bridge("cleanup_tagger", "HEXCleanupTaggerBridge");
     println!("cargo:rustc-link-lib=framework=CoreML");

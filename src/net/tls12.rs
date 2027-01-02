@@ -24,11 +24,10 @@ use ureq::unversioned::transport::{
 pub const MAX: Protocol = Protocol::Tlsv12;
 
 /// An agent with `config` whose HTTPS connections stop at [`MAX`]: an HTTP
-/// CONNECT proxy when configured (signing in with Windows when it asks and
-/// the lab is on), else TCP, then TLS.
+/// CONNECT proxy when configured, else TCP, then TLS.
 pub fn agent(config: ureq::config::Config) -> ureq::Agent {
     let connector =
-        ().chain(super::proxy_sign_in::SignInProxy::windows())
+        ().chain(ureq::unversioned::transport::ConnectProxyConnector::default())
             .chain(TcpConnector::default())
             .chain(Tls12);
     ureq::Agent::with_parts(config, connector, super::families::Interleaved)

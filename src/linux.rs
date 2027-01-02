@@ -5,6 +5,7 @@ pub(crate) mod audio_control;
 pub(crate) mod background;
 pub(crate) mod clipboard;
 pub(crate) mod context;
+mod desktop_entry;
 pub(crate) mod dictation;
 pub(crate) mod dictation_helpers;
 pub(crate) mod gnome_shortcuts;
@@ -17,7 +18,6 @@ pub(crate) use linux_input as input;
 pub(crate) mod login_item;
 pub(crate) mod output;
 pub(crate) mod paste;
-pub(crate) mod pointer_output;
 pub(crate) mod portal;
 pub(crate) mod remote_desktop;
 pub(crate) mod rune_hud;
@@ -176,7 +176,6 @@ pub(crate) fn run(shutdown: &'static AtomicBool) -> Result<()> {
         }
         Command::Dictate { device } => {
             let _instance = crate::desktop::instance::acquire("listener")?;
-            crate::labs::log_launch();
             let settings = crate::app_settings::AppSettings::load()?;
             crate::linux::dictation::initialize_feedback(&settings);
             crate::linux::dictation::run(
@@ -320,7 +319,6 @@ mod tests {
             &["hex", "onboarding", "reset"],
             &["hex", "annotate", "status"],
             &["hex", "capture", "draw"],
-            &["hex", "labs"],
             &["hex", "restart", "--force"],
             &["hex", "start"],
         ] {

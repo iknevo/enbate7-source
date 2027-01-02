@@ -11,8 +11,7 @@ use super::Model;
 pub(super) enum ModelSlot {
     /// A model is loaded on the worker thread.
     Loaded(Box<Model>),
-    /// Unloaded for idleness (Labs › Free memory when idle) or about to reload
-    /// in place: still counts as held so callers never load a second copy, and
+    /// About to reload in place: still counts as held so callers never load a second copy, and
     /// reloads before the next command that needs it.
     Parked {
         selection: TranscriptionSelection,
@@ -55,23 +54,6 @@ impl ModelSlot {
             Self::Loaded(model) => Some(model.as_mut()),
             Self::Parked { .. } | Self::ReloadFailed { .. } => None,
         }
-    }
-
-    /// Unloads a loaded model, freeing its memory while remembering its
-    /// selection and streaming capability to reload.
-    pub(super) fn park(&mut self) -> Option<TranscriptionSelection> {
-        let Self::Loaded(model) = self else {
-            return None;
-        };
-        let selection = model.own_selection()?.clone();
-        let streams = model.stream_options().is_some();
-        let model_streams = streams_somewhere(model, &selection);
-        *self = Self::Parked {
-            selection: selection.clone(),
-            streams,
-            model_streams,
-        };
-        Some(selection)
     }
 
     /// The selection to reload when the slot has no loaded model.
@@ -151,8 +133,7 @@ pub(super) enum HeldState {
         /// not the device, as the reason it doesn't stream.
         model_streams: bool,
     },
-    /// Unloaded for idleness (Labs › Free memory when idle): still counts as
-    /// held so callers never load a second copy, and reports no live device.
+    /// About to reload in place: still counts as held so callers never load a second copy, and reports no live device.
     Parked {
         selection: TranscriptionSelection,
         streams: bool,

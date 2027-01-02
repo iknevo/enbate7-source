@@ -1,14 +1,14 @@
-//! Drift guards for `control::settings::registry`: every `Kind::Choice`,
-//! `Kind::NumberChoice`, and `Kind::Shortcut` key stays in lockstep with
-//! its underlying enum's serde names, backing constant, or `HotkeySlot`.
+//! Drift guards for `control::settings::registry`: every `Kind::Choice`
+//! and `Kind::Shortcut` key stays in lockstep with its underlying enum's
+//! serde names or `HotkeySlot`.
 
 use serde::Serialize;
 use serde_json::Value;
 
 use super::{Kind, ShortcutRules, apply, get, keys};
 use crate::app_settings::{
-    AppSettings, AppearanceTheme, ChineseScript, DictationStyle, HotkeyKey, HotkeySlot,
-    IndicatorPosition, RecordingAudioBehavior, TranscriptionDevice, UNLOAD_IDLE_MINUTES,
+    AppSettings, ChineseScript, HotkeyKey, HotkeySlot, IndicatorPosition, RecordingAudioBehavior,
+    TranscriptionDevice,
 };
 
 fn test_rules() -> ShortcutRules {
@@ -57,7 +57,7 @@ fn assert_same_set(key: &str, declared: &[&str], expected: Vec<String>) {
     );
 }
 
-/// Every `Kind::Choice` and `Kind::NumberChoice` value advertised by
+/// Every `Kind::Choice` value advertised by
 /// `registry.rs` must deserialize cleanly through `apply` and round-trip
 /// through `get` with the exact same string.
 #[test]
@@ -66,7 +66,7 @@ fn every_choice_key_round_trips_through_apply_and_get() {
     let rules = test_rules();
     for key in keys() {
         let choices = match key.kind {
-            Kind::Choice(choices) | Kind::NumberChoice(choices) => choices,
+            Kind::Choice(choices) => choices,
             _ => continue,
         };
         assert!(!choices.is_empty(), "`{}` declares no choices", key.key);
@@ -109,11 +109,6 @@ fn every_choice_key_matches_its_enum_serde_names() {
             "shortcut_mode" => serde_names(&crate::dictation::ShortcutMode::ALL),
             "vocabulary_boost" => serde_names(&crate::dictation::vocabulary::VocabularyBoost::ALL),
             "history_retention" => serde_names(&crate::history::HistoryRetention::ALL),
-            "labs.new_settings_window_icons" => {
-                serde_names(&crate::app_settings::SettingsRowsIcons::ALL)
-            }
-            "labs.appearance_theme" => serde_names(&AppearanceTheme::ALL),
-            "labs.dictation_style_choice" => serde_names(&DictationStyle::ALL),
             "ui_language" => crate::desktop::i18n::LANGUAGE_CHOICES
                 .iter()
                 .filter_map(|(code, _)| code.map(str::to_owned))
@@ -129,32 +124,6 @@ fn every_choice_key_matches_its_enum_serde_names() {
             ),
         };
         assert_same_set(key.key, declared, expected);
-    }
-}
-
-/// Every `Kind::NumberChoice` key in `registry.rs` must match its backing
-/// constant in `app_settings`.
-#[test]
-fn every_number_choice_key_matches_its_backing_constant() {
-    for key in keys() {
-        let Kind::NumberChoice(declared) = key.kind else {
-            continue;
-        };
-        let parsed: Vec<u32> = declared
-            .iter()
-            .map(|value| {
-                value
-                    .parse::<u32>()
-                    .expect("number choice must parse as u32")
-            })
-            .collect();
-        let expected: Vec<u32> = match key.key {
-            "labs.unload_idle_minutes" => UNLOAD_IDLE_MINUTES.to_vec(),
-            other => panic!(
-                "Kind::NumberChoice key `{other}` is missing from every_number_choice_key_matches_its_backing_constant"
-            ),
-        };
-        assert_eq!(parsed, expected, "`{}` drifted from its constant", key.key);
     }
 }
 

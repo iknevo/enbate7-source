@@ -26,7 +26,6 @@ use client_partials::ClientPartials;
 use first_audio::FirstAudio;
 pub use recognition_queue::RecognitionAudio;
 use recognition_queue::{RECOGNITION_QUEUE_CAPACITY, RingOnDrop};
-pub use tail::FinishTail;
 
 /// The capture's rate while no input is open: a placeholder, since opening
 /// one starts a capture at the device's own rate.
@@ -64,14 +63,6 @@ pub enum DictationAudioEvent {
         /// As in [`DictationAudioEvent::Interrupted`]: the kept clip is a
         /// recording shortcut's, transcribed and copied instead of dropped.
         keep_hotkey: bool,
-    },
-    /// Labs › Stop phrase: the capture's live text ended with the phrase
-    /// (committed, or read twice in a row), so its listener finishes it as the
-    /// shortcut's press would. The words are the ones that matched, and the
-    /// generation keeps a request from outliving its capture.
-    StopPhrase {
-        capture_generation: u64,
-        phrase: String,
     },
     MaxDuration {
         capture_generation: u64,
@@ -141,25 +132,12 @@ enum Command {
         tail: Duration,
         reply: SyncSender<Finish>,
     },
-    FinishImmediately {
-        at: CaptureInstant,
-        reply: SyncSender<Finish>,
-    },
     Cancel {
         reply: SyncSender<()>,
-    },
-    #[cfg(hex_capture)]
-    CancelSpoken {
-        at: CaptureInstant,
-        reply: SyncSender<Vec<f32>>,
     },
     SelectMicrophone {
         revision: u64,
         device: Option<String>,
-    },
-    PinMicrophone {
-        device: Option<String>,
-        reply: SyncSender<Option<bool>>,
     },
     SetReleaseWhileIdle(bool),
     /// The person demonstrably cannot dictate (the display asleep, the
@@ -223,14 +201,11 @@ struct Owner {
     first_audio: FirstAudio,
     /// When the timeline last had a gap or the stream last failed.
     discontinuity_at: Option<Instant>,
-    /// Labs › Stop phrase: this capture's detector, fresh for every capture
-    /// (a finished one never counts toward the next).
-    stop_phrase: crate::dictation::stop_phrase::Detector,
     /// The text so far for the `/dictations` client recording now, when it
     /// asked for it. Its capture streams so it has text to send; other
     /// programmatic captures never stream. Cleared when the capture ends.
     client_partials: Option<ClientPartials>,
-    /// The `capture` experiment's sink. While set, the microphone stays open
+    /// Annotate's sink. While set, the microphone stays open
     /// even with release-while-idle and switches only once it closes.
     #[cfg(hex_capture)]
     capture_sink: Option<CaptureSink>,
@@ -413,15 +388,6 @@ impl DictationAudio {
         self.start_capture(at, CaptureKind::Hotkey)
     }
 
-    /// `enbate7 dictation start --mic`: the next capture records from `device`
-    /// as named, and the selection returns once it ends; `None` takes back
-    /// a pin no capture started on. True when the microphone has to open
-    /// for it, so the capture is pressed cold; `None` when a capture or an
-    /// Annotate capture still uses the microphone.
-    pub fn pin_microphone(&self, device: Option<String>) -> Result<Option<bool>> {
-        self.call(|reply| Command::PinMicrophone { device, reply })
-    }
-
     /// Starts a `/dictations` client's capture. With `partials`, the capture
     /// streams and sends the client its text so far until it ends.
     pub fn start_programmatic(
@@ -464,25 +430,17 @@ impl DictationAudio {
     }
 
     pub fn finish(&self, at: CaptureInstant) -> Result<Finish> {
-        self.finish_with_tail(at, FinishTail::After(Duration::ZERO))
+        self.finish_with_tail(at, Duration::ZERO)
     }
 
     /// Finishes at the exact `at` boundary, first waiting a bounded time for
     /// audio through `at + tail` when the capture would be transcribed.
-    pub fn finish_with_tail(&self, at: CaptureInstant, tail: FinishTail) -> Result<Finish> {
-        match tail {
-            FinishTail::After(tail) => self.call(|reply| Command::Finish { at, tail, reply }),
-            FinishTail::Immediate => self.call(|reply| Command::FinishImmediately { at, reply }),
-        }
+    pub fn finish_with_tail(&self, at: CaptureInstant, tail: Duration) -> Result<Finish> {
+        self.call(|reply| Command::Finish { at, tail, reply })
     }
 
     pub fn cancel(&self) -> Result<()> {
         self.call(|reply| Command::Cancel { reply })
-    }
-
-    #[cfg(hex_capture)]
-    pub fn cancel_spoken(&self, at: CaptureInstant) -> Result<Vec<f32>> {
-        self.call(|reply| Command::CancelSpoken { at, reply })
     }
 
     #[cfg(hex_capture)]
@@ -591,9 +549,6 @@ impl DictationAudio {
                     capture_generation, ..
                 }
                 | DictationAudioEvent::CaptureDiscontinuity {
-                    capture_generation, ..
-                }
-                | DictationAudioEvent::StopPhrase {
                     capture_generation, ..
                 }
                 | DictationAudioEvent::MaxDuration { capture_generation } => {
@@ -713,7 +668,6 @@ impl Owner {
             stream_opened_at,
             first_audio: FirstAudio::default(),
             discontinuity_at: None,
-            stop_phrase: crate::dictation::stop_phrase::Detector::new(),
             client_partials: None,
             #[cfg(hex_capture)]
             capture_sink: None,
@@ -771,9 +725,6 @@ impl Owner {
                 partials,
                 reply,
             } => {
-                // Labs › Stop phrase: a new capture listens for the phrase
-                // from its own words.
-                self.stop_phrase = crate::dictation::stop_phrase::Detector::new();
                 // Draining can discover a failure belonging to the previous capture or idle
                 // period. Validate and advance the new capture only after that drain.
                 if self.input.is_open() && !self.input.is_recovering() {
@@ -836,38 +787,7 @@ impl Owner {
                 let _ = reply.send(became_intentional);
             }
             Command::Finish { at, tail, reply } => {
-                self.finish_capture(at, FinishTail::After(tail), reply);
-            }
-            Command::FinishImmediately { at, reply } => {
-                self.finish_capture(at, FinishTail::Immediate, reply);
-            }
-            #[cfg(hex_capture)]
-            Command::CancelSpoken { at, reply } => {
-                let bluetooth = self.is_bluetooth();
-                let environment = bluetooth
-                    .then(|| self.capture.take_recording_environment())
-                    .flatten();
-                let samples = match self.slot {
-                    CaptureSlot::Pending(_) => {
-                        if !self.input.is_open() && !self.capture_sink_open() {
-                            self.input.cancel_open();
-                        }
-                        self.capture.cancel();
-                        Vec::new()
-                    }
-                    CaptureSlot::Recording { .. } => {
-                        match self.capture.finish_with_tail(at, Duration::ZERO) {
-                            Finish::Transcribe(clip) => clip.into_cancel_samples(),
-                            Finish::Discard => Vec::new(),
-                        }
-                    }
-                    CaptureSlot::Idle => Vec::new(),
-                };
-                self.leave();
-                if bluetooth {
-                    self.teardown_bluetooth_environment(environment, false);
-                }
-                let _ = reply.send(samples);
+                self.finish_capture(at, tail, reply);
             }
             Command::Cancel { reply } => {
                 if !self.input.is_open() && !self.capture_sink_open() {
@@ -888,24 +808,6 @@ impl Owner {
                 let was_bluetooth = self.is_bluetooth();
                 self.input.request_selection(revision, device.as_deref());
                 self.after_selecting_microphone(was_bluetooth, device.as_deref());
-            }
-            Command::PinMicrophone { device, reply } => {
-                let cold = match device {
-                    Some(_) if !self.input_idle() => None,
-                    Some(device) => {
-                        let elsewhere = !self.input.is_open() || self.input.device_name() != device;
-                        if elsewhere && self.input.is_active() {
-                            self.close_input();
-                        }
-                        self.input.pin_capture_device(Some(device));
-                        Some(elsewhere)
-                    }
-                    None => {
-                        self.input.pin_capture_device(None);
-                        Some(false)
-                    }
-                };
-                let _ = reply.send(cold);
             }
             Command::SetReleaseWhileIdle(release) => {
                 let turning_warm = self.release_while_idle && !release;
@@ -992,7 +894,6 @@ impl Owner {
     /// `State::recording = false`.
     fn leave(&mut self) {
         debug_assert!(!self.capture.is_recording());
-        self.input.pin_capture_device(None);
         self.first_audio = FirstAudio::default();
         // Ends the client's text: its capture is over.
         self.client_partials = None;
@@ -1141,33 +1042,11 @@ impl Owner {
                         capture_generation: self.state.capture_generation.load(Ordering::Acquire),
                     });
                 }
-                let partial = self.capture.report_live_text();
-                if let Some(partial) = &partial
+                if let Some(partial) = &self.capture.report_live_text()
                     && let Some(client) = &self.client_partials
                     && !client.offer(partial)
                 {
                     self.client_partials = None;
-                }
-                if let Some(partial) = partial
-                    && crate::labs::stop_phrase()
-                {
-                    // Labs › Stop phrase: a capture whose committed words, or
-                    // words read twice in a row, end with the phrase asks its
-                    // listener to finish it; the listener decides whether it is
-                    // still hands-free. The words ride along, read once here.
-                    let phrase = crate::labs::stop_phrase_text();
-                    if self
-                        .stop_phrase
-                        .observe(&partial.stable, &partial.tentative, &phrase)
-                    {
-                        let _ = self.events.send(DictationAudioEvent::StopPhrase {
-                            capture_generation: self
-                                .state
-                                .capture_generation
-                                .load(Ordering::Acquire),
-                            phrase,
-                        });
-                    }
                 }
                 if matches!(
                     self.slot,
@@ -1534,47 +1413,6 @@ pub(crate) mod tests {
         response
             .recv_timeout(Duration::from_secs(5))
             .expect("the owner replies to each command")
-    }
-
-    /// `enbate7 dictation start --mic`: a stream on another device closes so the
-    /// capture opens the named one cold; the same device keeps its stream,
-    /// and a recording capture is never moved.
-    #[test]
-    fn pinning_a_microphone_closes_a_stream_on_another_device() {
-        let (mut owner, _input, _samples) = owner_for_test(true);
-        let open = owner.input.device_name().to_owned();
-        let pin = |owner: &mut Owner, device: Option<&str>| {
-            control(owner, |reply| Command::PinMicrophone {
-                device: device.map(str::to_owned),
-                reply,
-            })
-        };
-
-        assert_eq!(pin(&mut owner, Some(&open)), Some(false));
-        assert!(owner.input.is_open());
-        assert_eq!(owner.input.capture_device_for_test(), Some(open.as_str()));
-
-        assert_eq!(pin(&mut owner, Some("Foot Pedal Mic")), Some(true));
-        assert!(!owner.input.is_active());
-        assert_eq!(
-            owner.input.capture_device_for_test(),
-            Some("Foot Pedal Mic")
-        );
-
-        assert_eq!(pin(&mut owner, None), Some(false));
-        assert_eq!(owner.input.capture_device_for_test(), None);
-
-        let (mut owner, _input, _samples) = owner_for_test(true);
-        start(&mut owner, capture_time());
-        assert_eq!(pin(&mut owner, Some("Foot Pedal Mic")), None);
-        assert!(owner.input.is_open());
-        assert_eq!(owner.input.capture_device_for_test(), None);
-        // Leaving the capture takes back any pin.
-        owner
-            .input
-            .pin_capture_device(Some("Foot Pedal Mic".into()));
-        control(&mut owner, |reply| Command::Cancel { reply });
-        assert_eq!(owner.input.capture_device_for_test(), None);
     }
 
     fn start(owner: &mut Owner, at: CaptureInstant) {
@@ -2092,70 +1930,6 @@ pub(crate) mod tests {
         control(owner, |reply| Command::Finish { at, tail, reply })
     }
 
-    /// Drives synthetic device chunks through the real microphone timeline
-    /// and the Hold shortcut's own Escape decision, without installing a tap.
-    #[cfg(hex_capture)]
-    pub(crate) fn cancel_fixture(pcm: &[f32], writer: crate::recognition::cancelled_words::Writer) {
-        use crate::{
-            app_settings::{HotkeyModifiers, RuntimeHotkey},
-            suppression::{DictationHotkey, HotkeyAction, InputEvent},
-        };
-        let (mut owner, input, _feed) = owner_for_test(true);
-        let at = capture_time();
-        owner.handle_input(RecoveringAudioInputEvent::Chunk {
-            samples: vec![0.; 480],
-            captured_through: at,
-        });
-        let flags = 1 << 19;
-        let mut key = DictationHotkey::with_binding(
-            false,
-            at,
-            false,
-            RuntimeHotkey {
-                modifiers: HotkeyModifiers::option(),
-                key_code: None,
-            },
-        );
-        assert_eq!(
-            key.process(InputEvent::Flags(flags), at),
-            Some(HotkeyAction::Start)
-        );
-        start(&mut owner, at);
-        let mut count = 0;
-        for chunk in pcm.chunks(480) {
-            count += chunk.len();
-            owner.handle_input(RecoveringAudioInputEvent::Chunk {
-                samples: chunk.to_vec(),
-                captured_through: at + Duration::from_secs_f64(count as f64 / 48_000.),
-            });
-        }
-        let boundary = at + Duration::from_secs_f64(count as f64 / 48_000.);
-        assert_eq!(
-            key.process(
-                InputEvent::Key {
-                    code: 53,
-                    down: true,
-                    flags
-                },
-                boundary
-            ),
-            Some(HotkeyAction::CancelShortcut)
-        );
-        // A delayed key delivery cannot pick up the next 100 ms of audio.
-        owner.handle_input(RecoveringAudioInputEvent::Chunk {
-            samples: vec![0.75; 4800],
-            captured_through: boundary + Duration::from_millis(100),
-        });
-        std::thread::scope(|scope| {
-            scope.spawn(move || {
-                writer.cancel(&input, boundary).unwrap();
-                assert!(!input.is_recording());
-                writer.drain();
-            });
-            OwnerForTest(owner).serve(1);
-        });
-    }
-
     #[test]
     fn release_waits_for_its_tail_and_keeps_no_later_audio() {
         let (mut owner, input, samples) = owner_for_test(true);
@@ -2178,55 +1952,6 @@ pub(crate) mod tests {
         let clip = clip.into_transcription_samples();
         assert!((clip[clip.len() - 400] - 0.5).abs() < 0.05);
         assert!(clip.iter().all(|sample| *sample < 0.6));
-    }
-
-    /// Labs › Stop immediately in Toggle mode: a buffer straddling the press
-    /// still lands its audio up to the press, and nothing after it is kept or
-    /// waited for. Off, the same press keeps its adaptive tail.
-    #[test]
-    fn an_immediate_stop_keeps_a_straddling_buffer_through_the_press_only() {
-        for immediate in [true, false] {
-            let (mut owner, input, samples) = owner_for_test(true);
-            let released = intentional_capture(&mut owner, capture_time());
-            let pressed = released + Duration::from_millis(50);
-            // 100 ms delivered late: 50 ms said before the press, 50 ms after.
-            let mut straddling = vec![0.5; 2_400];
-            straddling.extend([0.75; 2_400]);
-            samples
-                .send((straddling, released + Duration::from_millis(100)))
-                .unwrap();
-            for through_ms in [200, 300, 400] {
-                let through = released + Duration::from_millis(through_ms);
-                samples.send((vec![0.75; 4_800], through)).unwrap();
-            }
-            let started = Instant::now();
-            let finish = if immediate {
-                control(&mut owner, |reply| Command::FinishImmediately {
-                    at: pressed,
-                    reply,
-                })
-            } else {
-                finish_after(&mut owner, pressed, POST_RELEASE_TAIL)
-            };
-            let waited = started.elapsed();
-            let Finish::Transcribe(clip) = finish else {
-                panic!("immediate={immediate}: expected transcription");
-            };
-            assert!(!input.is_recording());
-            let duration = clip.duration_ms();
-            let clip = clip.into_transcription_samples();
-            if immediate {
-                // 10 ms pre-roll, 400 ms held, and the 50 ms before the press.
-                assert_eq!(duration, 460);
-                assert!((clip[clip.len() - 400] - 0.5).abs() < 0.05);
-                assert!(clip.iter().all(|sample| *sample < 0.6));
-                assert!(waited < POST_RELEASE_TAIL, "{waited:?}");
-            } else {
-                // The 200 ms tail past the press, which holds what came after it.
-                assert!(duration >= 660, "{duration}");
-                assert!(clip.iter().any(|sample| *sample > 0.7));
-            }
-        }
     }
 
     #[test]

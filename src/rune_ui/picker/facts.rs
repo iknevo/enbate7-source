@@ -64,11 +64,10 @@ impl Entry {
 }
 
 pub(super) fn entries(ui: &Ui, language: &str, models: &[PickerModel]) -> Vec<Entry> {
-    let details = picker::benchmark_details_on(ui);
     models
         .iter()
         .map(|(def, recommendation)| Entry {
-            recommendation: picker::shown_recommendation(*recommendation, def, language, details),
+            recommendation: *recommendation,
             supports: def.supports_language(language),
             state: state(ui, def, language),
             def: def.clone(),
@@ -214,7 +213,6 @@ pub(super) fn blurb(def: &ModelDefinition) -> &'static str {
         M::ParakeetV3 => tr("25 European languages, and it hears which one you speak"),
         M::Orukeet => tr("A Parakeet v3 fine-tune, a bit more accurate in 20 of its 25 languages"),
         M::FluidSpeechPro => tr("A Parakeet v3 retrain with fewer wrong words in its 25 languages"),
-        M::ParakeetUltra => tr("Parakeet v3, retrained for fewer wrong words"),
         M::Qwen3Asr06B => tr("Chinese and 29 more, and it reads your vocabulary"),
         M::Qwen3Asr17B => tr("More accurate in Chinese and 29 more, and it reads your vocabulary"),
         M::QwenCleoAsr17B => tr("Egyptian Arabic, mixed with English"),

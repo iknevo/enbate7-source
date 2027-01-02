@@ -124,14 +124,13 @@ impl State {
         self.view.open = true;
     }
     /// The rows the scope and query keep, the selection on `keep` while
-    /// it's among them, else on the first that fits.
+    /// it's among them, else on the first.
     fn refilter(&mut self, keep: Option<Id>) {
         let view = &mut self.view;
         let rows: Arc<[Entry]> = filter::keep(&self.all, view.scope, &view.query).into();
-        let unfiltered = view.scope == Scope::All && view.query.trim().is_empty();
         view.cursor = keep
             .and_then(|id| rows.iter().position(|r| r.row.id == id))
-            .unwrap_or_else(|| if unfiltered { initial(&rows) } else { 0 });
+            .unwrap_or(0);
         view.scopes = filter::scopes(&self.all);
         view.total = self.all.len();
         view.rows = rows;
@@ -213,7 +212,7 @@ impl State {
             return false;
         }
         let (n, cursor) = (self.view.rows.len(), self.view.cursor);
-        // With nothing selected (only cancelled rows), any move selects the first.
+        // With nothing selected (no rows), any move selects the first.
         let selected = cursor < n;
         match nav {
             Nav::Cancel => unreachable!(),
@@ -291,14 +290,6 @@ impl State {
             self.finish(Choice::Open(id));
         }
     }
-}
-
-/// What a tap would paste: the newest row not cancelled, else none (the
-/// cursor past the end).
-fn initial(rows: &[Entry]) -> usize {
-    rows.iter()
-        .position(|r| !r.row.cancelled)
-        .unwrap_or(rows.len())
 }
 
 static STATE: std::sync::LazyLock<Mutex<State>> = std::sync::LazyLock::new(Default::default);
@@ -519,7 +510,6 @@ mod tests {
     use crate::paste::recent::Row;
     fn row(id: u64) -> Entry {
         Row {
-            cancelled: false,
             id: Id::Dictation(paste_source::Id::Retained(id)),
             preview: format!("note {id}"),
             ready_at: id,
@@ -528,7 +518,6 @@ mod tests {
     }
     fn capture(at: u64) -> Entry {
         Row {
-            cancelled: false,
             id: Id::Capture(crate::capture_host::paste_source::Id::fixture(at)),
             preview: "over the chart".into(),
             ready_at: at,
@@ -637,25 +626,6 @@ mod tests {
         assert!(!s.view.open && s.view.rows.is_empty());
     }
 
-    /// With only cancelled rows first nothing is selected; the deep list
-    /// then selects what a tap would paste.
-    #[test]
-    fn a_deep_list_selects_what_a_tap_pastes_when_the_first_rows_had_nothing() {
-        let mut s = State::default();
-        let cancel = |id| {
-            let mut entry = row(id);
-            entry.row.cancelled = true;
-            entry
-        };
-        let epoch = s.begin();
-        s.reveal(epoch);
-        s.show(epoch, vec![cancel(9), cancel(8)]);
-        assert_eq!(s.view.cursor, 2);
-        s.extend(epoch, vec![cancel(9), cancel(8), row(7)]);
-        assert_eq!(s.view.cursor, 2);
-        assert_eq!(s.view.rows[2].row.id, row(7).row.id);
-    }
-
     /// While the picker is open over an Annotate capture, its clicks,
     /// scrolls, and keys are Enbate7's: the capture never records (or inks)
     /// them. The click that closes it keeps its release; moves always pass.
@@ -720,29 +690,6 @@ mod tests {
         assert!(!state.tap(next));
     }
 
-    #[test]
-    fn cancelled_needs_an_explicit_selection_even_when_it_is_the_only_row() {
-        let mut state = State::default();
-        let mut cancelled = row(3);
-        cancelled.row.cancelled = true;
-        let epoch = state.begin();
-        state.reveal(epoch);
-        state.show(epoch, vec![cancelled.clone(), row(2)]);
-        assert_eq!(state.view.cursor, 1);
-        state.navigate(Nav::Commit);
-        assert!(matches!(state.outcome.take(),Some(Choice::Item(id, _)) if id==row(2).row.id));
-        let epoch = state.begin();
-        state.reveal(epoch);
-        state.show(epoch, vec![cancelled.clone()]);
-        state.navigate(Nav::Commit);
-        assert!(matches!(state.outcome.take(), Some(Choice::Cancel)));
-        let epoch = state.begin();
-        state.reveal(epoch);
-        state.show(epoch, vec![cancelled.clone()]);
-        state.navigate(Nav::Next);
-        state.navigate(Nav::Commit);
-        assert!(matches!(state.outcome.take(),Some(Choice::Item(id, _)) if id==cancelled.row.id));
-    }
     #[test]
     fn escape_and_delayed_click_never_commit_to_another_invocation() {
         let mut s = State::default();
@@ -986,32 +933,25 @@ mod tests {
     }
 
     /// ← and → step through the scopes this list offers and stop at either
-    /// end; a scope selects its first row, a cancelled one included.
+    /// end; a scope selects its first row.
     #[test]
     fn the_arrows_step_through_the_scopes_the_list_offers() {
         let mut s = State::default();
-        let mut cancelled = said(3, "scratch that");
-        cancelled.row.cancelled = true;
-        open_on(&mut s, vec![cancelled.clone(), said(2, "two"), capture(1)]);
-        assert_eq!(s.view.cursor, 1, "a cancelled row waits to be chosen");
+        open_on(&mut s, vec![said(3, "three"), said(2, "two"), capture(1)]);
+        assert_eq!(s.view.cursor, 0);
         assert_eq!(
             &*s.view.scopes,
-            [
-                Scope::All,
-                Scope::Dictations,
-                Scope::Annotations,
-                Scope::Cancelled
-            ]
+            [Scope::All, Scope::Dictations, Scope::Annotations]
         );
         s.navigate(Nav::PreviousScope);
         assert_eq!(s.view.scope, Scope::All);
         for _ in 0..5 {
             s.navigate(Nav::NextScope);
         }
-        assert_eq!(s.view.scope, Scope::Cancelled);
+        assert_eq!(s.view.scope, Scope::Annotations);
         assert_eq!(s.view.rows.len(), 1);
         assert_eq!((s.view.cursor, s.view.total), (0, 3));
         s.navigate(Nav::Commit);
-        assert!(matches!(s.outcome.take(), Some(Choice::Item(id, _)) if id == cancelled.row.id));
+        assert!(matches!(s.outcome.take(), Some(Choice::Item(id, _)) if id == capture(1).row.id));
     }
 }

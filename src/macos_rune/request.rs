@@ -29,11 +29,6 @@ pub(crate) enum Request {
     SelectInstalledModel(TranscriptionModelId),
     /// `enbate7 model use`: this exact selection, installed only, never a download.
     UseInstalledSelection(TranscriptionSelection),
-    /// Labs › Model switch shortcut, or `enbate7 model switch`: swap the dictation
-    /// model with the saved other one, installed only, through preparation.
-    SwapModel,
-    /// Snapshot from the main-thread TIS observer, not a shortcut event.
-    InputSourceChanged(Option<String>),
     CancelModel,
     /// The window saved `settings.json`; adopt it.
     ReloadSettings,
@@ -48,13 +43,6 @@ pub(crate) enum ShortcutTarget {
     #[cfg(hex_capture)]
     Capture,
     RawDictation,
-    /// Labs › Second dictation shortcut.
-    SecondDictation,
-    /// Labs › Model switch shortcut: swaps the dictation model with the
-    /// saved other one.
-    ModelSwitch,
-    /// Labs › More dictation shortcuts (macOS): row `index`.
-    ExtraDictation(usize),
     /// Toggle mode's cancel shortcut.
     Cancel,
 }

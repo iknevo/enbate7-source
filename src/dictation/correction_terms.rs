@@ -753,7 +753,7 @@ mod tests {
     #[test]
     fn learns_a_short_correction_past_its_sixty_percent() {
         // Two of two inserted words corrected, mid-sentence: the rewrite
-        // rule alone would refuse the fix this lab exists for.
+        // rule alone would refuse the fix this exists for.
         assert_eq!(
             learned("got rowan ak", "rowan ak", "got Raunak"),
             ["Raunak"]

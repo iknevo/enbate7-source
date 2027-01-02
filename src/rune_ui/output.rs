@@ -4,17 +4,15 @@
 //! agent, which copies a prompt saying where the steps live and what each
 //! can be.
 
-use rune::{El, TextEdit, Tx, col, el, row, text};
-use rune_kit::{Button, ButtonVariant, TextInput};
+use rune::{El, TextEdit, col, row, text};
+use rune_kit::TextInput;
 
 use super::controls::{
-    self, CardRow, Choice, DESCRIPTION, METRICS, Paint, PushSize, card, note, page, section,
-    section_with, select_sized, setting_row, toggle_row,
+    self, CardRow, DESCRIPTION, METRICS, Paint, card, note, page, section, toggle_row,
 };
 use super::icons::MIC;
 use super::lists::{Tone, tone_tag};
-use super::settings::toggle_menu;
-use super::{Menu, ShortcutTarget, Ui};
+use super::{ShortcutTarget, Ui};
 use crate::app_settings::DictationMode;
 use crate::desktop::i18n::tr;
 use crate::dictation::text_replacements::ReplacementSet;
@@ -30,9 +28,6 @@ const TRY_FIELD: f32 = 28.0;
 pub(super) struct OutputPane {
     /// The Try field's sentence.
     pub(super) trial: TextEdit,
-    /// The Try sentence Labs › Fix results in Output's Fix this copied a
-    /// prompt for; it reads Copied while the sentence stays the same.
-    pub(super) fix_copied: Option<String>,
     /// The keys Dictate without processing had when it was last turned off.
     spoken_keys: Option<crate::app_settings::HotkeyBinding>,
     /// Enbate7's English section shows.
@@ -125,11 +120,6 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     let processing = &ui.settings.dictation_processing;
     let mut content = page(p, "output-content")
         .children(english::shown(ui).then(|| english::english(ui, p, layer)));
-    // Labs › Dictation style writes every dictation after the corrections
-    // and any rewrite.
-    if ui.settings.labs.dictation_style {
-        content = content.child(dictation_style(ui, p, layer));
-    }
     content = content.child(cleanup::clean_up_what_i_say(ui, p));
     if super::general::chinese::shown(ui) {
         content = content.child(chinese_spacing(ui, p));
@@ -189,54 +179,6 @@ fn chinese_spacing(ui: &Ui, p: Paint) -> El {
                 let spacing = !ui.settings.cjk_spacing;
                 ui.update(|settings| settings.cjk_spacing = spacing);
             },
-        )],
-    )
-}
-
-/// Labs › Dictation style: which of the iPhone app's four styles every
-/// dictation is written as. The row is here only while the lab is on.
-fn dictation_style(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
-    use crate::app_settings::DictationStyle;
-    let current = ui.settings.labs.dictation_style_choice;
-    let choices = DictationStyle::ALL
-        .into_iter()
-        .map(|style| Choice {
-            label: tr(style.name()).to_owned(),
-            detail: Some(tr(style.hint()).to_owned()),
-            selected: style == current,
-            choose: Box::new(move |ui| {
-                ui.open = None;
-                ui.update(|settings| settings.labs.dictation_style_choice = style);
-            }),
-        })
-        .collect();
-    let control = select_sized(
-        p,
-        "dictation-style-choice",
-        tr("Style"),
-        tr(current.name()),
-        None,
-        ui.open == Some(Menu::Pick("dictation-style")),
-        choices,
-        Vec::new(),
-        |ui| toggle_menu(ui, Menu::Pick("dictation-style")),
-        layer,
-        200.0,
-    );
-    section_with(
-        p,
-        "dictation-style",
-        tr("Dictation style"),
-        text(tr("After the rewrite"))
-            .key("hint")
-            .font(p.meta())
-            .color(p.muted()),
-        vec![setting_row(
-            p,
-            "dictation-style-row",
-            tr("Style"),
-            Some(tr(current.hint())),
-            control,
         )],
     )
 }
@@ -354,101 +296,11 @@ fn try_row(ui: &Ui, p: Paint, mode: &DictationMode) -> El {
             .wrap(),
         );
     }
-    col()
-        .key("try-row")
-        .child(preview)
-        .children(ui.settings.labs.output_fixes.then(|| fix_row(ui, p, trial)))
-}
-
-/// Labs › Fix results in Output: Vocabulary opens the shared vocabulary
-/// sheet, and Fix this (once there is a sentence) copies the agent
-/// prompt ending with the sentence and what Enbate7 pastes for it.
-fn fix_row(ui: &Ui, p: Paint, trial: &str) -> El {
-    let vocabulary = Button::new(tr("Vocabulary"))
-        .variant(ButtonVariant::Ghost)
-        .on_press(|ui: &mut Ui| {
-            if ui.settings.labs.output_fixes {
-                super::vocabulary::open(ui);
-            }
-        })
-        .build_push(p.k)
-        .key("output-vocabulary");
-    let fix = (!trial.is_empty()).then(|| {
-        let copied = ui.output.fix_copied.as_deref() == Some(trial);
-        Button::new(if copied { tr("Copied") } else { tr("Fix this") })
-            .variant(ButtonVariant::Ghost)
-            .on_press(|ui: &mut Ui, tx: &mut Tx| fix_this(ui, tx))
-            .build_push(p.k)
-            .key("fix-this")
-    });
-    row()
-        .key("try-fixes")
-        .px(controls::row_px(p))
-        .pb(10.0)
-        .gap(4.0)
-        .center_y()
-        .child(el().key("spacer").grow(1.0))
-        .child(vocabulary)
-        .children(fix)
+    col().key("try-row").child(preview)
 }
 
 // ---------------------------------------------------------------------------
 // Actions
-
-/// Fix this: copies the agent prompt naming the Try sentence and what Enbate7
-/// pastes for it (Labs › Fix results in Output).
-fn fix_this(ui: &mut Ui, tx: &mut Tx) {
-    if !ui.settings.labs.output_fixes {
-        return;
-    }
-    let trial = ui.output.trial.text.trim().to_string();
-    if trial.is_empty() {
-        return;
-    }
-    let result = preview(&ui.settings.dictation_processing.default_mode, &trial);
-    tx.copy(agent_prompt(&trial, &result));
-    ui.output.fix_copied = Some(trial);
-}
-
-/// What Fix this copies: where the steps live, their shape, and how to change them while Enbate7 runs, so any coding agent can do it. It
-/// ends with what was `said`, what Enbate7 `pasted` for it, and asks for the
-/// right result.
-fn agent_prompt(said: &str, pasted: &str) -> String {
-    let path = crate::app_settings::path().map_or_else(
-        |_| "Enbate7's settings.json".into(),
-        |path| path.display().to_string(),
-    );
-    format!(
-        "I use Enbate7 for dictation. Change what it does to my words before it pastes them.\n\
-         \n\
-         The steps live in {path} under `dictation_processing`:\n\
-         - `default_mode` runs on every dictation, in this order: `replacements` (a \
-         list of {{\"matched_phrase\", \"output\"}}), then `post_processing` (an \
-         optional AI rewrite).\n\
-         \n\
-         `post_processing` rewrites the text with a model: \
-         {{\"enabled\": true, \"prompt\": \"<how to rewrite>\", \"model\": \
-         \"<provider/model>\", \"deadline_seconds\": 30}}. The models are \
-         claude-code/sonnet, claude-code/haiku and claude-code/opus through Claude Code, \
-         and local/gemma-4-e4b on this computer. \
-         If the rewrite fails or runs past the deadline, Enbate7 pastes the text without it.\n\
-         \n\
-         Names Enbate7 should know (people, products, projects) go in a vocabulary, not in \
-         replacements. Enbate7 hears them better and the AI rewrite spells them right. The \
-         shared list covers every app: `enbate7 vocabulary add <term> --sounds-like a,b` \
-         (and `list`, `remove`). A mode can add its own in `vocabulary`, a list of \
-         terms (\"Rune\") or {{\"term\", \"sounds_like\": [...]}} for words it's often \
-         heard as. Use replacements for fixed swaps and deletions, such as a word to an \
-         emoji or dropping \"um\".\n\
-         \n\
-         Read the current value with `enbate7 settings get dictation_processing`, then \
-         change it with `enbate7 settings set dictation_processing.default_mode '<json>'` \
-         (or `dictation_processing.modes`), which Enbate7 applies at once. Don't edit the \
-         file while Enbate7 runs.\n\
-         \n\
-         What I want: When I say \"{said}\", Enbate7 pastes \"{pasted}\". It should paste: "
-    )
-}
 
 // ---------------------------------------------------------------------------
 // Fixture
@@ -466,17 +318,4 @@ pub(super) fn fixture(ui: &mut Ui) {
         pair("um", ""),
     ];
     ui.output.trial = TextEdit::new("Um, open code shipped the enbate7 app today.".to_string());
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn fix_this_ends_its_prompt_with_the_sentence_and_its_result() {
-        let fix = agent_prompt("open code shipped", "opencode shipped");
-        assert!(fix.ends_with(
-            "What I want: When I say \"open code shipped\", Enbate7 pastes \"opencode shipped\". It should paste: "
-        ));
-    }
 }

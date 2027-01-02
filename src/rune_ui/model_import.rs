@@ -4,8 +4,7 @@
 //! responsive. Imported cards say what the file declared, can be renamed,
 //! and can be removed; one that is missing or changed says so instead of
 //! offering Use, with Check again (the selected one too). A file found on
-//! this computer (`found`), or one added with Labs › Use model files where
-//! they are, is used in place, and Remove only forgets it.
+//! this computer (`found`) is used in place, and Remove only forgets it.
 
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -27,9 +26,6 @@ pub(super) struct ImportState {
     pub(super) error: Option<String>,
     /// The import being renamed, with its name field.
     renaming: Option<(CustomModelId, TextEdit)>,
-    /// The file being chosen is used where it is, not copied (Labs › Use
-    /// model files where they are).
-    in_place: bool,
     /// The selected import being checked again: once it matches, the
     /// listener goes back to it from the model it ran in its place.
     reselect: bool,
@@ -64,35 +60,6 @@ pub(super) fn add_button(ui: &Ui, p: Paint) -> El {
     )
 }
 
-/// Whether Labs › Use model files where they are is on.
-pub(super) fn in_place_on(ui: &Ui) -> bool {
-    let feature = crate::labs::Feature::ModelInPlace;
-    feature.shipped() && feature.managed().is_none() && feature.on(&ui.settings)
-}
-
-/// The header's "Use model file where it is…" while its Labs toggle is on.
-pub(super) fn in_place_button(ui: &Ui, p: Paint) -> Option<El> {
-    in_place_on(ui).then(|| {
-        button(
-            p,
-            "add-model-in-place",
-            tr("Use model file where it is…"),
-            ButtonKind::Secondary,
-            |ui: &mut Ui, _| choose_in_place(ui),
-        )
-    })
-}
-
-/// Chooses a GGUF file to use where it is; the Labs toggle is checked here
-/// and again when the dialog answers.
-fn choose_in_place(ui: &mut Ui) {
-    if !in_place_on(ui) || !ui.live() || ui.picker.import.busy() {
-        return;
-    }
-    choose(ui);
-    ui.picker.import.in_place = ui.picker.import.chooser.is_some();
-}
-
 /// The first non-empty line of `error`, which is what a page or a row shows.
 fn first_line(error: &str) -> Option<String> {
     error
@@ -124,7 +91,6 @@ fn choose(ui: &mut Ui) {
         return;
     }
     ui.picker.import.error = None;
-    ui.picker.import.in_place = false;
     ui.picker.import.reselect = false;
     ui.picker.import.chooser = Some(crate::desktop::file_dialog::open(
         Dialog {
@@ -152,11 +118,7 @@ pub(super) fn poll(ui: &mut Ui) -> bool {
     if let Some(choice) = ui.picker.import.chooser.as_ref().and_then(Pending::poll) {
         ui.picker.import.chooser = None;
         changed = true;
-        // Used where it is only while its Labs toggle is still on.
-        let in_place = std::mem::take(&mut ui.picker.import.in_place);
-        let refused = in_place && !in_place_on(ui);
         match choice {
-            Ok(Some(_)) if refused => {}
             Ok(Some(path)) => {
                 let (sender, receiver) = channel();
                 let wake = wake(ui.waker.clone());
@@ -164,12 +126,8 @@ pub(super) fn poll(ui: &mut Ui) -> bool {
                     .name("hex-model-import".into())
                     .spawn(move || {
                         let canceled = AtomicBool::new(false);
-                        let result = if in_place {
-                            custom_models::add_in_place(&path, &canceled)
-                        } else {
-                            custom_models::import(&path, None, &canceled)
-                        }
-                        .map_err(|error| format!("{error:#}"));
+                        let result = custom_models::import(&path, None, &canceled)
+                            .map_err(|error| format!("{error:#}"));
                         let _ = sender.send(result);
                         wake();
                     });
@@ -219,12 +177,7 @@ pub(super) fn status_note(model: &ModelDefinition) -> Option<String> {
         return None;
     };
     match custom_models::status(id) {
-        // Missing or changed wins: fixing the file is the first thing to do.
-        Status::Ready if custom_models::uses_k_quants(id) && crate::labs::k_quants_need_cpu() => {
-            Some(tr("Set General › Speech engine to CPU to use it.").into())
-        }
-        Status::Ready => (custom_models::uses_k_quants(id) && !crate::labs::k_quant_models())
-            .then(|| tr("Turn on Labs › Smaller model files to use it.").into()),
+        Status::Ready => None,
         Status::Missing => Some(tr("Its file is missing. Import it again, or remove it.").into()),
         Status::Changed => Some(
             tr("Its file changed since it was imported. Check it again, import it again, or remove it.").into(),
@@ -237,12 +190,6 @@ pub(super) fn status_note(model: &ModelDefinition) -> Option<String> {
 pub(super) fn selection_notice(ui: &Ui) -> Option<String> {
     let model = crate::transcription::models::definition(ui.settings.transcription.model);
     let fallback = &crate::transcription::models::definition(custom_models::fallback().model).name;
-    if model.id == TranscriptionModelId::ParakeetUltra && !model.available() {
-        return Some(tr_named(
-            "{model} needs Labs › Parakeet Ultra, so Enbate7 uses {fallback} until you turn it on or choose another model",
-            &[("model", model.name.as_ref()), ("fallback", fallback)],
-        ));
-    }
     let TranscriptionModelId::Custom(id) = model.id else {
         return None;
     };
@@ -251,15 +198,7 @@ pub(super) fn selection_notice(ui: &Ui) -> Option<String> {
     } else {
         tr("The imported model").to_owned()
     };
-    // The same order fallback_reason uses: a file to fix is named first, and
-    // only a ready import can be waiting on its Labs toggle.
     let notice = match custom_models::status(id) {
-        Status::Ready if custom_models::uses_k_quants(id) && crate::labs::k_quants_need_cpu() => {
-            "{model} runs only on the CPU, so Enbate7 uses {fallback} until you set General › Speech engine to CPU or choose another model"
-        }
-        Status::Ready if custom_models::uses_k_quants(id) && !crate::labs::k_quant_models() => {
-            "{model} needs Labs › Smaller model files, so Enbate7 uses {fallback} until you turn it on or choose another model"
-        }
         Status::Ready => return None,
         Status::Missing => {
             "{model} is missing, so Enbate7 uses {fallback} until you import it again or choose another model"
@@ -284,12 +223,11 @@ pub(super) fn metadata(model: &ModelDefinition) -> String {
         languages => crate::desktop::i18n::tr_fill("{} languages", &languages.len().to_string()),
     };
     let origin = import.as_ref().and_then(|import| import.origin.clone());
-    let in_place = import.as_ref().is_some_and(|import| import.in_place);
     let mut parts = vec![
-        match (&origin, in_place) {
-            (Some(_), _) => tr("Found on this computer"),
-            (None, true) => tr("Used where it is"),
-            (None, false) => tr("Imported"),
+        if origin.is_some() {
+            tr("Found on this computer")
+        } else {
+            tr("Imported")
         }
         .to_owned(),
         custom_models::family(import.as_ref().map_or("", |import| import.architecture)).to_owned(),
@@ -306,8 +244,8 @@ pub(super) fn metadata(model: &ModelDefinition) -> String {
     parts.join(" · ")
 }
 
-/// Whether `id` is a file used where it is (found, or added in place),
-/// which Remove only forgets.
+/// Whether `id` is a file used where it is (found), which
+/// Remove only forgets.
 fn in_place(id: CustomModelId) -> bool {
     custom_models::imported()
         .into_iter()

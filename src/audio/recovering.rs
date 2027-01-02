@@ -95,9 +95,6 @@ pub struct RecoveringAudioInput {
     input: Option<AudioInput>,
     delivery: StreamDelivery,
     device_override: Option<String>,
-    /// `enbate7 dictation start --mic`: the microphone one capture records from,
-    /// as named, in place of the selection and `device_override`.
-    capture_device: Option<String>,
     selected_device: Option<String>,
     /// Transport of the last resolved or installed microphone, retained across
     /// idle closes so Bluetooth auto-release stays active while closed.
@@ -180,7 +177,6 @@ impl RecoveringAudioInput {
             input: None,
             delivery: StreamDelivery::Unobserved,
             device_override: device_override.map(str::to_owned),
-            capture_device: None,
             selected_device: selected_device.map(str::to_owned),
             last_transport: None,
             active_revision: selection_revision,
@@ -386,28 +382,6 @@ impl RecoveringAudioInput {
         }
     }
 
-    /// Pins the microphone opens use to `device`, as named and never passed
-    /// over, or with `None` goes back to the selection. The caller closes a
-    /// stream on another device before pinning; unpinning an open stream
-    /// resolves the selection again once capture is idle.
-    pub fn pin_capture_device(&mut self, device: Option<String>) {
-        if self.capture_device == device {
-            return;
-        }
-        let unpinned = device.is_none();
-        self.capture_device = device;
-        // An open in flight was for the other device.
-        self.replacement = None;
-        if unpinned && self.input.is_some() {
-            self.recovery.request_route_check(Instant::now());
-        }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn capture_device_for_test(&self) -> Option<&str> {
-        self.capture_device.as_deref()
-    }
-
     pub fn request_selection(&mut self, revision: u64, selected_device: Option<&str>) {
         if self.device_override.is_some() || revision == self.active_revision {
             return;
@@ -505,7 +479,6 @@ impl RecoveringAudioInput {
         // failed stream with nothing open is resolved again as well: a lid
         // opening must reach the built-in microphone at once.
         if self.device_override.is_none()
-            && self.capture_device.is_none()
             && self.replacement.is_none()
             && (self.input.is_some() || self.recovery.blocks_audio())
         {
@@ -605,10 +578,7 @@ impl RecoveringAudioInput {
         }
         let renegotiate_rate = self.recovery.take_renegotiation();
         let request = OpenRequest {
-            device_override: self
-                .capture_device
-                .clone()
-                .or_else(|| self.device_override.clone()),
+            device_override: self.device_override.clone(),
             selected_device: self.selected_device.clone(),
             fallback: SelectedFallback::AfterRetries,
             keep,

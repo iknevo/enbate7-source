@@ -4,9 +4,8 @@
 //!
 //! Owns the single source of truth for:
 //! - target classification (`OutputTarget`) and its exhaustive `HistoryKind` mapping,
-//! - stop-phrase stripping and empty-transcript classification,
-//! - Labs › Clipboard phrase and Labs › Signature gating and ordering,
-//! - Labs › Copy dictation only vs Labs › YOLO mode precedence (`InsertPlan`),
+//! - empty-transcript classification,
+//! - whether a dictation is pasted or only copied (`InsertPlan`),
 //! - Paste Last recovery on failure and update after insertion,
 //! - dictation History recording.
 //!
@@ -15,16 +14,15 @@
 use std::time::Instant;
 
 use crate::dictation::paste_last::LastDictation;
-use crate::history::{History, HistoryDraft, HistoryKind, HistoryProcessing, Recording};
+use crate::history::{History, HistoryDraft, HistoryKind, HistoryProcessing};
 
 /// Error reported when the speech model returned empty or whitespace-only text
-/// without a stop phrase explaining it.
+/// from the capture.
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub(crate) const EMPTY_TRANSCRIPT_ERROR: &str = "transcription was empty";
 
 /// Error reported when text replacements or other processing reduced a
-/// non-empty transcript to empty text (without a voice prompt deliberately
-/// asking for nothing).
+/// non-empty transcript to empty text.
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub(crate) const EMPTY_PROCESSED_ERROR: &str = "text replacements produced empty output";
 
@@ -34,12 +32,11 @@ pub(crate) const NO_LAST_DICTATION_ERROR: &str = "there is no completed dictatio
 /// Where a finished dictation's text goes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum OutputTarget {
-    /// Normal dictation: process, optionally sign, insert (or copy-only),
-    /// update Paste Last, record History (`Dictation` or `Send`).
+    /// Normal dictation: process, paste, update Paste Last, record History.
     Paste,
     /// A recording microphone interrupted a shortcut dictation: processed like
     /// a paste, copied to the clipboard instead of pasted, still available to
-    /// Paste Last Dictation and kept in History. Never YOLO-sends.
+    /// Paste Last Dictation and kept in History.
     CopyOnlyPaste,
     /// The same interrupted recording from Dictate without processing: copied
     /// as heard, skipping the Output pane's steps.
@@ -47,8 +44,8 @@ pub enum OutputTarget {
     /// Dictate without processing: pasted as heard, skipping the Output pane's
     /// steps.
     RawPaste,
-    /// Programmatic `/dictations` API capture: no processing, no signature, no
-    /// insertion, no Paste Last, no History.
+    /// Programmatic `/dictations` API capture: no processing, no insertion, no
+    /// Paste Last, no History.
     Service,
     /// `enbate7 dictation stop --print`: processed as a paste, then handed to the
     /// waiting command instead of pasted. Paste Last skips it.
@@ -75,17 +72,6 @@ impl OutputTarget {
         matches!(self, Self::Paste | Self::CopyOnlyPaste | Self::Print)
     }
 
-    /// Whether Labs › Clipboard phrase replaces its phrase in this target:
-    /// every target the Output pane processes.
-    pub const fn quotes_clipboard(self) -> bool {
-        self.processes()
-    }
-
-    /// Whether Labs › Signature appends to this target.
-    pub const fn signs(self) -> bool {
-        matches!(self, Self::Paste | Self::CopyOnlyPaste)
-    }
-
     /// Whether this target inserts or copies text for the user (and updates
     /// Paste Last).
     pub const fn inserts(self) -> bool {
@@ -105,15 +91,9 @@ impl OutputTarget {
         matches!(self, Self::Print | Self::RawPrint)
     }
 
-    /// Whether this target may press Return under Labs › YOLO mode.
-    pub const fn may_yolo_send(self) -> bool {
-        matches!(self, Self::Paste)
-    }
-
     /// The History entry kind for this target, or `None` for API captures.
-    pub const fn history_kind(self, sent: bool) -> Option<HistoryKind> {
+    pub const fn history_kind(self) -> Option<HistoryKind> {
         match self {
-            Self::Paste if sent => Some(HistoryKind::Send),
             Self::Paste | Self::CopyOnlyPaste => Some(HistoryKind::Dictation),
             Self::RawPaste | Self::RawCopyOnlyPaste => Some(HistoryKind::Raw),
             Self::Print | Self::RawPrint => Some(HistoryKind::Printed),
@@ -122,145 +102,60 @@ impl OutputTarget {
     }
 }
 
-/// Result of stripping any trailing stop phrase and classifying an empty
-/// model transcript before processing runs.
+/// A model transcript, classified before processing runs.
 #[derive(Debug, Eq, PartialEq)]
 pub(crate) enum PreparedTranscript {
-    /// The capture contained only the spoken stop phrase: discard quietly with
-    /// no error, no paste, and no History.
-    StopPhraseOnly,
     /// The model returned empty or whitespace-only text.
     Empty,
     /// Transcript ready for optional processing (trimmed unless `Service`).
     Ready(String),
 }
 
-/// Strips any trailing stop phrase that ended the capture and classifies empty
-/// or whitespace-only model output consistently across every OS.
-pub(crate) fn prepare_transcript(
-    raw_text: String,
-    stop_phrase: Option<&str>,
-    target: OutputTarget,
-) -> PreparedTranscript {
-    let stripped = crate::dictation::stop_phrase::strip_finished(raw_text, stop_phrase);
+/// Classifies empty or whitespace-only model output consistently across every
+/// OS.
+pub(crate) fn prepare_transcript(raw_text: String, target: OutputTarget) -> PreparedTranscript {
     if matches!(target, OutputTarget::Service) {
-        return PreparedTranscript::Ready(stripped);
+        return PreparedTranscript::Ready(raw_text);
     }
-    let trimmed = stripped.trim();
+    let trimmed = raw_text.trim();
     if trimmed.is_empty() {
-        if stop_phrase.is_some() {
-            return PreparedTranscript::StopPhraseOnly;
-        }
         return PreparedTranscript::Empty;
     }
     PreparedTranscript::Ready(trimmed.to_string())
 }
 
-/// Replaces each spoken clipboard phrase with the clipboard's text in quotes
-/// when `target` allows it and `phrase` is set (Labs › Clipboard phrase is
-/// on). The clipboard is read through `adapter` only when the phrase is
-/// there.
-pub(crate) fn quote_clipboard_for_target(
-    target: OutputTarget,
-    text: &mut String,
-    phrase: Option<&str>,
-    adapter: &mut impl OutputAdapter,
-) {
-    let Some(phrase) = phrase.filter(|_| target.quotes_clipboard()) else {
-        return;
-    };
-    if let Some(quoted) =
-        crate::dictation::clipboard_phrase::replace(text, phrase, || adapter.clipboard_text())
-    {
-        *text = quoted;
-    }
-}
-
-/// Appends the saved signature line when `target` allows signing and the lab
-/// is active. Returns whether a signature was appended.
-pub(crate) fn sign_for_target(
-    target: OutputTarget,
-    text: &mut String,
-    signature_text: &str,
-    signature_enabled: bool,
-    same_line: bool,
-) -> bool {
-    if !target.signs() {
-        return false;
-    }
-    let Some(signed) = crate::dictation::signature::append_with(
-        text,
-        signature_text,
-        signature_enabled,
-        same_line,
-    ) else {
-        return false;
-    };
-    *text = signed;
-    true
-}
-
 /// How the OS adapter should insert a non-empty finished dictation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum InsertPlan {
-    /// Leave the text on the clipboard without pasting: rescued captures, or
-    /// Labs › Copy dictation only when YOLO mode does not send.
+    /// Leave the text on the clipboard without pasting: a rescued capture.
     CopyOnly,
-    /// Paste (or live-type) the text, optionally pressing Return afterwards
-    /// when `send` is true. `standalone` prevents joining the previous or next
-    /// dictation (Labs › Signature).
-    Paste { send: bool, standalone: bool },
+    /// Paste (or type) the text.
+    Paste,
 }
 
 impl InsertPlan {
-    /// Applies the single cross-platform precedence for copy-only vs YOLO vs
-    /// ordinary paste:
-    /// - Non-inserting targets produce `None`.
-    /// - Rescued captures always produce `CopyOnly` and never YOLO-send.
-    /// - Otherwise, YOLO mode (`may_yolo_send && yolo_sends`) overrides
-    ///   Labs › Copy dictation only, pasting and sending Return.
-    /// - Otherwise, Labs › Copy dictation only produces `CopyOnly`.
-    /// - Otherwise, paste (standalone when signed).
-    pub(crate) fn decide(
-        target: OutputTarget,
-        yolo_sends: bool,
-        copy_only_lab: bool,
-        signed: bool,
-    ) -> Option<Self> {
+    /// How `target`'s text reaches the user: a rescued capture is copied, a
+    /// dictation is pasted, and any other target inserts nothing.
+    pub(crate) fn decide(target: OutputTarget) -> Option<Self> {
         if !target.inserts() {
-            return None;
+            None
+        } else if target.is_rescued_copy_only() {
+            Some(Self::CopyOnly)
+        } else {
+            Some(Self::Paste)
         }
-        if target.is_rescued_copy_only() {
-            return Some(Self::CopyOnly);
-        }
-        let send = target.may_yolo_send() && yolo_sends;
-        if !send && copy_only_lab {
-            return Some(Self::CopyOnly);
-        }
-        Some(Self::Paste {
-            send,
-            standalone: signed,
-        })
     }
 }
 
 /// Outcome of one OS insertion attempt.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) struct InsertResult {
-    /// Whether YOLO mode pressed Return, or on macOS will once its Escape
-    /// window ends (false when Windows fell back to copying for the shell).
-    /// A macOS Return that never goes relabels the History entry.
-    pub(crate) sent: bool,
     /// Whether the text was left on the clipboard without pasting.
     pub(crate) copied: bool,
 }
 
 /// Platform-specific hooks executed by [`deliver`].
 pub(crate) trait OutputAdapter {
-    /// The clipboard's text before this dictation is inserted, for Labs ›
-    /// Clipboard phrase; `None` when it holds none or can't be read.
-    fn clipboard_text(&mut self) -> Option<String>;
-
     /// Executes [`InsertPlan::CopyOnly`] or [`InsertPlan::Paste`].
     fn insert(&mut self, text: &str, plan: InsertPlan) -> Result<InsertResult, String>;
 
@@ -275,114 +170,51 @@ pub(crate) struct DeliveryInput {
     pub(crate) target: OutputTarget,
     pub(crate) raw_text: String,
     pub(crate) text: String,
-    pub(crate) nothing: bool,
     pub(crate) application: Option<String>,
-    pub(crate) bundle_name: Option<String>,
     pub(crate) processing: Option<HistoryProcessing>,
     pub(crate) audio_ms: u64,
     pub(crate) inference_ms: u64,
     pub(crate) total_started: Instant,
-    pub(crate) recording: Option<Recording>,
-    /// Whether this capture was started by a shortcut and is therefore
-    /// eligible for Labs › YOLO mode.
-    pub(crate) allow_yolo: bool,
 }
 
 /// Outcome of running the shared delivery policy.
 #[derive(Debug, Eq, PartialEq)]
 pub(crate) enum DeliveryOutcome {
-    /// A voice prompt deliberately asked for nothing: discard quietly without
-    /// pasting, Paste Last, or History.
-    VoicePromptNothing,
-    /// Processed text was empty or whitespace-only (not a voice-prompt
-    /// nothing): nothing was pasted, remembered for Paste Last, or recorded in
+    /// Processed text was empty or whitespace-only: nothing was pasted, remembered for Paste Last, or recorded in
     /// History.
     EmptyOutput,
     /// Text was delivered according to `target`.
     Delivered {
         text: String,
-        #[allow(dead_code)]
-        sent: bool,
         #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
         copied: bool,
-        #[allow(dead_code)]
-        signed: bool,
-        /// The History entry this dictation recorded, if any.
-        #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-        recorded: Option<u64>,
     },
 }
 
-/// Runs the canonical finished-dictation delivery policy using live Labs
-/// settings: voice-prompt-nothing check, empty-output check, clipboard
-/// phrase, signature,
+/// Runs the canonical finished-dictation delivery policy: empty-output check,
 /// `InsertPlan`, insertion (with Paste Last recovery on error), History
 /// recording, and Paste Last update.
 pub(crate) fn deliver(
-    input: DeliveryInput,
-    history: Option<&History>,
-    adapter: &mut impl OutputAdapter,
-) -> Result<DeliveryOutcome, String> {
-    let clipboard_phrase = crate::labs::clipboard_phrase().then(crate::labs::clipboard_phrase_text);
-    deliver_with_flags(
-        input,
-        history,
-        adapter,
-        clipboard_phrase.as_deref(),
-        &crate::labs::signature_text(),
-        crate::labs::signature(),
-        crate::labs::signature_same_line(),
-        crate::labs::copy_only(),
-        crate::dictation::yolo_mode::sends,
-    )
-}
-
-/// Same as [`deliver`], with explicit feature flags for deterministic tests.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn deliver_with_flags(
     mut input: DeliveryInput,
     history: Option<&History>,
     adapter: &mut impl OutputAdapter,
-    clipboard_phrase: Option<&str>,
-    signature_text: &str,
-    signature_enabled: bool,
-    signature_same_line: bool,
-    copy_only_lab: bool,
-    yolo_sends: impl FnOnce(Option<&str>, Option<&str>) -> bool,
 ) -> Result<DeliveryOutcome, String> {
-    if input.nothing {
-        return Ok(DeliveryOutcome::VoicePromptNothing);
-    }
     if !matches!(input.target, OutputTarget::Service) && input.text.trim().is_empty() {
         return Ok(DeliveryOutcome::EmptyOutput);
     }
 
-    quote_clipboard_for_target(input.target, &mut input.text, clipboard_phrase, adapter);
-    let signed = sign_for_target(
-        input.target,
-        &mut input.text,
-        signature_text,
-        signature_enabled,
-        signature_same_line,
-    );
-
-    let sends = input.allow_yolo
-        && input.target.may_yolo_send()
-        && yolo_sends(input.application.as_deref(), input.bundle_name.as_deref());
-    let plan = InsertPlan::decide(input.target, sends, copy_only_lab, signed);
-
-    let inserted = match plan {
+    let inserted = match InsertPlan::decide(input.target) {
         None => InsertResult::default(),
         Some(plan) => match adapter.insert(&input.text, plan) {
             Ok(result) => result,
             Err(error) => {
-                // A failed paste (or Labs › Return to app not getting its app
-                // back) still keeps the finished text: History records it, so
-                // it outlives the next dictation, and Paste Last reinserts it.
-                let recorded = history
-                    .and_then(|history| record_history(history, input.target, false, &mut input));
+                // A failed paste still keeps the finished text: History
+                // records it, so it outlives the next dictation, and Paste
+                // Last reinserts it.
+                let recorded =
+                    history.and_then(|history| record_history(history, input.target, &mut input));
                 adapter.remember_last(
-                    LastDictation::new(input.text, signed).kept_as(recorded),
+                    LastDictation::new(input.text).kept_as(recorded),
                     recorded.is_some(),
                 );
                 return Err(error);
@@ -390,22 +222,18 @@ pub(crate) fn deliver_with_flags(
         },
     };
 
-    let recorded = history
-        .and_then(|history| record_history(history, input.target, inserted.sent, &mut input));
+    let recorded = history.and_then(|history| record_history(history, input.target, &mut input));
 
     if input.target.inserts() {
         adapter.remember_last(
-            LastDictation::new(input.text.clone(), signed).kept_as(recorded),
+            LastDictation::new(input.text.clone()).kept_as(recorded),
             recorded.is_some(),
         );
     }
 
     Ok(DeliveryOutcome::Delivered {
         text: input.text,
-        sent: inserted.sent,
         copied: inserted.copied,
-        signed,
-        recorded,
     })
 }
 
@@ -414,10 +242,9 @@ pub(crate) fn deliver_with_flags(
 pub(crate) fn record_history(
     history: &History,
     target: OutputTarget,
-    sent: bool,
     input: &mut DeliveryInput,
 ) -> Option<u64> {
-    let kind = target.history_kind(sent)?;
+    let kind = target.history_kind()?;
     let draft = HistoryDraft {
         kind,
         raw_text: input.raw_text.clone(),
@@ -427,7 +254,6 @@ pub(crate) fn record_history(
         audio_ms: input.audio_ms,
         inference_ms: input.inference_ms,
         total_ms: input.total_started.elapsed().as_millis() as u64,
-        recording: input.recording.take(),
         model: crate::history::dictation_model(),
     };
     match history.record(draft) {
@@ -448,8 +274,8 @@ pub(crate) fn resolve_paste_last(
     last.cloned().or(recovered).ok_or(NO_LAST_DICTATION_ERROR)
 }
 
-/// The kept dictation as History's entry reads now, so a Replace or Use
-/// this version on it is what Paste Last reinserts (Windows and Linux; the
+/// The kept dictation as History's entry reads now, so a word
+/// fixed or undone on it is what Paste Last reinserts (Windows and Linux; the
 /// macOS picker reads History itself).
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub(crate) fn current_last(
@@ -475,27 +301,16 @@ mod tests {
         remembered: Vec<(LastDictation, bool)>,
         fail_with: Option<&'static str>,
         result: InsertResult,
-        clipboard: Option<&'static str>,
-        clipboard_reads: usize,
     }
 
     impl OutputAdapter for MockAdapter {
-        fn clipboard_text(&mut self) -> Option<String> {
-            self.clipboard_reads += 1;
-            self.clipboard.map(str::to_owned)
-        }
-
         fn insert(&mut self, text: &str, plan: InsertPlan) -> Result<InsertResult, String> {
             self.calls.push((text.to_owned(), plan));
             if let Some(error) = self.fail_with {
                 return Err(error.to_owned());
             }
-            let sent = match plan {
-                InsertPlan::Paste { send, .. } => self.result.sent || send,
-                InsertPlan::CopyOnly => false,
-            };
             let copied = matches!(plan, InsertPlan::CopyOnly) || self.result.copied;
-            Ok(InsertResult { sent, copied })
+            Ok(InsertResult { copied })
         }
 
         fn remember_last(&mut self, last: LastDictation, recorded_in_history: bool) {
@@ -508,15 +323,11 @@ mod tests {
             target,
             raw_text: text.to_owned(),
             text: text.to_owned(),
-            nothing: false,
             application: Some("Slack".into()),
-            bundle_name: None,
             processing: None,
             audio_ms: 1_000,
             inference_ms: 50,
             total_started: Instant::now(),
-            recording: None,
-            allow_yolo: true,
         }
     }
 
@@ -551,131 +362,73 @@ mod tests {
             OutputTarget::from_flavour(DictationFlavour::Raw, true),
             OutputTarget::RawPrint
         );
-        assert_eq!(
-            OutputTarget::from_flavour(DictationFlavour::TerminalPaste, false),
-            OutputTarget::Paste
-        );
     }
 
     #[test]
     fn history_kind_is_exhaustive_across_every_target() {
         assert_eq!(
-            OutputTarget::Paste.history_kind(false),
+            OutputTarget::Paste.history_kind(),
             Some(HistoryKind::Dictation)
         );
         assert_eq!(
-            OutputTarget::Paste.history_kind(true),
-            Some(HistoryKind::Send)
-        );
-        assert_eq!(
-            OutputTarget::CopyOnlyPaste.history_kind(false),
+            OutputTarget::CopyOnlyPaste.history_kind(),
             Some(HistoryKind::Dictation)
         );
         assert_eq!(
-            OutputTarget::CopyOnlyPaste.history_kind(true),
-            Some(HistoryKind::Dictation)
-        );
-        assert_eq!(
-            OutputTarget::RawPaste.history_kind(false),
+            OutputTarget::RawPaste.history_kind(),
             Some(HistoryKind::Raw)
         );
         assert_eq!(
-            OutputTarget::RawCopyOnlyPaste.history_kind(false),
+            OutputTarget::RawCopyOnlyPaste.history_kind(),
             Some(HistoryKind::Raw)
         );
         assert_eq!(
-            OutputTarget::Print.history_kind(false),
+            OutputTarget::Print.history_kind(),
             Some(HistoryKind::Printed)
         );
         assert_eq!(
-            OutputTarget::RawPrint.history_kind(false),
+            OutputTarget::RawPrint.history_kind(),
             Some(HistoryKind::Printed)
         );
-        assert_eq!(OutputTarget::Service.history_kind(false), None);
+        assert_eq!(OutputTarget::Service.history_kind(), None);
     }
 
     #[test]
-    fn prepare_transcript_classifies_stop_phrase_and_whitespace_consistently() {
+    fn prepare_transcript_classifies_whitespace_consistently() {
         assert_eq!(
-            prepare_transcript(
-                "stop dictation.".into(),
-                Some("stop dictation"),
-                OutputTarget::Paste
-            ),
-            PreparedTranscript::StopPhraseOnly
-        );
-        assert_eq!(
-            prepare_transcript("   \n\t ".into(), None, OutputTarget::Paste),
+            prepare_transcript("   \n\t ".into(), OutputTarget::Paste),
             PreparedTranscript::Empty
         );
         assert_eq!(
-            prepare_transcript("  hello world  ".into(), None, OutputTarget::Paste),
-            PreparedTranscript::Ready("hello world".into())
-        );
-        assert_eq!(
-            prepare_transcript(
-                "hello world, stop dictation.".into(),
-                Some("stop dictation"),
-                OutputTarget::Paste
-            ),
+            prepare_transcript("  hello world  ".into(), OutputTarget::Paste),
             PreparedTranscript::Ready("hello world".into())
         );
         // Service preserves raw whitespace without trimming.
         assert_eq!(
-            prepare_transcript("  hi  ".into(), None, OutputTarget::Service),
+            prepare_transcript("  hi  ".into(), OutputTarget::Service),
             PreparedTranscript::Ready("  hi  ".into())
         );
     }
 
     #[test]
-    fn yolo_mode_overrides_copy_only_while_rescued_captures_always_copy() {
-        assert_eq!(
-            InsertPlan::decide(OutputTarget::Paste, true, true, false),
-            Some(InsertPlan::Paste {
-                send: true,
-                standalone: false
-            }),
-            "YOLO mode pastes and sends even while Copy dictation only is on"
-        );
-        assert_eq!(
-            InsertPlan::decide(OutputTarget::Paste, false, true, false),
-            Some(InsertPlan::CopyOnly)
-        );
-        assert_eq!(
-            InsertPlan::decide(OutputTarget::CopyOnlyPaste, true, false, false),
-            Some(InsertPlan::CopyOnly),
-            "rescued captures always copy and never YOLO-send"
-        );
-        assert_eq!(
-            InsertPlan::decide(OutputTarget::RawCopyOnlyPaste, true, false, false),
-            Some(InsertPlan::CopyOnly)
-        );
-        assert_eq!(
-            InsertPlan::decide(OutputTarget::RawPaste, true, true, false),
-            Some(InsertPlan::CopyOnly),
-            "raw dictations never YOLO-send, so Copy dictation only copies them"
-        );
-        assert_eq!(
-            InsertPlan::decide(OutputTarget::Print, true, true, false),
-            None
-        );
+    fn rescued_captures_are_copied_and_dictations_pasted() {
+        for (target, plan) in [
+            (OutputTarget::Paste, Some(InsertPlan::Paste)),
+            (OutputTarget::RawPaste, Some(InsertPlan::Paste)),
+            (OutputTarget::CopyOnlyPaste, Some(InsertPlan::CopyOnly)),
+            (OutputTarget::RawCopyOnlyPaste, Some(InsertPlan::CopyOnly)),
+            (OutputTarget::Print, None),
+            (OutputTarget::RawPrint, None),
+            (OutputTarget::Service, None),
+        ] {
+            assert_eq!(InsertPlan::decide(target), plan, "{target:?}");
+        }
     }
 
     #[test]
-    fn empty_processed_output_cancels_pending_without_signing_or_inserting() {
+    fn empty_processed_output_inserts_nothing() {
         let mut adapter = MockAdapter::default();
-        let outcome = deliver_with_flags(
-            input(OutputTarget::Paste, "   \t "),
-            None,
-            &mut adapter,
-            None,
-            "Sent from Enbate7",
-            true,
-            false,
-            false,
-            |_, _| true,
-        )
-        .unwrap();
+        let outcome = deliver(input(OutputTarget::Paste, "   \t "), None, &mut adapter).unwrap();
 
         assert_eq!(outcome, DeliveryOutcome::EmptyOutput);
         assert!(adapter.calls.is_empty());
@@ -683,93 +436,28 @@ mod tests {
     }
 
     #[test]
-    fn voice_prompt_nothing_skips_output_and_history() {
-        let (history, dir) = temp_history("nothing");
-        let mut req = input(OutputTarget::Paste, "");
-        req.nothing = true;
-        let mut adapter = MockAdapter::default();
-
-        let outcome = deliver_with_flags(
-            req,
-            Some(&history),
-            &mut adapter,
-            None,
-            "Sent from Enbate7",
-            true,
-            false,
-            false,
-            |_, _| true,
-        )
-        .unwrap();
-
-        assert_eq!(outcome, DeliveryOutcome::VoicePromptNothing);
-        assert!(adapter.calls.is_empty());
-        assert!(adapter.remembered.is_empty());
-        assert!(history.recent(5).is_empty());
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn signature_signs_normal_paste_once_and_skips_raw_and_print() {
-        for (target, expected_text, expected_signed, expected_plan) in [
-            (
-                OutputTarget::Paste,
-                "ship it\nSent from Enbate7",
-                true,
-                Some(InsertPlan::Paste {
-                    send: false,
-                    standalone: true,
-                }),
-            ),
-            (
-                OutputTarget::CopyOnlyPaste,
-                "ship it\nSent from Enbate7",
-                true,
-                Some(InsertPlan::CopyOnly),
-            ),
-            (
-                OutputTarget::RawPaste,
-                "ship it",
-                false,
-                Some(InsertPlan::Paste {
-                    send: false,
-                    standalone: false,
-                }),
-            ),
-            (OutputTarget::Print, "ship it", false, None),
+    fn a_delivered_dictation_is_inserted_and_kept_for_paste_last() {
+        for (target, expected_plan) in [
+            (OutputTarget::Paste, Some(InsertPlan::Paste)),
+            (OutputTarget::CopyOnlyPaste, Some(InsertPlan::CopyOnly)),
+            (OutputTarget::RawPaste, Some(InsertPlan::Paste)),
+            (OutputTarget::Print, None),
         ] {
             let mut adapter = MockAdapter::default();
-            let outcome = deliver_with_flags(
-                input(target, "ship it"),
-                None,
-                &mut adapter,
-                None,
-                "Sent from Enbate7",
-                true,
-                false,
-                false,
-                |_, _| false,
-            )
-            .unwrap();
+            let outcome = deliver(input(target, "ship it"), None, &mut adapter).unwrap();
             assert_eq!(
                 outcome,
                 DeliveryOutcome::Delivered {
-                    text: expected_text.to_owned(),
-                    sent: false,
+                    text: "ship it".to_owned(),
                     copied: matches!(expected_plan, Some(InsertPlan::CopyOnly)),
-                    signed: expected_signed,
-                    recorded: None,
                 }
             );
             match expected_plan {
                 Some(plan) => {
-                    assert_eq!(adapter.calls, vec![(expected_text.to_owned(), plan)]);
+                    assert_eq!(adapter.calls, vec![("ship it".to_owned(), plan)]);
                     assert_eq!(
                         adapter.remembered,
-                        vec![(
-                            LastDictation::new(expected_text.to_owned(), expected_signed),
-                            false
-                        )]
+                        vec![(LastDictation::new("ship it".to_owned()), false)]
                     );
                 }
                 None => {
@@ -781,143 +469,6 @@ mod tests {
     }
 
     #[test]
-    fn a_same_line_signature_ends_the_pasted_message() {
-        let mut adapter = MockAdapter::default();
-        let outcome = deliver_with_flags(
-            input(OutputTarget::Paste, "see you soon"),
-            None,
-            &mut adapter,
-            None,
-            "x",
-            true,
-            true,
-            false,
-            |_, _| false,
-        )
-        .unwrap();
-
-        assert_eq!(
-            outcome,
-            DeliveryOutcome::Delivered {
-                text: "see you soon x".to_owned(),
-                sent: false,
-                copied: false,
-                signed: true,
-                recorded: None,
-            }
-        );
-        assert_eq!(
-            adapter.calls,
-            vec![(
-                "see you soon x".to_owned(),
-                InsertPlan::Paste {
-                    send: false,
-                    standalone: true,
-                }
-            )]
-        );
-    }
-
-    #[test]
-    fn clipboard_phrase_quotes_the_clipboard_before_signing_and_skips_raw() {
-        for (target, expected_text, reads) in [
-            (
-                OutputTarget::Paste,
-                "fix \"panic at main.rs:4\" now\nSent from Enbate7",
-                1,
-            ),
-            (
-                OutputTarget::CopyOnlyPaste,
-                "fix \"panic at main.rs:4\" now\nSent from Enbate7",
-                1,
-            ),
-            (OutputTarget::Print, "fix \"panic at main.rs:4\" now", 1),
-            (OutputTarget::RawPaste, "fix my clipboard now", 0),
-            (OutputTarget::RawPrint, "fix my clipboard now", 0),
-        ] {
-            let mut adapter = MockAdapter {
-                clipboard: Some("panic at main.rs:4\n"),
-                ..Default::default()
-            };
-            let outcome = deliver_with_flags(
-                input(target, "fix my clipboard now"),
-                None,
-                &mut adapter,
-                Some(crate::dictation::clipboard_phrase::DEFAULT_PHRASE),
-                "Sent from Enbate7",
-                true,
-                false,
-                false,
-                |_, _| false,
-            )
-            .unwrap();
-            let DeliveryOutcome::Delivered { text, .. } = outcome else {
-                panic!("{target:?} delivered nothing");
-            };
-            assert_eq!(text, expected_text, "{target:?}");
-            assert_eq!(adapter.clipboard_reads, reads, "{target:?}");
-            if target.inserts() {
-                assert_eq!(adapter.calls[0].0, expected_text, "{target:?}");
-            }
-        }
-    }
-
-    #[test]
-    fn clipboard_phrase_off_or_absent_never_reads_the_clipboard() {
-        for (phrase, text) in [
-            (None, "fix my clipboard now"),
-            (
-                Some(crate::dictation::clipboard_phrase::DEFAULT_PHRASE),
-                "fix it now",
-            ),
-        ] {
-            let mut adapter = MockAdapter {
-                clipboard: Some("copied"),
-                ..Default::default()
-            };
-            let outcome = deliver_with_flags(
-                input(OutputTarget::Paste, text),
-                None,
-                &mut adapter,
-                phrase,
-                "",
-                false,
-                false,
-                false,
-                |_, _| false,
-            )
-            .unwrap();
-            let DeliveryOutcome::Delivered { text: pasted, .. } = outcome else {
-                panic!("nothing delivered");
-            };
-            assert_eq!(pasted, text);
-            assert_eq!(adapter.clipboard_reads, 0);
-        }
-    }
-
-    #[test]
-    fn an_empty_clipboard_leaves_the_phrase_as_spoken() {
-        let mut adapter = MockAdapter::default();
-        let outcome = deliver_with_flags(
-            input(OutputTarget::Paste, "fix my clipboard now"),
-            None,
-            &mut adapter,
-            Some(crate::dictation::clipboard_phrase::DEFAULT_PHRASE),
-            "",
-            false,
-            false,
-            false,
-            |_, _| false,
-        )
-        .unwrap();
-        let DeliveryOutcome::Delivered { text, .. } = outcome else {
-            panic!("nothing delivered");
-        };
-        assert_eq!(text, "fix my clipboard now");
-        assert_eq!(adapter.clipboard_reads, 1);
-    }
-
-    #[test]
     fn failed_insert_records_history_and_keeps_text_for_paste_last() {
         let (history, dir) = temp_history("failed-insert");
         let mut adapter = MockAdapter {
@@ -925,45 +476,32 @@ mod tests {
             ..Default::default()
         };
 
-        let error = deliver_with_flags(
+        let error = deliver(
             input(OutputTarget::Paste, "keep this"),
             Some(&history),
             &mut adapter,
-            None,
-            "Sent from Enbate7",
-            true,
-            false,
-            false,
-            |_, _| false,
         )
         .unwrap_err();
 
         assert_eq!(error, "couldn't switch back");
         let (last, recorded) = adapter.remembered.pop().unwrap();
         assert!(recorded, "a failed paste is still kept in History");
-        assert_eq!(last.text(), "keep this\nSent from Enbate7");
-        assert!(last.standalone());
-        let entries = history.recent(5);
+        assert_eq!(last.text(), "keep this");
+        let entries = history.search("");
         assert_eq!(entries.len(), 1);
         assert_eq!(Some(entries[0].id), last.entry());
-        assert_eq!(entries[0].final_text, "keep this\nSent from Enbate7");
+        assert_eq!(entries[0].final_text, "keep this");
         assert_eq!(entries[0].kind, HistoryKind::Dictation);
 
         // A later dictation that pastes doesn't take the kept one's place.
         let mut ok = MockAdapter::default();
-        deliver_with_flags(
+        deliver(
             input(OutputTarget::Paste, "next one"),
             Some(&history),
             &mut ok,
-            None,
-            "",
-            false,
-            false,
-            false,
-            |_, _| false,
         )
         .unwrap();
-        assert_eq!(history.recent(5).len(), 2);
+        assert_eq!(history.search("").len(), 2);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -973,38 +511,21 @@ mod tests {
             fail_with: Some("clipboard changed"),
             ..Default::default()
         };
-        deliver_with_flags(
-            input(OutputTarget::Paste, "keep this"),
-            None,
-            &mut adapter,
-            None,
-            "",
-            false,
-            false,
-            false,
-            |_, _| false,
-        )
-        .unwrap_err();
+        deliver(input(OutputTarget::Paste, "keep this"), None, &mut adapter).unwrap_err();
         assert_eq!(
             adapter.remembered,
-            vec![(LastDictation::new("keep this".into(), false), false)]
+            vec![(LastDictation::new("keep this".into()), false)]
         );
     }
 
     #[test]
-    fn paste_last_follows_a_replace_on_the_kept_entry() {
+    fn paste_last_follows_a_fix_on_the_kept_entry() {
         let (history, dir) = temp_history("paste-last-replace");
         let mut adapter = MockAdapter::default();
-        deliver_with_flags(
+        deliver(
             input(OutputTarget::Paste, "we ship friday"),
             Some(&history),
             &mut adapter,
-            None,
-            "",
-            false,
-            false,
-            false,
-            |_, _| false,
         )
         .unwrap();
         let (last, recorded) = adapter.remembered.pop().unwrap();
@@ -1016,14 +537,7 @@ mod tests {
         );
 
         history
-            .replace_text(
-                id,
-                crate::history::Transcript {
-                    text: "we ship Thursday".into(),
-                    model: None,
-                    language: None,
-                },
-            )
+            .fix_text(id, "we ship friday", "we ship Thursday")
             .unwrap();
         assert_eq!(
             current_last(Some(&last), Some(&history)).unwrap().text(),
@@ -1031,8 +545,8 @@ mod tests {
         );
         assert_eq!(current_last(Some(&last), None), Some(last.clone()));
 
-        // Use this version back to the original pastes what was kept.
-        assert!(history.restore_version(id, 0).unwrap());
+        // Undoing the fix pastes what was kept.
+        assert!(history.undo_fix(id, "we ship friday").unwrap());
         assert_eq!(
             current_last(Some(&last), Some(&history)),
             Some(last.clone())
@@ -1048,62 +562,38 @@ mod tests {
         let (history, dir) = temp_history("paste-last-long");
         let mut adapter = MockAdapter::default();
         let long = "word ".repeat(4_000);
-        deliver_with_flags(
+        deliver(
             input(OutputTarget::Paste, &long),
             Some(&history),
             &mut adapter,
-            None,
-            "Sent from Enbate7",
-            true,
-            false,
-            false,
-            |_, _| false,
         )
         .unwrap();
         let (last, recorded) = adapter.remembered.pop().unwrap();
-        assert!(recorded && last.standalone() && last.text().len() > 16 * 1024);
+        assert!(recorded && last.text().len() > 16 * 1024);
         // History keeps only its first 16 KiB, but nothing was replaced.
         assert_eq!(current_last(Some(&last), Some(&history)), Some(last));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn printed_and_sent_dictations_record_expected_history_kinds() {
+    fn pasted_and_printed_dictations_record_their_history_kinds() {
         let (history, dir) = temp_history("history-kinds");
 
         let mut adapter = MockAdapter::default();
-        deliver_with_flags(
-            input(OutputTarget::Paste, "sent"),
+        deliver(
+            input(OutputTarget::Paste, "pasted"),
             Some(&history),
             &mut adapter,
-            None,
-            "",
-            false,
-            false,
-            true, // CopyOnly enabled, but YOLO overrides it
-            |_, _| true,
         )
         .unwrap();
-        assert_eq!(
-            adapter.calls[0].1,
-            InsertPlan::Paste {
-                send: true,
-                standalone: false
-            }
-        );
+        assert_eq!(adapter.calls[0].1, InsertPlan::Paste);
         assert!(adapter.remembered[0].1);
 
         let mut print_adapter = MockAdapter::default();
-        deliver_with_flags(
+        deliver(
             input(OutputTarget::Print, "printed"),
             Some(&history),
             &mut print_adapter,
-            None,
-            "",
-            false,
-            false,
-            false,
-            |_, _| true,
         )
         .unwrap();
         assert!(print_adapter.calls.is_empty());
@@ -1112,15 +602,15 @@ mod tests {
         let entries = history.search("");
         assert_eq!(entries.len(), 2);
         let kinds: Vec<_> = entries.iter().map(|entry| entry.kind).collect();
-        assert!(kinds.contains(&HistoryKind::Send));
+        assert!(kinds.contains(&HistoryKind::Dictation));
         assert!(kinds.contains(&HistoryKind::Printed));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn resolve_paste_last_prefers_memory_then_recovered_else_canonical_error() {
-        let mem = LastDictation::new("in memory".into(), false);
-        let rec = LastDictation::new("recovered".into(), true);
+        let mem = LastDictation::new("in memory".into());
+        let rec = LastDictation::new("recovered".into());
         assert_eq!(resolve_paste_last(Some(&mem), Some(rec.clone())), Ok(mem));
         assert_eq!(resolve_paste_last(None, Some(rec.clone())), Ok(rec));
         assert_eq!(resolve_paste_last(None, None), Err(NO_LAST_DICTATION_ERROR));

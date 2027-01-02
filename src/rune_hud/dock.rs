@@ -90,7 +90,8 @@ fn macos_claim(
 pub(super) fn edge_margin(
     position: crate::app_settings::IndicatorPosition,
 ) -> (rune::ScreenEdge, f32) {
-    use super::{BOTTOM_OFFSET, TOP_OFFSET, WINDOW, plate_height};
+    use super::dot_scope::PLATE_HEIGHT;
+    use super::{BOTTOM_OFFSET, TOP_OFFSET, WINDOW};
     let (edge, dock_edge, base) = match position {
         crate::app_settings::IndicatorPosition::Bottom => {
             (rune::ScreenEdge::Bottom, Edge::Bottom, BOTTOM_OFFSET)
@@ -102,7 +103,7 @@ pub(super) fn edge_margin(
         dock_edge,
         base,
         WINDOW,
-        plate_height(),
+        PLATE_HEIGHT,
     );
     let shift = overlay_dock::clearance(Surface::Dictation, &natural);
     overlay_dock::claim(
@@ -202,9 +203,9 @@ mod tests {
             size: (209.0, 80.0),
         };
         overlay_dock::claim(Surface::AnnotateCapsule, Some(capsule));
-        let below = || hud_placement::place(Placement::Below, &screen, content, false, 0.0);
+        let below = || hud_placement::place(Placement::Below, &screen, content, false);
         for placement in [Placement::Below, Placement::Notch, Placement::MenuBar] {
-            let natural = hud_placement::place(placement, &screen, content, false, 0.0);
+            let natural = hud_placement::place(placement, &screen, content, false);
             let placed = clear(natural, &screen, content, Some(1), below);
             let claim = macos_claim(&placed, &screen, content, Some(1));
             assert!(
@@ -217,7 +218,7 @@ mod tests {
             );
         }
         // On another display nothing moves.
-        let natural = hud_placement::place(Placement::Notch, &screen, content, false, 0.0);
+        let natural = hud_placement::place(Placement::Notch, &screen, content, false);
         assert_eq!(clear(natural, &screen, content, Some(2), below), natural);
         overlay_dock::claim(Surface::AnnotateCapsule, None);
         release();

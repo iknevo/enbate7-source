@@ -7,7 +7,6 @@ pub(crate) enum Modal {
     Explainer,
     SoundSets,
     Vocabulary,
-    HistoryStats,
     /// History's Fix a word (Enbate7).
     FixWord,
 }
@@ -16,14 +15,6 @@ pub(crate) enum Modal {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Menu {
     Microphone,
-    /// An input source's model in keyboard model switching.
-    InputSourceModel(usize),
-    /// An input source's language in keyboard model switching.
-    InputSourceLanguage(usize),
-    /// The installed models History's Transcribe again offers.
-    HistoryAgain,
-    /// The language of Transcribe again's chosen model, for that run.
-    HistoryAgainLanguage,
     /// How long annotations are kept (the Annotate pane).
     #[cfg(hex_capture)]
     CaptureRetention,

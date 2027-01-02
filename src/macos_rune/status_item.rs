@@ -16,15 +16,12 @@ use crate::app_settings::{AppSettings, HotkeyBinding};
 use crate::desktop::i18n::{menu_label as label, tr, tr_fill};
 use crate::transcription::models::TranscriptionModelId;
 
-mod dictate;
 mod icons;
 mod model_menu;
-mod vocabulary_menu;
 
 use icons::MenuIcon;
 use model_menu::model_from_tag;
 pub use model_menu::update_transcription;
-use vocabulary_menu::refresh_vocabulary;
 
 const ENBATE7_IDLE_ICON_PNG: &[u8] =
     include_bytes!("../../assets/icons/enbate7-menubar-idle@2x.png");
@@ -36,24 +33,9 @@ pub enum StatusItemAction {
     OpenWindow,
     OpenSettings,
     OpenModels,
-    /// Labs › Vocabulary menu: the Vocabulary sheet, with a new focused term
-    /// row at its end.
-    AddVocabularyTerm,
-    /// Labs › Vocabulary menu: the Vocabulary sheet alone.
-    OpenVocabulary,
-    /// Labs › Dictate from menu bar: start a dictation, or stop the one recording.
-    ToggleDictation,
     SelectModel(TranscriptionModelId),
     CancelModelPreparation,
     PasteLast,
-    /// Labs › Copy dictation audio: the newest kept recording as a file on
-    /// the clipboard.
-    CopyLastDictationAudio,
-    /// Copy History entry `id` (Labs › Copy recent dictations).
-    CopyRecentDictation(u64),
-    /// Pause Enbate7, or Resume Enbate7 while shortcuts are suspended (Labs › Pause
-    /// from menu bar).
-    TogglePause,
     /// Start or stop an annotation (Annotate on and Scrawl.app not owning it).
     ToggleAnnotate,
     /// The update item: check, download, or restart into an update.
@@ -90,22 +72,6 @@ objc2::define_class!(
             let _ = self.ivars().actions.try_send(StatusItemAction::OpenModels);
         }
 
-        #[unsafe(method(addVocabularyTerm:))]
-        fn add_vocabulary_term(&self, _sender: &AnyObject) {
-            let _ = self
-                .ivars()
-                .actions
-                .try_send(StatusItemAction::AddVocabularyTerm);
-        }
-
-        #[unsafe(method(openVocabulary:))]
-        fn open_vocabulary(&self, _sender: &AnyObject) {
-            let _ = self
-                .ivars()
-                .actions
-                .try_send(StatusItemAction::OpenVocabulary);
-        }
-
         #[unsafe(method(selectModel:))]
         fn select_model(&self, sender: &NSMenuItem) {
             if let Some(model) = model_from_tag(sender.tag()) {
@@ -123,36 +89,12 @@ objc2::define_class!(
             let _ = self.ivars().actions.try_send(StatusItemAction::PasteLast);
         }
 
-        #[unsafe(method(copyLastDictationAudio:))]
-        fn copy_last_dictation_audio(&self, _sender: &AnyObject) {
-            let _ = self
-                .ivars()
-                .actions
-                .try_send(StatusItemAction::CopyLastDictationAudio);
-        }
-
-        #[unsafe(method(copyRecentDictation:))]
-        fn copy_recent_dictation(&self, sender: &NSMenuItem) {
-            if let Ok(id) = u64::try_from(sender.tag()) {
-                let _ = self
-                    .ivars()
-                    .actions
-                    .try_send(StatusItemAction::CopyRecentDictation(id));
-            }
-        }
-
         /// The status menu's delegate: it is about to open.
         #[unsafe(method(menuNeedsUpdate:))]
         fn menu_needs_update(&self, _menu: &NSMenu) {
             relabel();
-            refresh_recent_dictations();
-            refresh_vocabulary();
-            refresh_copy_dictation_audio();
-            update_pause();
             update_software(&crate::macos_rune::update_status());
             refresh_annotate();
-            refresh_status_button();
-            dictate::refresh();
         }
 
         #[unsafe(method(menuWillOpen:))]
@@ -165,31 +107,6 @@ objc2::define_class!(
         fn menu_did_close(&self, _menu: &NSMenu) {
             MENU_OPEN.store(false, Ordering::Release);
             crate::macos_rune::wake_pump();
-        }
-
-        /// Copy Last Dictation Audio is dimmed while no kept recording can be
-        /// copied; every other item stays enabled.
-        #[unsafe(method(validateMenuItem:))]
-        fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
-            match item.action() {
-                Some(action) if action == sel!(toggleDictation:) => dictate::enabled(),
-                Some(action) if action == sel!(copyLastDictationAudio:) => {
-                    copy_last_dictation_audio_enabled()
-                }
-                _ => true,
-            }
-        }
-
-        #[unsafe(method(toggleDictation:))]
-        fn toggle_dictation(&self, _sender: &AnyObject) {
-            let _ = self.ivars().actions.try_send(StatusItemAction::ToggleDictation);
-        }
-
-        /// Labs › Pause from menu bar: every capture shortcut goes inert, or
-        /// comes back once the keyboard is neutral.
-        #[unsafe(method(togglePause:))]
-        fn toggle_pause(&self, _sender: &AnyObject) {
-            let _ = self.ivars().actions.try_send(StatusItemAction::TogglePause);
         }
 
         #[unsafe(method(toggleAnnotate:))]
@@ -222,21 +139,11 @@ impl StatusItemTarget {
 /// One row of the status menu, top to bottom: things to do, then the app.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Row {
-    /// Labs › Dictate from menu bar: hidden until the menu opens with it on.
-    Dictate,
-    /// Labs › Pause from menu bar: hidden until the menu opens with it on.
-    PauseHex,
     /// Annotate (or Stop Annotating while recording), shown while Annotate is
     /// on and Scrawl.app is not owning it.
     Annotate,
     PasteLast,
-    /// Labs › Copy dictation audio: hidden until the menu opens with it on.
-    CopyLastDictationAudio,
-    /// Labs › Copy recent dictations: hidden until the menu opens with it on.
-    CopyRecentDictation,
     SpeechModel,
-    /// Labs › Vocabulary menu: hidden until the menu opens with it on.
-    Vocabulary,
     Separator,
     Open,
     Settings,
@@ -244,15 +151,10 @@ enum Row {
     Quit,
 }
 
-const ROWS: [Row; 13] = [
-    Row::Dictate,
-    Row::PauseHex,
+const ROWS: [Row; 8] = [
     Row::Annotate,
     Row::PasteLast,
-    Row::CopyLastDictationAudio,
-    Row::CopyRecentDictation,
     Row::SpeechModel,
-    Row::Vocabulary,
     Row::Separator,
     Row::Open,
     Row::Settings,
@@ -266,21 +168,12 @@ impl Row {
     fn title(self) -> Option<String> {
         Some(match self {
             Row::Separator => return None,
-            Row::Dictate => dictate::title(false),
-            Row::PauseHex => pause_title(false),
             Row::Annotate => annotate_title(false),
             #[cfg(hex_capture)]
             Row::PasteLast => label("Paste Last", tr("Paste last")),
             #[cfg(not(hex_capture))]
             Row::PasteLast => label("Paste Last Dictation", tr("Paste last dictation")),
-            Row::CopyLastDictationAudio => {
-                label("Copy Last Dictation Audio", tr("Copy last dictation audio"))
-            }
-            Row::CopyRecentDictation => {
-                label("Copy Recent Dictation", tr("Copy recent dictations"))
-            }
             Row::SpeechModel => label("Speech Model", tr("Speech model")),
-            Row::Vocabulary => label("Vocabulary", tr("Vocabulary")),
             Row::Open => tr_fill("Open {}", crate::app_paths::app_name()),
             Row::Settings => label("Settings…", tr("Settings")),
             Row::Update => update_title(&crate::desktop::host::DesktopUpdateStatus::Checking),
@@ -290,26 +183,18 @@ impl Row {
 
     /// Rows whose title follows state, set by their own update.
     fn titled_by_state(self) -> bool {
-        matches!(
-            self,
-            Row::Dictate | Row::PauseHex | Row::Annotate | Row::Update
-        )
+        matches!(self, Row::Annotate | Row::Update)
     }
 
     fn action(self) -> Option<Sel> {
         Some(match self {
-            Row::Dictate => sel!(toggleDictation:),
-            Row::PauseHex => sel!(togglePause:),
             Row::Annotate => sel!(toggleAnnotate:),
             Row::PasteLast => sel!(pasteLast:),
-            Row::CopyLastDictationAudio => sel!(copyLastDictationAudio:),
             Row::Open => sel!(openWindow:),
             Row::Settings => sel!(openSettings:),
             Row::Update => sel!(checkForUpdates:),
             Row::Quit => sel!(quit:),
-            Row::Separator | Row::CopyRecentDictation | Row::SpeechModel | Row::Vocabulary => {
-                return None;
-            }
+            Row::Separator | Row::SpeechModel => return None,
         })
     }
 
@@ -323,31 +208,18 @@ impl Row {
         }
     }
 
-    /// Rows shown only by a setting or a Lab, from the first refresh on.
+    /// Rows shown only by a setting, from the first refresh on.
     fn starts_hidden(self) -> bool {
-        matches!(
-            self,
-            Row::Dictate
-                | Row::PauseHex
-                | Row::Annotate
-                | Row::CopyLastDictationAudio
-                | Row::CopyRecentDictation
-                | Row::Vocabulary
-        )
+        matches!(self, Row::Annotate)
     }
 
     /// Selective SF Symbol for this row; Open, Settings, Update, and Quit stay
     /// icon-free.
     fn icon(self) -> Option<MenuIcon> {
         Some(match self {
-            Row::Dictate => MenuIcon::Dictate,
-            Row::PauseHex => MenuIcon::PauseHex,
             Row::Annotate => MenuIcon::Annotate,
             Row::PasteLast => MenuIcon::PasteLast,
-            Row::CopyLastDictationAudio => MenuIcon::CopyAudio,
-            Row::CopyRecentDictation => MenuIcon::CopyRecent,
             Row::SpeechModel => MenuIcon::SpeechModel,
-            Row::Vocabulary => MenuIcon::Vocabulary,
             _ => return None,
         })
     }
@@ -424,23 +296,11 @@ fn managed_updates() -> String {
 }
 
 struct StatusItemController {
-    item: Retained<NSStatusItem>,
-    /// Labs › Dictate from menu bar's row and the title on it now.
-    dictate: Retained<NSMenuItem>,
-    dictate_title: RefCell<String>,
+    _item: Retained<NSStatusItem>,
     annotate: Retained<NSMenuItem>,
     annotate_state: RefCell<(Option<bool>, String, Option<KeyEquivalent>)>,
     paste_last: Retained<NSMenuItem>,
     paste_last_key: RefCell<Option<KeyEquivalent>>,
-    copy_last_dictation_audio: Retained<NSMenuItem>,
-    pause: Retained<NSMenuItem>,
-    pause_state: RefCell<(Option<bool>, String)>,
-    recent: Retained<NSMenuItem>,
-    recent_menu: Retained<NSMenu>,
-    /// The row and the term items its menu-open refresh rebuilds
-    /// (Labs › Vocabulary menu).
-    vocabulary: Retained<NSMenuItem>,
-    vocabulary_menu: Retained<NSMenu>,
     update: Option<Retained<NSMenuItem>>,
     update_title: RefCell<String>,
     _menu: Retained<NSMenu>,
@@ -477,14 +337,8 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
     let (actions, receiver) = sync_channel(8);
     let target = StatusItemTarget::new(actions, mtm);
     let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("Enbate7"));
-    let recent_menu = NSMenu::initWithTitle(
-        NSMenu::alloc(mtm),
-        &NSString::from_str("Copy Recent Dictation"),
-    );
     let models = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("Speech Model"));
     models.setAutoenablesItems(false);
-    let vocabulary = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("Vocabulary"));
-    vocabulary.setAutoenablesItems(false);
     let model_empty = add_item(&models, &target, &no_models(), sel!(openModels:), mtm);
     model_empty.setEnabled(false);
     models.addItem(&NSMenuItem::separatorItem(mtm));
@@ -524,11 +378,8 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
                 Some(action) => action_item(&target, &title, action, mtm),
                 None => {
                     let item = plain_item(&title, mtm);
-                    match row {
-                        Row::CopyRecentDictation => item.setSubmenu(Some(&recent_menu)),
-                        Row::SpeechModel => item.setSubmenu(Some(&models)),
-                        Row::Vocabulary => item.setSubmenu(Some(&vocabulary)),
-                        _ => {}
+                    if row == Row::SpeechModel {
+                        item.setSubmenu(Some(&models));
                     }
                     item
                 }
@@ -570,25 +421,15 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
         let _: () = msg_send![&*menu, setDelegate: &*target];
     }
     item.setMenu(Some(&menu));
-    // Labs › Hide menu bar icon: the item stays installed, only hidden.
-    item.setVisible(!crate::labs::hide_menu_bar_icon());
+    item.setVisible(true);
 
     STATUS_ITEM.with(|status_item| {
         *status_item.borrow_mut() = Some(StatusItemController {
-            item,
-            dictate: row(Row::Dictate),
-            dictate_title: RefCell::new(dictate::title(false)),
+            _item: item,
             annotate: row(Row::Annotate),
             annotate_state: RefCell::new((None, annotate_title(false), None)),
             paste_last: row(Row::PasteLast),
             paste_last_key: RefCell::new(None),
-            copy_last_dictation_audio: row(Row::CopyLastDictationAudio),
-            pause: row(Row::PauseHex),
-            pause_state: RefCell::new((None, pause_title(false))),
-            recent: row(Row::CopyRecentDictation),
-            recent_menu,
-            vocabulary: row(Row::Vocabulary),
-            vocabulary_menu: vocabulary,
             update: (!update_managed).then(|| row(Row::Update)),
             update_title: RefCell::new(Row::Update.title().unwrap_or_default()),
             _menu: menu,
@@ -660,16 +501,6 @@ pub fn installed() -> bool {
     STATUS_ITEM.with(|controller| controller.borrow().is_some())
 }
 
-/// Labs › Pause from menu bar's row: Pause Enbate7 while shortcuts run, Resume
-/// Enbate7 while they are paused or a resume waits for a neutral keyboard.
-fn pause_title(suspended: bool) -> String {
-    if suspended {
-        tr("Resume Enbate7").into()
-    } else {
-        tr("Pause Enbate7").into()
-    }
-}
-
 fn annotate_title(recording: bool) -> String {
     if recording {
         label("Stop Annotating", tr("Stop annotating"))
@@ -703,66 +534,6 @@ fn annotate_menu(settings: &AppSettings, scrawl_running: bool, recording: bool) 
     }
 }
 
-/// How many dictations Copy Recent Dictation lists.
-const RECENT_DICTATIONS: usize = 5;
-
-/// A dictation on one menu line: whitespace and line breaks collapsed, then
-/// cut to fit.
-fn recent_title(text: &str) -> String {
-    menu_title(&text.split_whitespace().collect::<Vec<_>>().join(" "))
-}
-
-/// A title cut to one menu line.
-fn menu_title(title: &str) -> String {
-    const MAX_CHARS: usize = 48;
-    let title = title.trim();
-    if title.chars().count() <= MAX_CHARS {
-        return title.into();
-    }
-    let cut = title.chars().take(MAX_CHARS - 1).collect::<String>();
-    format!("{}…", cut.trim_end())
-}
-
-/// Rebuilds Copy Recent Dictation as the menu opens. History is read only
-/// while Labs › Copy recent dictations is on; the item stays hidden while
-/// it is off, History is off, or nothing is listed.
-fn refresh_recent_dictations() {
-    let Some(mtm) = MainThreadMarker::new() else {
-        return;
-    };
-    let entries = if crate::labs::recent_dictations() {
-        crate::macos_rune::runtime()
-            .and_then(|runtime| runtime.history())
-            .map(|history| history.recent(RECENT_DICTATIONS))
-            .unwrap_or_default()
-    } else {
-        Vec::new()
-    };
-    STATUS_ITEM.with(|controller| {
-        let controller = controller.borrow();
-        let Some(controller) = controller.as_ref() else {
-            return;
-        };
-        controller.recent_menu.removeAllItems();
-        let mut listed = false;
-        for entry in &entries {
-            let Ok(tag) = isize::try_from(entry.id) else {
-                continue;
-            };
-            let item = add_item(
-                &controller.recent_menu,
-                &controller.target,
-                &recent_title(&entry.final_text),
-                sel!(copyRecentDictation:),
-                mtm,
-            );
-            item.setTag(tag);
-            listed = true;
-        }
-        controller.recent.setHidden(!listed);
-    });
-}
-
 /// Retitles the fixed items as the menu opens, so a change of interface
 /// language shows without a restart. Rows that follow state retitle with
 /// their own updates.
@@ -777,77 +548,6 @@ fn relabel() {
             if item.title().to_string() != title {
                 item.setTitle(&NSString::from_str(&title));
             }
-        }
-    });
-}
-
-/// Shows Copy Last Dictation Audio while Labs › Copy dictation audio is on,
-/// as the menu opens; `validateMenuItem:` dims it while nothing kept audio.
-fn refresh_copy_dictation_audio() {
-    let shown = crate::labs::copy_dictation_audio();
-    STATUS_ITEM.with(|controller| {
-        if let Some(controller) = controller.borrow().as_ref() {
-            controller.copy_last_dictation_audio.setHidden(!shown);
-        }
-    });
-}
-
-/// Whether Copy Last Dictation Audio has a kept recording to copy: the lab
-/// is on (the row is hidden otherwise) and the newest History entry that
-/// kept its audio still has its WAV.
-fn copy_last_dictation_audio_enabled() -> bool {
-    crate::macos_rune::runtime()
-        .and_then(|runtime| runtime.history())
-        .as_ref()
-        .and_then(crate::history::recordings::newest_copyable)
-        .is_some()
-}
-
-/// Labs › Hide menu bar icon: shows or hides the icon as the lab says.
-pub fn refresh_status_button() {
-    STATUS_ITEM.with(|controller| {
-        let controller = controller.borrow();
-        let Some(controller) = controller.as_ref() else {
-            return;
-        };
-        let shown = !crate::labs::hide_menu_bar_icon();
-        if controller.item.isVisible() != shown {
-            controller.item.setVisible(shown);
-        }
-    });
-}
-
-/// Shows Pause Enbate7 while Labs › Pause from menu bar is on, reads Resume Enbate7
-/// while shortcuts are suspended, and resumes at once if the lab turned off
-/// under a pause. The title follows the pause state itself, so it reads
-/// Resume Enbate7 while a resume waits for a neutral keyboard too.
-pub fn update_pause() {
-    let on = crate::labs::pause_menu();
-    if !on && crate::shortcut_pause::suspended() {
-        crate::shortcut_pause::reconcile(false);
-    }
-    let title = pause_title(crate::shortcut_pause::suspended());
-    STATUS_ITEM.with(|controller| {
-        let controller = controller.borrow();
-        let Some(controller) = controller.as_ref() else {
-            return;
-        };
-        let mut state = controller.pause_state.borrow_mut();
-        if state.0 != Some(on) {
-            controller.pause.setHidden(!on);
-            state.0 = Some(on);
-        }
-        if state.1 != title {
-            controller.pause.setTitle(&NSString::from_str(&title));
-            icons::apply_icon(
-                &controller.pause,
-                Some(if crate::shortcut_pause::suspended() {
-                    MenuIcon::ResumeHex
-                } else {
-                    MenuIcon::PauseHex
-                }),
-            );
-            state.1 = title;
         }
     });
 }
@@ -935,9 +635,7 @@ pub fn update_software(status: &crate::desktop::host::DesktopUpdateStatus) {
 
 #[cfg(test)]
 mod tests {
-    use super::vocabulary_menu::{add_vocabulary_term, open_vocabulary, vocabulary_list};
     use super::*;
-    use crate::dictation::vocabulary::VocabularyEntry;
 
     #[test]
     fn the_menu_reads_actions_then_the_app() {
@@ -948,14 +646,9 @@ mod tests {
         assert_eq!(
             titles,
             [
-                "Start Dictation".to_string(),
-                "Pause Enbate7".into(),
-                "Annotate".into(),
+                "Annotate".to_string(),
                 "Paste Last".into(),
-                "Copy Last Dictation Audio".into(),
-                "Copy Recent Dictation".into(),
                 "Speech Model".into(),
-                "Vocabulary".into(),
                 "—".into(),
                 format!("Open {}", crate::app_paths::app_name()),
                 "Settings…".into(),
@@ -967,10 +660,7 @@ mod tests {
         assert_eq!(Row::Quit.command_key(), Some("q"));
         // Every row with neither a submenu nor a separator does something.
         for row in ROWS {
-            let opens_submenu = matches!(
-                row,
-                Row::CopyRecentDictation | Row::SpeechModel | Row::Vocabulary
-            );
+            let opens_submenu = row == Row::SpeechModel;
             assert_eq!(
                 row.action().is_some(),
                 row.title().is_some() && !opens_submenu,
@@ -1052,71 +742,6 @@ mod tests {
         );
         assert_eq!(update_title(&DesktopUpdateStatus::Current), "检查更新…");
         i18n::apply(Some("en"));
-    }
-
-    #[test]
-    fn the_pause_row_reads_pause_or_resume() {
-        // Suspended covers a pause and the resume that waits for a neutral
-        // keyboard, so the row never says Pause Enbate7 while keys are inert.
-        assert_eq!(pause_title(false), "Pause Enbate7");
-        assert_eq!(pause_title(true), "Resume Enbate7");
-        assert_eq!(Row::PauseHex.title().as_deref(), Some("Pause Enbate7"));
-        assert!(Row::PauseHex.action().is_some());
-        assert!(Row::PauseHex.starts_hidden());
-    }
-
-    #[test]
-    fn the_dictation_row_reads_start_or_stop() {
-        assert_eq!(super::dictate::title(false), "Start Dictation");
-        assert_eq!(super::dictate::title(true), "Stop Dictation");
-        assert_eq!(Row::Dictate.title().as_deref(), Some("Start Dictation"));
-        assert!(Row::Dictate.action().is_some());
-        assert!(Row::Dictate.starts_hidden());
-        assert!(Row::Dictate.titled_by_state());
-    }
-
-    #[test]
-    fn recent_dictations_show_on_one_short_line() {
-        assert_eq!(
-            recent_title("  Hello\nthere,\n\n  world  "),
-            "Hello there, world"
-        );
-        let long = recent_title(
-            "A long dictation that goes on\nand on well past what fits on one menu line",
-        );
-        assert_eq!(long, "A long dictation that goes on and on well past…");
-        assert_eq!(long.chars().count(), 47);
-    }
-
-    #[test]
-    fn vocabulary_lists_the_last_five_terms_newest_first() {
-        let entry = |term: &str| VocabularyEntry {
-            term: term.into(),
-            sounds_like: Vec::new(),
-            note: String::new(),
-        };
-        let entries: Vec<_> = ["one", "two", "three", "four", "five", "six"]
-            .into_iter()
-            .map(entry)
-            .collect();
-        assert_eq!(
-            vocabulary_list(&entries).terms,
-            ["six", "five", "four", "three", "two"]
-        );
-        assert!(vocabulary_list(&[]).terms.is_empty());
-        assert_eq!(
-            vocabulary_list(&[entry(
-                "  A very long term that goes on and on well past one menu line  "
-            )])
-            .terms,
-            ["A very long term that goes on and on well past…"]
-        );
-        assert_eq!(
-            vocabulary_list(&[entry("Dax   Inc.\n")]).terms,
-            ["Dax Inc."]
-        );
-        assert_eq!(add_vocabulary_term(), "Add Term…");
-        assert_eq!(open_vocabulary(), "Open Vocabulary…");
     }
 
     #[test]

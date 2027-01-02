@@ -69,18 +69,10 @@ struct Job {
     audio_ms: u64,
     /// The language the model was asked for at submission.
     language: String,
-    /// The clip, kept for History while Labs › Keep recordings is on.
-    recording: Option<crate::history::Recording>,
-    /// The shortcut that started this capture (dictation, raw, terminal
-    /// paste, or second dictation).
+    /// The shortcut that started this capture (dictation or raw).
     flavour: crate::dictation::DictationFlavour,
     /// `enbate7 dictation stop --print`: the text goes here, never pasted.
     print: Option<PrintReply>,
-    /// A physical dictation shortcut, not a control or API request.
-    by_shortcut: bool,
-    /// Labs › Stop phrase: the words its capture ended with, read when the
-    /// phrase was heard and removed from the transcript before processing.
-    stop_phrase: Option<String>,
     /// The window in front when the capture started, where a paste returns
     /// when the desktop or a taskbar is in front instead.
     return_to: Option<crate::windows::paste::CaptureWindow>,
@@ -107,24 +99,13 @@ pub struct WindowsDictationConfig {
     pub paste_last_hotkey: Option<WindowsHotkey>,
     /// Dictate without processing, while it is bound.
     pub raw_dictation_hotkey: Option<WindowsHotkey>,
-    /// Labs › Terminal paste shortcut, while the lab is on and it is bound.
-    pub terminal_paste_hotkey: Option<WindowsHotkey>,
-    /// Labs › Second dictation shortcut, while the lab is on and it is bound.
-    pub second_dictation_hotkey: Option<WindowsHotkey>,
-    /// Labs › Model switch shortcut, while the lab is on and it is bound.
-    pub model_switch_hotkey: Option<WindowsHotkey>,
     /// The Annotate key, while Annotate is on.
     pub annotate_hotkey: Option<WindowsHotkey>,
-    /// The cancel shortcut; none in Hold mode without Labs › Cancel in any
-    /// mode.
+    /// The cancel shortcut; none in Hold mode.
     pub cancel_hotkey: Option<WindowsHotkey>,
-    /// Labs › Cancel in any mode: the cancel shortcut records in every
-    /// trigger mode, not only in Toggle.
-    pub cancel_any_mode: bool,
     pub double_tap_lock: bool,
     pub double_tap_only: bool,
     pub shortcut_mode: crate::dictation::ShortcutMode,
-    pub share_dictation_shortcut: bool,
     pub while_dictating: crate::app_settings::RecordingAudioBehavior,
     pub release_microphone_while_idle: bool,
     pub feedback_volume: u8,
@@ -134,8 +115,6 @@ pub struct WindowsDictationConfig {
     pub indicator: Option<crate::rune_hud::HudSender>,
     pub mode_runtime: Arc<RwLock<crate::dictation::modes::ModeRuntime>>,
     pub fallback_to_default_device: bool,
-    /// Terminal paste: Ctrl+Shift+V instead of Ctrl+V.
-    pub paste_with_shift: bool,
     /// Where the listener reports a model change that failed to load.
     pub swap_failures: Option<mpsc::Sender<crate::transcription::local_transcriber::SwapFailed>>,
     /// What the tray asks of the listener.
@@ -171,24 +150,13 @@ impl WindowsDictationConfig {
                 .raw_dictation_hotkey
                 .as_ref()
                 .map(WindowsHotkey::from),
-            terminal_paste_hotkey: settings
-                .active_terminal_paste_hotkey()
-                .map(WindowsHotkey::from),
-            second_dictation_hotkey: settings
-                .active_second_dictation_hotkey()
-                .map(WindowsHotkey::from),
-            model_switch_hotkey: settings
-                .active_model_switch_hotkey()
-                .map(WindowsHotkey::from),
             annotate_hotkey: settings
                 .capture_on()
                 .then(|| WindowsHotkey::from(&settings.capture.hotkey)),
             cancel_hotkey: settings.active_cancel_hotkey().map(WindowsHotkey::from),
-            cancel_any_mode: settings.cancel_in_any_mode(),
             double_tap_lock: settings.double_tap_lock,
             double_tap_only: settings.double_tap_only,
             shortcut_mode: settings.shortcut_mode,
-            share_dictation_shortcut: settings.share_dictation_shortcut,
             while_dictating: settings.recording_audio_behavior,
             release_microphone_while_idle: settings.release_microphone_while_idle,
             feedback_volume: if settings.sound_effects {
@@ -204,7 +172,6 @@ impl WindowsDictationConfig {
                 crate::dictation::modes::ModeRuntime::from_settings(settings),
             )),
             fallback_to_default_device: true,
-            paste_with_shift: settings.paste_with_shift,
             swap_failures: None,
             commands: None,
             dictations: DictationQueue::default(),
@@ -221,13 +188,7 @@ pub fn run(
     updates: mpsc::Receiver<Box<crate::app_settings::AppSettings>>,
     shutdown: &AtomicBool,
 ) -> Result<()> {
-    // Labs › Free memory when idle: a launch stays parked until the first
-    // dictation, as after an idle unload.
-    let transcriber = if crate::labs::unload_idle().is_some() {
-        None
-    } else {
-        Some(LocalTranscriber::load(selection)?)
-    };
+    let transcriber = LocalTranscriber::load(selection)?;
     // The hook's shortcuts from the same settings, before its fields are
     // destructured below.
     let mut shortcuts = Shortcuts::from_config(&config);
@@ -243,14 +204,11 @@ pub fn run(
         indicator,
         mode_runtime,
         fallback_to_default_device,
-        paste_with_shift,
         swap_failures,
         commands,
         dictations,
         ..
     } = config;
-    // Read by the output worker at each paste, so a change applies in place.
-    let paste_with_shift = Arc::new(AtomicBool::new(paste_with_shift));
     let _indicator_guard = IndicatorGuard(indicator.clone());
     let _woken = Woken::register();
     crate::feedback::set_enabled(feedback_volume > 0);
@@ -272,10 +230,7 @@ pub fn run(
     // The local API transcribes host audio on this engine's model. It is
     // shared before the microphone primes, which waits for a microphone that
     // may never come, so `/streams` runs without one.
-    let mut engine = match transcriber {
-        Some(transcriber) => Arc::new(TranscriptionEngine::start(transcriber)?),
-        None => Arc::new(TranscriptionEngine::start_parked(selection.clone())?),
-    };
+    let mut engine = Arc::new(TranscriptionEngine::start(transcriber)?);
     engine.share();
     // With the microphone released the real sample rate is unknown until the
     // first open; this placeholder capture is replaced on Reopened.
@@ -308,7 +263,7 @@ pub fn run(
     let mut audio_suppressor =
         crate::windows::audio_control::AudioSuppressor::start(while_dictating);
     let mut model = crate::transcription::local_transcriber::ModelSwap::new(selection);
-    // The `capture` experiment: its host, the audio it copies from this
+    // Annotate: its host, the audio it copies from this
     // listener's microphone, and the capsule's commands.
     let timeline = crate::capture_host::ListenerTimeline::default();
     let environment = crate::capture_host::Environment;
@@ -317,13 +272,12 @@ pub fn run(
     let capture_controls = crate::capture_host::listen_for_controls();
     let (jobs, job_receiver) = mpsc::sync_channel::<OutputJob>(2);
     let (result_sender, results) = mpsc::channel();
-    let worker_paste_with_shift = paste_with_shift.clone();
     let worker_activity = hotkey.activity.clone();
     let capture_modes = mode_runtime.clone();
     let worker = thread::Builder::new()
         .name("windows-dictation-output".into())
         .spawn(move || {
-            let mut paster = WindowsPaster::new(worker_paste_with_shift, worker_activity);
+            let mut paster = WindowsPaster::new(worker_activity);
             while let Ok(job) = job_receiver.recv() {
                 let result = match job {
                     OutputJob::Dictation(job) => process_dictation_job(
@@ -359,7 +313,7 @@ pub fn run(
         timestamp_ms: now_ms(),
     })?;
     emit_state(&mut events, VoiceState::Listening, &device_label)?;
-    // Labs › Clean up what I say v2: warm the ONNX model as Enbate7 starts so the
+    // Clean up what I say: warm the ONNX model as Enbate7 starts so the
     // first dictation finds it loaded.
     crate::dictation::cleanup::prepare();
     println!(
@@ -406,7 +360,6 @@ pub fn run(
             && let Some(next) = updates.try_iter().last()
         {
             let next_config = WindowsDictationConfig::from_settings(&next);
-            paste_with_shift.store(next_config.paste_with_shift, Ordering::Relaxed);
             let next_shortcuts = Shortcuts::from_config(&next_config);
             if next_shortcuts != shortcuts {
                 // The old hook goes first; one keyboard hook runs at a time.
@@ -520,8 +473,6 @@ pub fn run(
                 context,
                 print,
                 flavour,
-                by_shortcut,
-                stop_phrase,
                 return_to,
                 marker: _marker,
             }) = phase.take_finishing()
@@ -538,9 +489,7 @@ pub fn run(
                 &mut pending,
                 print,
                 flavour,
-                by_shortcut,
                 context,
-                stop_phrase,
                 return_to,
             )?;
             if submitted.digital_silence && reopen_silent_stream(&mut input, release_while_idle) {
@@ -564,8 +513,7 @@ pub fn run(
                 });
             }
             emit_current_state(&mut events, phase.is_recording(), pending, &device_label)?;
-            // The capture's end releases the microphone here, as before, when
-            // the lab is off.
+            // The capture's end releases the microphone here.
             release_microphone!();
         }
         // `/dictations`: a client's dictation never ends a shortcut capture,
@@ -640,13 +588,6 @@ pub fn run(
                 &mut print,
             )
         {
-            // Labs › Stop phrase: only the finish its words ended keeps them;
-            // any other action leaves them for that finish.
-            let finish_phrase = if matches!(action, HotkeyAction::Finish) {
-                hotkey.take_stop_phrase()
-            } else {
-                None
-            };
             match action {
                 // A client's dictation records: the shortcut and `hex
                 // dictation` neither start nor end anything.
@@ -675,8 +616,8 @@ pub fn run(
                     // The window in front now, where a paste returns if the
                     // desktop or a taskbar is in front when it is sent.
                     let return_to = crate::windows::paste::CaptureWindow::read();
-                    // Labs › Clean up what I say v2: load the ONNX model behind
-                    // the person talking when the lab is on.
+                    // Clean up what I say: load the ONNX model behind the
+                    // person talking when it is on.
                     crate::dictation::cleanup::prepare();
                     if deliberate {
                         hotkey.command_capture(Some(flavour));
@@ -695,13 +636,7 @@ pub fn run(
                         // The tone confirms the press at once; a short tap or a
                         // chord meant for another application retracts it.
                         crate::feedback::play_provisional_start();
-                        phase.begin_recording(
-                            flavour,
-                            !deliberate,
-                            return_to,
-                            feedback_started,
-                            true,
-                        );
+                        phase.begin_recording(flavour, return_to, feedback_started, true);
                     } else {
                         // The microphone is not delivering yet; recording
                         // begins at the first fresh chunk. A failed stream
@@ -709,7 +644,7 @@ pub fn run(
                         if input.is_recovering() || input.is_stalled() {
                             input.retry_now();
                         }
-                        phase.begin_pending(flavour, !deliberate, return_to);
+                        phase.begin_pending(flavour, return_to);
                         input.request_open();
                         crate::feedback::prepare();
                     }
@@ -774,11 +709,7 @@ pub fn run(
                     capture.limit_stream_to(occurred_at, POST_RELEASE_TAIL);
                     phase.enter_finishing(Finishing {
                         flavour: active.flavour,
-                        by_shortcut: active.by_shortcut,
                         print: print.take(),
-                        // Labs › Stop phrase: the phrase's own finish carries
-                        // its words, which the job removes.
-                        stop_phrase: finish_phrase,
                         return_to: active.return_to,
                         marker: active.marker,
                         context: if capture.would_transcribe(occurred_at) {
@@ -817,12 +748,6 @@ pub fn run(
                     emit_current_state(&mut events, phase.is_recording(), pending, &device_label)?;
                     release_microphone!();
                 }
-                // Labs › Model switch shortcut: ask the host that owns model
-                // preparation to swap, installed only. A capture or a client's
-                // dictation keeps the model it started with.
-                HotkeyAction::ModelSwitch if phase.is_idle() && !service.is_active() => {
-                    crate::transcription::other_model::request();
-                }
                 HotkeyAction::PasteLast if phase.is_idle() => {
                     submit_paste_last(
                         &jobs,
@@ -842,15 +767,12 @@ pub fn run(
         while let Ok(result) = results.try_recv() {
             pending = pending.saturating_sub(1);
             let job_id = job_ids.pop_front();
-            let nothing = result.result.is_ok() && result.text.as_deref() == Some("");
             if let (Some(indicator), Some(job_id)) = (&indicator, job_id) {
                 // Repaste ids were never announced; a failed Paste last gets no notice.
                 let failure = (result.kind != OutputKind::Repaste)
                     .then(|| result.result.as_ref().err().cloned())
                     .flatten();
-                indicator.send(if nothing {
-                    crate::rune_hud::HudEvent::JobCancelled { job_id }
-                } else if let Some(message) = failure {
+                indicator.send(if let Some(message) = failure {
                     crate::rune_hud::HudEvent::JobFailed {
                         job_id,
                         message: Some(message),
@@ -860,12 +782,6 @@ pub fn run(
                 });
             }
             match result.result {
-                // A capture that heard only Labs › Stop phrase's words ends
-                // as any silent one, not as a voice prompt that asked nothing.
-                Ok(()) if nothing && result.stop_phrase_only => {
-                    events.dictation(DictationPhase::Discarded, "")?;
-                }
-                Ok(()) if nothing => events.discarded_voice_prompt()?,
                 Ok(()) => {
                     let text = result.text.unwrap_or_default();
                     if !matches!(result.kind, OutputKind::Repaste) {
@@ -907,10 +823,8 @@ pub fn run(
         }
 
         // The released microphone closes once nothing records, no client
-        // dictates, no release tail runs, no capture copies it, and Labs ›
-        // Keep mic open after dictating's window has passed. This also
-        // releases one a stream interruption left open, which the old
-        // latch-based sites never did.
+        // dictates, no release tail runs, and no capture copies it. This also releases one
+        // a stream interruption left open.
         release_microphone!();
 
         dictations.answer_status(service.snapshot(
@@ -987,8 +901,7 @@ pub fn run(
                             chunk_captured_through,
                             input.sample_rate(),
                         );
-                        // A start that gave up releases the microphone here,
-                        // as before, when the lab is off.
+                        // A start that gave up releases the microphone here.
                         release_microphone!();
                     }
                     emit_current_state(&mut events, phase.is_recording(), pending, &device_label)?;
@@ -1024,20 +937,7 @@ pub fn run(
                     if active.feedback_started {
                         capture.begin_stream(&engine);
                     }
-                    if let Some(partial) = capture.report_live_text()
-                        && crate::labs::stop_phrase()
-                    {
-                        // Labs › Stop phrase: a phrase the model committed, or
-                        // words read twice in a row, end a hands-free capture
-                        // as its shortcut's press would.
-                        let phrase = crate::labs::stop_phrase_text();
-                        if active
-                            .stop_phrase
-                            .observe(&partial.stable, &partial.tentative, &phrase)
-                        {
-                            hotkey.finish_hands_free(phrase);
-                        }
-                    }
+                    capture.report_live_text();
                     if capture.take_limit_reached() {
                         hotkey.finish_at_limit();
                     }
@@ -1102,7 +1002,6 @@ pub fn run(
                             &mut events,
                             &mut pending,
                             active.flavour,
-                            active.by_shortcut,
                             reads_page,
                             active.return_to,
                         )? {

@@ -1,9 +1,6 @@
 //! GPU shader pipeline and render-pass helpers for Dot scope (`rune_hud.wgsl`).
 
-use std::sync::OnceLock;
-
 use crate::dictation::indicator::DotFrame;
-use crate::rune_hud::classic::ClassicFrame;
 use crate::rune_hud::hud_placement::Layout;
 use rune::wgpu;
 
@@ -21,11 +18,6 @@ pub(crate) struct Painter {
     dots: wgpu::Buffer,
     bind: wgpu::BindGroup,
     pipeline: wgpu::RenderPipeline,
-    module: wgpu::ShaderModule,
-    pipeline_layout: wgpu::PipelineLayout,
-    /// Made only once the classic indicator (Labs) draws: compiling it can take
-    /// a slow GPU's driver seconds, on the HUD's first frame (#4875).
-    classic_pipeline: OnceLock<wgpu::RenderPipeline>,
 }
 
 impl Painter {
@@ -120,30 +112,7 @@ impl Painter {
             dots,
             bind,
             pipeline,
-            module,
-            pipeline_layout,
-            classic_pipeline: OnceLock::new(),
         }
-    }
-
-    /// Whether the classic indicator can draw without compiling anything.
-    pub(super) fn classic_ready(&self) -> bool {
-        self.classic_pipeline.get().is_some()
-    }
-
-    /// The classic indicator's pipeline, compiled on first use. `device` is the
-    /// one this painter was made on.
-    pub(super) fn classic_pipeline(&self, device: &wgpu::Device) -> &wgpu::RenderPipeline {
-        self.classic_pipeline.get_or_init(|| {
-            make_pipeline(
-                device,
-                &self.module,
-                &self.pipeline_layout,
-                self.format,
-                "classic_indicator_fragment",
-                &[("linear_target", f64::from(self.linear))],
-            )
-        })
     }
 
     /// Writes `frame`'s buffers through `write` and returns its uniforms,
@@ -153,59 +122,14 @@ impl Painter {
         frame: &DotFrame,
         layout: Layout,
         target: Target,
-        write: impl FnMut(&wgpu::Buffer, &[u8]),
-    ) -> DotUniforms {
-        self.write_with_hud(frame, layout, target, false, 0.0, write)
-    }
-
-    pub(crate) fn write_with_hud(
-        &self,
-        frame: &DotFrame,
-        layout: Layout,
-        target: Target,
-        glass_hud: bool,
-        right_ext: f32,
         mut write: impl FnMut(&wgpu::Buffer, &[u8]),
     ) -> DotUniforms {
-        let uniforms = DotUniforms::new_with_hud(frame, layout, target, glass_hud, right_ext);
+        let uniforms = DotUniforms::new(frame, layout, target);
         if let Some(buffer) = &self.dot_uniforms {
             write(buffer, bytes(&uniforms));
         }
         write(&self.dots, &packed_dots(frame));
         uniforms
-    }
-
-    /// Writes `frame`'s classic uniforms through `write` and returns them.
-    pub(crate) fn write_classic(
-        &self,
-        frame: &ClassicFrame,
-        layout: Layout,
-        target: Target,
-        mut write: impl FnMut(&wgpu::Buffer, &[u8]),
-    ) -> DotUniforms {
-        let uniforms = DotUniforms::classic(frame, layout, target);
-        if let Some(buffer) = &self.dot_uniforms {
-            write(buffer, bytes(&uniforms));
-        }
-        uniforms
-    }
-
-    /// Clears `view` and draws the classic indicator into it.
-    pub(crate) fn draw_classic(
-        &self,
-        device: &wgpu::Device,
-        encoder: &mut wgpu::CommandEncoder,
-        view: &wgpu::TextureView,
-        uniforms: &DotUniforms,
-    ) {
-        let pipeline = self.classic_pipeline(device);
-        let mut pass = clear_pass(encoder, view);
-        pass.set_pipeline(pipeline);
-        pass.set_bind_group(0, &self.bind, &[]);
-        if self.dot_uniforms.is_none() {
-            pass.set_immediates(0, bytes(uniforms));
-        }
-        pass.draw(0..3, 0..1);
     }
 
     /// Clears `view` and draws Dot scope into it.

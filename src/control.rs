@@ -41,7 +41,7 @@ pub enum CaptureAction {
     Cancel,
 }
 
-/// What `enbate7 capture` does (the `capture` experiment).
+/// What `enbate7 capture` does.
 /// Idempotent like [`CaptureAction`].
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize, clap::ValueEnum)]
 #[serde(rename_all = "kebab-case")]
@@ -89,16 +89,8 @@ pub enum ControlCommand {
         /// transcript as heard, skipping the Output pane's steps.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         raw: bool,
-        /// `start` and `toggle` only (macOS): the dictation this starts
-        /// records from this connected microphone ([`resolve_microphone`]);
-        /// the saved `microphone` setting stays as it is.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        mic: Option<String>,
     },
     PasteLast,
-    /// Labs › Model switch shortcut: swaps the dictation model with the saved
-    /// other one, as its shortcut does.
-    ModelSwitch,
     SettingsGet {
         #[serde(default)]
         key: Option<String>,
@@ -148,7 +140,7 @@ pub enum ControlCommand {
     VocabularyRemove {
         term: String,
     },
-    /// A Scrawl capture (the `capture` experiment).
+    /// An Annotate recording.
     ScrawlCapture {
         action: ScrawlCaptureAction,
     },
@@ -480,12 +472,11 @@ pub fn await_printed(
 }
 
 /// The action a request asks for; `print` applies only to `start` and
-/// `stop`, `raw` and `mic` only to `start` and `toggle`.
+/// `stop`, `raw` only to `start` and `toggle`.
 pub fn check_flags(
     action: CaptureAction,
     print: bool,
     raw: bool,
-    mic: bool,
 ) -> Result<CaptureAction, ControlError> {
     if print && !matches!(action, CaptureAction::Start | CaptureAction::Stop) {
         return Err(ControlError::new(
@@ -499,60 +490,7 @@ pub fn check_flags(
             "--raw works only with `enbate7 dictation start` and `enbate7 dictation toggle`",
         ));
     }
-    if mic && !matches!(action, CaptureAction::Start | CaptureAction::Toggle) {
-        return Err(ControlError::new(
-            "invalid-value",
-            "--mic works only with `enbate7 dictation start` and `enbate7 dictation toggle`",
-        ));
-    }
     Ok(action)
-}
-
-/// `enbate7 dictation start --mic`: the connected microphone `requested` names,
-/// exactly as Settings lists it, else ignoring case, else the only one whose
-/// name contains it.
-pub fn resolve_microphone(requested: &str, connected: &[String]) -> Result<String, ControlError> {
-    let wanted = requested.trim();
-    let lower = wanted.to_lowercase();
-    let listed = || match connected {
-        [] => "no microphone is connected".to_owned(),
-        names => format!("connected: {}", names.join(", ")),
-    };
-    if wanted.is_empty() {
-        return Err(ControlError::new(
-            "invalid-value",
-            format!("--mic needs a microphone name; {}", listed()),
-        ));
-    }
-    let found = connected
-        .iter()
-        .find(|name| *name == wanted)
-        .or_else(|| connected.iter().find(|name| name.to_lowercase() == lower));
-    if let Some(name) = found {
-        return Ok(name.clone());
-    }
-    let partial = connected
-        .iter()
-        .filter(|name| name.to_lowercase().contains(&lower))
-        .collect::<Vec<_>>();
-    match partial.as_slice() {
-        [name] => Ok((*name).clone()),
-        [] => Err(ControlError::new(
-            "not-found",
-            format!("no connected microphone is named “{wanted}”; {}", listed()),
-        )),
-        several => Err(ControlError::new(
-            "invalid-value",
-            format!(
-                "“{wanted}” matches several microphones ({}); name one exactly",
-                several
-                    .iter()
-                    .map(|name| name.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
-        )),
-    }
 }
 
 /// One request from a transport to the app's control host.
@@ -593,9 +531,6 @@ pub struct StatusReport {
     pub window: WindowReport,
     /// current, checking, available, or unavailable.
     pub update: String,
-    /// The Labs features turned on (`crate::labs`), by `enbate7 labs` name.
-    #[serde(default)]
-    pub labs: Vec<String>,
     /// What this OS's Enbate7 can do, by capability name (`rune_ui::platform`).
     /// A command for one it can't do answers `unsupported`.
     #[serde(default)]
@@ -878,119 +813,8 @@ pub fn model_selection(
     model: &str,
     language: Option<&str>,
 ) -> Result<crate::transcription::models::TranscriptionSelection, ControlError> {
-    let labs = ModelLabs {
-        k_quants: crate::labs::k_quant_models(),
-        parakeet_ultra: crate::labs::parakeet_ultra(),
-    };
-    model_selection_where(settings, model, language, labs)
-}
-
-/// The selection `enbate7 model use` or `install` asks for, as
-/// [`model_selection`], and with a comma list for `language` (`en,es`) Auto
-/// plus the languages Labs › Only my languages limits it to, for the host to
-/// save as `labs.auto_languages`. Each listed language must be one the
-/// model's Auto can be limited to.
-pub fn model_request(
-    settings: &crate::app_settings::AppSettings,
-    model: &str,
-    language: Option<&str>,
-) -> Result<
-    (
-        crate::transcription::models::TranscriptionSelection,
-        Option<Vec<String>>,
-    ),
-    ControlError,
-> {
-    use crate::transcription::models::{self, AUTO_LANGUAGE};
-    let Some(list) = language.filter(|language| language.contains(',')) else {
-        return model_selection(settings, model, language).map(|selection| (selection, None));
-    };
-    let languages = crate::transcription::auto_languages::parse_list(list)
-        .map_err(|why| ControlError::new("invalid-value", why))?;
-    if !crate::labs::Feature::OnlyMyLanguages
-        .enabled_under(settings, crate::policy::Policy::current())
-    {
-        return Err(ControlError::new(
-            "disabled",
-            "a list of languages needs Labs › Only my languages: enbate7 labs on only-my-languages",
-        ));
-    }
-    let selection = model_selection(settings, model, Some(AUTO_LANGUAGE))?;
-    let definition = models::definition(selection.model);
-    let offered = definition.auto_language_choices();
-    if offered.is_empty() {
-        return Err(ControlError::new(
-            "invalid-value",
-            format!(
-                "{} can't limit Auto to your languages; give it one language",
-                definition.name
-            ),
-        ));
-    }
-    if let Some(unknown) = languages
-        .iter()
-        .find(|code| !offered.contains(&code.as_str()))
-    {
-        return Err(ControlError::new(
-            "invalid-value",
-            format!(
-                "{} doesn't support {}",
-                definition.name,
-                models::language_name(unknown)
-            ),
-        ));
-    }
-    Ok((selection, Some(languages)))
-}
-
-/// [`model_selection`] against the Labs `settings` turn on rather than this
-/// process's switches, so `enbate7 settings apply` can turn a model's lab on and
-/// choose the model in one payload.
-pub fn model_selection_in(
-    settings: &crate::app_settings::AppSettings,
-    model: &str,
-    language: Option<&str>,
-) -> Result<crate::transcription::models::TranscriptionSelection, ControlError> {
-    use crate::labs::Feature;
-    let policy = crate::policy::Policy::current();
-    let labs = ModelLabs {
-        k_quants: Feature::KQuantModels.enabled_under(settings, policy)
-            && crate::labs::k_quants_run_on(settings.transcription_device),
-        parakeet_ultra: Feature::ParakeetUltra.enabled_under(settings, policy),
-    };
-    model_selection_where(settings, model, language, labs)
-}
-
-/// What an import with K-quant weights needs before it can be chosen.
-fn k_quant_requirement() -> &'static str {
-    if cfg!(target_os = "macos") {
-        "its weights need Labs › Smaller model files: enbate7 labs on k-quant-models"
-    } else {
-        "its weights need Labs › Smaller model files and the speech engine on the CPU: \
-         enbate7 labs on k-quant-models && enbate7 settings set transcription_device cpu"
-    }
-}
-
-/// The Labs that gate which models can be chosen.
-#[derive(Clone, Copy)]
-struct ModelLabs {
-    /// Labs › Smaller model files.
-    k_quants: bool,
-    /// Labs › Parakeet Ultra.
-    parakeet_ultra: bool,
-}
-
-/// [`model_selection`] against `labs` rather than this process's Labs
-/// switches, so a test can run either side of them.
-fn model_selection_where(
-    settings: &crate::app_settings::AppSettings,
-    model: &str,
-    language: Option<&str>,
-    labs: ModelLabs,
-) -> Result<crate::transcription::models::TranscriptionSelection, ControlError> {
     use crate::transcription::custom_models::{self, Status};
     use crate::transcription::models::TranscriptionModelId;
-    let k_quants = labs.k_quants;
     let parsed = model.parse::<TranscriptionModelId>().ok();
     // A compatible file found on this computer becomes usable here: hashed
     // in full once (against the hub's blob name) and recorded in place.
@@ -1032,30 +856,8 @@ fn model_selection_where(
             ));
         }
     }
-    if parsed == Some(TranscriptionModelId::ParakeetUltra) && !labs.parakeet_ultra {
-        return Err(ControlError::new(
-            "model-unavailable",
-            format!(
-                "`{model}` can't be used: turn on Labs › Parakeet Ultra: enbate7 labs on parakeet-ultra"
-            ),
-        ));
-    }
-    // An import whose weights use the K quants runs only with its Labs
-    // toggle on, and on Linux and Windows only on the CPU.
-    if let Some(TranscriptionModelId::Custom(id)) = parsed
-        && custom_models::uses_k_quants(id)
-        && !k_quants
-    {
-        return Err(ControlError::new(
-            "model-unavailable",
-            format!("`{model}` can't be used: {}", k_quant_requirement()),
-        ));
-    }
     let id = parsed
-        .filter(|id| {
-            let definition = crate::transcription::models::definition(*id);
-            definition.available_where(k_quants, labs.parakeet_ultra)
-        })
+        .filter(|id| crate::transcription::models::definition(*id).available())
         .ok_or_else(|| {
             ControlError::new(
                 "unknown-model",
@@ -1069,8 +871,7 @@ fn model_selection_where(
         selection.language = language.into();
     }
     let definition = crate::transcription::models::definition(id);
-    let ultra = labs.parakeet_ultra;
-    crate::transcription::models::validate_where(&selection, k_quants, ultra).map_err(|error| {
+    crate::transcription::models::validate(&selection).map_err(|error| {
         let supported = if definition.languages.contains(&"*") {
             "any language code Enbate7 knows (en, de, fr, ja, …)".to_owned()
         } else {
@@ -1174,50 +975,6 @@ pub fn memory_footprint() -> Option<u64> {
 mod tests {
     use super::*;
 
-    /// `enbate7 model use whisper --language en,es` selects Auto and the list
-    /// Labs › Only my languages limits it to; one language is as before.
-    #[test]
-    fn a_language_list_selects_auto_limited_to_it() {
-        use crate::transcription::models::TranscriptionModelId;
-        let mut settings = crate::app_settings::AppSettings::default();
-        let whisper = TranscriptionModelId::WhisperLargeV3Turbo.as_str();
-        let error = model_request(&settings, whisper, Some("en,es")).unwrap_err();
-        assert_eq!(error.code, "disabled");
-        assert!(error.message.contains("enbate7 labs on only-my-languages"));
-
-        settings.labs.only_my_languages = true;
-        let (selection, languages) = model_request(&settings, whisper, Some("en, es")).unwrap();
-        assert_eq!(selection.model, TranscriptionModelId::WhisperLargeV3Turbo);
-        assert_eq!(selection.language, "auto");
-        assert_eq!(languages, Some(vec!["en".to_owned(), "es".to_owned()]));
-        let (selection, languages) = model_request(&settings, whisper, Some("de")).unwrap();
-        assert_eq!((selection.language.as_str(), languages), ("de", None));
-
-        let refused = |model: TranscriptionModelId, list: &str| {
-            model_request(&settings, model.as_str(), Some(list))
-                .unwrap_err()
-                .code
-        };
-        // Nemotron 3.5 blocks other alphabets on Auto, so it takes a list.
-        let nemotron = TranscriptionModelId::Nemotron35Asr.as_str();
-        let (selection, _) = model_request(&settings, nemotron, Some("en,de")).unwrap();
-        assert_eq!(selection.language, "auto");
-        // No Auto, a language the model lacks, and Auto in the list are all
-        // refused.
-        assert_eq!(
-            refused(TranscriptionModelId::ParakeetV2, "en,es"),
-            "invalid-value"
-        );
-        assert_eq!(
-            refused(TranscriptionModelId::ParakeetV3, "en,ja"),
-            "invalid-value"
-        );
-        assert_eq!(
-            refused(TranscriptionModelId::WhisperLargeV3Turbo, "en,auto"),
-            "invalid-value"
-        );
-    }
-
     /// A listing says what the language setting does, how fast the model is
     /// and its family, under the CLI's snake_case names.
     #[test]
@@ -1266,113 +1023,6 @@ mod tests {
         assert_eq!(info.architecture, None);
     }
 
-    /// A K-quant import can't be chosen while Labs › Smaller model files is
-    /// off; an ordinary import is unaffected. The explicit flag keeps this off
-    /// the process-wide switch.
-    #[test]
-    fn a_k_quant_import_is_refused_without_its_lab() {
-        use crate::transcription::gguf_header::TensorTypes;
-        use crate::transcription::gguf_header::tests::gguf;
-        let models =
-            std::env::temp_dir().join(format!("hex-control-models-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&models);
-        std::fs::create_dir_all(&models).unwrap();
-        crate::transcription::models::set_test_models_dir(Some(models.clone()));
-        let write = |name: &str, kind: u32, elements: u64| {
-            let path = models.join(name);
-            std::fs::write(
-                &path,
-                gguf(
-                    &[
-                        ("general.architecture", "parakeet"),
-                        ("stt.variant", "tdt-0.6b-primeline"),
-                    ],
-                    &[("general.languages", &["en"])],
-                    &[],
-                    &[("encoder.weight", kind, elements)],
-                ),
-            )
-            .unwrap();
-            path
-        };
-        let import = |path: &std::path::Path, types| {
-            crate::transcription::custom_models::import_with_types(
-                path,
-                None,
-                &std::sync::atomic::AtomicBool::new(false),
-                types,
-            )
-            .unwrap()
-        };
-        let k_quant = import(&write("k.gguf", 14, 256), TensorTypes::WITH_K_QUANTS);
-        let plain = import(&write("plain.gguf", 8, 64), TensorTypes::STANDARD);
-        let settings = crate::app_settings::AppSettings::default();
-        let labs = |k_quants| ModelLabs {
-            k_quants,
-            parakeet_ultra: false,
-        };
-        let error = model_selection_where(&settings, k_quant.as_str(), Some("en"), labs(false))
-            .unwrap_err();
-        assert_eq!(error.code, "model-unavailable");
-        assert!(
-            error.message.contains("Labs › Smaller model files"),
-            "{}",
-            error.message
-        );
-        assert!(
-            error.message.contains("enbate7 labs on k-quant-models"),
-            "{}",
-            error.message
-        );
-        let chosen =
-            model_selection_where(&settings, k_quant.as_str(), Some("en"), labs(true)).unwrap();
-        assert_eq!(
-            chosen.model,
-            crate::transcription::models::TranscriptionModelId::Custom(k_quant)
-        );
-        // The lab gates only these weights: an Q8_0 import is chosen with it
-        // off.
-        let chosen =
-            model_selection_where(&settings, plain.as_str(), Some("en"), labs(false)).unwrap();
-        assert_eq!(
-            chosen.model,
-            crate::transcription::models::TranscriptionModelId::Custom(plain)
-        );
-        // `enbate7 settings apply` turns the lab on and chooses these weights in
-        // one payload, while this process's own switch stays off. On Linux
-        // and Windows they run only on the CPU, so the lab alone isn't enough
-        // there (#3590).
-        let rules = settings::ShortcutRules {
-            key_named: |name| Err(format!("no key {name}")),
-            rule: |_, _| Ok(()),
-        };
-        let apply = |payload: serde_json::Value| {
-            settings::apply_all(&settings, payload.as_object().unwrap(), &rules)
-        };
-        let refused = apply(serde_json::json!({ "transcription.model": k_quant.as_str() }));
-        assert_eq!(refused.unwrap_err().code, "model-unavailable");
-        let lab_only = apply(serde_json::json!({
-            "transcription.model": k_quant.as_str(),
-            "labs.k_quant_models": true,
-        }));
-        assert_eq!(lab_only.is_ok(), cfg!(target_os = "macos"));
-        let change = apply(serde_json::json!({
-            "transcription.model": k_quant.as_str(),
-            "labs.k_quant_models": true,
-            "transcription_device": "cpu",
-        }))
-        .unwrap();
-        assert!(change.settings.labs.k_quant_models);
-        assert_eq!(
-            change.settings.transcription.model,
-            crate::transcription::models::TranscriptionModelId::Custom(k_quant)
-        );
-        crate::transcription::custom_models::remove(k_quant).unwrap();
-        crate::transcription::custom_models::remove(plain).unwrap();
-        crate::transcription::models::set_test_models_dir(None);
-        std::fs::remove_dir_all(models).unwrap();
-    }
-
     #[test]
     fn a_printing_stop_answers_through_its_reply_channel() {
         let wait = Duration::from_millis(50);
@@ -1417,13 +1067,13 @@ mod tests {
             );
         }
         // Both start and stop print; toggle and cancel take no flag.
-        assert!(check_flags(CaptureAction::Start, true, false, false).is_ok());
-        assert!(check_flags(CaptureAction::Start, true, true, false).is_ok());
-        assert!(check_flags(CaptureAction::Stop, true, false, false).is_ok());
-        assert!(check_flags(CaptureAction::Toggle, true, false, false).is_err());
-        assert!(check_flags(CaptureAction::Cancel, true, false, false).is_err());
-        assert!(check_flags(CaptureAction::Toggle, false, true, false).is_ok());
-        assert!(check_flags(CaptureAction::Stop, false, true, false).is_err());
+        assert!(check_flags(CaptureAction::Start, true, false).is_ok());
+        assert!(check_flags(CaptureAction::Start, true, true).is_ok());
+        assert!(check_flags(CaptureAction::Stop, true, false).is_ok());
+        assert!(check_flags(CaptureAction::Toggle, true, false).is_err());
+        assert!(check_flags(CaptureAction::Cancel, true, false).is_err());
+        assert!(check_flags(CaptureAction::Toggle, false, true).is_ok());
+        assert!(check_flags(CaptureAction::Stop, false, true).is_err());
         // A printing start waits for the dictation, not for a paste. A
         // printing stop has no deadline.
         assert_eq!(
@@ -1431,7 +1081,6 @@ mod tests {
                 action: CaptureAction::Start,
                 print: true,
                 raw: false,
-                mic: None,
             }
             .deadline(),
             Some(PRINT_START_WAIT + Duration::from_secs(5))
@@ -1441,7 +1090,6 @@ mod tests {
                 action: CaptureAction::Stop,
                 print: true,
                 raw: false,
-                mic: None,
             }
             .deadline(),
             None
@@ -1456,7 +1104,6 @@ mod tests {
                 action: CaptureAction::Stop,
                 print: false,
                 raw: false,
-                mic: None,
             }
         );
     }
@@ -1472,75 +1119,9 @@ mod tests {
             panic!("a dictation command");
         };
         assert_eq!(action, CaptureAction::Cancel);
-        assert_eq!(
-            check_flags(action, false, false, false),
-            Ok(CaptureAction::Cancel)
-        );
-        assert!(check_flags(action, true, false, false).is_err());
-        assert!(check_flags(action, false, true, false).is_err());
-    }
-
-    /// `--mic` rides only with a start, and an older request without it
-    /// still parses.
-    #[test]
-    fn dictation_mic_is_an_optional_start_field() {
-        assert!(check_flags(CaptureAction::Start, false, false, true).is_ok());
-        assert!(check_flags(CaptureAction::Start, true, true, true).is_ok());
-        assert!(check_flags(CaptureAction::Toggle, false, false, true).is_ok());
-        assert!(check_flags(CaptureAction::Stop, false, false, true).is_err());
-        assert!(check_flags(CaptureAction::Cancel, false, false, true).is_err());
-        let start = ControlCommand::Dictation {
-            action: CaptureAction::Start,
-            print: false,
-            raw: false,
-            mic: Some("Shure MV7".into()),
-        };
-        assert_eq!(
-            serde_json::to_value(ControlRequest::new(start.clone())).unwrap(),
-            serde_json::json!({"version": CONTROL_VERSION, "command": "dictation",
-                "action": "start", "mic": "Shure MV7"}),
-        );
-        round_trip_request(start);
-    }
-
-    #[test]
-    fn a_mic_resolves_exactly_then_by_case_then_by_a_unique_part() {
-        let connected = [
-            "MacBook Pro Microphone".to_owned(),
-            "Shure MV7".to_owned(),
-            "USB Audio Device".to_owned(),
-            "USB Audio Device 2".to_owned(),
-        ];
-        let resolve = |requested| resolve_microphone(requested, &connected);
-        assert_eq!(resolve("Shure MV7").unwrap(), "Shure MV7");
-        assert_eq!(resolve("shure mv7").unwrap(), "Shure MV7");
-        assert_eq!(resolve(" shure ").unwrap(), "Shure MV7");
-        assert_eq!(resolve("macbook").unwrap(), "MacBook Pro Microphone");
-        // An exact name wins over the longer names that contain it.
-        assert_eq!(resolve("usb audio device").unwrap(), "USB Audio Device");
-        let several = resolve("usb").unwrap_err();
-        assert_eq!(several.code, "invalid-value");
-        assert!(
-            several.message.contains("USB Audio Device 2"),
-            "{}",
-            several.message
-        );
-        let missing = resolve("Yeti").unwrap_err();
-        assert_eq!(missing.code, "not-found");
-        assert!(
-            missing
-                .message
-                .contains("connected: MacBook Pro Microphone, Shure MV7"),
-            "{}",
-            missing.message
-        );
-        assert_eq!(resolve("").unwrap_err().code, "invalid-value");
-        assert!(
-            resolve_microphone("Yeti", &[])
-                .unwrap_err()
-                .message
-                .contains("no microphone is connected")
-        );
+        assert_eq!(check_flags(action, false, false), Ok(CaptureAction::Cancel));
+        assert!(check_flags(action, true, false).is_err());
+        assert!(check_flags(action, false, true).is_err());
     }
 
     fn round_trip_request(command: ControlCommand) {
@@ -1562,22 +1143,18 @@ mod tests {
                 action: CaptureAction::Toggle,
                 print: false,
                 raw: false,
-                mic: None,
             },
             ControlCommand::Dictation {
                 action: CaptureAction::Stop,
                 print: true,
                 raw: false,
-                mic: None,
             },
             ControlCommand::Dictation {
                 action: CaptureAction::Start,
                 print: false,
                 raw: true,
-                mic: None,
             },
             ControlCommand::PasteLast,
-            ControlCommand::ModelSwitch,
             ControlCommand::SettingsGet { key: None },
             ControlCommand::SettingsSet {
                 key: "release_microphone_while_idle".into(),

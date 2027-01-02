@@ -15,8 +15,8 @@ use crate::transcription::models::{
     AUTO_LANGUAGE, ModelDefinition, ModelRuntime, TranscriptionSelection,
 };
 use crate::transcription::noisy_speech::Hearing;
-use crate::transcription::stream_tuning::{StreamCache, StreamMenus, StreamTuning};
-use crate::transcription::transcript::{Heard, TimestampLevel};
+use crate::transcription::stream_tuning::{self, StreamTuning};
+use crate::transcription::transcript::Heard;
 
 /// 8 s of audio reaches every stream window shape a dictation can use (the
 /// left context grows to 5.6 s), so the GPU driver compiles those kernels
@@ -135,7 +135,7 @@ impl RunKind {
 /// How a session feeds its model the vocabulary.
 #[derive(Clone, Copy, Debug)]
 enum VocabularySlot {
-    /// Parakeet's transducer heads, as a run extension (Labs).
+    /// Parakeet's transducer heads, as a run extension.
     Bias,
     /// The context prompt (Whisper and Qwen3-ASR), bounded to this many
     /// characters and shared through `RunOptions::prompt`.
@@ -163,18 +163,10 @@ impl VocabularySlot {
 
 /// Whether a finished run corrects the listed "sounds like" spellings after
 /// it: only a whole-clip run on a model that read the vocabulary as a prompt
-/// (Whisper, Qwen3-ASR), or on a model with no vocabulary slot
-/// whose spellings are corrected anyway (`spellings_only`: Cohere Transcribe
-/// 2, GigaAM, SenseVoice, or a CTC head with Labs › Misheard as for every
-/// model on). Parakeet's bias
-/// already swaps the exact spelling in the engine.
-fn corrects_sounds_like(vocabulary: VocabularySlot, kind: RunKind, spellings_only: bool) -> bool {
-    kind.takes_vocabulary()
-        && match vocabulary {
-            VocabularySlot::Prompt(_) => true,
-            VocabularySlot::None => spellings_only,
-            VocabularySlot::Bias => false,
-        }
+/// (Whisper, Qwen3-ASR). Parakeet's bias already swaps the exact spelling in
+/// the engine.
+fn corrects_sounds_like(vocabulary: VocabularySlot, kind: RunKind) -> bool {
+    kind.takes_vocabulary() && matches!(vocabulary, VocabularySlot::Prompt(_))
 }
 
 /// A run this recent leaves the weights resident (ggml keeps them so for three
@@ -222,23 +214,17 @@ pub(crate) struct OfflineGgufSession {
     /// The file's architecture, read once: Whisper trims its near-silent
     /// edges before a run.
     architecture: String,
-    /// What this model streams with, and the tuning it was probed for. Its
-    /// tuning stays unset until a probe ran past this session's gates.
-    streaming: StreamCache,
-    /// The Parakeet chunk menus the file carries, read when a tuning or the
-    /// first stream needs them; `None` until then, and when a model has none.
-    stream_menus: Option<StreamMenus>,
-    /// Whether `stream_menus` was read, so a lab turned on later reads the
-    /// header lazily instead of on every load.
-    stream_menus_read: bool,
+    /// The geometry this model streams with, as its probe found it; `None`
+    /// when it cannot stream.
+    streaming: Option<transcribe_cpp::StreamOptions>,
+    /// Whether the file carries Parakeet's buffered chunk menus, read when the
+    /// first stream asks.
+    buffered: Option<bool>,
     /// The model file's path, kept for that lazy read.
     stream_path: Option<std::path::PathBuf>,
     /// Whether the model's family can stream at all, whatever device it
     /// loaded on, read once from its capabilities.
     supports_streaming: bool,
-    /// What a dictation's whole-clip run on Auto can be limited to (Labs ›
-    /// Only my languages); `None` for a model or language that can't be.
-    languages: Option<crate::transcription::auto_languages::ModelLanguages>,
 }
 
 impl OfflineGgufSession {
@@ -265,51 +251,11 @@ impl OfflineGgufSession {
             last_run: None,
             vocabulary,
             architecture,
-            streaming: StreamCache::default(),
-            stream_menus: None,
-            stream_menus_read: false,
+            streaming: None,
+            buffered: None,
             stream_path: None,
             supports_streaming,
-            languages: None,
         })
-    }
-
-    /// Lets a dictation's whole-clip runs on Auto be limited to the chosen
-    /// languages `definition` knows (Labs › Only my languages).
-    pub(crate) fn limit_auto_languages(&mut self, definition: &ModelDefinition, language: &str) {
-        let engine = self
-            .model
-            .capabilities()
-            .ok()
-            .map(|capabilities| capabilities.allowed_languages.into());
-        self.languages = crate::transcription::auto_languages::ModelLanguages::for_selection(
-            definition, language, engine,
-        );
-    }
-
-    /// `options` limited to the chosen languages (Labs › Only my languages),
-    /// read now so a change applies from the next run, with the limit it got.
-    /// Only a dictation on Auto is limited; a run given a language isn't.
-    fn with_auto_languages<'a>(
-        &self,
-        options: Cow<'a, transcribe_cpp::RunOptions>,
-    ) -> (
-        Cow<'a, transcribe_cpp::RunOptions>,
-        Option<crate::transcription::auto_languages::LanguageLimit>,
-    ) {
-        let limit = self
-            .languages
-            .as_ref()
-            .filter(|_| options.language.is_none())
-            .and_then(|languages| languages.limit());
-        match limit {
-            Some(limit) => {
-                let mut limited = options.into_owned();
-                crate::transcription::auto_languages::apply(&mut limited, &limit);
-                (Cow::Owned(limited), Some(limit))
-            }
-            None => (options, None),
-        }
     }
 
     /// `options` with the vocabulary added, read now so a settings change
@@ -372,11 +318,8 @@ impl OfflineGgufSession {
     /// accurate and least compute-intensive setting. `HEX_STREAMING=0` keeps
     /// the model offline and `HEX_STREAMING=1` streams on any device
     /// (diagnostics and CI); `HEX_STREAM_CHUNK_MS` and `HEX_STREAM_RIGHT_MS`
-    /// override the geometry, and Labs › Faster live text picks a shorter
-    /// tuple from the model's own menus.
-    ///
-    /// Passing these gates is what lets [`Self::refresh_stream`] re-probe
-    /// later: a session that fails one never streams at all.
+    /// override the geometry. A session that fails one of these gates never
+    /// streams at all.
     pub(crate) fn probe_stream(&mut self, options: &transcribe_cpp::RunOptions, model_path: &Path) {
         use transcribe_cpp::DeviceType;
         let forced = match std::env::var("HEX_STREAMING").as_deref() {
@@ -393,21 +336,16 @@ impl OfflineGgufSession {
         if !forced && !matches!(device_type, DeviceType::Gpu | DeviceType::Igpu) {
             return;
         }
-        let tuning = self.tuning();
+        let tuning = StreamTuning::for_model(self.architecture == "parakeet");
         if self.architecture == "parakeet" {
             self.stream_path = Some(model_path.to_path_buf());
         }
-        if tuning.needs_menus() {
-            self.read_menus();
-        }
         let started = std::time::Instant::now();
-        let stream = self.probe_best(options, tuning);
-        self.streaming.record(tuning, stream);
-        if self.streaming.stream().is_some() {
+        self.streaming = self.probe_best(options, tuning);
+        if self.streaming.is_some() {
             tracing::info!(
                 ?device_type,
                 ?tuning,
-                menus = self.stream_menus.is_some(),
                 prewarm_ms = started.elapsed().as_millis(),
                 "streaming transcription is available"
             );
@@ -420,29 +358,9 @@ impl OfflineGgufSession {
         self.supports_streaming
     }
 
-    /// The stream geometry this model streams with, as the last probe found
-    /// it.
+    /// The stream geometry this model streams with, as its probe found it.
     pub(crate) fn stream_options(&self) -> Option<&transcribe_cpp::StreamOptions> {
-        self.streaming.stream()
-    }
-
-    /// The tuning this model streams with: only a Parakeet model (buffered or
-    /// cache-aware) has geometry to tune.
-    fn tuning(&self) -> StreamTuning {
-        StreamTuning::for_model(self.architecture == "parakeet", StreamTuning::current())
-    }
-
-    /// Reads the model's stream menus once, when a tuning or the first stream
-    /// needs them: a load with the lab off opens the header only then.
-    fn read_menus(&mut self) {
-        if self.stream_menus_read {
-            return;
-        }
-        let Some(path) = self.stream_path.as_deref() else {
-            return;
-        };
-        self.stream_menus_read = true;
-        self.stream_menus = StreamMenus::read(path);
+        self.streaming.as_ref()
     }
 
     /// Whether this model streams with Parakeet's buffered chunk menus rather
@@ -454,29 +372,12 @@ impl OfflineGgufSession {
         if self.architecture != "parakeet" {
             return false;
         }
-        self.read_menus();
-        matches!(self.stream_menus, Some(StreamMenus::Buffered { .. }))
-    }
-
-    /// Re-probes while nothing records, when this process's tuning changed
-    /// since the last probe, so Labs › Faster live text applies to a later
-    /// capture without a restart. A session whose gated probe never ran, or
-    /// never passed, does nothing here.
-    pub(crate) fn refresh_stream(&mut self, options: &transcribe_cpp::RunOptions) {
-        let tuning = self.tuning();
-        if !self.streaming.wants(tuning) {
-            return;
-        }
-        if tuning.needs_menus() {
-            self.read_menus();
-        }
-        let probed = self.probe_best(options, tuning);
-        if !self.streaming.record(tuning, probed) {
-            tracing::warn!(
-                ?tuning,
-                "this stream geometry could not stream here; keeping the geometry in hand"
-            );
-        }
+        let Some(path) = self.stream_path.as_deref() else {
+            return false;
+        };
+        *self
+            .buffered
+            .get_or_insert_with(|| stream_tuning::is_buffered(path))
     }
 
     /// Probes the tuning's geometry, and the model's own default when that
@@ -488,7 +389,7 @@ impl OfflineGgufSession {
         options: &transcribe_cpp::RunOptions,
         tuning: StreamTuning,
     ) -> Option<transcribe_cpp::StreamOptions> {
-        let requested = tuning.options(self.stream_menus.as_ref());
+        let requested = tuning.options();
         let mut probe = self.probe_silence(options, &requested);
         let mut geometry = requested;
         if probe.is_err() && geometry.family.is_some() {
@@ -541,15 +442,7 @@ impl OfflineGgufSession {
             None => self.model.session_with(&self.options)?,
         };
         session.set_cancel_token(cancel);
-        // A live dictation on a Parakeet-decoded head blocks the scripts the
-        // chosen languages don't use as it streams (Nemotron 3.5 on Auto).
-        let (options, limit) = self.with_auto_languages(self.with_vocabulary(options, true));
-        if let Some(limit) = &limit {
-            tracing::info!(
-                allowed = limit.allowed.join(","),
-                "streaming an Auto dictation among the chosen languages"
-            );
-        }
+        let options = self.with_vocabulary(options, true);
         let result = session
             .stream(&options, stream_options)
             .map(|mut stream| drive(&mut stream));
@@ -604,21 +497,11 @@ impl OfflineGgufSession {
             true => self.with_vocabulary(options, false),
             false => Cow::Borrowed(options),
         };
-        // Labs › Only my languages; a warm-up is left alone.
-        let (options, limit) = match kind {
-            RunKind::Transcript => self.with_auto_languages(options),
-            RunKind::Warmup => (options, None),
-        };
         // Parakeet's engine bias already writes a term in place of an exact
         // "sounds like" spelling; a prompt model needs the spelling corrected
         // after the run instead, and a model with no vocabulary slot doesn't
-        // get the list at all unless its spellings are corrected anyway
-        // (Labs › Misheard as for every model).
-        let correct_spellings = corrects_sounds_like(
-            self.vocabulary,
-            kind,
-            crate::dictation::vocabulary::corrects_spellings_only(),
-        );
+        // get the list at all.
+        let correct_spellings = corrects_sounds_like(self.vocabulary, kind);
         let result = salvage_recoverable_outcome(session.run(samples, &options), kind).map(
             |mut transcript| {
                 // Only the vocabulary sets a prompt, and a warm-up leaves it
@@ -627,25 +510,10 @@ impl OfflineGgufSession {
                 if let Some(prompt) = &options.prompt {
                     drop_prompt_echo(&mut transcript, prompt);
                 }
-                if let (Some(languages), Some(limit)) = (&self.languages, &limit) {
-                    languages.heard(
-                        limit,
-                        &crate::transcription::auto_languages::pick(&transcript),
-                    );
-                }
                 drop_subtitle_credit(&mut transcript);
                 tidy_cjk_spacing(&mut transcript);
                 if correct_spellings {
                     crate::dictation::vocabulary::correct_sounds_like(&mut transcript);
-                }
-                if kind.takes_vocabulary() {
-                    // Labs › Sound-alike vocabulary, for every model.
-                    let language = transcript
-                        .language
-                        .clone()
-                        .or_else(|| options.language.clone())
-                        .unwrap_or_default();
-                    crate::dictation::vocabulary::correct_sound_alikes(&mut transcript, &language);
                 }
                 transcript
             },
@@ -811,19 +679,6 @@ fn timed(
         text,
         segments: spans.segments,
         words: spans.words,
-    }
-}
-
-/// The native timing level a run options timestamp kind asks for.
-pub(crate) fn timestamp_level(kind: transcribe_cpp::TimestampKind) -> TimestampLevel {
-    match kind {
-        transcribe_cpp::TimestampKind::Word | transcribe_cpp::TimestampKind::Token => {
-            TimestampLevel::Word
-        }
-        transcribe_cpp::TimestampKind::Segment | transcribe_cpp::TimestampKind::Auto => {
-            TimestampLevel::Segment
-        }
-        transcribe_cpp::TimestampKind::None => TimestampLevel::None,
     }
 }
 

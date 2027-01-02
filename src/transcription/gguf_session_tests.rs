@@ -121,22 +121,6 @@ fn a_clip_that_fits_one_window_is_not_cut() {
 }
 
 #[test]
-fn a_models_timestamp_kind_names_its_finest_level() {
-    for (kind, level) in [
-        (transcribe_cpp::TimestampKind::Word, TimestampLevel::Word),
-        (transcribe_cpp::TimestampKind::Token, TimestampLevel::Word),
-        (
-            transcribe_cpp::TimestampKind::Segment,
-            TimestampLevel::Segment,
-        ),
-        (transcribe_cpp::TimestampKind::Auto, TimestampLevel::Segment),
-        (transcribe_cpp::TimestampKind::None, TimestampLevel::None),
-    ] {
-        assert_eq!(timestamp_level(kind), level, "{kind:?}");
-    }
-}
-
-#[test]
 fn only_a_completed_run_inside_the_window_counts_as_recent() {
     let now = Instant::now();
     let window = Duration::from_secs(60);
@@ -641,7 +625,6 @@ fn auto_needs_detection_only_from_models_that_take_a_language_hint() {
     // lang_detect metadata does not gate it (Granite's pinned file says 0).
     for model in [
         TranscriptionModelId::ParakeetV3,
-        TranscriptionModelId::ParakeetUltra,
         TranscriptionModelId::Orukeet,
         TranscriptionModelId::FluidSpeechPro,
         TranscriptionModelId::GraniteSpeech5,
@@ -708,30 +691,13 @@ fn only_a_prompt_run_corrects_sounds_like_spellings() {
     ] {
         let expected = matches!(slot, VocabularySlot::Prompt(_));
         assert_eq!(
-            corrects_sounds_like(slot, RunKind::Transcript, false),
+            corrects_sounds_like(slot, RunKind::Transcript),
             expected,
             "{slot:?}"
         );
-        for spellings_only in [false, true] {
-            assert!(
-                !corrects_sounds_like(slot, RunKind::Warmup, spellings_only),
-                "a warm-up reads no vocabulary and corrects nothing"
-            );
-        }
+        assert!(
+            !corrects_sounds_like(slot, RunKind::Warmup),
+            "a warm-up reads no vocabulary and corrects nothing"
+        );
     }
-}
-
-#[test]
-fn a_spellings_only_model_corrects_without_a_vocabulary_slot() {
-    assert!(corrects_sounds_like(
-        VocabularySlot::None,
-        RunKind::Transcript,
-        true
-    ));
-    // Parakeet's engine already swaps the exact spelling.
-    assert!(!corrects_sounds_like(
-        VocabularySlot::Bias,
-        RunKind::Transcript,
-        true
-    ));
 }

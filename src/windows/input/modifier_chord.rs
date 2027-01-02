@@ -20,8 +20,7 @@ impl CallbackState {
         // is a chord meant for another application. Its press takes the hold
         // away in the hold's first moments: past the chord window recording
         // goes on, as on macOS (#3481), unless the modifiers now held start
-        // another Enbate7 shortcut such as Paste Last's Ctrl+Alt+V. Labs › Hold
-        // through other keys keeps it too, as for keys. Alt's release then
+        // another Enbate7 shortcut such as Paste Last's Ctrl+Alt+V. Alt's release then
         // passes through unmasked, since Enbate7 swallowed
         // nothing the app would read as Alt alone — unless Enbate7 later swallows
         // a key of this chord (Paste Last's V re-arms the mask).
@@ -34,9 +33,6 @@ impl CallbackState {
             if self.capture.is_down()
                 && self.capture.flavour().normal()
                 && !keeps_hold
-                && !self
-                    .capture
-                    .holds_through_joining_keys(crate::labs::hold_through_keys(), time)
                 && let Some(action) = self.capture.interrupt()
             {
                 send_event(self, action, time);
@@ -82,13 +78,7 @@ impl CallbackState {
                 send_event(self, action, time);
             }
         }
-        // Labs › Share shortcut passes a modifier-only shortcut on to the app,
-        // its lone Alt or Windows release included.
-        if is_down
-            && !self.share_trigger
-            && self.binding.masks_release()
-            && self.holds(&self.binding)
-        {
+        if is_down && self.binding.masks_release() && self.holds(&self.binding) {
             self.mask_release = true;
         }
         if self.dirty && !self.holds_any_required(&self.binding) {
@@ -99,16 +89,9 @@ impl CallbackState {
     /// Whether the modifiers held now are another Enbate7 shortcut's, so a
     /// modifier joining the dictation hands the hold over to it.
     fn holds_another_shortcut(&self) -> bool {
-        [
-            &self.paste_last,
-            &self.raw,
-            &self.terminal_paste,
-            &self.second,
-            &self.model_switch,
-            &self.annotate,
-        ]
-        .into_iter()
-        .flatten()
-        .any(|binding| self.holds(binding))
+        [&self.paste_last, &self.raw, &self.annotate]
+            .into_iter()
+            .flatten()
+            .any(|binding| self.holds(binding))
     }
 }

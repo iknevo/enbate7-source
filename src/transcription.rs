@@ -1,5 +1,4 @@
 pub(crate) mod artifacts;
-pub(crate) mod auto_languages;
 #[cfg(target_os = "macos")]
 pub(crate) mod benchmark;
 pub(crate) mod cjk_spacing;
@@ -18,7 +17,6 @@ pub(crate) mod gguf_session;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub(crate) mod gpu_health;
 pub(crate) mod hf_endpoint;
-pub(crate) mod keyboard_model_switching;
 pub(crate) mod languages;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub(crate) mod local_transcriber;
@@ -26,7 +24,6 @@ pub(crate) mod model_benchmarks;
 pub(crate) mod model_details;
 pub(crate) mod models;
 pub(crate) mod noisy_speech;
-pub(crate) mod other_model;
 pub(crate) mod pause_segmenter;
 pub(crate) mod pieces;
 #[cfg(any(target_os = "macos", target_os = "windows", test))]
@@ -157,15 +154,6 @@ impl Transcriber {
             Self::TinyAsr(model) => model.transcribe(&samples),
         }
     }
-
-    /// The finest native timings this backend gives: TinyASR words,
-    /// and a GGUF model what its metadata advertises.
-    pub fn timestamps(&self) -> crate::transcription::transcript::TimestampLevel {
-        match self {
-            Self::Gguf(model) => model.timestamps(),
-            Self::TinyAsr(model) => model.timestamps(),
-        }
-    }
 }
 
 /// Pads a GGUF clip as dictation prepares it on every OS: the backend's
@@ -266,14 +254,6 @@ impl WarmTranscriber {
         match &self.active {
             Some(Transcriber::Gguf(model)) => model.supports_streaming(),
             _ => false,
-        }
-    }
-
-    /// Re-probes the live stream when Labs › Faster live text or an env
-    /// override changed, so the next capture streams with it.
-    pub(crate) fn refresh_stream(&mut self) {
-        if let Some(Transcriber::Gguf(model)) = &mut self.active {
-            model.refresh_stream();
         }
     }
 

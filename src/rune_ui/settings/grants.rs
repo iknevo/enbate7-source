@@ -47,26 +47,11 @@ pub(in crate::rune_ui) fn portal_grant(
         ShortcutTarget::Dictation => "Dictation",
         ShortcutTarget::PasteLast => "Paste last dictation",
         ShortcutTarget::RawDictation => "Dictate without processing",
-        #[cfg(any(target_os = "windows", target_os = "linux"))]
-        ShortcutTarget::TerminalPaste => "Terminal paste shortcut",
         // The portal never holds the cancel key.
         ShortcutTarget::Cancel => return None,
         // The portal lists Annotate's shortcut under that name.
         #[cfg(hex_capture)]
         ShortcutTarget::Capture => "Annotate",
-        // Only Linux lists this one under its own name; macOS and Windows
-        // have no shortcuts portal.
-        #[cfg(target_os = "linux")]
-        ShortcutTarget::SecondDictation => "Second dictation shortcut",
-        #[cfg(not(target_os = "linux"))]
-        ShortcutTarget::SecondDictation => return None,
-        // Only Linux registers it with the desktop's shortcuts portal.
-        #[cfg(target_os = "linux")]
-        ShortcutTarget::ModelSwitch => "Model switch shortcut",
-        #[cfg(not(target_os = "linux"))]
-        ShortcutTarget::ModelSwitch => return None,
-        #[cfg(target_os = "macos")]
-        ShortcutTarget::ExtraDictation(_) => return None,
     };
     granted.iter().find(|shortcut| shortcut.name == name)
 }

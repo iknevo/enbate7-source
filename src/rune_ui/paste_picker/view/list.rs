@@ -14,9 +14,7 @@ use rune_kit::ScrollBar;
 use crate::desktop::i18n::{event_age_at, tr};
 use crate::paste::recent::{Entry, Id};
 use crate::rune_ui::controls::{CAPSULE, METRICS, Paint};
-use crate::rune_ui::glass;
 use crate::rune_ui::list_detail::{scroll_gutter, scroll_style};
-use crate::rune_ui::lists::{Tone, tone_tag};
 
 use super::super::wheel;
 use super::{Act, Pixels, Shown, Size};
@@ -99,7 +97,7 @@ pub(in crate::rune_ui::paste_picker) enum Day {
 
 impl Day {
     pub(in crate::rune_ui::paste_picker) fn of(at: u64, now: u64) -> Self {
-        use crate::history::stats::local_day;
+        use crate::local_time::local_day;
         match local_day(now) - local_day(at) {
             ..=0 => Self::Today,
             1 => Self::Yesterday,
@@ -230,11 +228,7 @@ pub(super) fn list<S: 'static>(
 }
 
 fn day_label<S: 'static>(p: Paint, day: Day) -> El {
-    let surface = if glass::on() {
-        glass::GLASS.body()
-    } else {
-        p.k.c.bg_base
-    };
+    let surface = p.k.c.bg_base;
     row()
         .key("day")
         .role("heading")
@@ -258,9 +252,8 @@ fn day_label<S: 'static>(p: Paint, day: Day) -> El {
         )
 }
 
-/// One row: its digit, two lines of its words, and where and when; a
-/// cancelled row says so with a tag. A press selects it by its frozen
-/// identity, never its place.
+/// One row: its digit, two lines of its words, and where and when. A press
+/// selects it by its frozen identity, never its place.
 fn line<S: 'static>(
     entry: &Entry,
     selected: bool,
@@ -271,7 +264,6 @@ fn line<S: 'static>(
     act: impl Fn(&mut S, Act, &mut Tx) + Copy + 'static,
 ) -> El {
     let c = &p.k.c;
-    let cancelled = entry.row.cancelled;
     let age = event_age_at(entry.row.ready_at, now);
     let place = [entry.detail.application.clone(), Some(age)]
         .into_iter()
@@ -284,18 +276,12 @@ fn line<S: 'static>(
     } else {
         words.join(" ")
     };
-    let description = if cancelled {
-        format!("{} · {place}", tr("Cancelled"))
-    } else {
-        place.clone()
-    };
-    let tag = cancelled.then(|| tone_tag(p, "cancelled", tr("Cancelled"), Tone::Warning));
+    let description = place.clone();
     let meta = row()
         .key("meta")
         .h(META_H)
         .gap(6.0)
         .center_y()
-        .children(tag)
         .child(
             text(place)
                 .key("place")
@@ -327,7 +313,7 @@ fn line<S: 'static>(
                         .key("title")
                         .w_full()
                         .font(p.row_title())
-                        .color(if cancelled { p.muted() } else { p.text() })
+                        .color(p.text())
                         .wrap()
                         .max_lines(2)
                         .a11y_hidden(),
@@ -392,7 +378,6 @@ fn key_cap(p: Paint, digit: Option<usize>, selected: bool) -> El {
 pub(in crate::rune_ui::paste_picker) fn kind(entry: &Entry) -> &'static str {
     match &entry.row.id {
         Id::Capture(_) => tr("Annotation"),
-        Id::Dictation(_) if entry.row.cancelled => tr("Cancelled"),
         Id::Dictation(_) if entry.detail.raw => tr("Raw"),
         Id::Dictation(_) => tr("Dictation"),
     }
@@ -515,7 +500,6 @@ mod tests {
             .enumerate()
             .map(|(i, ago)| {
                 Entry::from(Row {
-                    cancelled: false,
                     id: Id::Dictation(paste_source::Id::Retained(i as u64)),
                     preview: String::new(),
                     ready_at: now - ago,
@@ -543,7 +527,6 @@ mod tests {
         let rows: Vec<Entry> = (0..20)
             .map(|i| {
                 Entry::from(Row {
-                    cancelled: false,
                     id: Id::Dictation(paste_source::Id::Retained(20 - i)),
                     preview: format!("Note number {i}"),
                     ready_at: NOW - i * 60_000,
@@ -632,7 +615,6 @@ mod tests {
             .enumerate()
             .map(|(i, ago)| {
                 Entry::from(Row {
-                    cancelled: false,
                     id: Id::Dictation(paste_source::Id::Retained(i as u64)),
                     preview: format!("Entry {i}"),
                     ready_at: NOW - ago,

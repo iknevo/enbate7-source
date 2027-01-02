@@ -4,9 +4,6 @@ use crate::rune_ui::controls::section;
 use crate::rune_ui::{platform_settings as os, settings_body};
 
 pub(in crate::rune_ui) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
-    if rows_v2(ui) {
-        return super::page_v2::pane(ui, p, layer);
-    }
     let mut content = controls::page(p, "content")
         .children(os::permissions_section(ui, p))
         .children(os::error_section(ui, p));
@@ -34,24 +31,16 @@ pub(in crate::rune_ui) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     settings_body(p, "general-scroll", content)
 }
 
-pub(in crate::rune_ui) fn shows_keep_audio(ui: &Ui) -> bool {
-    let feature = crate::labs::Feature::KeepRecordings;
-    !ui.pared_down
-        && feature.audience().reaches(crate::dev_build::is_dev_build())
-        && feature.managed().is_none()
-}
-
-/// History's settings: how long dictations are kept, Labs › Keep recordings
-/// where that lab shows, and Clear all, which asks before it clears.
+/// History's settings: how long dictations are kept, and Clear all, which
+/// asks before it clears.
 fn history_section(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     section(p, "history", tr("History"), history_rows(ui, p, layer))
 }
 
-/// [`history_section`]'s rows, which Labs › New settings window places itself.
+/// [`history_section`]'s rows.
 pub(super) fn history_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
     use crate::history::HistoryRetention;
     use crate::rune_ui::history;
-    let v2 = rows_v2(ui);
     let saved = ui.settings.history_retention;
     let selected = HistoryRetention::ALL
         .iter()
@@ -62,7 +51,7 @@ pub(super) fn history_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRo
             p,
             "history-retention-row",
             &CLOCK,
-            v2_copy(v2, tr("Keep history for"), tr("Retention")),
+            tr("Retention"),
             Some(if saved.is_off() {
                 tr("Keeps no new dictations")
             } else {
@@ -84,38 +73,7 @@ pub(super) fn history_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRo
         )
         .into(),
     ];
-    if shows_keep_audio(ui) {
-        let keep_audio = crate::labs::Feature::KeepRecordings;
-        let on = ui.settings.labs.keep_recordings;
-        rows.push(
-            controls::pressable_row(
-                controls::icon_row_tagged(
-                    p,
-                    "history-keep-audio",
-                    &crate::rune_ui::icons::SPEAKER,
-                    tr("Keep recordings"),
-                    Some(crate::rune_ui::lists::lab_tag(p)),
-                    Some(v2_copy(
-                        v2,
-                        tr("Saves the audio so you can transcribe a dictation again"),
-                        tr("Lets you transcribe a dictation again"),
-                    )),
-                    controls::row_switch(p, on),
-                ),
-                on,
-            )
-            .on_press(move |ui: &mut Ui| {
-                ui.update(|settings| keep_audio.set(settings, !on));
-            })
-            .into(),
-        );
-    }
-    let (title, confirm) = history::clear_labels(ui);
-    let title = if v2 && !ui.history.clear_armed {
-        tr("Delete all history")
-    } else {
-        title
-    };
+    let title = history::clear_label();
     let control = if ui.history.clear_armed {
         row()
             .key("history-clear-asking")
@@ -133,7 +91,7 @@ pub(super) fn history_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRo
             .child(row_button(
                 p,
                 "history-confirm-clear",
-                confirm,
+                title,
                 ButtonKind::Danger,
                 |ui: &mut Ui, _| history::clear(ui),
             ))
@@ -141,7 +99,7 @@ pub(super) fn history_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRo
         row_button(
             p,
             "history-clear",
-            v2_copy(v2, tr("Delete…"), tr("Clear…")),
+            tr("Clear…"),
             ButtonKind::Secondary,
             |ui: &mut Ui, tx| {
                 history::clear(ui);
@@ -163,8 +121,7 @@ pub(super) fn history_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRo
     rows
 }
 
-/// A cancel shortcut. In Toggle it discards the recording; Labs › Cancel in
-/// any mode makes it do the same in Hold and double-tap. A shortcuts portal
+/// A cancel shortcut. In Toggle it discards the recording. A shortcuts portal
 /// would hold its key from every app for as long as Enbate7 runs, so on Wayland
 /// it says to bind `enbate7 dictation cancel` in the desktop instead. Its
 /// description comes back for search too.

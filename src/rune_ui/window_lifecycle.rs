@@ -165,11 +165,6 @@ pub(super) fn on_close(ui: &mut Ui, tx: &mut Tx) {
     ui.on_screen = false;
     release_compositor_resources();
     ui.leave_pane();
-    // A hidden window only polls when woken, so poll's visibility check
-    // cannot stop a playback that was running when it closed.
-    if let Some(playback) = &mut ui.history.playback {
-        playback.stop();
-    }
     if let Service::Live(backend) = &mut ui.service {
         backend.closed();
     }

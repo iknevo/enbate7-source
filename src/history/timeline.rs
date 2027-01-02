@@ -21,7 +21,6 @@ pub(crate) enum Owner {
 pub(crate) struct Row<I = PasteId> {
     pub ready_at: u64,
     pub id: I,
-    pub cancelled: bool,
     pub preview: String,
 }
 impl Row<Owner> {
@@ -33,7 +32,6 @@ impl Row<Owner> {
             } else {
                 Owner::Words(e.id)
             },
-            cancelled: e.cancelled,
             preview: e.final_text.chars().take(100).collect(),
         }
     }
@@ -43,7 +41,6 @@ impl Row<Owner> {
             id: receipt
                 .map(|id| Owner::Paste(PasteId::Capture(id.clone())))
                 .unwrap_or_else(|| Owner::File(path.into())),
-            cancelled: false,
             preview: String::new(),
         }
     }
@@ -54,7 +51,6 @@ impl Row<Owner> {
         Some(Row {
             id,
             ready_at: self.ready_at,
-            cancelled: self.cancelled,
             preview: self.preview,
         })
     }
@@ -78,12 +74,10 @@ pub fn marked(scope: &Scope<'_>, limit: usize, now: u64) -> impl Iterator<Item =
             id: Owner::Paste(PasteId::Capture(id)),
             ready_at,
             preview,
-            cancelled: false,
         })
 }
 
-/// An automatic default always fits, even after eight consecutive cancels.
-/// It stays at its chronological position (last in that case).
+/// The newest `limit` outputs that can be pasted again.
 pub(crate) fn snapshot(
     history: &History,
     scope: Option<&Scope<'_>>,
@@ -94,12 +88,11 @@ pub(crate) fn snapshot(
         return Vec::new();
     }
     let mut rows = history
-        .paste_rows(limit.saturating_add(8), now)
+        .paste_rows(limit, now)
         .into_iter()
         .map(|r| Row {
             id: Owner::Paste(PasteId::Dictation(r.id)),
             ready_at: r.ready_at,
-            cancelled: r.cancelled,
             preview: r.preview,
         })
         .collect::<Vec<_>>();
@@ -107,21 +100,13 @@ pub(crate) fn snapshot(
         rows.extend(marked(scope, limit, now));
     }
     rows.sort_unstable_by(Row::order);
-    if let Some(i) = rows.iter().position(|r| !r.cancelled)
-        && i >= limit
-    {
-        rows.swap(i, limit - 1);
-    }
     rows.into_iter()
         .take(limit)
         .filter_map(Row::into_paste)
         .collect()
 }
 pub(crate) fn latest(history: &History, scope: Option<&Scope<'_>>, now: u64) -> Option<PasteId> {
-    snapshot(history, scope, 1, now)
-        .pop()
-        .filter(|r| !r.cancelled)
-        .map(|r| r.id)
+    snapshot(history, scope, 1, now).pop().map(|r| r.id)
 }
 
 #[cfg(test)]
@@ -129,65 +114,10 @@ mod tests {
     use super::*;
     use crate::history::{HistoryRetention, HistoryStore, now_ms};
     #[test]
-    fn recovery_is_text_only_and_clear_or_retention_changes_reject_late_results() {
-        let root = std::env::temp_dir().join(format!("hex-recovery-fence-{}", std::process::id()));
-        std::fs::create_dir(&root).unwrap();
-        let history = History::new(HistoryStore::open(
-            root.join("history.json"),
-            HistoryRetention::Day,
-            now_ms(),
-        ));
-        let gen0 = history.cancel_generation().unwrap();
-        history.clear().unwrap();
-        assert!(
-            history
-                .keep_cancelled_words(gen0, "cleared".into(), 7)
-                .unwrap()
-                .is_none()
-        );
-        let epoch = history.cancel_generation().unwrap();
-        assert!(
-            history
-                .keep_cancelled_words(epoch, "  ".into(), 7)
-                .unwrap()
-                .is_none()
-        );
-        let id = history
-            .keep_cancelled_words(epoch, "local words".into(), 1000)
-            .unwrap()
-            .unwrap();
-        let key = words::Id::Retained(id);
-        assert_eq!(
-            history.resolve_paste(key, now_ms()).as_deref(),
-            Some("local words")
-        );
-        assert!(latest(&history, None, now_ms()).is_none());
-        assert!(history.resolve_paste(key, now_ms() + 86_400_001).is_none());
-        assert!(history.saved_recording(id).is_none());
-        history.set_retention(HistoryRetention::Off).unwrap();
-        assert!(history.cancel_generation().is_none());
-        assert!(history.resolve_paste(key, now_ms()).is_none());
-        history.set_retention(HistoryRetention::Day).unwrap();
-        assert!(
-            history
-                .keep_cancelled_words(epoch, "too late".into(), 2)
-                .unwrap()
-                .is_none()
-        );
-        history.clear().unwrap();
-        assert!(history.resolve_paste(key, now_ms()).is_none());
-        drop(history);
-        std::fs::remove_dir_all(root).unwrap();
-    }
-
-    #[test]
-    fn paste_last_stays_bounded_and_finds_uncancelled_entry_past_eight_cancels() {
+    fn paste_last_offers_the_newest_until_it_expires_or_history_is_off_or_cleared() {
         use crate::history::{HistoryDraft, HistoryKind};
-        let root = std::env::temp_dir().join(format!(
-            "hex-timeline-bound-{}-{}",
-            std::process::id(),
-            now_ms()
-        ));
+        let root =
+            std::env::temp_dir().join(format!("hex-timeline-{}-{}", std::process::id(), now_ms()));
         std::fs::create_dir_all(&root).unwrap();
         let base = now_ms().saturating_sub(10_000);
         let mut store = HistoryStore::open(root.join("history.json"), HistoryRetention::Day, base);
@@ -203,7 +133,6 @@ mod tests {
                         audio_ms: 100,
                         inference_ms: 10,
                         total_ms: 20,
-                        recording: None,
                         model: None,
                     },
                     base + i,
@@ -211,17 +140,21 @@ mod tests {
                 .unwrap();
         }
         let history = History::new(store);
-        for i in 0..8u64 {
-            let epoch = history.cancel_generation().unwrap();
-            history
-                .keep_cancelled_words(epoch, format!("cancel {i}"), 100)
-                .unwrap();
-        }
-        let check = now_ms() + 1_000;
-        let picked = snapshot(&history, None, 1, check);
-        assert_eq!(picked.len(), 1);
-        assert!(!picked[0].cancelled);
-        assert_eq!(picked[0].preview, "entry 99");
+        let now = now_ms();
+        assert_eq!(snapshot(&history, None, 8, now).len(), 8);
+        let Some(PasteId::Dictation(newest)) = latest(&history, None, now) else {
+            panic!("the newest dictation pastes again");
+        };
+        let pastes = |at| history.resolve_paste(newest, at);
+        assert_eq!(pastes(now).as_deref(), Some("entry 99"));
+        assert!(pastes(now + 86_400_001).is_none());
+        history.set_retention(HistoryRetention::Off).unwrap();
+        assert!(pastes(now).is_none());
+        history.set_retention(HistoryRetention::Day).unwrap();
+        assert!(pastes(now).is_some());
+        history.clear().unwrap();
+        assert!(pastes(now).is_none());
+        drop(history);
         std::fs::remove_dir_all(root).unwrap();
     }
 }

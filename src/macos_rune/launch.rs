@@ -31,13 +31,8 @@ pub(crate) enum LaunchWindow {
 impl LaunchWindow {
     /// `hidden` is `enbate7 app --hidden`: menu-bar only, as on Linux and
     /// Windows, even before setup, since the menu bar opens the window.
-    /// start_in_menu_bar is Labs > Start in the menu bar: a set-up launch
-    /// stays windowless even with the Dock icon shown, and only the menu bar
-    /// opens the window. Setup and the first-run tour still open it, since
-    /// there would be nothing to open Enbate7 from.
     pub(crate) fn decide(
         hidden: bool,
-        start_in_menu_bar: bool,
         show_dock_icon: bool,
         setup_ready: bool,
         onboarding_completed: bool,
@@ -49,8 +44,6 @@ impl LaunchWindow {
             Self::Quiet
         } else if !setup_ready || !onboarding_completed {
             Self::Open
-        } else if start_in_menu_bar {
-            Self::Quiet
         } else if show_dock_icon {
             Self::OpenUnlessLoginItem
         } else {

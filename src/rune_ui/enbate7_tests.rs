@@ -268,7 +268,6 @@ fn dictated(store: &crate::history::History, heard: &str, written: &str) -> u64 
         audio_ms: 1_000,
         inference_ms: 0,
         total_ms: 0,
-        recording: None,
         model: None,
     };
     store.record(draft).unwrap().unwrap()
@@ -295,7 +294,7 @@ fn enbate7_a_word_fixed_in_what_was_heard_updates_the_sentence() {
             .enabled = true;
         ui.history.store = Some(store.clone());
         ui.history.search = rune::TextEdit::new("excel");
-        ui.history.reload(false);
+        ui.history.reload();
         ui.history.selected = Some(id);
         ui.history.rewriting.writer = Some(figma);
     });
@@ -372,7 +371,7 @@ fn enbate7_an_old_dictation_is_written_again_after_a_fix() {
             .enabled = true;
         ui.history.store = Some(store.clone());
         ui.history.search = rune::TextEdit::new("excel");
-        ui.history.reload(false);
+        ui.history.reload();
         ui.history.selected = Some(id);
         ui.history.rewriting.writer = Some(|_| Err("No answer.".into()));
     });
@@ -399,7 +398,7 @@ fn enbate7_an_old_dictation_is_written_again_after_a_fix() {
     // Leaving it lets it go from the list, which has the newest again.
     rt.update(|ui, _| {
         ui.history.selected = ui.history.entries.first().map(|one| one.id);
-        ui.history.reload(false);
+        ui.history.reload();
     });
     let listed = &rt.state.history.entries;
     assert_eq!(listed.len(), crate::history::MAX_SEARCH_RESULTS);
@@ -481,20 +480,16 @@ fn enbate7_never_offers_to_send_an_annotation() {
     }
 }
 
-/// Enbate7's window has no Labs, and no search result or link still leads to
-/// it.
+/// General and Output keep their own rows, and Enbate7 leaves out
+/// "Every dictation".
 #[test]
-fn enbate7_leaves_out_labs() {
+fn enbate7_keeps_its_rows_and_leaves_out_every_dictation() {
     for enbate7 in [false, true] {
         let mut rt = runtime("mac-settings");
         rt.state.pared_down = enbate7;
         rt.update(|_, _| {});
         settle(&mut rt);
         let general = texts(&rt);
-        let has = |shown: &[String], text: &str| shown.iter().any(|t| t == text);
-        for gone in ["Labs", "Keep recordings"] {
-            assert_eq!(has(&general, gone), !enbate7, "{gone}: {general:?}");
-        }
         for kept in [
             "General",
             "Output",
@@ -502,24 +497,18 @@ fn enbate7_leaves_out_labs() {
             "Dictation shortcut",
             "Retention",
         ] {
-            assert!(has(&general, kept), "{kept}: {general:?}");
+            assert!(general.iter().any(|t| t == kept), "{kept}: {general:?}");
         }
-        let found: Vec<_> = find_popover::entry_titles(&rt.state);
-        let gone = "Keep recordings";
-        assert_eq!(found.contains(&gone), !enbate7, "{gone}: {found:?}");
         rt.update(|ui, tx| ui.select_pane(Pane::Output, tx));
         settle(&mut rt);
         let output = texts(&rt).join(" | ");
         assert_eq!(output.contains("Every dictation"), !enbate7, "{output}");
         assert!(output.contains("Clean up what I say"), "{output}");
         assert!(output.contains("Dictate without processing"), "{output}");
-        rt.update(labs::open);
-        settle(&mut rt);
-        assert_eq!(rt.state.labs_open, !enbate7);
     }
 }
 
-/// No page Enbate7 keeps still shows a Labs option or speaks of meetings.
+/// No page Enbate7 keeps speaks of labs or meetings, which are gone.
 #[cfg(all(hex_capture, target_os = "macos"))]
 #[test]
 fn enbate7s_pages_show_nothing_from_labs_or_meetings() {
@@ -527,10 +516,10 @@ fn enbate7s_pages_show_nothing_from_labs_or_meetings() {
     rt.state.pared_down = true;
     rt.state.history.words = true;
     assert_eq!(
-        labs::main_panes(&rt.state),
+        sidebar::main_panes(&rt.state),
         [Pane::General, Pane::Output, Pane::History, Pane::Annotate]
     );
-    for pane in labs::main_panes(&rt.state) {
+    for pane in sidebar::main_panes(&rt.state) {
         rt.update(|ui, tx| ui.select_pane(pane, tx));
         settle(&mut rt);
         let shown = texts(&rt);
@@ -681,7 +670,7 @@ fn enbate7s_long_notes_fit_in_the_smallest_window() {
             found.unwrap_or_else(|| panic!("no {key}")).rect
         };
         let end = |key: &str| rect(key)[1] + rect(key)[3];
-        let pages = labs::main_panes(&rt.state);
+        let pages = sidebar::main_panes(&rt.state);
         let last = format!("{}-slot", pages.last().unwrap().key());
         assert!(end(&last) <= rect("sidebar-update")[1], "{size:?}");
         let mut above = end("whats-new");

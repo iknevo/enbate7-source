@@ -1,14 +1,20 @@
-//! Labs › Annotate on GNOME. A Wayland compositor without layer-shell
-//! (GNOME) gives Rune no surface for Annotate's capsule or ink, so a capture
-//! records but shows neither. With this explicit opt-in they open on
+//! Annotate on GNOME. A Wayland compositor without layer-shell (GNOME) gives
+//! Rune no surface for Annotate's capsule or ink, so there they open on
 //! XWayland as override-redirect windows that take the pointer and never
 //! keyboard focus, and only while this user's XWayland already runs: Enbate7
-//! never starts it. The capsule, ink, and the picker's overlay share one
-//! decision.
+//! never starts it, and without it a capture records but shows neither. The
+//! capsule, ink, and the picker's overlay share one decision. They take no
+//! keys there, so Esc can't stop drawing: the capsule's pen button or letting
+//! go of a held Annotate key does.
 
-/// Whether Annotate's overlays may float on XWayland, read as each shows.
+/// Whether Annotate's overlays may float on XWayland, read as each shows:
+/// only on a Wayland compositor without layer-shell (GNOME), and only while
+/// this user's XWayland already runs.
 pub(crate) fn on_xwayland() -> bool {
-    on_xwayland_for(crate::labs::gnome_annotate())
+    floats_on_xwayland(
+        without_layer_shell,
+        crate::linux::clipboard::xwayland_running,
+    )
 }
 
 /// Whether the ink overlay can only ever show on XWayland here. Its input
@@ -20,18 +26,6 @@ pub(crate) fn ink_uses_xwayland_pointer() -> bool {
     without_layer_shell()
 }
 
-/// Whether a Labs overlay this user opted into may float on XWayland: only on
-/// a Wayland compositor without layer-shell (GNOME), and only while this
-/// user's XWayland already runs. Each check runs only when the ones before
-/// pass, so with the lab off Enbate7 never looks for layer-shell or XWayland.
-fn on_xwayland_for(opted_in: bool) -> bool {
-    floats_on_xwayland(
-        opted_in,
-        without_layer_shell,
-        crate::linux::clipboard::xwayland_running,
-    )
-}
-
 /// Whether this session is Wayland on a compositor without layer-shell
 /// (GNOME), where an overlay that takes clicks can only show on XWayland.
 fn without_layer_shell() -> bool {
@@ -40,11 +34,10 @@ fn without_layer_shell() -> bool {
 }
 
 fn floats_on_xwayland(
-    opted_in: bool,
     without_layer_shell: impl FnOnce() -> bool,
     running: impl FnOnce() -> bool,
 ) -> bool {
-    opted_in && without_layer_shell() && running()
+    without_layer_shell() && running()
 }
 
 #[cfg(test)]
@@ -52,30 +45,26 @@ mod tests {
     use super::floats_on_xwayland;
 
     #[test]
-    fn floats_only_by_opt_in_without_layer_shell_while_xwayland_runs() {
-        assert!(floats_on_xwayland(true, || true, || true));
+    fn floats_only_without_layer_shell_while_xwayland_runs() {
+        assert!(floats_on_xwayland(|| true, || true));
         assert!(
-            !floats_on_xwayland(false, || true, || true),
-            "off by default"
-        );
-        assert!(
-            !floats_on_xwayland(true, || false, || true),
+            !floats_on_xwayland(|| false, || true),
             "layer-shell (or X11) keeps its own overlays"
         );
         assert!(
-            !floats_on_xwayland(true, || true, || false),
+            !floats_on_xwayland(|| true, || false),
             "never starts XWayland"
         );
     }
 
     #[test]
-    fn looks_for_nothing_while_the_lab_is_off() {
+    fn looks_for_xwayland_only_without_layer_shell() {
         let looked = std::cell::Cell::new(false);
         let look = || {
             looked.set(true);
             true
         };
-        assert!(!floats_on_xwayland(false, look, look));
+        assert!(!floats_on_xwayland(|| false, look));
         assert!(!looked.get());
     }
 }

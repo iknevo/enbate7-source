@@ -26,13 +26,6 @@ fn show(dialog: Dialog, reply: Reply) {
                     }
                     pollster::block_on(dialogs.open(options))
                 }
-                Target::Save { filters, file_name } => {
-                    options.file_name = Some(file_name);
-                    for filter in filters {
-                        options = options.filter(filter.label, filter.extensions);
-                    }
-                    pollster::block_on(dialogs.save(options))
-                }
             };
             reply.send(choice.map_err(|error| error.to_string()));
         });
@@ -48,11 +41,6 @@ pub(crate) struct Dialog {
 pub(crate) enum Target {
     /// One existing file.
     File(Vec<Filter>),
-    /// A file to write, with the name the dialog offers first.
-    Save {
-        filters: Vec<Filter>,
-        file_name: String,
-    },
     /// A folder: the annotations folder.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     Folder,

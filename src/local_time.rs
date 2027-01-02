@@ -30,6 +30,16 @@ pub(crate) fn local_tm(milliseconds: u64) -> libc::tm {
     tm
 }
 
+/// The local calendar day of a timestamp, as days since 1970-01-01.
+pub(crate) fn local_day(milliseconds: u64) -> i64 {
+    let tm = local_tm(milliseconds);
+    days_from_civil(
+        i64::from(tm.tm_year) + 1_900,
+        i64::from(tm.tm_mon) + 1,
+        i64::from(tm.tm_mday),
+    )
+}
+
 /// Local time with its UTC offset, such as `2026-10-15T14:58:31-07:00`.
 pub fn iso_local(milliseconds: u64) -> String {
     let tm = local_tm(milliseconds);

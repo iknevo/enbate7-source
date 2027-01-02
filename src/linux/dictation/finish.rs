@@ -21,9 +21,7 @@ use super::{Job, OutputJob, fail};
 struct ClipJob {
     print: Option<PrintReply>,
     flavour: crate::dictation::DictationFlavour,
-    by_shortcut: bool,
     context: crate::linux::context::PendingContext,
-    stop_phrase: Option<String>,
     salvaged: bool,
 }
 
@@ -45,9 +43,7 @@ pub(super) fn submit_capture(
     pending: &mut usize,
     print: Option<PrintReply>,
     flavour: crate::dictation::DictationFlavour,
-    by_shortcut: bool,
     context: crate::linux::context::PendingContext,
-    stop_phrase: Option<String>,
 ) -> Result<bool> {
     let no_speech = |print: Option<PrintReply>| {
         if let Some(print) = print {
@@ -71,9 +67,7 @@ pub(super) fn submit_capture(
             let job = ClipJob {
                 print,
                 flavour,
-                by_shortcut,
                 context,
-                stop_phrase,
                 salvaged: false,
             };
             match queue_clip(clip, job, engine, jobs, pending)? {
@@ -113,7 +107,6 @@ pub(super) fn salvage_capture(
     events: &mut EventLog,
     pending: &mut usize,
     flavour: crate::dictation::DictationFlavour,
-    by_shortcut: bool,
     reads_page: bool,
 ) -> Result<Salvaged> {
     let clip = match capture.finish_with_tail(through, Duration::ZERO) {
@@ -123,9 +116,7 @@ pub(super) fn salvage_capture(
     let job = ClipJob {
         print: None,
         flavour,
-        by_shortcut,
         context: crate::linux::context::begin_capture(!flavour.raw() && reads_page),
-        stop_phrase: None,
         salvaged: true,
     };
     match queue_clip(clip, job, engine, jobs, pending)? {
@@ -161,18 +152,14 @@ fn queue_clip(
             &language,
         ));
     }
-    let recording = crate::history::Recording::keep(&samples);
     let transcript = engine.finish(stream, pause_chunks, samples)?;
     let job = OutputJob::Dictation(Box::new(Job {
         transcript,
         context: job.context,
         audio_ms,
         language,
-        recording,
         print: job.print,
         flavour: job.flavour,
-        by_shortcut: job.by_shortcut,
-        stop_phrase: job.stop_phrase,
         salvaged: job.salvaged,
     }));
     match jobs.try_send(job) {

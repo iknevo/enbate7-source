@@ -1,5 +1,5 @@
 //! Shared paint context: themed `rune-kit` tokens, hairline pixel width,
-//! landing-row highlight state, zoomed viewport size, and refined chrome flag.
+//! landing-row highlight state, and zoomed viewport size.
 
 use std::sync::LazyLock;
 
@@ -15,33 +15,19 @@ pub(crate) struct Paint {
     pub(in crate::rune_ui) tuning: Option<crate::rune_ui::knobs::Values>,
     pub(in crate::rune_ui) k: &'static Kit,
     pub(in crate::rune_ui) hair: f32,
-    /// Labs › New settings window: rows on the Figma rows-v2 rhythm (14 pt
-    /// above and below, 4 pt between title and subtitle) on flat groups.
-    pub(in crate::rune_ui) rows_v2: bool,
-    /// Whether rows lead with their icon (Labs › New settings window can hide
-    /// them).
-    pub(in crate::rune_ui) icons: bool,
-    /// Which rows keep their icon, by row key, when only some do (Labs › New
-    /// settings layout's Limited icons, on General).
-    pub(in crate::rune_ui) icon_rows: Option<fn(&str) -> bool>,
     /// The row settings search just opened, shaded while it lands.
     pub(in crate::rune_ui) landing: Option<&'static str>,
     /// The zoomed window viewport in view points, or `(0.0, 0.0)` off-window.
     pub(in crate::rune_ui) viewport: (f32, f32),
-    /// Whether the refined navigation chrome variant is active.
-    pub(in crate::rune_ui) refined: bool,
 }
 
-fn window_kit(dark: bool, refined: bool) -> Kit {
+fn window_kit(dark: bool) -> Kit {
     let mut kit = crate::rune_ui::theme::kit(dark).clone();
     kit.metrics.segmented = Some(rune_kit::SegmentedMetrics {
         inset: kit.radius.md - kit.radius.sm,
         gap: 2.0,
         ..rune_kit::SegmentedMetrics::kit(&kit)
     });
-    if refined {
-        kit.metrics.segmented_look = Some(rune_kit::SegmentedLook::recessed(&kit));
-    }
     kit
 }
 
@@ -52,45 +38,23 @@ impl Paint {
             hair: 1.0 / scale,
             #[cfg(hex_live_knobs)]
             tuning: None,
-            rows_v2: false,
-            icons: true,
-            icon_rows: None,
             landing: None,
             viewport: (0.0, 0.0),
-            refined: false,
         }
     }
 
     /// The window gives each segment a groove, so a 6 pt track encloses a
     /// 4 pt indicator.
-    #[cfg(test)]
     pub(in crate::rune_ui) fn window(dark: bool, scale: f32) -> Self {
-        Self::window_with(dark, scale, false)
-    }
-
-    /// Like [`Self::window`], selecting the refined navigation kit variant when
-    /// `refined` is `true`.
-    pub(in crate::rune_ui) fn window_with(dark: bool, scale: f32, refined: bool) -> Self {
-        static DARK: LazyLock<Kit> = LazyLock::new(|| window_kit(true, false));
-        static LIGHT: LazyLock<Kit> = LazyLock::new(|| window_kit(false, false));
-        static DARK_REFINED: LazyLock<Kit> = LazyLock::new(|| window_kit(true, true));
-        static LIGHT_REFINED: LazyLock<Kit> = LazyLock::new(|| window_kit(false, true));
+        static DARK: LazyLock<Kit> = LazyLock::new(|| window_kit(true));
+        static LIGHT: LazyLock<Kit> = LazyLock::new(|| window_kit(false));
         Self {
-            k: match (dark, refined) {
-                (true, false) => &DARK,
-                (false, false) => &LIGHT,
-                (true, true) => &DARK_REFINED,
-                (false, true) => &LIGHT_REFINED,
-            },
+            k: if dark { &DARK } else { &LIGHT },
             hair: 1.0 / scale,
             #[cfg(hex_live_knobs)]
             tuning: None,
-            rows_v2: false,
-            icons: true,
-            icon_rows: None,
             landing: None,
             viewport: (0.0, 0.0),
-            refined,
         }
     }
 
@@ -190,15 +154,5 @@ impl Paint {
     }
     pub(in crate::rune_ui) fn accent(self) -> Color {
         self.k.c.text_accent
-    }
-}
-
-/// Returns `page_edge(p)` when refined navigation or rows-v2 is active, else
-/// the legacy `METRICS.edge()` horizontal inset.
-pub(in crate::rune_ui) fn page_or_hang(p: Paint) -> f32 {
-    if p.refined || p.rows_v2 {
-        super::page_edge(p)
-    } else {
-        super::METRICS.edge()
     }
 }

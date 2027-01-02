@@ -103,7 +103,10 @@ fn content(island_spread: f32) -> hud_placement::Content {
     let (width, height) = WINDOW;
     hud_placement::Content {
         window: (f64::from(width), f64::from(height)),
-        plate: (f64::from(width) - 24.0, f64::from(super::plate_height())),
+        plate: (
+            f64::from(width) - 24.0,
+            f64::from(super::dot_scope::PLATE_HEIGHT),
+        ),
         island_spread: f64::from(island_spread),
     }
 }
@@ -444,13 +447,7 @@ impl Hud {
             return;
         };
         let content = content(0.0);
-        let placed = hud_placement::place(
-            Default::default(),
-            &screen,
-            content,
-            false,
-            hud_placement::BOTTOM_OFFSET,
-        );
+        let placed = hud_placement::place(Default::default(), &screen, content, false);
         let (top, _) = hud_placement::plate_span(&placed, content);
         set_live_text(Spot::Global {
             x: (screen.frame.x + screen.frame.width / 2.0) as f32,
@@ -468,49 +465,21 @@ impl Hud {
         let Some((mut metrics, primary_top, _, display)) = pointer_screen_at(mtm, pointer) else {
             return;
         };
-        let classic = crate::labs::classic_indicator();
-        if self.was_classic != classic {
-            self.was_classic = classic;
-            self.clear_placement();
-        }
         let tuning = self.model.tuning();
         if tuning.pretend_notch {
             metrics = metrics.pretending_notch();
         }
         let (width, height) = WINDOW;
         let content = content(tuning.island_spread);
-        // Labs' notch indicator takes any shown position on a notched screen;
-        // Classic indicator draws its own slim bar below the notch instead.
-        let ears = hud_placement::notch_placement(
-            !classic && crate::labs::notch_indicator(),
-            self.position,
+        let bottom = self.position == IndicatorPosition::Bottom;
+        // The overlay dock moves it past Annotate's surfaces on its edge.
+        let placed = super::dock::clear(
+            hud_placement::place(tuning.placement, &metrics, content, bottom),
             &metrics,
             content,
+            display,
+            || hud_placement::place(Default::default(), &metrics, content, bottom),
         );
-        // Labs › Indicator follows mouse takes any shown position, the notch
-        // included; Hidden never reaches here. The pump places a shown HUD on
-        // every frame, so it follows the pointer while it moves.
-        let follow = crate::labs::indicator_follows_mouse()
-            .then(|| hud_placement::near_pointer(&metrics, content, pointer));
-        let bottom = self.position == IndicatorPosition::Bottom;
-        let gap = crate::labs::hud_bottom_gap();
-        // Beside the pointer it isn't on an edge; on one, the overlay dock
-        // moves it past Annotate's surfaces there.
-        let placed = match follow {
-            Some(placed) => {
-                super::dock::release();
-                placed
-            }
-            None => super::dock::clear(
-                ears.unwrap_or_else(|| {
-                    hud_placement::place(tuning.placement, &metrics, content, bottom, gap)
-                }),
-                &metrics,
-                content,
-                display,
-                || hud_placement::place(Default::default(), &metrics, content, bottom, gap),
-            ),
-        };
         set_live_text(live_text_beside(&placed, &metrics, content, primary_top));
         // `placed` carries the display's absolute coordinates, so moving the
         // pointer to another display changes it (a mirrored set is one

@@ -4,8 +4,8 @@
 //! Each OS supplies its own snapshot representation `S` and clipboard mark `M`
 //! (pasteboard change count on macOS, sequence number on Windows, inserted MIME
 //! and bytes on Linux). The restore delay and the rules for rapid back-to-back
-//! pastes, Labs › Keep dictation on clipboard, external clipboard changes, and
-//! failed or superseded pastes live here once.
+//! pastes, kept copies, external clipboard changes, and failed or superseded
+//! pastes live here once.
 
 use std::time::Duration;
 
@@ -130,8 +130,8 @@ impl<S, M> ClipboardRestore<S, M> {
         }
     }
 
-    /// Labs › Keep dictation on clipboard (or a copy-only dictation): the paste
-    /// stays on the clipboard, any earlier pending restore stands down, and no
+    /// A copy-only dictation, or a paste nothing could take: the text stays on
+    /// the clipboard, any earlier pending restore stands down, and no
     /// older snapshot may come back.
     pub(crate) fn keep(&mut self) {
         self.generation = self.generation.wrapping_add(1);

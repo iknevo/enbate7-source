@@ -190,11 +190,7 @@ pub(super) struct Finishing {
     pub(super) context: crate::linux::context::PendingContext,
     pub(super) print: Option<PrintReply>,
     pub(super) flavour: crate::dictation::DictationFlavour,
-    /// A shortcut, not a `enbate7 dictation` command, started the capture.
-    pub(super) by_shortcut: bool,
     pub(super) released: Instant,
-    /// Labs › Stop phrase: the words that ended this capture, when they did.
-    pub(super) stop_phrase: Option<String>,
 }
 
 /// Starts collecting a release's tail. A release that will be transcribed
@@ -219,9 +215,7 @@ pub(super) fn begin_finishing(
         context: Default::default(),
         print,
         flavour: crate::dictation::DictationFlavour::Normal,
-        by_shortcut: false,
         released: Instant::now(),
-        stop_phrase: None,
     }
 }
 
@@ -232,24 +226,19 @@ pub(super) fn enter_finishing(
     suppressor: &crate::linux::audio_control::AudioSuppressor,
     released_at: CaptureInstant,
     flavour: crate::dictation::DictationFlavour,
-    by_shortcut: bool,
     print: Option<PrintReply>,
-    stop_phrase: Option<String>,
 ) -> Finishing {
     capture.limit_stream_to(released_at, POST_RELEASE_TAIL);
     Finishing {
         flavour,
-        by_shortcut,
         context: if capture.would_transcribe(released_at) {
             crate::linux::context::begin_capture(
                 !flavour.raw()
-                    && (crate::dictation::modes::uses_page(&settings.dictation_processing)
-                        || settings.labs.voice_prompt),
+                    && crate::dictation::modes::uses_page(&settings.dictation_processing),
             )
         } else {
             Default::default()
         },
-        stop_phrase,
         ..begin_finishing(capture, released_at, print, || {
             suppressor.restore_then(feedback::deferred_stop())
         })

@@ -2,12 +2,11 @@
 //! dictation.
 //!
 //! The model loads once, the first time a dictation wants it, and stays
-//! loaded while Labs › Clean up what I say is on. It lives on a thread of
+//! loaded while Clean up what I say is on. It lives on a thread of
 //! its own, so a dictation only ever waits for an answer until its deadline:
 //! a load or a run that takes longer finishes behind it, the dictation
-//! pastes as heard, and the model is ready for the next one. Turning the lab
-//! off ends the thread, which frees the model, and Labs › Free memory when
-//! idle frees it after the same quiet time as the speech model.
+//! pastes as heard, and the model is ready for the next one. Turning it
+//! off ends the thread, which frees the model.
 //!
 //! On macOS the model is Core ML's, restricted to the CPU
 //! (`cleanup_tagger.swift`); Linux and Windows use ONNX on the same worker.
@@ -37,10 +36,6 @@ pub(super) trait Runtime: Clone + Send + 'static {
         input: &Self::Input,
         deadline: Instant,
     ) -> Result<Self::Output, String>;
-
-    /// How long a loaded model may sit unused before it is freed, when it
-    /// may not stay loaded for good.
-    fn idle(&self) -> Option<Duration>;
 }
 
 /// A dictation's inputs, waiting for their answers.
@@ -151,26 +146,13 @@ impl<R: Runtime> Tagger<R> {
 }
 
 /// The tagger's thread: loads the model for the first job that needs it and
-/// answers each request in turn, until its tagger is released. A model left
-/// idle too long is freed, and the next job loads it again.
+/// answers each request in turn, until its tagger is released.
 fn serve<R: Runtime>(runtime: &R, inbox: &mpsc::Receiver<Option<Request<R>>>, loaded: &AtomicBool) {
     let mut model = None;
     let mut failed: Option<(Instant, Skip)> = None;
     loop {
-        let job = match runtime.idle().filter(|_| model.is_some()) {
-            Some(idle) => match inbox.recv_timeout(idle) {
-                Ok(job) => job,
-                Err(RecvTimeoutError::Timeout) => {
-                    loaded.store(false, Ordering::Release);
-                    model = None;
-                    continue;
-                }
-                Err(RecvTimeoutError::Disconnected) => return,
-            },
-            None => match inbox.recv() {
-                Ok(job) => job,
-                Err(mpsc::RecvError) => return,
-            },
+        let Ok(job) = inbox.recv() else {
+            return;
         };
         if model.is_none() {
             if let Some((at, skip)) = &failed
@@ -347,7 +329,6 @@ mod tests {
         load_time: Duration,
         run_time: Duration,
         fails: bool,
-        idle: Option<Duration>,
     }
 
     struct StubModel {
@@ -396,10 +377,6 @@ mod tests {
             }
             model.runs.fetch_add(1, Ordering::SeqCst);
             Ok(chunk.iter().map(|&id| id as f32).collect())
-        }
-
-        fn idle(&self) -> Option<Duration> {
-            self.idle
         }
     }
 
@@ -471,20 +448,6 @@ mod tests {
         }
         tagger.release();
         assert!(!tagger.loaded());
-    }
-
-    #[test]
-    fn a_model_left_idle_is_freed_and_loads_again_when_wanted() {
-        let stub = Stub {
-            idle: Some(Duration::from_millis(20)),
-            ..Default::default()
-        };
-        let tagger = Tagger::new(stub.clone());
-        tagger.score(chunks("um hello"), soon()).unwrap();
-        assert_eq!(stub.loads.load(Ordering::SeqCst), 1);
-        eventually(&stub.frees, 1);
-        tagger.score(chunks("um hello"), soon()).unwrap();
-        assert_eq!(stub.loads.load(Ordering::SeqCst), 2);
     }
 
     #[test]

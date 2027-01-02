@@ -224,9 +224,8 @@ pub(crate) const KEY_PRESS: u8 = 2;
 pub(crate) const KEY_RELEASE: u8 = 3;
 const RELEASE_GRACE: Duration = Duration::from_millis(50);
 pub(crate) use crate::dictation::DOUBLE_TAP_WINDOW;
-/// Labs › Tap or hold: a Toggle press held this long is a hold, as macOS's
-/// hold threshold.
-use crate::dictation::MINIMUM_HOLD_DURATION as TAP_OR_HOLD_THRESHOLD;
+/// A press released sooner than this is a tap, as macOS's hold threshold.
+use crate::dictation::MINIMUM_HOLD_DURATION;
 /// Desktops that repeat a held shortcut's press (KWin) repeat it sooner
 /// than this, so a press after a longer gap is a new press.
 const KEY_REPEAT_GAP: Duration = Duration::from_secs(1);
@@ -245,27 +244,17 @@ const PORTAL_READY_TIMEOUT: Duration = Duration::from_secs(65);
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum HotkeyEvent {
-    /// `flavour` is the shortcut that started the capture: dictation,
-    /// Dictate without processing, Labs › Terminal paste, or Labs › Second
-    /// dictation.
+    /// `flavour` is the shortcut that started the capture: dictation or
+    /// Dictate without processing.
     Start {
         flavour: DictationFlavour,
-        /// A `hex` command started it, not a shortcut press (Labs › Send
-        /// long dictations never sends a command's capture).
-        command: bool,
     },
     Finish,
     /// `enbate7 dictation stop --print` finished the dictation: its transcript
     /// goes to the reply instead of being pasted.
     FinishPrinting(crate::control::PrintReply),
-    /// Labs › Stop phrase heard its words: the hands-free capture ends as the
-    /// shortcut's finishing press would, and its job strips them.
-    FinishPhrase(String),
     Cancel,
     PasteLast,
-    /// Labs › Model switch shortcut: swap the dictation model with the saved
-    /// other one, while nothing records.
-    ModelSwitch,
     /// The Annotate key went down: nothing recording, a capture starts;
     /// recording, the capture host waits to tell a tap from a hold.
     Capture,
@@ -294,10 +283,6 @@ pub(crate) enum ShortcutCommand {
 pub(crate) enum ListenerCommand {
     Shortcut(ShortcutCommand),
     StopAndPrint(crate::control::PrintReply),
-    /// Labs › Stop phrase: the listener heard its words twice and asks the
-    /// state machine to finish the capture if it is still hands-free. Its
-    /// words come back with the finish, so its job strips the right ones.
-    FinishPhrase(String),
     FinishAtLimit,
 }
 
@@ -315,31 +300,14 @@ pub(crate) struct HotkeyOptions {
     /// Only a double-tap starts recording, which then stays locked.
     pub(crate) double_tap_only: bool,
     pub(crate) toggle: bool,
-    /// Labs › Cancel in any mode: the cancel shortcut records in every
-    /// trigger mode, not only in Toggle.
-    pub(crate) cancel_any_mode: bool,
-    /// Labs › Tap or hold, in Toggle mode: a press held at least
-    /// [`TAP_OR_HOLD_THRESHOLD`] finishes its capture when it lifts.
-    pub(crate) tap_or_hold: bool,
     pub(crate) paste_last: Option<LinuxHotkey>,
     /// Dictate without processing, while it is bound.
     pub(crate) raw_dictation: Option<LinuxHotkey>,
-    /// Labs › Terminal paste shortcut, while the lab is on and it is bound.
-    pub(crate) terminal_paste: Option<LinuxHotkey>,
-    /// Labs › Second dictation shortcut, while the lab is on and it is bound:
-    /// another key that dictates exactly like the dictation shortcut.
-    pub(crate) second_dictation: Option<LinuxHotkey>,
-    /// Labs › Model switch shortcut, while the lab is on, a model is saved,
-    /// and it is bound: one key that swaps the dictation model.
-    pub(crate) model_switch: Option<LinuxHotkey>,
-    /// Labs › Compositor shortcuts: Wayland binds through `xx-hotkey-v1`.
-    pub(crate) compositor_shortcuts: bool,
     /// Annotate's one key, while Annotate is on: tap to start and stop,
     /// hold to draw.
     pub(crate) capture: Option<LinuxHotkey>,
     /// Toggle mode's cancel shortcut, which Enbate7 takes only while a
-    /// recording runs; `None` in Hold mode without Labs › Cancel in any
-    /// mode, which has no cancel.
+    /// recording runs; `None` in Hold mode, which has no cancel.
     pub(crate) cancel: Option<LinuxHotkey>,
 }
 
@@ -524,14 +492,9 @@ fn portal_shortcut_id(base: &str, trigger: &str, desktop_assigns: bool) -> Strin
 /// The name earlier versions gave `shortcut` on Hyprland, the trigger in
 /// the id (`dictation-ALT-space`), which configs written then still bind.
 /// Enbate7 binds it beside the bare id so those binds keep working while the
-/// recorded key is the one they were written for. Only the shortcuts those
-/// versions had get one.
-fn hyprland_legacy_id(shortcut: Shortcut, trigger: &str) -> Option<String> {
-    matches!(
-        shortcut,
-        Shortcut::Dictation | Shortcut::PasteLast | Shortcut::Capture | Shortcut::RawDictation
-    )
-    .then(|| portal_shortcut_id(shortcut.portal_id().0, trigger, false))
+/// recorded key is the one they were written for.
+fn hyprland_legacy_id(shortcut: Shortcut, trigger: &str) -> String {
+    portal_shortcut_id(shortcut.portal_id().0, trigger, false)
 }
 
 /// The trigger the desktop granted a shortcut, by the id Enbate7 bound it under.
@@ -591,7 +554,7 @@ enum Capture {
     Held {
         second_tap: bool,
         /// When the press that started this held capture went down (its
-        /// repeats don't move it), for Labs › Tap or hold.
+        /// repeats don't move it).
         since: Instant,
     },
     Locked,
@@ -613,16 +576,13 @@ struct ShortcutState {
     double_tap_only: bool,
     /// Every press acts as the second tap of a double-tap: releasing locks.
     toggle: bool,
-    /// Labs › Tap or hold in Toggle mode: a long press finishes on release.
-    tap_or_hold: bool,
-    /// Toggle mode has a cancel shortcut, or Labs › Cancel in any mode.
+    /// Toggle mode has a cancel shortcut.
     cancels: bool,
     capture: Capture,
     last_release: Option<Instant>,
     key_hold: KeyHold,
-    /// The shortcut that owns the capture (or the last one): dictation,
-    /// Dictate without processing, Labs › Terminal paste, or Labs › Second
-    /// dictation.
+    /// The shortcut that owns the capture (or the last one): dictation or
+    /// Dictate without processing.
     flavour: DictationFlavour,
     /// When the capture started, and a cancel press waiting for its second.
     cancel_confirm: crate::dictation::cancel_confirm::CancelConfirm,
@@ -634,8 +594,7 @@ impl ShortcutState {
             double_tap: options.double_tap,
             double_tap_only: options.double_tap_only,
             toggle: options.toggle,
-            tap_or_hold: options.toggle && options.tap_or_hold,
-            cancels: (options.toggle || options.cancel_any_mode) && options.cancel.is_some(),
+            cancels: options.toggle && options.cancel.is_some(),
             capture: Capture::Idle,
             last_release: None,
             key_hold: KeyHold::Up,
@@ -652,9 +611,8 @@ impl ShortcutState {
         !matches!(self.key_hold, KeyHold::Up)
     }
 
-    /// Whether the cancel shortcut is Enbate7's now: in Toggle mode or with
-    /// Labs › Cancel in any mode, and only while something records, so the
-    /// key stays with every app otherwise.
+    /// Whether the cancel shortcut is Enbate7's now: in Toggle mode, and only
+    /// while something records, so the key stays with every app otherwise.
     fn wants_cancel(&self) -> bool {
         self.cancels && matches!(self.capture, Capture::Held { .. } | Capture::Locked)
     }
@@ -677,10 +635,7 @@ impl ShortcutState {
         self.flavour = flavour;
         self.capture = Capture::Locked;
         self.last_release = None;
-        Some(HotkeyEvent::Start {
-            flavour,
-            command: true,
-        })
+        Some(HotkeyEvent::Start { flavour })
     }
 
     /// Hands an idle state to the shortcut pressed, or reports that the
@@ -730,7 +685,7 @@ impl ShortcutState {
         Some(HotkeyEvent::Finish)
     }
 
-    /// Labs › Stop phrase: only a hands-free capture (a Toggle press released,
+    /// The dictation cap: only a hands-free capture (a Toggle press released,
     /// or a completed double tap) ends this way; a held press records on, and
     /// so does an idle machine.
     fn finish_hands_free(&mut self) -> Option<HotkeyEvent> {
@@ -750,12 +705,9 @@ impl ShortcutState {
         let event = self.transition(input, now);
         match &event {
             Some(HotkeyEvent::Start { .. }) => self.cancel_confirm.started(now),
-            Some(
-                HotkeyEvent::Finish
-                | HotkeyEvent::FinishPrinting(_)
-                | HotkeyEvent::FinishPhrase(_)
-                | HotkeyEvent::Cancel,
-            ) => self.cancel_confirm.ended(),
+            Some(HotkeyEvent::Finish | HotkeyEvent::FinishPrinting(_) | HotkeyEvent::Cancel) => {
+                self.cancel_confirm.ended()
+            }
             _ => {}
         }
         event
@@ -778,12 +730,7 @@ impl ShortcutState {
                 .then(|| self.cancel())
                 .flatten(),
             Input::Cancel => None,
-            Input::Pressed(
-                shortcut @ (Shortcut::Dictation
-                | Shortcut::RawDictation
-                | Shortcut::TerminalPaste
-                | Shortcut::SecondDictation),
-            ) => {
+            Input::Pressed(shortcut @ (Shortcut::Dictation | Shortcut::RawDictation)) => {
                 let Some(flavour) = shortcut.flavour() else {
                     unreachable!("a dictation shortcut has a flavour");
                 };
@@ -827,7 +774,6 @@ impl ShortcutState {
                         };
                         Some(HotkeyEvent::Start {
                             flavour: self.flavour,
-                            command: false,
                         })
                     }
                     // The desktop never sent the release that would have
@@ -842,12 +788,7 @@ impl ShortcutState {
                     Capture::Armed => None,
                 }
             }
-            Input::Released(
-                shortcut @ (Shortcut::Dictation
-                | Shortcut::RawDictation
-                | Shortcut::TerminalPaste
-                | Shortcut::SecondDictation),
-            ) => {
+            Input::Released(shortcut @ (Shortcut::Dictation | Shortcut::RawDictation)) => {
                 if shortcut.flavour() != Some(self.flavour) {
                     return None;
                 }
@@ -857,18 +798,6 @@ impl ShortcutState {
                         self.capture = Capture::Idle;
                         self.last_release = Some(now);
                         None
-                    }
-                    // Labs › Tap or hold: a Toggle press held long enough
-                    // dictates only while held, as Hold does.
-                    Capture::Held {
-                        second_tap: true,
-                        since,
-                    } if self.tap_or_hold
-                        && now.saturating_duration_since(since) >= TAP_OR_HOLD_THRESHOLD =>
-                    {
-                        self.capture = Capture::Idle;
-                        self.last_release = None;
-                        Some(HotkeyEvent::Finish)
                     }
                     Capture::Held {
                         second_tap: true, ..
@@ -882,7 +811,7 @@ impl ShortcutState {
                         since,
                     } => {
                         self.capture = Capture::Idle;
-                        let tapped = now.saturating_duration_since(since) < TAP_OR_HOLD_THRESHOLD;
+                        let tapped = now.saturating_duration_since(since) < MINIMUM_HOLD_DURATION;
                         self.last_release = (self.double_tap && tapped).then_some(now);
                         Some(HotkeyEvent::Finish)
                     }
@@ -893,14 +822,6 @@ impl ShortcutState {
                 self.idle().then_some(HotkeyEvent::PasteLast)
             }
             Input::Released(Shortcut::PasteLast) => None,
-            // The model switch owns no capture state: pressing its shortcut
-            // while idle asks for one swap, and while recording it does
-            // nothing at all. `enbate7 model switch` writes the settings instead,
-            // which the listener already follows.
-            Input::Pressed(Shortcut::ModelSwitch) => {
-                self.idle().then_some(HotkeyEvent::ModelSwitch)
-            }
-            Input::Released(Shortcut::ModelSwitch) => None,
             Input::Pressed(Shortcut::Capture) => Some(HotkeyEvent::Capture),
             Input::Released(Shortcut::Capture) => Some(HotkeyEvent::CaptureUp),
             Input::Command(command) => match command {
@@ -927,8 +848,8 @@ impl ShortcutState {
 #[derive(Clone)]
 pub(crate) struct CommandQueue {
     commands: Arc<Mutex<Receiver<ListenerCommand>>>,
-    /// The listener's own requests into the same state machine (Labs › Stop
-    /// phrase finishing a hands-free capture); nothing outside sends these.
+    /// The listener's own requests into the same state machine (the length
+    /// limit finishing a hands-free capture); nothing outside sends these.
     self_sender: mpsc::Sender<ListenerCommand>,
     self_commands: Arc<Mutex<Receiver<ListenerCommand>>>,
     /// Whether `hex` commands reach this listener: they go to the service,
@@ -963,12 +884,6 @@ impl CommandQueue {
     /// Whether this listener's `hex` commands arrive through this queue.
     pub(crate) fn connected(&self) -> bool {
         self.connected
-    }
-
-    /// Labs › Stop phrase: this capture heard `phrase` and ends as its
-    /// shortcut's finishing press would, if it still records hands-free.
-    pub(crate) fn finish_hands_free(&self, phrase: String) {
-        let _ = self.self_sender.send(ListenerCommand::FinishPhrase(phrase));
     }
 
     pub(crate) fn finish_at_limit(&self) {
@@ -1083,13 +998,6 @@ impl Dispatcher {
                 Some(_) => self.pending.push(HotkeyEvent::FinishPrinting(reply)),
                 None => reply.send(crate::control::PrintedTranscript::NotRecording),
             },
-            // Labs › Stop phrase finishes only what still records hands-free,
-            // and its words come back with that finish for its job.
-            ListenerCommand::FinishPhrase(phrase) => {
-                if self.state.finish_hands_free().is_some() {
-                    self.pending.push(HotkeyEvent::FinishPhrase(phrase));
-                }
-            }
             ListenerCommand::FinishAtLimit => self.pending.extend(self.state.finish_hands_free()),
         }
     }
@@ -1213,8 +1121,10 @@ impl Backend {
         binding: LinuxHotkey,
         options: HotkeyOptions,
     ) -> Result<()> {
-        // Labs › Compositor shortcuts: the compositor binds the exact keys.
-        if options.compositor_shortcuts && compositor_hotkeys::offered() {
+        // A compositor that can bind exact keys (Hyprland 0.57 and newer) is
+        // always asked first: through its portal, Hyprland ignores the key and
+        // a changed shortcut would do nothing.
+        if compositor_hotkeys::offered() {
             return self.run_compositor_hotkeys(dispatcher, binding, options);
         }
         let portal = match crate::linux::portal::Portal::connect(&self.stop)? {
@@ -1288,7 +1198,8 @@ impl Backend {
                 description,
                 trigger: Some(trigger.clone()),
             });
-            if desktop_assigns && let Some(legacy) = hyprland_legacy_id(shortcut, &trigger) {
+            if desktop_assigns {
+                let legacy = hyprland_legacy_id(shortcut, &trigger);
                 legacy_ids[shortcut.index()] = Some(legacy.clone());
                 shortcuts.push(crate::linux::portal::Shortcut {
                     id: legacy,
@@ -1465,12 +1376,6 @@ mod tests {
     use HotkeyEvent::{Cancel, Finish, PasteLast};
     const START: HotkeyEvent = HotkeyEvent::Start {
         flavour: DictationFlavour::Normal,
-        command: false,
-    };
-    /// A `enbate7 dictation start` or `toggle` command's start.
-    const COMMAND_START: HotkeyEvent = HotkeyEvent::Start {
-        flavour: DictationFlavour::Normal,
-        command: true,
     };
     use ShortcutCommand as Command;
 
@@ -1535,10 +1440,10 @@ mod tests {
         }
     }
 
-    /// Labs › Stop phrase ends only a hands-free capture, as the shortcut's
+    /// The dictation cap ends only a hands-free capture, as the shortcut's
     /// finishing press would; a held press records on.
     #[test]
-    fn a_stop_phrase_finishes_only_a_hands_free_capture() {
+    fn the_cap_finishes_only_a_hands_free_capture() {
         let mut idle = Test::new(true);
         assert_eq!(idle.state.finish_hands_free(), None, "nothing records");
 
@@ -1554,7 +1459,7 @@ mod tests {
         assert_eq!(
             held.state.finish_hands_free(),
             None,
-            "a held press reads the phrase as speech"
+            "a held press records on"
         );
         assert!(matches!(
             held.state.capture,
@@ -1574,7 +1479,7 @@ mod tests {
             "a capture finishes once"
         );
 
-        // Toggle mode locks on its release, so the phrase ends that capture.
+        // Toggle mode locks on its release, so the cap ends that capture.
         let mut toggle = Test::with(HotkeyOptions {
             toggle: true,
             ..HotkeyOptions::default()
@@ -1589,7 +1494,6 @@ mod tests {
     fn raw_dictation_owns_the_capture_it_starts() {
         const RAW: HotkeyEvent = HotkeyEvent::Start {
             flavour: DictationFlavour::Raw,
-            command: false,
         };
         let mut test = Test::new(true);
         test.press(Shortcut::RawDictation);
@@ -1606,7 +1510,6 @@ mod tests {
         test.command(Command::DictationToggleRaw);
         let command_raw = HotkeyEvent::Start {
             flavour: DictationFlavour::Raw,
-            command: true,
         };
         assert_eq!(
             test.events,
@@ -1614,93 +1517,12 @@ mod tests {
         );
     }
 
-    #[test]
-    fn terminal_paste_shortcut_owns_the_capture_it_starts() {
-        const TERMINAL: HotkeyEvent = HotkeyEvent::Start {
-            flavour: DictationFlavour::TerminalPaste,
-            command: false,
-        };
-        let mut test = Test::new(true);
-        test.press(Shortcut::TerminalPaste);
-        // The dictation and raw shortcuts can't finish or join another's
-        // capture.
-        test.tap();
-        test.press(Shortcut::RawDictation);
-        test.release(Shortcut::RawDictation);
-        test.release(Shortcut::TerminalPaste);
-        assert_eq!(test.events, [TERMINAL, Finish]);
-        // A dictation tap right after is not its second tap.
-        test.now += Duration::from_millis(20);
-        test.tap();
-        assert_eq!(test.events, [TERMINAL, Finish, START, Finish]);
-        // A later held press starts and finishes a plain capture.
-        test.now += Duration::from_millis(400);
-        test.press(Shortcut::TerminalPaste);
-        test.release(Shortcut::TerminalPaste);
-        assert_eq!(
-            test.events,
-            [TERMINAL, Finish, START, Finish, TERMINAL, Finish]
-        );
-    }
-
-    #[test]
-    fn second_dictation_shortcut_owns_the_capture_it_starts() {
-        const SECOND: HotkeyEvent = HotkeyEvent::Start {
-            flavour: DictationFlavour::Second,
-            command: false,
-        };
-        let mut test = Test::new(true);
-        test.press(Shortcut::SecondDictation);
-        // The dictation and raw shortcuts can't finish or join its capture.
-        test.tap();
-        test.press(Shortcut::RawDictation);
-        test.release(Shortcut::RawDictation);
-        test.release(Shortcut::SecondDictation);
-        assert_eq!(test.events, [SECOND, Finish]);
-        // A dictation tap right after is not its second tap either, and the
-        // second shortcut starts and finishes a later capture of its own.
-        test.now += Duration::from_millis(20);
-        test.tap();
-        assert_eq!(test.events, [SECOND, Finish, START, Finish]);
-        test.now += Duration::from_millis(400);
-        test.press(Shortcut::SecondDictation);
-        test.release(Shortcut::SecondDictation);
-        assert_eq!(test.events, [SECOND, Finish, START, Finish, SECOND, Finish]);
-    }
-
-    #[test]
-    fn the_model_switch_shortcut_switches_only_while_idle() {
-        let mut idle = Test::new(true);
-        idle.press(Shortcut::ModelSwitch);
-        idle.release(Shortcut::ModelSwitch);
-        assert_eq!(idle.events, [HotkeyEvent::ModelSwitch]);
-        assert_eq!(
-            Shortcut::ModelSwitch.portal_id(),
-            ("model-switch", "Model switch shortcut")
-        );
-
-        let mut recording = Test::new(true);
-        recording.press(Shortcut::Dictation);
-        recording.press(Shortcut::ModelSwitch);
-        recording.release(Shortcut::ModelSwitch);
-        assert_eq!(recording.events, [START], "the capture keeps recording");
-        assert!(matches!(recording.state.capture, Capture::Held { .. }));
-        recording.release(Shortcut::Dictation);
-        assert_eq!(recording.events, [START, Finish]);
-    }
-
     /// #786: only the shortcuts Enbate7 asked for show; a key the desktop still
     /// keeps for the removed Cancel dictation stays out.
     #[test]
     fn only_requested_shortcuts_are_shown() {
         let binding = LinuxHotkey::default();
-        let requested = [
-            Some((Shortcut::Dictation, &binding)),
-            None,
-            None,
-            None,
-            None,
-        ];
+        let requested = [Some((Shortcut::Dictation, &binding)), None, None, None];
         let mut ids: [Option<String>; Shortcut::ALL.len()] = Default::default();
         ids[Shortcut::Dictation.index()] = Some("dictation-ALT-space".into());
         let granted = std::collections::HashMap::from([
@@ -1726,13 +1548,7 @@ mod tests {
     #[test]
     fn a_missing_trigger_is_unconfirmed_where_the_desktop_assigns_keys() {
         let binding = LinuxHotkey::default();
-        let requested = [
-            Some((Shortcut::Dictation, &binding)),
-            None,
-            None,
-            None,
-            None,
-        ];
+        let requested = [Some((Shortcut::Dictation, &binding)), None, None, None];
         let mut ids: [Option<String>; Shortcut::ALL.len()] = Default::default();
         ids[Shortcut::Dictation.index()] = Some("dictation-ALT-space".into());
         let granted = std::collections::HashMap::from([("dictation-ALT-space".to_string(), None)]);
@@ -1799,7 +1615,6 @@ mod tests {
             recv_event(&monitor),
             HotkeyEvent::Start {
                 flavour: DictationFlavour::Normal,
-                command: false,
             }
         );
         send_key(&harness.connection, harness.root, 5, 8);
@@ -2114,10 +1929,6 @@ mod tests {
         assert_eq!(id(Shortcut::PasteLast, "CTRL+ALT+v"), "paste-last");
         assert_eq!(id(Shortcut::Capture, "F9"), "capture");
         assert_eq!(id(Shortcut::RawDictation, "CTRL+r"), "raw-dictation");
-        assert_eq!(
-            id(Shortcut::TerminalPaste, "CTRL+SHIFT+t"),
-            "terminal-paste"
-        );
     }
 
     /// A config written for an earlier version binds
@@ -2126,20 +1937,17 @@ mod tests {
     #[test]
     fn hyprland_keeps_the_names_3_3_bound() {
         assert_eq!(
-            hyprland_legacy_id(Shortcut::Dictation, "ALT+space").as_deref(),
-            Some("dictation-ALT-space")
+            hyprland_legacy_id(Shortcut::Dictation, "ALT+space"),
+            "dictation-ALT-space"
         );
         assert_eq!(
-            hyprland_legacy_id(Shortcut::PasteLast, "CTRL+ALT+v").as_deref(),
-            Some("paste-last-CTRL-ALT-v")
+            hyprland_legacy_id(Shortcut::PasteLast, "CTRL+ALT+v"),
+            "paste-last-CTRL-ALT-v"
         );
         assert_eq!(
-            hyprland_legacy_id(Shortcut::RawDictation, "F9").as_deref(),
-            Some("raw-dictation-F9")
+            hyprland_legacy_id(Shortcut::RawDictation, "F9"),
+            "raw-dictation-F9"
         );
-        // Shortcuts those versions didn't have were never bound by the old names.
-        assert_eq!(hyprland_legacy_id(Shortcut::TerminalPaste, "CTRL+t"), None);
-        assert_eq!(hyprland_legacy_id(Shortcut::SecondDictation, "F10"), None);
     }
 
     #[test]
@@ -2401,55 +2209,15 @@ mod tests {
         assert_eq!(test.state.capture, Capture::Locked);
     }
 
-    fn tap_or_hold() -> HotkeyOptions {
-        HotkeyOptions {
-            toggle: true,
-            tap_or_hold: true,
-            ..HotkeyOptions::default()
-        }
-    }
-
-    /// #1144: with Labs › Tap or hold, a held Toggle press dictates until it
-    /// lifts, and a short tap still locks until the next press.
+    /// A held Toggle press locks, as the second tap of Hold's double tap does.
     #[test]
-    fn tap_or_hold_finishes_a_held_press_and_locks_a_tap() {
-        let mut test = Test::with(tap_or_hold());
-        test.press(Shortcut::Dictation);
-        test.now += Duration::from_millis(600);
-        test.release(Shortcut::Dictation);
-        assert_eq!(test.events, [START, Finish]);
-        assert_eq!(test.state.capture, Capture::Idle);
-
-        test.now += Duration::from_secs(1);
-        test.press(Shortcut::Dictation);
-        test.now += Duration::from_millis(299);
-        test.release(Shortcut::Dictation);
-        assert_eq!(test.events, [START, Finish, START]);
-        assert_eq!(test.state.capture, Capture::Locked);
-        test.now += Duration::from_secs(2);
-        test.press(Shortcut::Dictation);
-        test.now += Duration::from_millis(600);
-        test.release(Shortcut::Dictation);
-        assert_eq!(test.events, [START, Finish, START, Finish]);
-        assert_eq!(test.state.capture, Capture::Idle);
-    }
-
-    /// Off, or in Hold mode, a held Toggle press still locks as before.
-    #[test]
-    fn without_tap_or_hold_a_held_toggle_press_locks() {
-        for options in [
-            HotkeyOptions {
-                tap_or_hold: false,
-                ..tap_or_hold()
-            },
-            HotkeyOptions {
-                toggle: false,
-                double_tap: true,
-                ..tap_or_hold()
-            },
-        ] {
-            let toggle = options.toggle;
-            let mut test = Test::with(options);
+    fn a_held_toggle_press_locks() {
+        for toggle in [true, false] {
+            let mut test = Test::with(HotkeyOptions {
+                toggle,
+                double_tap: !toggle,
+                ..HotkeyOptions::default()
+            });
             if !toggle {
                 test.tap();
                 test.now += Duration::from_millis(20);
@@ -2461,62 +2229,6 @@ mod tests {
             assert_eq!(test.events, [START]);
             assert_eq!(test.state.capture, Capture::Locked);
         }
-    }
-
-    /// Repeats of a held press neither finish early nor restart the hold,
-    /// and a dropped release leaves the capture recording until a new press.
-    #[test]
-    fn tap_or_hold_survives_repeats_and_dropped_releases() {
-        let mut test = Test::with(tap_or_hold());
-        test.press(Shortcut::Dictation);
-        for _ in 0..20 {
-            test.now += Duration::from_millis(33);
-            test.press(Shortcut::Dictation);
-        }
-        assert_eq!(test.events, [START]);
-        test.release(Shortcut::Dictation);
-        assert_eq!(
-            test.events,
-            [START, Finish],
-            "held 660 ms from the first press"
-        );
-
-        test.now += Duration::from_secs(1);
-        test.press(Shortcut::Dictation);
-        test.now += Duration::from_secs(5);
-        assert!(matches!(
-            test.state.capture,
-            Capture::Held {
-                second_tap: true,
-                ..
-            }
-        ));
-        test.press(Shortcut::Dictation);
-        assert_eq!(test.events, [START, Finish, START, Finish]);
-        test.release(Shortcut::Dictation);
-        assert_eq!(test.events, [START, Finish, START, Finish]);
-        assert_eq!(test.state.capture, Capture::Idle);
-    }
-
-    /// Dictate without processing follows Tap or hold for its own capture,
-    /// and commands are unchanged.
-    #[test]
-    fn tap_or_hold_applies_to_raw_dictation_but_not_commands() {
-        const RAW: HotkeyEvent = HotkeyEvent::Start {
-            flavour: DictationFlavour::Raw,
-            command: false,
-        };
-        let mut test = Test::with(tap_or_hold());
-        test.press(Shortcut::RawDictation);
-        test.now += Duration::from_millis(500);
-        test.tap();
-        test.release(Shortcut::RawDictation);
-        assert_eq!(test.events, [RAW, Finish]);
-        test.now += Duration::from_secs(1);
-        test.command(Command::DictationStart);
-        test.now += Duration::from_secs(1);
-        test.command(Command::DictationStop);
-        assert_eq!(test.events, [RAW, Finish, COMMAND_START, Finish]);
     }
 
     /// #786: Escape ends no dictation, held, locked, or idle.
@@ -2725,15 +2437,15 @@ mod tests {
         test.command(Command::DictationStart);
         assert_eq!(
             test.events,
-            [COMMAND_START],
+            [START],
             "starting while recording does nothing"
         );
         test.command(Command::DictationStop);
         test.command(Command::DictationStop);
-        assert_eq!(test.events, [COMMAND_START, Finish]);
+        assert_eq!(test.events, [START, Finish]);
         // A stop never counts as the first tap of a double-tap.
         test.tap();
-        assert_eq!(test.events, [COMMAND_START, Finish, START, Finish]);
+        assert_eq!(test.events, [START, Finish, START, Finish]);
     }
 
     #[test]
@@ -2744,7 +2456,7 @@ mod tests {
         test.command(Command::DictationToggle);
         test.command(Command::DictationCancel);
         test.command(Command::DictationCancel);
-        assert_eq!(test.events, [COMMAND_START, Finish, COMMAND_START, Cancel]);
+        assert_eq!(test.events, [START, Finish, START, Cancel]);
     }
 
     #[test]
@@ -2760,20 +2472,11 @@ mod tests {
         test.release(Shortcut::Dictation);
         // A locked double-tap stops through toggle.
         test.now += Duration::from_secs(1);
-        test.lock_from(&[COMMAND_START, Finish, START, Finish]);
+        test.lock_from(&[START, Finish, START, Finish]);
         test.command(Command::DictationToggle);
         assert_eq!(
             test.events,
-            [
-                COMMAND_START,
-                Finish,
-                START,
-                Finish,
-                START,
-                Finish,
-                START,
-                Finish
-            ]
+            [START, Finish, START, Finish, START, Finish, START, Finish]
         );
     }
 
@@ -3000,7 +2703,6 @@ mod tests {
                 &sender,
                 HotkeyEvent::Start {
                     flavour: DictationFlavour::Normal,
-                    command: false,
                 }
             )
             .unwrap()
@@ -3010,7 +2712,6 @@ mod tests {
             receiver.try_recv().unwrap(),
             HotkeyEvent::Start {
                 flavour: DictationFlavour::Normal,
-                command: false,
             }
         );
         drop(receiver);
@@ -3139,7 +2840,7 @@ mod tests {
         commands.send(Command::DictationToggle.into()).unwrap();
         commands.send(Command::DictationToggle.into()).unwrap();
         let wait = || events.recv_timeout(Duration::from_secs(1)).unwrap();
-        assert_eq!([wait(), wait()], [COMMAND_START, Finish]);
+        assert_eq!([wait(), wait()], [START, Finish]);
         stop.store(true, Ordering::Release);
         worker.join().unwrap().unwrap();
     }
@@ -3161,10 +2862,7 @@ mod tests {
         let started = Instant::now();
         dispatcher.wait_for_commands(Duration::from_secs(5));
         assert!(dispatcher.flush().unwrap());
-        assert_eq!(
-            events.recv_timeout(Duration::from_secs(1)).unwrap(),
-            COMMAND_START
-        );
+        assert_eq!(events.recv_timeout(Duration::from_secs(1)).unwrap(), START);
         assert!(started.elapsed() < Duration::from_secs(1));
         sent.join().unwrap();
     }
@@ -3198,12 +2896,10 @@ mod tests {
             [
                 HotkeyEvent::Start {
                     flavour: DictationFlavour::Normal,
-                    command: true,
                 },
                 HotkeyEvent::FinishPrinting(_),
                 HotkeyEvent::Start {
                     flavour: DictationFlavour::Normal,
-                    command: true,
                 }
             ]
         ));
@@ -3219,10 +2915,10 @@ mod tests {
         );
     }
 
-    /// Labs › Stop phrase's request rides the listener's own queue into the
+    /// The dictation cap's request rides the listener's own queue into the
     /// state machine, and finishes only a capture still recording hands-free.
     #[test]
-    fn a_stop_phrase_request_finishes_only_a_locked_capture() {
+    fn a_cap_request_finishes_only_a_locked_capture() {
         let (sender, events) = mpsc::sync_channel(4);
         let (_, receiver) = mpsc::sync_channel(4);
         let queue = CommandQueue::from(receiver);
@@ -3236,28 +2932,24 @@ mod tests {
             ShortcutKeys::default(),
         );
         // Nothing records: the request does nothing.
-        queue.finish_hands_free("stop dictation".into());
+        queue.finish_at_limit();
         dispatcher.commands();
         assert!(dispatcher.flush().unwrap());
         assert!(events.try_recv().is_err());
 
         // A press still held records on.
         dispatcher.input(Input::Pressed(Shortcut::Dictation));
-        queue.finish_hands_free("stop dictation".into());
+        queue.finish_at_limit();
         dispatcher.commands();
         assert!(dispatcher.flush().unwrap());
         assert_eq!(events.try_recv().unwrap(), START);
 
-        // Toggle's release locks the capture: the request finishes it and
-        // carries the words its job strips.
+        // Toggle's release locks the capture: the request finishes it.
         dispatcher.input(Input::Released(Shortcut::Dictation));
-        queue.finish_hands_free("stop dictation".into());
+        queue.finish_at_limit();
         dispatcher.commands();
         assert!(dispatcher.flush().unwrap());
-        assert_eq!(
-            events.try_recv().unwrap(),
-            HotkeyEvent::FinishPhrase("stop dictation".into())
-        );
+        assert_eq!(events.try_recv().unwrap(), HotkeyEvent::Finish);
         assert_eq!(dispatcher.state.capture, Capture::Idle);
     }
 
@@ -3272,7 +2964,6 @@ mod tests {
             recv_event(&monitor),
             HotkeyEvent::Start {
                 flavour: DictationFlavour::Normal,
-                command: false,
             }
         );
         assert_eq!(recv_event(&monitor), HotkeyEvent::Finish);
@@ -3290,7 +2981,6 @@ mod tests {
             recv_event(&monitor),
             HotkeyEvent::Start {
                 flavour: DictationFlavour::Normal,
-                command: false,
             }
         );
         assert_eq!(recv_event(&monitor), HotkeyEvent::Finish);
@@ -3299,7 +2989,6 @@ mod tests {
             recv_event(&monitor),
             HotkeyEvent::Start {
                 flavour: DictationFlavour::Normal,
-                command: false,
             }
         );
         assert!(
@@ -3334,7 +3023,6 @@ mod tests {
             recv_event(&monitor),
             HotkeyEvent::Start {
                 flavour: DictationFlavour::Normal,
-                command: false,
             }
         );
         assert_eq!(recv_event(&monitor), HotkeyEvent::Finish);
@@ -3352,7 +3040,6 @@ mod tests {
             recv_event(&monitor),
             HotkeyEvent::Start {
                 flavour: DictationFlavour::Normal,
-                command: false,
             }
         );
         commands.send(Command::DictationStop.into()).unwrap();
@@ -3367,7 +3054,7 @@ mod tests {
                 .is_err()
         );
         commands.send(Command::DictationStart.into()).unwrap();
-        assert_eq!(recv_event(&monitor), COMMAND_START);
+        assert_eq!(recv_event(&monitor), START);
         // Escape stays with applications while the capture records (#786).
         thread::sleep(Duration::from_millis(50));
         grab_variants(

@@ -8,7 +8,7 @@ use std::sync::mpsc::{SyncSender, TrySendError};
 use crate::audio::CaptureInstant;
 use crate::dictation::CHUNK_GAP_TOLERANCE;
 
-/// Audio for the `capture` experiment's sink, on the dictation timeline.
+/// Audio for Annotate's sink, on the dictation timeline.
 #[derive(Debug)]
 pub enum CaptureAudio {
     Samples {

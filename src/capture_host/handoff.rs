@@ -103,7 +103,7 @@ fn run_hand_off(how: HandOff, bundle: &Path) -> anyhow::Result<()> {
                     }
                     Some(Err(error)) => tracing::warn!(%error, "contact sheet unreadable"),
                 }
-                paster.paste(&summary, false)
+                paster.paste(&summary)
             })
         }
         HandOff::Inspect => inspect(bundle),
@@ -115,10 +115,8 @@ fn run_hand_off(how: HandOff, bundle: &Path) -> anyhow::Result<()> {
     match how {
         HandOff::Copy => copy_to_clipboard(bundle),
         HandOff::Paste => {
-            // Labs › Shortcut pastes a capture pastes on the Annotate
-            // shortcut's key-down: its Shift, Alt, or Win, still held, would
-            // turn Ctrl+V into another shortcut (Ctrl+Shift+V pastes plain
-            // text, without the image). A click on Paste finds them up.
+            // A Shift, Alt, or Win still held would turn Ctrl+V into another
+            // shortcut (Ctrl+Shift+V pastes plain text, without the image).
             crate::windows::paste::wait_for_conflicting_modifiers();
             scrawl_capture::handoff::paste_bundle_image_and_text(bundle)
         }

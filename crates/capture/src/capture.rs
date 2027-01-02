@@ -219,7 +219,7 @@ pub enum AudioIn {
 mod start;
 mod token;
 pub use start::Start;
-pub use token::{OutputBounds, PortalToken};
+pub use token::PortalToken;
 
 #[derive(Debug)]
 pub struct Finished {

@@ -155,7 +155,6 @@ fn a_held_shortcut_browses_real_rows_and_clicks_choose_the_original_item() {
                 audio_ms: 0,
                 inference_ms: 0,
                 total_ms: 0,
-                recording: None,
                 model: None,
             },
             120_000,

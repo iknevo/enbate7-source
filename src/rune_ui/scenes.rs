@@ -6,13 +6,8 @@ use super::*;
 mod base_fixtures;
 #[cfg(hex_live_knobs)]
 mod knobs_preview;
-mod lab_fixtures;
-mod refined_nav;
 use self::base_fixtures::enbate7_update;
 pub(super) use self::base_fixtures::{fixture, mac_fixture, portal_fixture};
-use find_popover::sidebar::scene as sidebar_search;
-use lab_fixtures::{auto_languages, labs_with_some_on};
-use lab_fixtures::{settings_current, settings_ready, settings_window};
 use onboarding_kit::scenes::{FirstRun, first_run, mac_first_run, model_choice};
 
 /// A named starting state for `--scene`.
@@ -90,19 +85,6 @@ pub(super) const SCENES: &[Scene] = &[
         };
         ui.picker.installed = Some(vec![TranscriptionModelId::TinyAsrArabic]);
     }),
-    // Labs › Only my languages: Whisper on Auto picks between English and
-    // Spanish; the menu offers the rest of its languages.
-    ("auto-languages", |ui| {
-        auto_languages(ui, TranscriptionModelId::WhisperLargeV3Turbo)
-    }),
-    ("auto-languages-menu", |ui| {
-        auto_languages(ui, TranscriptionModelId::WhisperLargeV3Turbo);
-        ui.open = Some(Menu::Pick("auto-languages"));
-    }),
-    // Parakeet v3 takes no language, so the row says it blocks other alphabets.
-    ("auto-languages-script", |ui| {
-        auto_languages(ui, TranscriptionModelId::ParakeetV3)
-    }),
     ("menus", |ui| {
         *ui = portal_fixture();
         ui.open = Some(Menu::Microphone);
@@ -150,30 +132,6 @@ pub(super) const SCENES: &[Scene] = &[
         history::unified::show_words(ui);
         ui.history.word = ui.vocabulary.saved_words().next().map(|word| word.id);
     }),
-    // Labs › Dictation stats: the Stats button with its dialog open, the
-    // year heatmap, and the hourly strip.
-    ("history-stats", |ui| {
-        *ui = portal_fixture();
-        ui.history = history::HistoryPane::fixture();
-        ui.history.stats = Some(history::HistoryPane::fixture_stats());
-        ui.history.usage = Some(history::HistoryPane::fixture_usage());
-        ui.open_modal(Modal::HistoryStats);
-        ui.settings.labs.history_stats = true;
-        crate::labs::apply(&ui.settings.labs);
-        ui.pane = Pane::History;
-    }),
-    // Labs › Stats on History: the dialog's six headline numbers as one
-    // compact strip above History's list.
-    ("history-stats-strip", |ui| {
-        *ui = portal_fixture();
-        ui.history = history::HistoryPane::fixture();
-        ui.history.stats = Some(history::HistoryPane::fixture_stats());
-        ui.history.usage = Some(history::HistoryPane::fixture_usage());
-        ui.settings.labs.history_stats = true;
-        ui.settings.labs.history_stats_strip = true;
-        crate::labs::apply(&ui.settings.labs);
-        ui.pane = Pane::History;
-    }),
     // Two entries selected, with the card
     // that copies or deletes them.
     ("history-selection", |ui| {
@@ -199,8 +157,6 @@ pub(super) const SCENES: &[Scene] = &[
     #[cfg(hex_capture)]
     ("mac-history", |ui| {
         unified_history(ui);
-        // The words a deliberate cancel kept: History-only, never pasted.
-        ui.history.entries[2].cancelled = true;
     }),
     #[cfg(hex_capture)]
     ("mac-history-filtered", |ui| {
@@ -244,12 +200,6 @@ pub(super) const SCENES: &[Scene] = &[
     ("mac-paste-picker-search", |ui| {
         *ui = mac_fixture();
         ui.paste_preview = paste_picker::Preview::search();
-    }),
-    // The Cancelled scope: words a cancel kept, and why they never pasted.
-    #[cfg(all(target_os = "macos", hex_capture))]
-    ("mac-paste-picker-cancelled", |ui| {
-        *ui = mac_fixture();
-        ui.paste_preview = paste_picker::Preview::cancelled();
     }),
     // Words typed that no row holds: the empty state, and Escape clears.
     #[cfg(all(target_os = "macos", hex_capture))]
@@ -318,14 +268,6 @@ pub(super) const SCENES: &[Scene] = &[
         *ui = portal_fixture();
         ui.pane = Pane::Output;
     }),
-    // Labs › Dictation style on: its row sits above Every dictation.
-    ("output-style", |ui| {
-        *ui = portal_fixture();
-        output::fixture(ui);
-        ui.settings.labs.dictation_style = true;
-        ui.settings.labs.dictation_style_choice = crate::app_settings::DictationStyle::Notes;
-        ui.pane = Pane::Output;
-    }),
     // Parakeet v3 on Auto doesn't say which language it heard:
     // Clean up what I say's switch shows off and disabled, and a note under
     // its card says why.
@@ -344,12 +286,6 @@ pub(super) const SCENES: &[Scene] = &[
     ("picker-downloading", |ui| {
         *ui = portal_fixture();
         picker::fixture(ui, Some(TranscriptionModelId::CohereTranscribe));
-    }),
-    // Labs › Parakeet Ultra: its card's details, credit, and published
-    // benchmarks (lists Ultra only where the saved settings turn it on).
-    ("picker-parakeet-ultra", |ui| {
-        *ui = portal_fixture();
-        picker::parakeet_ultra_fixture(ui);
     }),
     // Every model, with the full list's Add model file….
     ("picker-custom-models", |ui| {
@@ -484,51 +420,11 @@ pub(super) const SCENES: &[Scene] = &[
     }),
     // macOS and Windows surfaces, from preview data (see `platform`).
     ("mac-settings", |ui| *ui = mac_fixture()),
+    #[cfg(hex_live_knobs)]
+    ("knobs-annotate", knobs_preview::scene),
     ("mac-settings-search", |ui| {
         *ui = mac_fixture();
         find_popover::fixture(ui, "microphone");
-    }),
-    // Labs › New settings window's sidebar search (`find_popover::sidebar::scene`).
-    ("mac-sidebar-search-idle", |ui| sidebar_search(ui, "idle")),
-    ("mac-sidebar-search", |ui| sidebar_search(ui, "results")),
-    ("mac-sidebar-search-letter", |ui| {
-        sidebar_search(ui, "letter")
-    }),
-    ("mac-sidebar-search-empty", |ui| sidebar_search(ui, "empty")),
-    ("mac-sidebar-search-picked", |ui| {
-        sidebar_search(ui, "picked")
-    }),
-    ("mac-sidebar-search-german", |ui| {
-        sidebar_search(ui, "german")
-    }),
-    // Labs › New settings window: the same settings grouped by job.
-    ("mac-settings-rows", settings_window),
-    ("mac-shortcuts", |ui| lab_fixtures::shortcuts(ui, "")),
-    ("mac-shortcuts-filtered", |ui| {
-        lab_fixtures::shortcuts(ui, "Esc")
-    }),
-    ("mac-settings-rows-reset", |ui| {
-        settings_window(ui);
-        ui.settings.shortcut_mode = crate::dictation::ShortcutMode::Toggle;
-        ui.settings.cancel_hotkey = HotkeyBinding::paste_last_default();
-        ui.settings.paste_last_hotkey = None;
-    }),
-    // Local Knobs preview: `mac-settings-rows` with Annotate available
-    // in the sidebar.
-    #[cfg(hex_live_knobs)]
-    ("mac-settings-rows-knobs", knobs_preview::scene),
-    ("mac-settings-rows-no-icons", |ui| {
-        *ui = mac_fixture();
-        ui.settings.labs.new_settings_window = true;
-        ui.settings.labs.new_settings_window_icons = crate::app_settings::SettingsRowsIcons::None;
-        crate::labs::apply(&ui.settings.labs);
-    }),
-    ("mac-settings-rows-limited-icons", |ui| {
-        *ui = mac_fixture();
-        ui.settings.labs.new_settings_window = true;
-        ui.settings.labs.new_settings_window_icons =
-            crate::app_settings::SettingsRowsIcons::Limited;
-        crate::labs::apply(&ui.settings.labs);
     }),
     // Paste last dictation changed from its default, then off: Reset brings
     // the default back.
@@ -569,52 +465,6 @@ pub(super) const SCENES: &[Scene] = &[
     ("mac-settings-ducking", |ui| {
         *ui = mac_fixture();
         ui.settings.recording_audio_behavior = crate::app_settings::RecordingAudioBehavior::Duck;
-    }),
-    ("mac-input-source-models", |ui| {
-        use crate::app_settings::KeyboardModelChoice;
-        *ui = mac_fixture();
-        ui.settings.keyboard_model_switching.enabled = true;
-        ui.settings.keyboard_model_switching.mappings = [
-            (
-                "com.apple.keylayout.ABC",
-                TranscriptionModelId::ParakeetUnifiedEnglish,
-                "en",
-            ),
-            (
-                "com.apple.keylayout.RussianWin",
-                TranscriptionModelId::ParakeetV3,
-                "ru",
-            ),
-        ]
-        .into_iter()
-        .map(|(id, model, language)| {
-            (
-                id.into(),
-                KeyboardModelChoice {
-                    model,
-                    language: language.into(),
-                },
-            )
-        })
-        .collect();
-        ui.platform.input_sources = [
-            ("com.apple.keylayout.ABC", "ABC", "en"),
-            ("com.apple.keylayout.RussianWin", "Russian - PC", "ru"),
-            ("com.apple.keylayout.Spanish", "Spanish", "es"),
-        ]
-        .into_iter()
-        .map(
-            |(id, name, language)| crate::transcription::keyboard_model_switching::InputSource {
-                id: id.into(),
-                name: name.into(),
-                languages: vec![language.into()],
-            },
-        )
-        .collect();
-        ui.picker.installed = Some(vec![
-            TranscriptionModelId::ParakeetUnifiedEnglish,
-            TranscriptionModelId::ParakeetV3,
-        ]);
     }),
     // The sound sets sheet at rest, then Wood's dictation playing with the
     // sounds off.
@@ -740,11 +590,6 @@ pub(super) const SCENES: &[Scene] = &[
         *ui = mac_fixture();
         ui.update_asked = true;
     }),
-    // Labs › New settings window's sidebar footer: idle, after a check the
-    // person asked for, and with an update staged.
-    ("mac-settings-rows-update-idle", settings_window),
-    ("mac-settings-rows-update-current", settings_current),
-    ("mac-settings-rows-update-ready", settings_ready),
     ("mac-update-downloading", |ui| {
         *ui = mac_fixture();
         if let Some(view) = &mut ui.view {
@@ -781,66 +626,6 @@ pub(super) const SCENES: &[Scene] = &[
             view.screen_needs_restart = true;
         })
     }),
-    ("mac-labs", labs_with_some_on),
-    ("mac-labs-refined", refined_nav::labs),
-    ("mac-labs-refined-enabled", refined_nav::labs_enabled),
-    // Where hex://labs/live-text lands: its group's chip.
-    ("mac-labs-link", |ui| {
-        *ui = mac_fixture();
-        ui.labs_open = true;
-        ui.lab_store.group = Some(crate::labs::Feature::LiveText.group());
-    }),
-    ("mac-labs-on", |ui| {
-        labs_with_some_on(ui);
-        ui.lab_store.tab = labs::Tab::On;
-    }),
-    ("mac-labs-category", |ui| {
-        labs_with_some_on(ui);
-        ui.lab_store.group = Some(crate::labs::Group::Shortcuts);
-    }),
-    ("mac-labs-search", |ui| {
-        labs_with_some_on(ui);
-        ui.lab_store.search = rune::TextEdit::new("paste".to_string());
-    }),
-    // A lab's own settings on its card while it's on.
-    ("mac-labs-settings", |ui| {
-        labs_with_some_on(ui);
-        ui.settings.labs.unload_idle = true;
-        ui.lab_store.group = Some(crate::labs::Feature::UnloadIdle.group());
-    }),
-    // Labs › YOLO mode's card while on, limited to two apps.
-    ("mac-labs-yolo-mode", |ui| {
-        labs_with_some_on(ui);
-        ui.settings.labs.yolo_mode = true;
-        ui.settings.labs.yolo_mode_apps = vec!["Messages".into(), "Slack".into()];
-        crate::labs::apply(&ui.settings.labs);
-        ui.lab_store.search = rune::TextEdit::new("YOLO".to_owned());
-    }),
-    // The same card with its Only in picker open over the cards below.
-    ("mac-labs-yolo-mode-picker", |ui| {
-        labs_with_some_on(ui);
-        ui.settings.labs.yolo_mode = true;
-        ui.settings.labs.yolo_mode_apps = vec!["Slack".into()];
-        crate::labs::apply(&ui.settings.labs);
-        ui.lab_store.group = Some(crate::labs::Feature::YoloMode.group());
-        applications::fixture_catalog(ui);
-        ui.applications.picker_open = true;
-    }),
-    // Labs on Windows and Linux: only their OS's labs, groups holding a
-    // lab that's on open.
-    ("windows-labs", |ui| {
-        *ui = fixture(DesktopShortcuts::Registered);
-        ui.platform = platform::PlatformState::preview(platform::Capabilities::WINDOWS);
-        ui.host = platform::PlatformHost::Fixture(Vec::new());
-        ui.settings.paste_with_shift = true;
-        ui.labs_open = true;
-    }),
-    ("linux-labs", |ui| {
-        *ui = portal_fixture();
-        ui.platform.caps = platform::Capabilities::LINUX;
-        ui.settings.labs.skip_pauses = true;
-        ui.labs_open = true;
-    }),
     ("mac-production", |ui| {
         *ui = mac_fixture();
     }),
@@ -853,19 +638,6 @@ pub(super) const SCENES: &[Scene] = &[
     ("portal-toggle-cancel", |ui| {
         *ui = portal_fixture();
         ui.settings.shortcut_mode = crate::dictation::ShortcutMode::Toggle;
-    }),
-    // Labs › Cancel in any mode: Hold shows the cancel row too, on the key
-    // the person saved (issue 3399).
-    ("hold-cancel", |ui| {
-        *ui = mac_fixture();
-        ui.settings.cancel_hotkey = HotkeyBinding {
-            modifiers: HotkeyModifiers::default(),
-            key: Some(HotkeyKey {
-                code: 105,
-                label: "F13".into(),
-            }),
-        };
-        ui.settings.labs.cancel_any_mode = true;
     }),
     ("mac-settings-sides", |ui| {
         *ui = mac_fixture();
@@ -938,8 +710,7 @@ fn unified_history(ui: &mut Ui) {
     *ui = mac_fixture();
     ui.settings.capture.enabled = true;
     ui.history = history::HistoryPane::fixture();
-    ui.history.unified.enabled = true;
-    ui.history.reload(ui.settings.labs.history_stats);
+    ui.history.reload();
     ui.captures = captures::CapturesPane::fixture();
     ui.pane = Pane::History;
 }

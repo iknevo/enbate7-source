@@ -30,8 +30,7 @@ hex
 ├── dictation start|stop|toggle
 │   ├── start --print              (macOS) answer with the transcript when the recording ends
 │   ├── stop --print               print the transcript instead of pasting it (below)
-│   ├── start|toggle --raw         paste the transcript as heard, skipping the Output steps
-│   └── start|toggle --mic <name>  Labs (macOS): record this dictation from that microphone (below)
+│   └── start|toggle --raw         paste the transcript as heard, skipping the Output steps
 ├── paste-last                     paste the last dictation (Option-Shift-V); refused while recording
 ├── transcribe <file> [--model <id>] [--language L]  print an audio or video file's transcript
 ├── settings
@@ -41,8 +40,7 @@ hex
 │   └── apply <file|->              a JSON object of key: value, all or none
 ├── model
 │   ├── list                       every model, its languages and size, installed or not
-│   ├── use <id> [--language L]    installed models only; never downloads or repairs (L may be en,es: Auto among those, Labs)
-│   ├── switch <id> [--language L] switch to an installed model, or download it first
+│   ├── use <id> [--language L]    installed models only; never downloads or repairs
 │   ├── install [id] [--language L] download, then switch to it (default: the selected model)
 │   ├── cancel                     stop a download or load in progress
 │   ├── import <path> [--name N]   check and copy in a GGUF; prints its custom-… id
@@ -63,8 +61,6 @@ hex
 │   ├── start|stop|cancel|status  record a capture, end or discard it, or report
 │   ├── list [--limit N]           the newest captures in the captures folder
 │   └── show <capture>             one capture's words and files
-├── labs [on|off <feature>]       list Labs features or turn one on/off; edits settings.json
-│   └── link <feature>             macOS: print hex://labs/<feature>, the link that opens Enbate7's Labs page on that lab's group
 ├── check-for-updates              check for an update now
 ├── launch-at-login [on|off]       report or change Launch at Login (macOS: installed Enbate7.app only; Windows Run key; Linux XDG autostart)
 ├── completions <shell>            print a completion script for hex
@@ -125,34 +121,13 @@ processing shortcut (`raw_dictation_hotkey`) does. History keeps it as `raw`,
 and Paste Last pastes it. `--raw` with `stop` is a usage error
 (exit 2); `stop --print` of a raw dictation prints the transcript as heard.
 
-`dictation start --mic <name>` and `toggle --mic <name>` (macOS, Labs › Pick
-the microphone from the CLI, off by default: `enbate7 labs on dictation-mic`)
-record the dictation they start from that connected microphone, without
-changing the
-saved `microphone` setting: the next dictation records from the saved one
-again. The name matches an input as Settings lists it, exactly, then in any
-case, then as the only input whose name contains it (`--mic shure` picks
-"Shure MV7"). A name that matches nothing answers `not-found` and one that
-matches several `invalid-value`; both list the inputs, and nothing records.
-The microphone is used as named, like `enbate7 app --device`: never passed over
-for being Bluetooth, and a route change doesn't move it while it records. When
-another microphone was open, it closes and the named one opens for the
-recording, as a press does with the microphone released while idle: the
-recording starts and the start tone plays once its first audio arrives. If
-the microphone goes away while it records, the recording is lost as with
-`--device`. `--mic` combines with `--print` and `--raw`; with `stop` or
-`cancel` it is a usage error (exit 2), and a `toggle` that stops ignores it.
-A start answers `Recording from <microphone>; …`; an older running Enbate7
-ignores `--mic` and answers without the name. With the lab off it answers
-`disabled` and nothing records; on Linux and Windows it answers `unsupported`.
-
 A USB foot pedal can drive dictation two ways. Set the pedal (in its own
 software, Karabiner-Elements, or similar) to send a key nothing else uses,
 such as F18, and make it the shortcut (`enbate7 settings set dictation_hotkey
 f18`): with `shortcut_mode` `hold` the recording lasts while the pedal is
-down. To also pick the microphone, turn on the lab and have the pedal run `enbate7 dictation start
---mic <name>` when pressed and `enbate7 dictation stop` when released, or
-`enbate7 dictation toggle --mic <name>` on each press.
+down. Or have the pedal run `enbate7 dictation start` when pressed and
+`enbate7 dictation stop` when released, or `enbate7 dictation toggle` on each
+press.
 
 `dictation cancel` discards the recording in any shortcut mode: nothing is
 transcribed, pasted, or saved to History, and dictations already transcribing
@@ -165,8 +140,7 @@ first-run onboarding at once, as on a new install, for trying it again, on
 macOS, Linux, and Windows. It removes only the onboarding markers (`onboarding-complete`, `onboarding-step`,
 `onboarding-relaunch`, `onboarding-model`) from the data folder. Settings, history, models, and
 permissions are untouched, so the run finds them ready: the download passes at
-once and the permission step is skipped. Labs' Run setup again row does the
-same.
+once and the permission step is skipped.
 
 `paste-last` needs a listening Enbate7 (`not-ready` during setup) and is refused
 with `busy` while anything records or a shortcut gesture is in progress. The
@@ -266,29 +240,6 @@ always run on the CPU. It isn't a GGUF, so it has no `architecture`.
 downloads or repairs one (`model install` does). It keeps that model's own
 remembered language, as the menu bar does; `--language`
 overrides only the language, and must be one the model supports.
-With Labs › Only my languages on, `--language` also takes a comma list such
-as `en,es`: the model is set to Auto and `labs.auto_languages` to that list, so
-a dictation is transcribed only in those languages. Every listed language must
-be one the model supports, and the model's Auto must be one the lab can limit
-(Whisper, Qwen3-ASR, and Cohere Transcribe 2 pick among the languages;
-Parakeet v3, its kin, Nemotron 3.5, and Granite block alphabets none of them
-use);
-otherwise it answers `invalid-value`, and with the lab off `disabled`. The
-list is shared by every model, and `enbate7 settings set labs.auto_languages
-en,es` (or a JSON list; `[]` clears it) sets it alone.
-
-`model switch` asks the running Enbate7 to swap the dictation model and
-language with the other choice Labs › Model switch shortcut saved
-(`model_switch_other`), exactly as its key does, through the same
-installed-only preparation as `model use`. It answers `busy` while Enbate7
-records or has accepted dictation jobs pending, and once the new model loads
-both selections are saved together;
-a failed preparation keeps the active model and the saved choice. Pressing
-the key again, or running it again, swaps back. It never downloads: an other
-model that isn't installed answers `not-installed`, a current model that
-can't be the saved other choice answers `unavailable`, the selection already
-running answers `changed: false`, and with the Lab off it answers
-`unavailable`.
 
 `vocabulary` edits the shared vocabulary through the
 running Enbate7, which saves settings and reloads them as a window edit would.
@@ -414,7 +365,7 @@ dictation {action, print?, raw?}                 action: start | stop | toggle |
                                                  print (start and stop) answers `transcript`
 paste-last
 settings-get {key?} | settings-set {key, value} | settings-apply {values}
-model-list | model-use {model, language?} | model-switch {model, language?} | model-install {model, language?} | model-cancel
+model-list | model-use {model, language?} | model-install {model, language?} | model-cancel
 window-show {pane?} | window-hide
 onboarding-reset
 history-clear | check-for-updates | launch-at-login {enabled?}
@@ -474,15 +425,11 @@ recording", "The window isn't open"). Setting `kind` is one of `bool`,
             "backend": {"kind": "vulkan", "device": "AMD Radeon RX 9060 XT",
                         "crash_fallback": false},
             "fallback": null},
-  "remote": {"backend": "console", "model": "gemini-helium",
-             "readiness": {"state": "ready"},
-             "use_for": {"dictation": true, "annotate": false}},
   "features": {"release_microphone_while_idle": false, "history_retention": "week"},
   "permissions": {"ready": true, "microphone": "ready", "accessibility": "ready",
                   "transcription_model": true},
   "window": {"open": false, "pane": null},
-  "update": "current",
-  "labs": ["live-text"]
+  "update": "current"
 }
 ```
 
@@ -498,7 +445,7 @@ model.backend       {"kind", "device", "crash_fallback"} for the model actually 
                     name, device is the backend's own description (usually the processor name on the CPU), and
                     crash_fallback is true when the GPU crashed twice starting and this launch stays on
                     the CPU. macOS omits it (null)
-model.fallback      {"id", "name", "language", "reason": "missing" | "changed" | "labs-off"}, the
+model.fallback      {"id", "name", "language", "reason": "missing" | "changed"}, the
                     model Enbate7 runs while the saved one can't, or null
 permissions.*       ready | needs-request | needs-settings | needs-restart
 window.pane         settings | history | …
@@ -508,7 +455,6 @@ update              current | checking | available | unavailable
 `memory_footprint_bytes` is the physical footprint Activity Monitor shows.
 `permissions.transcription_model` is about the model Enbate7 runs, the
 fallback included, so a missing import with a downloaded fallback is ready.
-`labs` lists the Labs features turned on; older Enbate7 omits it.
 
 ### Error codes
 
@@ -522,13 +468,11 @@ read-only              the key can't be set here (the message says where)
 invalid-value          the value doesn't parse or is out of range
 confirmation-required  clears history; pass --yes
 shortcut-in-use        another Enbate7 shortcut already uses that binding
-not-found              no such capture (or no readable supported annotation manifest),
-                       or no connected microphone for `dictation --mic`
+not-found              no such capture (or no readable supported annotation manifest)
 unknown-model          no such model id (`enbate7 model list`)
-model-unavailable      an imported model that is missing, changed, or behind its Labs toggle,
+model-unavailable      an imported model that is missing or changed,
                        or one `enbate7 transcribe` named that isn't downloaded or ready
 not-installed          `model use` on a model that isn't downloaded (`enbate7 model install`)
-disabled               a Labs toggle the command needs is off (the message names it)
 not-ready              Enbate7 is waiting for setup (permissions or the dictation model)
 busy                   something is in progress (recording, a full queue), or the
                        listener couldn't confirm it's idle
@@ -557,21 +501,6 @@ selected, never downloaded. With Enbate7 running the values are saved and adopte
 live as `set`; with it stopped they are written to `settings.json` under the
 service lock (Linux), waiting up to 35 s for an Enbate7 that holds it.
 
-On macOS, Windows, and Linux on X11, `keyboard_model_switching.enabled` opts
-into switching the shared speech-model picker on keyboard input-source changes.
-The JSON setting `keyboard_model_switching.mappings` maps enabled input-source
-IDs to a model and a language it supports, for example
-`{"com.apple.keylayout.Spanish":{"model":"parakeet_v3","language":"es"}}`.
-Source IDs are macOS input-source IDs, Windows keyboard layout handles
-(`04190419` for Russian), or X11 XKB layouts (`ru`, `de(neo)`). Omit a source
-for "Don't switch". Automatic switches load
-installed models only; they never download them. A due switch waits while a
-dictation records.
-Enabling or editing the active mapping applies it; launching Enbate7 does not
-reapply it. Wayland has no general
-protocol for the active layout, so there Enbate7 keeps the settings but does not
-observe input-source changes or show these controls.
-
 - Booleans take `on`/`off`, `true`/`false`, `yes`/`no`, or `1`/`0`.
 - Optional settings take `none` to clear them.
 - `microphone` takes a device name exactly as Settings lists it, or
@@ -590,40 +519,13 @@ observe input-source changes or show these controls.
   layout, the OS's rules for Settings' recorder apply, and a binding another
   Enbate7 shortcut uses is refused with `shortcut-in-use`. `double_tap_only`
   needs a key chord, as in Settings.
-- On Linux with `labs.standalone_special_keys` on (`enbate7 labs on
-  special-keys`, off by default), a shortcut may use `menu`, `pause`, or
-  `scrolllock`, alone or with modifiers, for example
-  `enbate7 settings set dictation_hotkey menu` after remapping Caps Lock to Menu.
-  Off, they are refused with `invalid-value`, and turning the toggle off puts
-  a shortcut on one back to its default. Elsewhere one alone still needs a
-  modifier.
+- `menu`, `pause`, and `scrolllock` are refused on Linux, work alone on
+  Windows, and need a modifier on macOS.
 - On Windows, `capslock` may be a shortcut alone out of the box, for example
   `enbate7 settings set dictation_hotkey capslock`. Enbate7 keeps the Caps Lock
   presses it records or the shortcut fires on, so the lock does not flip.
-  Only `insert`, `home`, `end`, `pageup`, and `pagedown` alone need
-  Labs › Special keys alone.
-- `second_dictation_hotkey` (unbound by default; `none` clears it) is a
-  second shortcut that dictates exactly as `dictation_hotkey` does, such as a
-  key on an external keyboard. It acts only while
-  `labs.second_dictation_shortcut` is on (`enbate7 labs on
-  second-dictation-shortcut`) and shares no key with another shortcut. Linux
-  and Windows need a key in it, as every shortcut there does.
-- `model_switch_hotkey` (unbound by default; `none` clears it) swaps the
-  dictation model and language with `model_switch_other`, and back. It acts
-  only while `labs.model_switch_shortcut` is on
-  (`enbate7 labs on model-switch-shortcut`) and `model_switch_other` names an
-  installed model and language, and shares no key with another shortcut.
-  Every OS needs a key in it. Enbate7 never downloads the other model for it:
-  while it is missing, the key does nothing and says so.
-- `extra_dictation_hotkeys` (macOS, an empty array by default) holds up to
-  four more dictation shortcuts, each `{"binding": ..., "mode": ...}`. A row
-  acts only while `labs.more_dictation_shortcuts` is on (`enbate7 labs on
-  more-dictation-shortcuts`) and shares no key with another active shortcut.
-  `mode` is `hold_or_double_tap` (the default), `hold`, `tap`, or `double_tap`;
-  `double_tap` needs a binding with a key and otherwise reads as
-  `hold_or_double_tap`, except that Labs › Double-tap Option, Command, or Globe also
-  allows a binding without one. Turning the Lab off keeps the rows saved.
-- `json` settings (`dictation_processing.default_mode`, extra dictation shortcuts) take the JSON value the file stores.
+  `insert`, `home`, `end`, `pageup`, and `pagedown` need a modifier.
+- `json` settings (`dictation_processing.default_mode`) take the JSON value the file stores.
 - `ui_language` takes `en`, `pl`, `zh` (Simplified Chinese), `zh-Hant`
   (Traditional Chinese), `ja`, `de`, `es`, `uk`, `pt`, `fr`, `ru`, `hu`,
   `tr`, `it`, `nl`, or `none` (follow the system language), the same languages Settings offers.
@@ -654,10 +556,7 @@ Writable keys: `release_microphone_while_idle`,
 `sound_effects`, `sound_effect_volume`, `sound_theme`, `microphone`,
 `avoid_bluetooth_microphone`, `recording_audio_behavior`, `recording_duck_volume`, `double_tap_lock`, `double_tap_only`,
 `shortcut_mode`, `arabic_dialect`, `dictation_hotkey`, `paste_last_hotkey`, `raw_dictation_hotkey`,
-`second_dictation_hotkey`, `model_switch_hotkey`, `model_switch_other`,
-`labs.model_switch_shortcut`, `extra_dictation_hotkeys`, `labs.second_dictation_shortcut`,
-`labs.more_dictation_shortcuts`, `labs.standalone_special_keys`, `show_dock_icon`, `vocabulary_boost`,
-`labs.hud_height`, `labs.hud_bottom_gap`,
+`show_dock_icon`, `vocabulary_boost`,
 `dictation_processing.default_mode`,
 `history_retention`,
 `enable_on_launch`,
@@ -686,5 +585,5 @@ removed `permissions.input_monitoring` from the status reply; version 3 removed
 `capture.capsule_flow`, the capsule prototypes' switch; version 6 removed
 `window-story` and `labs.playground`; version 7 removed Meetings: the
 `meeting-*` commands, `done.id`, the status reply's `meeting` and
-`features.meetings`, the `meetings.*` settings, and the `meeting_*` Labs
-features.
+`features.meetings`, and the `meetings.*` settings, and Labs: the `labs`
+command, the status reply's `labs` and the `labs.*` settings.

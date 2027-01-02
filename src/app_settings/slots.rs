@@ -1,9 +1,9 @@
 //! The single descriptor table for Enbate7's shortcut slots (`HotkeySlot`) and
-//! the shared platform/Labs acceptance rules every surface (the Settings
+//! the shared platform acceptance rules every surface (the Settings
 //! recorder, `enbate7 settings set`, and load-time repair) enforces.
 
 use super::hotkeys::hotkey_conflicts;
-use super::{AppSettings, HotkeyBinding, HotkeyKey, RuntimeHotkeys};
+use super::{AppSettings, HotkeyBinding, RuntimeHotkeys};
 
 /// A shortcut Settings and `enbate7 settings` record.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -13,19 +13,11 @@ pub enum HotkeySlot {
     RawDictation,
     #[cfg(hex_capture)]
     Capture,
-    /// Labs › Second dictation shortcut.
-    SecondDictation,
-    /// Labs › Model switch shortcut.
-    ModelSwitch,
-    /// Labs › More dictation shortcuts (macOS): row `index`'s binding.
-    ExtraDictation(usize),
-    /// Labs › Terminal paste shortcut (Windows, Linux).
-    TerminalPaste,
     /// Toggle mode's cancel shortcut.
     Cancel,
 }
 
-/// Metadata and field accessors for one named `HotkeySlot`.
+/// Metadata and field accessors for one `HotkeySlot`.
 pub struct SlotDescriptor {
     pub slot: HotkeySlot,
     /// The `enbate7 settings` key for this slot.
@@ -42,8 +34,7 @@ pub struct SlotDescriptor {
 }
 
 impl HotkeySlot {
-    /// Every named shortcut slot (all slots except the dynamic
-    /// `ExtraDictation(index)` rows).
+    /// Every shortcut slot.
     pub const NAMED: &'static [SlotDescriptor] = &[
         SlotDescriptor {
             slot: Self::Dictation,
@@ -81,51 +72,6 @@ impl HotkeySlot {
             clear: Some(|s| s.raw_dictation_hotkey = None),
             reserved_against: |_, _| true,
         },
-        SlotDescriptor {
-            slot: Self::SecondDictation,
-            key: "second_dictation_hotkey",
-            get: |s| s.second_dictation_hotkey.as_ref(),
-            set: |s, b| s.second_dictation_hotkey = Some(b),
-            reset: |s| s.second_dictation_hotkey = None,
-            clear: Some(|s| s.second_dictation_hotkey = None),
-            // Linux and Windows register a key, so a keyless binding never
-            // runs there and takes no key from another shortcut.
-            reserved_against: |s, _| {
-                s.labs.second_dictation_shortcut
-                    && s.second_dictation_hotkey
-                        .as_ref()
-                        .is_some_and(|b| cfg!(target_os = "macos") || b.key.is_some())
-            },
-        },
-        SlotDescriptor {
-            slot: Self::ModelSwitch,
-            key: "model_switch_hotkey",
-            get: |s| s.model_switch_hotkey.as_ref(),
-            set: |s, b| s.model_switch_hotkey = Some(b),
-            reset: |s| s.model_switch_hotkey = None,
-            clear: Some(|s| s.model_switch_hotkey = None),
-            // Every OS matches it as a key press, so a keyless binding never
-            // runs and takes no key from another shortcut.
-            reserved_against: |s, _| {
-                s.labs.model_switch_shortcut
-                    && s.model_switch_other.is_some()
-                    && s.model_switch_hotkey
-                        .as_ref()
-                        .is_some_and(|b| b.key.is_some())
-            },
-        },
-        SlotDescriptor {
-            slot: Self::TerminalPaste,
-            key: "terminal_paste_hotkey",
-            get: |s| s.terminal_paste_hotkey.as_ref(),
-            set: |s, b| s.terminal_paste_hotkey = Some(b),
-            reset: |s| s.terminal_paste_hotkey = None,
-            clear: Some(|s| s.terminal_paste_hotkey = None),
-            reserved_against: |s, _| {
-                cfg!(any(target_os = "windows", target_os = "linux"))
-                    && s.labs.terminal_paste_shortcut
-            },
-        },
         #[cfg(hex_capture)]
         SlotDescriptor {
             slot: Self::Capture,
@@ -138,73 +84,37 @@ impl HotkeySlot {
         },
     ];
 
-    fn descriptor(self) -> Option<&'static SlotDescriptor> {
-        Self::NAMED.iter().find(|desc| desc.slot == self)
-    }
-
-    /// Every slot in `settings`: all named slots followed by each configured
-    /// `ExtraDictation` row.
-    pub fn all_in(settings: &AppSettings) -> impl Iterator<Item = Self> + '_ {
+    fn descriptor(self) -> &'static SlotDescriptor {
         Self::NAMED
             .iter()
-            .map(|desc| desc.slot)
-            .chain((0..settings.extra_dictation_hotkeys.len()).map(Self::ExtraDictation))
+            .find(|desc| desc.slot == self)
+            .expect("every slot has a descriptor")
     }
 
     /// The current binding saved in this slot, if bound.
     pub fn get(self, settings: &AppSettings) -> Option<&HotkeyBinding> {
-        match self {
-            Self::ExtraDictation(index) => settings
-                .extra_dictation_hotkeys
-                .get(index)?
-                .binding
-                .as_ref(),
-            _ => (self.descriptor()?.get)(settings),
-        }
+        (self.descriptor().get)(settings)
     }
 
     /// Writes `binding` into this slot.
     pub fn set(self, settings: &mut AppSettings, binding: HotkeyBinding) {
-        match self {
-            Self::ExtraDictation(index) => {
-                // A row removed while its recorder commits keeps the rest.
-                if let Some(row) = settings.extra_dictation_hotkeys.get_mut(index) {
-                    row.binding = Some(binding);
-                }
-            }
-            _ => {
-                if let Some(desc) = self.descriptor() {
-                    (desc.set)(settings, binding);
-                }
-            }
-        }
+        (self.descriptor().set)(settings, binding);
     }
 
     /// Resets this slot to its default binding (or unbinds it when optional
     /// without a default).
     pub fn reset(self, settings: &mut AppSettings) {
-        match self {
-            Self::ExtraDictation(index) => {
-                if let Some(row) = settings.extra_dictation_hotkeys.get_mut(index) {
-                    row.binding = None;
-                }
-            }
-            _ => {
-                if let Some(desc) = self.descriptor() {
-                    (desc.reset)(settings);
-                }
-            }
-        }
+        (self.descriptor().reset)(settings);
     }
 
     /// Whether plain ⌫ while recording in Settings turns this shortcut off.
     pub fn can_turn_off(self) -> bool {
-        self.descriptor().is_some_and(|desc| desc.clear.is_some())
+        self.descriptor().clear.is_some()
     }
 
     /// Turns off a shortcut `can_turn_off` allows; others keep their binding.
     pub fn turn_off(self, settings: &mut AppSettings) {
-        if let Some(clear) = self.descriptor().and_then(|desc| desc.clear) {
+        if let Some(clear) = self.descriptor().clear {
             clear(settings);
         }
     }
@@ -212,14 +122,7 @@ impl HotkeySlot {
     /// Whether `self` counts as an active/reserved shortcut when checking
     /// conflicts for `candidate_slot`.
     fn reserved_against(self, settings: &AppSettings, candidate_slot: Self) -> bool {
-        match self {
-            Self::ExtraDictation(_) => {
-                cfg!(target_os = "macos") && settings.labs.more_dictation_shortcuts
-            }
-            _ => self
-                .descriptor()
-                .is_some_and(|desc| (desc.reserved_against)(settings, candidate_slot)),
-        }
+        (self.descriptor().reserved_against)(settings, candidate_slot)
     }
 }
 
@@ -236,27 +139,16 @@ impl AppSettings {
                 .raw_dictation_hotkey
                 .as_ref()
                 .map(HotkeyBinding::runtime),
-            second_dictation: self
-                .active_second_dictation_hotkey()
-                .map(HotkeyBinding::runtime),
-            model_switch: self
-                .active_model_switch_hotkey()
-                .map(HotkeyBinding::runtime),
-            extra_dictation: std::array::from_fn(|index| {
-                self.active_extra_dictation_hotkey(index)
-                    .map(HotkeyBinding::runtime)
-            }),
-            extra_dictation_modes: std::array::from_fn(|index| self.extra_dictation_mode(index)),
             cancel: self.active_cancel_hotkey().map(HotkeyBinding::runtime),
-            cancel_any_mode: self.cancel_in_any_mode(),
         }
     }
 
     /// Whether `binding` overlaps a shortcut `slot` must not share: every
-    /// other slot reserved against `slot` (each active Labs › More dictation
-    /// shortcuts row included).
+    /// other slot reserved against `slot`.
     pub fn hotkey_in_use(&self, slot: HotkeySlot, binding: &HotkeyBinding) -> bool {
-        let others = HotkeySlot::all_in(self)
+        let others = HotkeySlot::NAMED
+            .iter()
+            .map(|desc| desc.slot)
             .filter(|&other| other != slot && other.reserved_against(self, slot))
             .filter_map(|other| other.get(self).cloned());
         hotkey_conflicts(binding, others)
@@ -265,9 +157,8 @@ impl AppSettings {
     /// Puts back every shortcut `matches`: required slots to their defaults,
     /// optional ones unbound. Returns whether any changed.
     pub(super) fn reset_shortcuts(&mut self, matches: impl Fn(&HotkeyBinding) -> bool) -> bool {
-        let slots: Vec<HotkeySlot> = HotkeySlot::all_in(self).collect();
         let mut reset = false;
-        for slot in slots {
+        for slot in HotkeySlot::NAMED.iter().map(|desc| desc.slot) {
             if slot.get(self).is_some_and(&matches) {
                 slot.reset(self);
                 reset = true;
@@ -280,8 +171,7 @@ impl AppSettings {
     /// owner couldn't change it in Settings. Such a shortcut goes back to its
     /// default (or is cleared) when settings load.
     pub(super) fn repair_bare_primary_clicks(&mut self) {
-        let slots: Vec<HotkeySlot> = HotkeySlot::all_in(self).collect();
-        for slot in slots {
+        for slot in HotkeySlot::NAMED.iter().map(|desc| desc.slot) {
             if slot
                 .get(self)
                 .is_some_and(HotkeyBinding::is_bare_primary_click)
@@ -293,18 +183,24 @@ impl AppSettings {
     }
 }
 
-/// Why a candidate shortcut binding is refused by the shared platform/Labs
+/// Why a candidate shortcut binding is refused by the shared platform
 /// acceptance rules, independent of the OS registrability check.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ShortcutRefusal {
     BarePrimaryClick,
     BareErase,
-    NeedsMouseShortcutsLab,
-    NeedsSectionKeyLab,
-    NeedsMicrophoneKeyLab,
-    NeedsNavigationKeyLab { key_name: String },
-    NeedsSpecialKeysLab { key_name: String, alone: bool },
-    NeedsModifierForKey { key_name: String },
+    /// A key no shortcut may use here, with or without a modifier.
+    UnsupportedKey {
+        key_name: String,
+    },
+    /// Menu, Pause, or Scroll Lock on Linux, which takes them in no shortcut.
+    SpecialKey {
+        key_name: String,
+        alone: bool,
+    },
+    NeedsModifierForKey {
+        key_name: String,
+    },
     InUse,
 }
 
@@ -316,10 +212,9 @@ pub enum ShortcutValidationError<E> {
     Host(E),
 }
 
-/// Checks every platform- and Labs-gated acceptance rule for saving `binding`
+/// Checks every platform acceptance rule for saving `binding`
 /// in `slot`, before the OS-specific registrability check.
 pub fn check_shortcut_policy(
-    settings: &AppSettings,
     slot: HotkeySlot,
     binding: &HotkeyBinding,
 ) -> Result<(), ShortcutRefusal> {
@@ -332,56 +227,43 @@ pub fn check_shortcut_policy(
     if binding.is_bare_erase() && !(cfg!(target_os = "windows") && slot == HotkeySlot::Cancel) {
         return Err(ShortcutRefusal::BareErase);
     }
-    // Mouse buttons need Labs › Mouse shortcuts on macOS.
-    if cfg!(target_os = "macos")
-        && !settings.labs.mouse_shortcuts
-        && binding.key.as_ref().is_some_and(HotkeyKey::is_mouse)
-    {
-        return Err(ShortcutRefusal::NeedsMouseShortcutsLab);
+    let Some(key) = binding.key.as_ref() else {
+        return Ok(());
+    };
+    let key_name = || key.label.to_lowercase().replace(' ', "");
+    // macOS takes no mouse button, nor the microphone key, which is the
+    // system's own.
+    if cfg!(target_os = "macos") && (key.is_mouse() || key.is_microphone()) {
+        return Err(ShortcutRefusal::UnsupportedKey {
+            key_name: key_name(),
+        });
     }
-    // The ISO section key alone needs Labs › § key alone (Linux, macOS).
-    if cfg!(any(target_os = "linux", target_os = "macos"))
-        && binding.is_lone_section_key()
-        && !settings.section_key_allowed()
-    {
-        return Err(ShortcutRefusal::NeedsSectionKeyLab);
+    // The ISO section key types a character, so alone it needs a modifier
+    // (Linux, macOS).
+    if cfg!(any(target_os = "linux", target_os = "macos")) && binding.is_lone_section_key() {
+        return Err(ShortcutRefusal::NeedsModifierForKey {
+            key_name: key_name(),
+        });
     }
-    // Any shortcut on the microphone key needs Labs › Microphone key alone
-    // (macOS); a modifier doesn't excuse it.
-    if cfg!(target_os = "macos")
-        && binding.uses_microphone_key()
-        && !settings.microphone_key_allowed()
-    {
-        return Err(ShortcutRefusal::NeedsMicrophoneKeyLab);
+    // Windows: a navigation key alone needs a modifier.
+    if cfg!(target_os = "windows") && binding.is_lone_navigation_key() {
+        return Err(ShortcutRefusal::NeedsModifierForKey {
+            key_name: key_name(),
+        });
     }
-    // Windows: a navigation key alone needs Labs › Special keys alone.
-    if cfg!(target_os = "windows")
-        && binding.is_lone_navigation_key()
-        && !settings.special_keys_allowed()
-    {
-        let key_name = binding
-            .key
-            .as_ref()
-            .map(|key| key.label.to_lowercase().replace(' ', ""))
-            .unwrap_or_default();
-        return Err(ShortcutRefusal::NeedsNavigationKeyLab { key_name });
-    }
-    // Menu, Pause, and Scroll Lock: on Linux they need Labs › Special keys
-    // alone; Windows accepts them alone; elsewhere one alone still needs a
-    // modifier.
-    if !cfg!(target_os = "windows")
-        && let Some(key) = binding.key.as_ref().filter(|key| key.is_special())
-        && !settings.special_keys_allowed()
-    {
-        let key_name = key.label.to_lowercase().replace(' ', "");
+    // Menu, Pause, and Scroll Lock: Linux takes them in no shortcut, Windows
+    // takes them alone, and macOS wants a modifier.
+    if key.is_special() {
         if cfg!(target_os = "linux") {
-            return Err(ShortcutRefusal::NeedsSpecialKeysLab {
-                key_name,
+            return Err(ShortcutRefusal::SpecialKey {
+                key_name: key_name(),
                 alone: binding.modifiers.is_empty(),
             });
         }
-        if binding.modifiers.is_empty() {
-            return Err(ShortcutRefusal::NeedsModifierForKey { key_name });
+        if cfg!(target_os = "macos") && binding.modifiers.is_empty() {
+            return Err(ShortcutRefusal::NeedsModifierForKey {
+                key_name: key_name(),
+            });
         }
     }
     Ok(())
@@ -390,14 +272,12 @@ pub fn check_shortcut_policy(
 /// Validates `binding` for `slot` against the shared policy rules, the host's
 /// OS registrability rule, and active-shortcut conflicts.
 pub fn validate_shortcut<E>(
-    policy_settings: &AppSettings,
     conflict_settings: &AppSettings,
     slot: HotkeySlot,
     binding: &HotkeyBinding,
     host_rule: impl FnOnce(HotkeySlot, &HotkeyBinding) -> Result<(), E>,
 ) -> Result<(), ShortcutValidationError<E>> {
-    check_shortcut_policy(policy_settings, slot, binding)
-        .map_err(ShortcutValidationError::Policy)?;
+    check_shortcut_policy(slot, binding).map_err(ShortcutValidationError::Policy)?;
     host_rule(slot, binding).map_err(ShortcutValidationError::Host)?;
     if conflict_settings.hotkey_in_use(slot, binding) {
         return Err(ShortcutValidationError::Policy(ShortcutRefusal::InUse));

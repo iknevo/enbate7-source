@@ -165,13 +165,6 @@ impl Backend {
             options
                 .raw_dictation
                 .map(|key| (Shortcut::RawDictation, key)),
-            options
-                .terminal_paste
-                .map(|key| (Shortcut::TerminalPaste, key)),
-            options
-                .second_dictation
-                .map(|key| (Shortcut::SecondDictation, key)),
-            options.model_switch.map(|key| (Shortcut::ModelSwitch, key)),
         ];
         for (shortcut, key) in requested.into_iter().flatten() {
             let mouse = mouse_button(&key.key);

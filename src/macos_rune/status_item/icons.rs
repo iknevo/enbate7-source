@@ -11,30 +11,18 @@ use objc2_foundation::NSString;
 /// An SF Symbol for a menu bar action item.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum MenuIcon {
-    Dictate,
-    PauseHex,
-    ResumeHex,
     Annotate,
     PasteLast,
-    CopyAudio,
-    CopyRecent,
     SpeechModel,
-    Vocabulary,
 }
 
 impl MenuIcon {
     /// The SF Symbols name for this item.
     pub(super) fn symbol_name(self) -> &'static str {
         match self {
-            Self::Dictate => "waveform",
-            Self::PauseHex => "pause.circle",
-            Self::ResumeHex => "play.circle",
             Self::Annotate => "pencil.tip.crop.circle",
             Self::PasteLast => "doc.on.clipboard",
-            Self::CopyAudio => "waveform.circle",
-            Self::CopyRecent => "clock.arrow.circlepath",
             Self::SpeechModel => "waveform.badge.mic",
-            Self::Vocabulary => "text.book.closed",
         }
     }
 }
@@ -61,16 +49,10 @@ pub(super) fn apply_icon(item: &NSMenuItem, icon: Option<MenuIcon>) {
 mod tests {
     use super::*;
 
-    const EVERY_ICON: [MenuIcon; 9] = [
-        MenuIcon::Dictate,
-        MenuIcon::PauseHex,
-        MenuIcon::ResumeHex,
+    const EVERY_ICON: [MenuIcon; 3] = [
         MenuIcon::Annotate,
         MenuIcon::PasteLast,
-        MenuIcon::CopyAudio,
-        MenuIcon::CopyRecent,
         MenuIcon::SpeechModel,
-        MenuIcon::Vocabulary,
     ];
 
     #[test]

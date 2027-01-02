@@ -1,5 +1,5 @@
 //! Shortcut text for `enbate7 settings`: reading and writing the modifier-plus-key
-//! form, and why a bare special key still needs its Labs toggle.
+//! form, and why a shortcut is refused.
 
 use crate::app_settings::{
     AppSettings, HotkeyBinding, HotkeyKey, HotkeyModifiers, HotkeySlot, ModifierSide,
@@ -8,33 +8,28 @@ use crate::app_settings::{
 
 use super::{ShortcutRules, invalid};
 
-/// Applies the checks a recorded shortcut meets: the shared platform/Labs
+/// Applies the checks a recorded shortcut meets: the shared platform
 /// acceptance rules, the OS's own rule for `slot`, and no key shared with
 /// another active shortcut.
 pub(super) fn check_shortcut(
     settings: &AppSettings,
-    candidate: &AppSettings,
     name: &str,
     slot: HotkeySlot,
     binding: &HotkeyBinding,
     shortcuts: &ShortcutRules,
 ) -> Result<(), crate::control::ControlError> {
-    validate_shortcut(candidate, settings, slot, binding, shortcuts.rule).map_err(|error| {
-        match error {
-            ShortcutValidationError::Host(why) => invalid(name, &why),
-            ShortcutValidationError::Policy(ShortcutRefusal::InUse) => {
-                crate::control::ControlError::new(
-                    "shortcut-in-use",
-                    format!(
-                        "{} is already in use by another Enbate7 shortcut",
-                        format_hotkey(binding)
-                    ),
-                )
-            }
-            ShortcutValidationError::Policy(refusal) => {
-                invalid(name, &cli_refusal_message(refusal))
-            }
+    validate_shortcut(settings, slot, binding, shortcuts.rule).map_err(|error| match error {
+        ShortcutValidationError::Host(why) => invalid(name, &why),
+        ShortcutValidationError::Policy(ShortcutRefusal::InUse) => {
+            crate::control::ControlError::new(
+                "shortcut-in-use",
+                format!(
+                    "{} is already in use by another Enbate7 shortcut",
+                    format_hotkey(binding)
+                ),
+            )
         }
+        ShortcutValidationError::Policy(refusal) => invalid(name, &cli_refusal_message(refusal)),
     })
 }
 
@@ -44,22 +39,9 @@ fn cli_refusal_message(refusal: ShortcutRefusal) -> String {
             "mouse1 (left click) needs a modifier, such as option+mouse1".into()
         }
         ShortcutRefusal::BareErase => "add a modifier".into(),
-        ShortcutRefusal::NeedsMouseShortcutsLab => {
-            "mouse buttons need Labs › Mouse shortcuts: enbate7 labs on mouse-shortcuts".into()
-        }
-        ShortcutRefusal::NeedsSectionKeyLab => {
-            "section needs Labs › § key alone: enbate7 labs on section-key".into()
-        }
-        ShortcutRefusal::NeedsMicrophoneKeyLab => {
-            "the mic key needs Labs › Microphone key alone: enbate7 labs on microphone-key".into()
-        }
-        ShortcutRefusal::NeedsNavigationKeyLab { key_name } => {
-            format!(
-                "{key_name} alone needs Labs › Special keys alone: enbate7 labs on special-keys"
-            )
-        }
-        ShortcutRefusal::NeedsSpecialKeysLab { key_name, .. } => {
-            format!("{key_name} needs Labs › Special keys alone: enbate7 labs on special-keys")
+        ShortcutRefusal::UnsupportedKey { key_name }
+        | ShortcutRefusal::SpecialKey { key_name, .. } => {
+            format!("{key_name} can't be used in a shortcut on this OS")
         }
         ShortcutRefusal::NeedsModifierForKey { key_name } => {
             format!("add a modifier, such as option+{key_name}")
@@ -143,8 +125,8 @@ pub fn parse_hotkey(
             return Err("mouse1 (left click) needs a modifier, such as option+mouse1".into());
         }
         // Menu, Pause, and Scroll Lock alone, and on Windows the navigation
-        // keys alone, are checked against their Labs toggle when set.
-        // Windows accepts Caps Lock alone without a Lab.
+        // keys alone, are refused by `check_shortcut_policy` when set.
+        // Windows accepts Caps Lock alone.
         if modifiers.is_empty()
             && !HotkeyKey::is_function_name(&key.label)
             && !key.is_mouse()

@@ -16,7 +16,10 @@ macro_rules! tune {
         #[cfg(hex_live_knobs)]
         let value = $p.tuning.and_then(|v| v.$field).unwrap_or($default);
         #[cfg(not(hex_live_knobs))]
-        let value = $default;
+        let value = {
+            let _ = &$p;
+            $default
+        };
         value
     }};
     ($p:expr, $field:ident, $method:ident, $default:expr) => {{
@@ -40,7 +43,6 @@ macro_rules! pickable {
     }};
 }
 
-mod applications;
 #[cfg(hex_capture)]
 mod capture;
 #[cfg(hex_capture)]
@@ -56,7 +58,6 @@ mod find_popover;
 mod found;
 mod found_choice;
 mod general;
-pub(crate) mod glass;
 mod history;
 #[cfg_attr(target_os = "linux", path = "rune_ui/linux_host.rs")]
 #[cfg_attr(target_os = "windows", path = "rune_ui/windows_host.rs")]
@@ -67,7 +68,6 @@ mod hotkey_keys;
 mod icons;
 #[cfg(hex_live_knobs)]
 mod knobs;
-mod labs;
 mod list_detail;
 mod lists;
 pub(crate) mod live_text;
@@ -91,12 +91,9 @@ mod scrawl;
 mod settings;
 mod shortcut_mode;
 mod shortcut_rule;
-mod shortcuts;
 mod sidebar;
 mod sidebar_update;
-mod sidebar_v2;
 mod sound_sets;
-mod speech_model;
 pub(crate) mod theme;
 pub(crate) mod vocabulary;
 mod window_lifecycle;
@@ -119,7 +116,7 @@ pub(crate) use compositor::WindowCompositor;
 use compositor::release_compositor_resources;
 use controls::{METRICS, Paint};
 use host::{Backend, Request, ShortcutTarget};
-use list_detail::{SCROLL_FADE, SHEET_FADE, faded_body, scroll_body, settings_body};
+use list_detail::{SHEET_FADE, faded_body, scroll_body, settings_body};
 use onboarding_kit::live::Page;
 pub(crate) use overlays::{Menu, Modal};
 use scenes::{SCENES, mac_fixture, portal_fixture};
@@ -476,10 +473,6 @@ pub(crate) struct Ui {
     microphones_route: Option<u64>,
     /// The poll clock `microphones` was last listed at.
     microphones_listed_at: f64,
-    /// When Windows and Linux last listed keyboard input sources; macOS's
-    /// native host lists them.
-    #[cfg_attr(target_os = "macos", allow(dead_code))]
-    input_sources_listed_at: f64,
     /// A listing in flight. Listing reads CoreAudio or COM endpoint
     /// properties, which can block, so it runs off the UI thread.
     microphones_listing:
@@ -487,17 +480,11 @@ pub(crate) struct Ui {
     mic_level: general::MicLevel,
     /// Settings search in the sidebar and command palette.
     find: find_popover::Find,
-    shortcuts: TextEdit,
-    /// Enbate7's shorter window: no Labs, agent card,
-    /// updates, or credit line.
+    /// Enbate7's shorter window: no agent card, updates, or credit line.
     pared_down: bool,
-    /// The Labs page shows in place of a pane.
-    labs_open: bool,
     /// Annotate's collapsible groups (its folds).
     #[cfg(hex_capture)]
     capture_folds: capture::Folds,
-    /// The Labs store's search, tab, and chip.
-    lab_store: labs::Store,
     /// A scene previewing the badge of a build kind this binary is not.
     build_preview: Option<BuildKind>,
     /// A scene showing the Paste Last picker over the window.
@@ -516,7 +503,6 @@ pub(crate) struct Ui {
     captures: captures::CapturesPane,
     #[cfg(all(hex_capture, not(target_os = "macos")))]
     capture_folder: Option<crate::desktop::file_dialog::Pending>,
-    applications: applications::Applications,
     /// Wakes the window from another thread; set in `setup`.
     waker: Option<Waker>,
     output: output::OutputPane,
@@ -527,7 +513,7 @@ pub(crate) struct Ui {
     sound_sets: sound_sets::SoundSets,
     window_scale: window_lifecycle::WindowScale,
     tour: Option<onboarding::Tour>,
-    /// The new first run over the tour (Labs).
+    /// The first run, over the tour.
     first_run: Option<onboarding_kit::Onboard>,
     /// The OS's capabilities and the OS-only state its panes show.
     platform: platform::PlatformState,
@@ -544,7 +530,6 @@ pub(crate) struct Ui {
 #[derive(Clone, Copy, Debug)]
 struct Drafts {
     vocabulary: bool,
-    labs: labs::LabDrafts,
 }
 
 impl Ui {
@@ -564,31 +549,11 @@ impl Ui {
         let store = host::history(&connect, settings.history_retention);
         #[cfg(target_os = "linux")]
         let paste = connect.is_some().then(paste_access::detect).flatten();
-        #[cfg(target_os = "linux")]
-        let clipboard_unrestorable =
-            connect.is_some() && crate::linux::clipboard::wayland_without_data_control();
-        #[cfg(target_os = "linux")]
-        let compositor_hotkeys = connect.is_some()
-            && crate::linux::session::LinuxSession::detect().is_wayland()
-            && crate::linux::paste::wayland_offers("xx_hotkey_manager_v1");
         let mut ui = Self::with(settings, Service::Pending(connect));
         ui.error = error;
         #[cfg(target_os = "linux")]
         {
             ui.platform.paste = paste;
-            ui.platform.clipboard_unrestorable = clipboard_unrestorable;
-            ui.platform.compositor_hotkeys = compositor_hotkeys;
-        }
-        // A mouse-button shortcut went back to its default: say so once.
-        if ui.settings.mouse_shortcut_notice {
-            let base = ui.settings.clone();
-            ui.settings.mouse_shortcut_notice = false;
-            if let Err(error) = base.update(&ui.settings).map(|saved| ui.settings = saved) {
-                tracing::warn!(%error, "could not clear the mouse shortcut note");
-            }
-            ui.error.get_or_insert_with(|| {
-                tr("Mouse shortcuts are in Labs now, so your mouse-button shortcut went back to the default. Turn on Labs › Mouse shortcuts to use one again.").to_owned()
-            });
         }
         ui.history = history::HistoryPane::shared(store);
         ui.output = output::OutputPane::live();
@@ -619,16 +584,12 @@ impl Ui {
             microphones: Ok(Default::default()),
             microphones_route: None,
             microphones_listed_at: 0.0,
-            input_sources_listed_at: f64::NEG_INFINITY,
             microphones_listing: None,
             mic_level: general::MicLevel::default(),
             find: Default::default(),
-            shortcuts: Default::default(),
             pared_down: crate::app_paths::is_enbate7(),
-            labs_open: false,
             #[cfg(hex_capture)]
             capture_folds: capture::Folds::default(),
-            lab_store: labs::Store::default(),
             build_preview: None,
             #[cfg(all(target_os = "macos", hex_capture))]
             paste_preview: paste_picker::Preview::default(),
@@ -643,7 +604,6 @@ impl Ui {
             captures: captures::CapturesPane::default(),
             #[cfg(all(hex_capture, not(target_os = "macos")))]
             capture_folder: None,
-            applications: applications::Applications::default(),
             waker: None,
             output: output::OutputPane::default(),
             picker: picker::Picker::default(),
@@ -689,7 +649,6 @@ impl Ui {
             || self.draft_since.is_some()
             || self.tour.is_some()
             || self.modal.is_some()
-            || self.history.playback.is_some()
             || live_pane
     }
 
@@ -745,19 +704,10 @@ impl Ui {
         if candidate.vocabulary != submitted.vocabulary {
             self.vocabulary.reload(&candidate.vocabulary);
         }
-        self.lab_store.rebase_labs(&submitted.labs, &candidate.labs);
         self.settings = candidate;
         self.vocabulary.committed();
         self.draft_since = None;
-        self.settings_changed();
         true
-    }
-
-    /// Leave unavailable views when local or external settings change.
-    fn settings_changed(&mut self) {
-        if self.pane == Pane::Shortcuts {
-            leave_hidden_pane(self);
-        }
     }
 
     /// The settings with every text field's current text applied.
@@ -772,7 +722,6 @@ impl Ui {
         {
             candidate.vocabulary = self.vocabulary.project();
         }
-        self.lab_store.project(&mut candidate);
         candidate
     }
 
@@ -782,7 +731,6 @@ impl Ui {
         Drafts {
             vocabulary: self.vocabulary.drafts_dirty
                 && !self.vocabulary.matches_saved(&settings.vocabulary),
-            labs: self.lab_store.drafts(settings),
         }
     }
 
@@ -934,14 +882,7 @@ impl Ui {
             if !drafts.vocabulary && service.vocabulary != self.settings.vocabulary {
                 self.vocabulary.reload(&service.vocabulary);
             }
-            // A lab field follows its lab and its saved text: only a saved
-            // text that actually changed may reset the field, so any other
-            // external save leaves its focus and caret alone. A lab toggled
-            // elsewhere resyncs it, dropping a stale draft.
-            self.lab_store
-                .follow_saved(&self.settings.labs, &service.labs, drafts.labs);
             self.settings = service.clone();
-            self.settings_changed();
         }
         self.settings.source = service.source.clone();
         self.service_settings = Some(service);
@@ -983,7 +924,6 @@ impl Ui {
             Modal::SoundSets => sound_sets::on_close(self),
             Modal::Vocabulary => vocabulary::on_close(self),
             Modal::FixWord => history::fix::on_close(self),
-            Modal::HistoryStats => {}
         }
     }
 
@@ -1000,15 +940,13 @@ impl Ui {
         self.close_modal();
     }
 
-    /// End just the interactions that belong to the outgoing view. Labs
-    /// shares General's pane value, but it still leaves General's controls.
+    /// End just the interactions that belong to the outgoing view.
     fn leave_pane(&mut self) {
         self.flush_drafts();
         settings::cancel_capture(self);
         self.open = None;
         models::close(self);
         self.close_dialogs();
-        self.output.fix_copied = None;
         self.output.delete_armed = None;
         self.history.clear_armed = false;
         self.history.delete_armed = None;
@@ -1023,16 +961,15 @@ impl Ui {
     /// Switches panes at once: the new pane replaces the old without a fade,
     /// already at rest (a grant's morph doesn't replay).
     fn select_pane(&mut self, pane: Pane, tx: &mut Tx) {
-        if self.pane == pane && !self.labs_open {
+        if self.pane == pane {
             return;
         }
         tx.settle();
         self.leave_pane();
-        self.labs_open = false;
         self.pane = pane;
         match pane {
             Pane::General => self.host.refresh_login_item(&mut self.platform),
-            Pane::History => self.history.reload(self.settings.labs.history_stats),
+            Pane::History => self.history.reload(),
             #[cfg(hex_capture)]
             Pane::Annotate => {
                 self.ask(platform::PlatformRequest::Scrawl(
@@ -1058,7 +995,7 @@ fn on_key(ui: &mut Ui, event: &rune::KeyEvent, tx: &mut Tx) -> bool {
         // The popover's field and modal scope own this key, not pane shortcuts.
         return false;
     }
-    if find_popover::open_key(ui, event, tx) || shortcuts::on_key(ui, event, tx) {
+    if find_popover::open_key(ui, event, tx) {
         return true;
     }
     // Ctrl+Q quits Enbate7 on Linux, as Quit Enbate7 in the sidebar does (#808).
@@ -1068,18 +1005,13 @@ fn on_key(ui: &mut Ui, event: &rune::KeyEvent, tx: &mut Tx) -> bool {
         ui.quit();
         return true;
     }
-    // Labs keeps ⌘F (Ctrl+F off macOS) local.
-    if ui.labs_open && ui.find.local_find_allowed(event) {
-        labs::focus_search(ui);
-        return true;
-    }
     if let rune::Key::Command(digit @ '1'..='9') = event.key
         && !event.mods.alt
         && ui.modal.is_none()
         && ui.tour.is_none()
     {
         let index = digit as usize - '1' as usize;
-        let pane = labs::order(ui).get(index).copied();
+        let pane = sidebar::main_panes(ui).get(index).copied();
         if let Some(pane) = pane {
             ui.select_pane(pane, tx);
         }
@@ -1115,7 +1047,6 @@ fn on_key(ui: &mut Ui, event: &rune::KeyEvent, tx: &mut Tx) -> bool {
 
 fn setup(ui: &mut Ui, waker: Waker) {
     ui.waker = Some(waker.clone());
-    ui.applications.icon_cache = Some(rune::ImageCache::new(waker.clone()));
     #[cfg(hex_capture)]
     ui.captures.set_cache(rune::ImageCache::new(waker.clone()));
     if let Service::Pending(connect) = &mut ui.service {
@@ -1164,10 +1095,7 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
     {
         changed |= history::unified::poll(ui);
     }
-    changed |= ui.applications.poll();
-    changed |= applications::poll_chooser(ui);
     changed |= model_import::poll(ui);
-    changed |= vocabulary::poll(ui);
     changed |= found::poll(ui);
     let login_unknown = ui.platform.login_item.is_none();
     changed |= settings::poll_microphones(ui);
@@ -1189,10 +1117,6 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
     }
     platform_settings::update_shown_permissions(ui);
     changed |= ui.host.poll(&mut ui.platform);
-    #[cfg(not(target_os = "macos"))]
-    {
-        changed |= settings::poll_input_sources(ui, clock);
-    }
     // macOS reports the login item moments after launch; its switch replaces
     // "Checking…" at once instead of fading in and reflowing the row.
     if login_unknown && ui.platform.login_item.is_some() {
@@ -1242,48 +1166,31 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     let text_scale = cx.system_text_scale();
     cx.zoom(text_scale);
     ui.window_scale.observe(text_scale, cx.window_size());
-    let dark = crate::labs::window_dark(&ui.settings.labs, cx.system_dark());
-    let refined = crate::labs::refined_navigation(&ui.settings.labs);
-    let p = controls::settings_paint(
-        Paint::window_with(dark, cx.env().scale, refined).viewport(cx.window_size()),
-        ui,
-    )
-    .landing(find_popover::landing(ui));
+    let dark = cx.system_dark();
+    let p = Paint::window(dark, cx.env().scale)
+        .viewport(cx.window_size())
+        .landing(find_popover::landing(ui));
     #[cfg(hex_live_knobs)]
     let p = knobs::paint(p, ui);
-    // The native title bar takes the window's background and light/dark mode,
-    // so its text and buttons stay readable while Labs › Appearance forces a
-    // theme. winit repaints the frame from the OS theme on every settings
-    // broadcast, so `match_title_bar` records this frame's theme and a window
-    // subclass re-applies it after each one while a theme is forced.
+    // The native title bar takes the window's background and light/dark mode.
     #[cfg(target_os = "windows")]
-    crate::windows::rune::match_title_bar(
-        if p.rows_v2 { p.k.c.page } else { p.k.c.bg_deep },
-        dark,
-        cx.system_dark(),
-    );
+    crate::windows::rune::match_title_bar(p.k.c.bg_deep, dark);
     // Menus and popovers mount above the page (rune-kit overlays).
     let mut layer = Vec::new();
     let (actions, body) = match ui.pane {
-        _ if ui.labs_open => (
-            labs::header_actions(ui, p),
-            labs::page(ui, p, cx, &mut layer),
-        ),
         Pane::General => (Vec::new(), general::pane(ui, p, &mut layer)),
-        Pane::Shortcuts => shortcuts::pane(ui, p),
         Pane::Output => (Vec::new(), output::pane(ui, p, &mut layer)),
-        Pane::History => history::pane(ui, p, &mut layer),
+        Pane::History => history::pane(ui, p),
         #[cfg(hex_capture)]
         Pane::Annotate => (Vec::new(), capture::annotate_pane(ui, p, &mut layer)),
     };
     // A feature that is off names itself on its setup screen: no pane
     // header sits above it.
-    let setup = !ui.labs_open
-        && match ui.pane {
-            #[cfg(hex_capture)]
-            Pane::Annotate => capture::annotate_setup_shown(ui),
-            _ => false,
-        };
+    let setup = match ui.pane {
+        #[cfg(hex_capture)]
+        Pane::Annotate => capture::annotate_setup_shown(ui),
+        _ => false,
+    };
     let margin = tune!(p, panel_pad, 8.0);
     let mut panel = col()
         .key("panel")
@@ -1299,7 +1206,7 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     if !setup {
         panel = panel
             .child(sidebar::pane_header_for(ui, p, actions))
-            .children((!p.rows_v2).then(|| pane_header_rule(p)));
+            .child(pane_header_rule(p));
     }
     // With no header, the setup screen's empty top still moves the window.
     let body = if setup {
@@ -1313,12 +1220,7 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     let window = row()
         .key("window")
         .role("none")
-        .fill(tune!(
-            p,
-            window_fill,
-            surface,
-            if p.rows_v2 { p.k.c.page } else { p.k.c.bg_deep }
-        ))
+        .fill(tune!(p, window_fill, surface, p.k.c.bg_deep))
         .hover_motion_within(Anim::INSTANT, Anim::INSTANT)
         .child(sidebar(ui, p, cx))
         .child(panel);
@@ -1329,9 +1231,6 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
         Some(Modal::SoundSets) => layer.extend(sound_sets::modal(ui, p)),
         Some(Modal::Vocabulary) => layer.extend(vocabulary::modal(ui, p)),
         Some(Modal::FixWord) => layer.extend(history::fix::modal(ui, p).into_iter().flatten()),
-        Some(Modal::HistoryStats) => {
-            layer.extend(history::stats_modal(ui, p, cx).into_iter().flatten());
-        }
         None => {}
     }
     #[cfg(all(target_os = "macos", hex_capture))]
@@ -1381,8 +1280,5 @@ mod accessibility_tests;
 #[cfg(test)]
 mod snap_isolation;
 
-#[cfg(test)]
-mod keyboard_model_tests;
-
-#[cfg(test)]
-mod settings_rows_tests;
+#[cfg(all(test, any(hex_live_knobs, target_os = "linux", target_os = "macos")))]
+mod knobs_tests;

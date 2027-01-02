@@ -24,12 +24,10 @@ use std::time::Duration;
 
 use color_eyre::Result;
 use color_eyre::eyre::eyre;
-use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::Graphics::Dwm::{
     DWMWA_CAPTION_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute,
 };
-use windows_sys::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
-use windows_sys::Win32::UI::WindowsAndMessaging::{WM_NCDESTROY, WM_SETTINGCHANGE};
 
 use crate::app_settings::AppSettings;
 use crate::control::{CaptureAction, ControlError, ControlReply, Pane};
@@ -76,9 +74,6 @@ pub(crate) enum Request {
         language: String,
     },
     CancelModel,
-    /// Labs › Model switch shortcut, or `enbate7 model switch`: swap the
-    /// dictation model with the saved other one, installed only.
-    SwapModel,
     /// The window saved `settings.json`; adopt it.
     ReloadSettings,
     /// The tray's Enable / Disable Enbate7.
@@ -98,19 +93,10 @@ pub(crate) enum ShortcutTarget {
     #[default]
     Dictation,
     PasteLast,
-    /// Annotate (the `capture` experiment).
+    /// Annotate.
     Capture,
     /// Dictate without processing.
     RawDictation,
-    /// Labs › Terminal paste shortcut: dictates like dictation and always
-    /// pastes with Ctrl+Shift+V.
-    TerminalPaste,
-    /// Labs › Second dictation shortcut: another key that dictates exactly
-    /// like the dictation shortcut.
-    SecondDictation,
-    /// Labs › Model switch shortcut: swaps the dictation model with the
-    /// saved other one.
-    ModelSwitch,
     /// Toggle mode's cancel shortcut.
     Cancel,
 }
@@ -198,7 +184,6 @@ pub fn open(event_path: PathBuf, shutdown: &'static AtomicBool, start_hidden: bo
         return Ok(());
     }
     name_ui_thread();
-    crate::labs::log_launch();
     shutdown.store(false, Ordering::Relaxed);
     let launch = AppSettings::load_for_launch();
     let settings_error = launch
@@ -287,9 +272,6 @@ pub fn open(event_path: PathBuf, shutdown: &'static AtomicBool, start_hidden: bo
         &event_path,
         control_calls,
         Some(dictation_controls),
-        Some(crate::local_api::Processing::installed(
-            crate::local_api::processing::dictation_processor(mode_runtime.clone()),
-        )),
     );
     let quit = window.clone();
     let runtime_tray = tray.clone();
@@ -396,7 +378,6 @@ fn run_runtime(
     mode_runtime: crate::dictation::modes::SharedRuntime,
 ) {
     let mut tray_view = None;
-    let mut tray_dictation_audio = None;
     indicator.set_position(settings.indicator_position);
     let mut host = WindowsDesktopHost::new(
         event_path,
@@ -459,26 +440,10 @@ fn run_runtime(
                 wake();
             }
         }
-        // Labs › Copy dictation audio: listed while the lab is on, and
-        // enabled while a kept recording can be copied. The gate comes
-        // first, and this only reads History with a tray, so an off lab
-        // costs one atomic read; it joins the rebuild condition so a copy
-        // that appears or expires redraws the menu without a publish.
-        let dictation_audio = if tray.is_some() && crate::labs::copy_dictation_audio() {
-            Some(
-                host.history()
-                    .as_ref()
-                    .and_then(crate::history::recordings::newest_copyable)
-                    .is_some(),
-            )
-        } else {
-            None
-        };
         if let Some(tray) = tray
-            && (changed || tray_view.is_none() || tray_dictation_audio != dictation_audio)
+            && (changed || tray_view.is_none())
         {
-            tray_dictation_audio = dictation_audio;
-            let view = tray_view_for(&published, dictation_audio);
+            let view = tray_view_for(&published);
             if tray_view.as_ref() != Some(&view) {
                 tray.set_tooltip(view.tooltip());
                 tray.set_menu(view.menu());
@@ -633,10 +598,6 @@ impl crate::control::host::Host for WindowsControl {
         })
     }
 
-    fn model_switch(&self) -> std::result::Result<(), ControlError> {
-        self.send(Request::SwapModel)
-    }
-
     fn cancel_model(&self) {
         let _ = self.runtime.send(Request::CancelModel);
     }
@@ -697,20 +658,17 @@ impl crate::control::host::Host for WindowsControl {
 // The tray and the window icon
 
 /// What the tray shows for what the runtime published.
-fn tray_view_for(published: &Published, dictation_audio: Option<bool>) -> TrayView {
-    TrayView {
-        dictation_audio,
-        ..TrayView::new(
-            published.listener.running,
-            published.state,
-            &published.update_status,
-            crate::desktop::tray_menu::model_menu_entries(
-                &published.settings,
-                published.transcription.preparing.is_some(),
-                crate::transcription::models::is_installed,
-            ),
-        )
-    }
+fn tray_view_for(published: &Published) -> TrayView {
+    TrayView::new(
+        published.listener.running,
+        published.state,
+        &published.update_status,
+        crate::desktop::tray_menu::model_menu_entries(
+            &published.settings,
+            published.transcription.preparing.is_some(),
+            crate::transcription::models::is_installed,
+        ),
+    )
 }
 
 thread_local! {
@@ -758,23 +716,13 @@ static TITLED_WINDOW: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
 /// frame names a theme.
 static CAPTION: Mutex<Option<Caption>> = Mutex::new(None);
 
-/// A caption theme: the window background's COLORREF (`0x00bbggrr`), whether
-/// the window is dark, and the OS theme when it was applied.
-///
-/// The OS theme is part of the key because winit repaints the native frame
-/// from it on every `WM_SETTINGCHANGE` (`dark_mode.rs`'s `try_theme`), not
-/// only when the OS theme changed, so [`keep_caption`] writes a forced theme
-/// back after each one. When the OS theme does change, the key changes too,
-/// and the next frame repaints the caption for the new pair.
+/// A caption theme: the window background's COLORREF (`0x00bbggrr`), and
+/// whether the window is dark.
 #[derive(Clone, Copy, PartialEq)]
 struct Caption {
     color: u32,
     dark: bool,
-    system_dark: bool,
 }
-
-/// Identifies Enbate7's caption subclass among any others on the window.
-const CAPTION_SUBCLASS: usize = 1;
 
 /// Blends the native title bar into the window: DWM paints the caption the
 /// window's background color once a frame has named it, and draws its text
@@ -782,81 +730,24 @@ const CAPTION_SUBCLASS: usize = 1;
 /// icon and title, the frame, its resize edges, and the caption buttons.
 fn blend_title_bar(hwnd: HWND) {
     TITLED_WINDOW.store(hwnd, Ordering::Relaxed);
-    // SAFETY: `hwnd` is the settings window Rune just created, and the proc
-    // outlives it. Installing the same proc and id on the same window again
-    // replaces the reference data instead of being refused, which is harmless:
-    // it carries none, and re-applying the caption is idempotent besides.
-    unsafe {
-        SetWindowSubclass(hwnd, Some(keep_caption), CAPTION_SUBCLASS, 0);
-    }
     let caption = *lock(&CAPTION);
     if let Some(caption) = caption {
         set_title_bar(hwnd, caption);
     }
 }
 
-/// Puts a forced caption back after a settings broadcast, and drops this
-/// subclass when the window goes away.
-///
-/// winit handles `WM_SETTINGCHANGE` by repainting the frame from the OS theme
-/// (`dark_mode.rs`'s `try_theme`) on every broadcast, not only when the theme
-/// changed, and sends `ThemeChanged` only for a real change. An unrelated
-/// broadcast (an accent colour, region, or environment change) therefore
-/// leaves a forced appearance overwritten: the view's cached theme did not
-/// change, so it does not re-apply it. Running after the next proc, which is
-/// winit's, gives the last word back to the theme the view last resolved. The
-/// caption is written only while Appearance forces a theme different from the
-/// OS (`dark` against `system_dark`); when it follows the OS, or is off, the
-/// frame winit just painted is already the one asked for, and a real OS theme
-/// change repaints it from the next frame, whose key changed.
-unsafe extern "system" fn keep_caption(
-    hwnd: HWND,
-    message: u32,
-    wparam: WPARAM,
-    lparam: LPARAM,
-    _subclass: usize,
-    _data: usize,
-) -> LRESULT {
-    if message == WM_NCDESTROY {
-        // SAFETY: `keep_caption` was installed under `CAPTION_SUBCLASS` on
-        // `hwnd`, which still exists while its window procedure handles the
-        // destroy notification, so this removes exactly this proc's entry
-        // before the chain forwards it. comctl32 also frees the chain with the
-        // window; removing it first just does that while the handle is usable.
-        unsafe {
-            RemoveWindowSubclass(hwnd, Some(keep_caption), CAPTION_SUBCLASS);
-        }
-    }
-    // SAFETY: Windows passes this window's message and parameters, and the
-    // next proc in the chain is the one winit installed for it.
-    let result = unsafe { DefSubclassProc(hwnd, message, wparam, lparam) };
-    if message == WM_SETTINGCHANGE {
-        // Copy the theme out before DWM is asked: a guard taken in an `if`'s
-        // condition would be held until that statement ends.
-        let caption = *lock(&CAPTION);
-        if let Some(caption) = caption
-            && caption.dark != caption.system_dark
-        {
-            set_title_bar(hwnd, caption);
-        }
-    }
-    result
-}
-
 /// Paints the settings window's caption `background` and light/dark mode, so
 /// the title bar reads as part of the window. Called every frame with the
-/// current theme; DWM is asked only when the caption's theme changes (the
-/// window's theme, or the OS theme winit last copied onto the frame).
+/// current theme; DWM is asked only when the caption's theme changes.
 /// Windows 10 has no caption colour, so DWM keeps its own caption background
 /// (light or dark with the same flag; before build 19041 it ignores attribute
 /// 20 and keeps the OS caption), and its text and buttons follow `dark`.
-pub(crate) fn match_title_bar(background: rune::Color, dark: bool, system_dark: bool) {
+pub(crate) fn match_title_bar(background: rune::Color, dark: bool) {
     let [r, g, b, _] = background.premul_srgb(1.0);
     let byte = |channel: f32| (channel.clamp(0.0, 1.0) * 255.0).round() as u32;
     let caption = Caption {
         color: byte(r) | byte(g) << 8 | byte(b) << 16,
         dark,
-        system_dark,
     };
     {
         let mut last = lock(&CAPTION);
@@ -917,16 +808,6 @@ fn create_tray(window: rune::AppHandle<Ui>) -> Result<rune::Tray> {
         rune::TrayEvent::Menu(id) => match TrayCommand::from_id(&id) {
             Some(TrayCommand::Show) => window.open(),
             Some(TrayCommand::Quit) => window.quit(),
-            Some(TrayCommand::CopyLastDictationAudio) => {
-                if !crate::labs::copy_dictation_audio() {
-                    return;
-                }
-                if let Err(error) = crate::history::recordings::copy_newest(
-                    runtime().and_then(|runtime| runtime.history()).as_ref(),
-                ) {
-                    tracing::warn!(%error, "could not copy the last dictation's audio");
-                }
-            }
             Some(command) => {
                 let Some(runtime) = runtime() else { return };
                 let published = runtime.published();
@@ -951,7 +832,7 @@ fn create_tray(window: rune::AppHandle<Ui>) -> Result<rune::Tray> {
                     TrayCommand::CheckForUpdates => {
                         Request::Desktop(DesktopAction::CheckForUpdates)
                     }
-                    TrayCommand::Show | TrayCommand::Quit | TrayCommand::CopyLastDictationAudio => {
+                    TrayCommand::Show | TrayCommand::Quit => {
                         return;
                     }
                 };

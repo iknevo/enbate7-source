@@ -94,7 +94,7 @@ fn job(ui: &Ui, id: u64, cancelled: Arc<AtomicBool>) -> Option<Box<dyn FnOnce() 
     #[cfg(test)]
     let writer = ui.history.rewriting.writer;
     if let Some(entry) = ui.history.entry(id) {
-        if !matches!(entry.kind, HistoryKind::Dictation | HistoryKind::Send) {
+        if entry.kind != HistoryKind::Dictation {
             return None;
         }
         let store = ui.history.store.clone();
@@ -118,12 +118,8 @@ fn job(ui: &Ui, id: u64, cancelled: Arc<AtomicBool>) -> Option<Box<dyn FnOnce() 
                 application: entry.application.clone(),
                 ..ContextSnapshot::default()
             };
-            let written = profiles.process_api_cancellable(
-                &entry.raw_text,
-                entry.language.as_deref().unwrap_or("auto"),
-                &context,
-                &cancelled,
-            );
+            let written =
+                profiles.process_api_cancellable(&entry.raw_text, "auto", &context, &cancelled);
             if let Some(reason) = written.observation.and_then(|one| one.fallback) {
                 return Err(reason);
             }
@@ -207,7 +203,7 @@ pub(super) fn poll(ui: &mut Ui) -> bool {
     let changed = !answers.is_empty();
     for (id, text) in answers {
         if ui.history.store.is_some() && ui.history.entry(id).is_some() {
-            ui.history.reload(ui.settings.labs.history_stats);
+            ui.history.reload();
         } else if let Some(entry) = ui.history.entries.iter_mut().find(|entry| entry.id == id) {
             entry.final_text = text;
         } else {
@@ -229,13 +225,13 @@ pub(super) fn poll(ui: &mut Ui) -> bool {
 pub(super) fn keep_open(ui: &mut Ui, id: u64, rewriting: bool) {
     let selected = ui.history.selected;
     let dictation = ui.history.entry(id).is_some();
-    ui.history.reload(ui.settings.labs.history_stats);
+    ui.history.reload();
     let gone = !dictation || ui.history.entry(id).is_none();
     if (gone || rewriting) && !ui.history.search.text.is_empty() {
         ui.history.search = TextEdit::default();
         // Reading the list keeps the open dictation in it, however old it is.
         ui.history.selected = selected;
-        ui.history.reload(ui.settings.labs.history_stats);
+        ui.history.reload();
     }
     ui.history.selected = selected;
 }

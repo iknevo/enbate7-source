@@ -1,11 +1,10 @@
-//! Snapshot first; serialize, fsync and sweep without the history mutex.
+//! Snapshot first; serialize and fsync without the history mutex.
 use super::*;
 use std::io::Write;
 use std::sync::Mutex;
 
 pub(super) struct Snapshot {
     path: PathBuf,
-    recordings: PathBuf,
     entries: std::sync::Arc<Vec<HistoryEntry>>,
     next_id: u64,
     revision: u64,
@@ -17,12 +16,11 @@ impl Snapshot {
     fn new(store: &HistoryStore) -> Self {
         Self {
             path: store.path.clone(),
-            recordings: store.recordings.clone(),
             entries: std::sync::Arc::clone(&store.entries),
             next_id: store.next_id,
             revision: store.revision,
             #[cfg(test)]
-            hook: store.deferred.persist_hook.clone(),
+            hook: store.persist_hook.clone(),
         }
     }
 
@@ -53,15 +51,7 @@ impl Snapshot {
             let _ = fs::remove_file(&temporary);
             return Err(error);
         }
-        let state = file_state(&self.path);
-        let kept: std::collections::HashSet<u64> = self
-            .entries
-            .iter()
-            .filter(|entry| entry.has_recording())
-            .map(|entry| entry.id)
-            .collect();
-        recordings::sweep(&self.recordings, self.next_id, |id| kept.contains(&id));
-        Ok(state)
+        Ok(file_state(&self.path))
     }
 
     fn commit(&self, store: &mut HistoryStore, state: Option<(SystemTime, u64)>) {
@@ -89,7 +79,6 @@ impl HistoryStore {
         self.touch();
         if self.defer_saves {
             self.unsaved = true;
-            self.cancel_recordings();
             return Ok(());
         }
         self.write_entries()
@@ -103,21 +92,15 @@ impl HistoryStore {
     }
 }
 
-/// Caller owns the I/O lane through every pass, including audio and usage.
+/// Caller owns the I/O lane through every pass.
 /// Never acquire that lane while holding the store mutex.
 pub(super) fn save(store: &Mutex<HistoryStore>) -> io::Result<()> {
     loop {
         refresh_inner(store, true);
-        super::deferred::drain(store);
         let snapshot = {
             let store = store.lock().unwrap_or_else(|e| e.into_inner());
-            if !store.unsaved && !store.prune_pending && !store.deferred.pending() {
+            if !store.unsaved && !store.prune_pending {
                 return Ok(());
-            }
-            // An audio record arriving during drain must be written before
-            // the JSON snapshot advertises its recording.
-            if store.deferred.pending() {
-                continue;
             }
             Snapshot::new(&store)
         };
@@ -183,7 +166,6 @@ fn refresh_inner(store: &Mutex<HistoryStore>, merge_local: bool) {
         let entries = merge_entries(&store.disk_entries, &store.entries, &shared);
         if entries != *store.entries {
             store.entries = std::sync::Arc::new(entries);
-            store.cancel_recordings();
             store.touch();
         }
     } else {

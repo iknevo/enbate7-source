@@ -1,8 +1,7 @@
 //! The sidebar's update: Restart to update or Download update, and under Restart to update what the staged update changes.
 
 use super::controls::PushSize;
-use super::sidebar::FOOTER_LINE;
-use super::sidebar_v2::footer_pad;
+use super::sidebar::{FOOTER_LINE, SIDEBAR_PAD};
 use super::*;
 use rune::{Color, TextStyle};
 
@@ -15,8 +14,7 @@ const ENBATE7_NOTE_LINES: usize = 2;
 const ENBATE7_NOTE_GAP: f32 = 6.0;
 
 /// An available update, as a secondary button with a dot, as wide as the
-/// sidebar's items. Labs › New settings window makes it a small button only
-/// as wide as its words, led by a glyph instead of the dot.
+/// sidebar's items.
 pub(super) fn control(ui: &Ui, p: Paint) -> Option<El> {
     let status = &ui.view.as_ref()?.update_status;
     let offer = crate::updater::offer(status)?;
@@ -27,20 +25,7 @@ pub(super) fn control(ui: &Ui, p: Paint) -> Option<El> {
     let button = rune_kit::Button::new(label.clone())
         .variant(rune_kit::ButtonVariant::Neutral)
         .on_press(move |ui: &mut Ui| ui.send(Request::Desktop(action.clone())));
-    Some(if p.rows_v2 {
-        let glyph = match status {
-            DesktopUpdateStatus::ReadyToRestart => &sidebar_v2::UPDATE_RESTART,
-            _ => &sidebar_v2::UPDATE_DOWNLOAD,
-        };
-        button
-            .leading_with(move |color| icon(glyph, 16.0).color(color).a11y_hidden())
-            .build_small_push(p.k)
-            .key("sidebar-update")
-            .self_start()
-            .pl(sidebar_v2::INSET)
-            .ml(sidebar_v2::INSET)
-            .my(sidebar_v2::INSET)
-    } else {
+    Some(
         button
             .label_with(move |font, color| {
                 row()
@@ -51,8 +36,8 @@ pub(super) fn control(ui: &Ui, p: Paint) -> Option<El> {
                     .child(text(label).key("label").font(font).color(color))
             })
             .build_push(p.k)
-            .key("sidebar-update")
-    })
+            .key("sidebar-update"),
+    )
 }
 
 /// What the staged update changes, while Restart to update shows: a link to its
@@ -73,7 +58,7 @@ pub(super) fn notes(ui: &Ui, p: Paint) -> Option<El> {
     let link = row()
         .key("whats-new")
         .h(FOOTER_LINE)
-        .px(footer_pad(p))
+        .px(SIDEBAR_PAD)
         .center_y()
         .self_start()
         .radius(p.k.radius.sm)
@@ -107,7 +92,7 @@ pub(super) fn notes(ui: &Ui, p: Paint) -> Option<El> {
                 .key(format!("item{index}"))
                 .font(p.k.ty.small)
                 .color(p.faint())
-                .px(footer_pad(p));
+                .px(SIDEBAR_PAD);
             // Either way a screen reader gets the whole note.
             if lines == 1 {
                 note.truncate()
@@ -131,7 +116,7 @@ pub(super) fn styled_line(p: Paint, key: &str, words: &str, font: TextStyle, col
     row()
         .key(key)
         .h(FOOTER_LINE)
-        .px(sidebar_v2::footer_pad(p))
+        .px(SIDEBAR_PAD)
         .center_y()
         .self_start()
         .radius(p.k.radius.sm)
@@ -155,15 +140,12 @@ mod tests {
 
     #[test]
     fn restart_to_update_restarts_on_one_press() {
-        for rows in [false, true] {
-            let mut rt = runtime("mac-update-ready");
-            rt.state.settings.labs.new_settings_window = rows;
-            rt.invalidate();
-            rt.settle_all();
-            rt.frame(0.0);
-            assert_eq!(node(&rt, "sidebar-update")["name"], "Restart to update");
-            press_update(&mut rt, DesktopAction::RestartIntoUpdate);
-        }
+        let mut rt = runtime("mac-update-ready");
+        rt.invalidate();
+        rt.settle_all();
+        rt.frame(0.0);
+        assert_eq!(node(&rt, "sidebar-update")["name"], "Restart to update");
+        press_update(&mut rt, DesktopAction::RestartIntoUpdate);
     }
 
     #[test]

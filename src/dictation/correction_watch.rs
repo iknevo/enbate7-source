@@ -1,4 +1,4 @@
-//! Labs › Learn from corrections: after a dictation is pasted, one watch
+//! Learn from corrections: after a dictation is pasted, one watch
 //! reads that field back while the person fixes it, and
 //! [`learned_terms`](crate::dictation::correction_terms::learned_terms)
 //! decides which words the fix taught.
@@ -25,7 +25,7 @@ const WATCH: std::time::Duration = std::time::Duration::from_secs(5 * 60);
 /// Why a tick ended the watch.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Stop {
-    /// Labs › Learn from corrections turned off: learn nothing.
+    /// Learn from corrections turned off: learn nothing.
     Off,
     /// A newer paste started, so only text read before it is compared.
     Superseded,
@@ -38,15 +38,15 @@ enum Stop {
 }
 
 impl Stop {
-    /// Whether the field's final text still teaches its correction. Only the
-    /// lab turning off discards it.
+    /// Whether the field's final text still teaches its correction. Only
+    /// turning the setting off discards it.
     fn learns(self) -> bool {
         !matches!(self, Self::Off)
     }
 }
 
 /// Why a tick ends the watch before its field is read, checked in this
-/// order: the lab (off learns nothing, so it wins every later reason), a
+/// order: the setting (off learns nothing, so it wins every later reason), a
 /// newer paste, then the deadline.
 fn ending(current: bool, gate: bool, expired: bool) -> Option<Stop> {
     if !gate {
@@ -73,10 +73,10 @@ fn reading(current: bool, text: Option<String>) -> Result<String, Stop> {
 }
 
 /// Whether a finished output leaves a field to watch: it pasted into one
-/// (`pasted`), never copied instead, and never sent it away.
+/// (`pasted`) and never copied instead.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-fn watches(pasted: bool, copied: bool, sent: bool) -> bool {
-    pasted && !copied && !sent
+fn watches(pasted: bool, copied: bool) -> bool {
+    pasted && !copied
 }
 
 /// `entries` with `terms` added as plain terms and `promoted` confusion pairs
@@ -158,18 +158,15 @@ fn learn_from_edit(
 }
 
 /// Starts a watch when a finished output really pasted `inserted` into a
-/// field: not a copy, not a YOLO send, and only while Labs › Learn from
-/// corrections is on. Runs on the ordered output worker, so the field is the
+/// field: not a copy, and only while Learn from corrections is on. Runs on the ordered output worker, so the field is the
 /// one the paste just reached; the watch thread only reads it. `generation`
-/// is [`crate::paste::paste_generation`] read right after the paste: a YOLO
-/// paste whose Return never went starts its watch later, and a newer paste in
-/// between must look newer to it.
+/// is [`crate::paste::paste_generation`] read right after the paste, so a
+/// newer paste in between looks newer to the watch.
 #[cfg(target_os = "macos")]
 pub(crate) fn watch_paste(
     inserted: &str,
     target: crate::parakeet::TranscriptionTarget,
     mode: crate::paste::PasteMode,
-    sent: bool,
     generation: u64,
 ) {
     let pasted = matches!(
@@ -177,11 +174,8 @@ pub(crate) fn watch_paste(
         crate::parakeet::TranscriptionTarget::Paste
             | crate::parakeet::TranscriptionTarget::RawPaste
     );
-    if !watches(
-        pasted,
-        matches!(mode, crate::paste::PasteMode::CopyOnly),
-        sent,
-    ) || !crate::app_settings::learn_from_corrections()
+    if !watches(pasted, matches!(mode, crate::paste::PasteMode::CopyOnly))
+        || !crate::app_settings::learn_from_corrections()
     {
         return;
     }
@@ -239,7 +233,7 @@ fn follow(focus: crate::accessibility::PasteFocus, inserted: String, generation:
 /// The field's text once the app has taken the paste: the app handles ⌘V
 /// after Enbate7's paste returns, so the first read is retried every [`POLL`]
 /// for up to [`LANDING`] until the field holds what was inserted. `None`
-/// when the lab turns off, a newer paste starts, the focus moves, the read
+/// when the setting turns off, a newer paste starts, the focus moves, the read
 /// outlives its generation, or the paste never lands: a paste no watch can
 /// see teaches nothing.
 #[cfg(target_os = "macos")]
@@ -297,7 +291,7 @@ fn tick(
     reading(crate::paste::paste_generation() == generation, text)
 }
 
-/// Learns from the field's final text while Labs › Learn from corrections is
+/// Learns from the field's final text while Learn from corrections is
 /// still on, updating the bounded confusion-pair store and saving any new
 /// terms or `>= 2`-hit `sounds_like` promotions. Returns how many vocabulary
 /// updates were saved.
@@ -378,7 +372,7 @@ mod tests {
 
     #[test]
     fn a_tick_stops_in_the_order_the_watch_reads() {
-        // A lab turned off learns nothing even on a superseded, expired tick.
+        // The setting turned off learns nothing even on a superseded, expired tick.
         assert_eq!(ending(false, false, true), Some(Stop::Off));
         // A newer paste wins over the deadline.
         assert_eq!(ending(false, true, true), Some(Stop::Superseded));
@@ -412,13 +406,9 @@ mod tests {
 
     #[test]
     fn only_a_paste_the_person_can_still_fix_is_watched() {
-        assert!(watches(true, false, false));
-        assert!(
-            !watches(false, false, false),
-            "Service and Print never paste"
-        );
-        assert!(!watches(true, true, false), "a copy leaves no field");
-        assert!(!watches(true, false, true), "a send took the field away");
+        assert!(watches(true, false));
+        assert!(!watches(false, false), "Service and Print never paste");
+        assert!(!watches(true, true), "a copy leaves no field");
     }
 
     #[test]
@@ -463,7 +453,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let pairs_path = dir.join("correction-pairs.json");
 
-        // Lab off: nothing is diffed, stored, or learned.
+        // Off: nothing is diffed, stored, or learned.
         let (vocab, changes) = learn_from_edit(
             false,
             Stop::Focus,
@@ -477,7 +467,7 @@ mod tests {
         assert!(vocab.is_empty());
         assert!(!pairs_path.exists());
 
-        // 1st edit with lab on: adds plain term "Raunak", records count=1, does NOT promote sounds_like.
+        // 1st edit while on: adds plain term "Raunak", records count=1, does NOT promote sounds_like.
         let (vocab, changes) = learn_from_edit(
             true,
             Stop::Focus,

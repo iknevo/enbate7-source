@@ -331,7 +331,7 @@ pub(super) fn leave(ui: &mut Ui) -> bool {
     let open = ui
         .history
         .selected
-        .filter(|_| ui.pane == Pane::History && !ui.labs_open && ui.history.selection.len() < 2);
+        .filter(|_| ui.pane == Pane::History && ui.history.selection.len() < 2);
     ui.history
         .fixed
         .as_mut()
@@ -541,17 +541,20 @@ fn link_look(p: Paint) -> LinkPaint {
 /// tabs opens the Saved words sheet instead.
 pub(super) fn words_action(ui: &Ui, p: Paint) -> Option<El> {
     #[cfg(hex_capture)]
-    if ui.history.unified.enabled {
-        return super::unified::shows_words(ui).then(|| super::words::add(ui, p));
+    {
+        super::unified::shows_words(ui).then(|| super::words::add(ui, p))
     }
-    let _ = ui;
-    Some(button(
-        p,
-        "history-words",
-        "Saved words",
-        ButtonKind::Secondary,
-        |ui: &mut Ui, _| crate::rune_ui::vocabulary::open(ui),
-    ))
+    #[cfg(not(hex_capture))]
+    {
+        let _ = ui;
+        Some(button(
+            p,
+            "history-words",
+            "Saved words",
+            ButtonKind::Secondary,
+            |ui: &mut Ui, _| crate::rune_ui::vocabulary::open(ui),
+        ))
+    }
 }
 
 pub(in crate::rune_ui) fn modal(ui: &Ui, p: Paint) -> Option<[El; 2]> {
@@ -679,7 +682,6 @@ pub(in crate::rune_ui) fn fixture(ui: &mut Ui) {
     ui.history.words = true;
     #[cfg(hex_capture)]
     {
-        ui.history.unified.enabled = true;
         // Never the person's own annotations.
         ui.captures = crate::rune_ui::captures::CapturesPane::fixture();
         for annotation in &mut ui.captures.entries {

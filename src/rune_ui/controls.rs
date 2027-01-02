@@ -5,28 +5,27 @@
 
 mod keycaps;
 mod landing;
+mod layout;
 mod modal;
 mod paint;
 pub(super) mod rail;
-mod rows_v2;
-pub(super) mod search;
 
 pub(super) use keycaps::*;
 pub(in crate::rune_ui) use landing::SETTING_ROW;
 use landing::landing_shade;
+use layout::described_copy;
+pub(in crate::rune_ui) use layout::{
+    label_gap, page, page_edge, panel_surface, row_px, row_title, section_stack,
+};
 pub(super) use modal::*;
 pub(crate) use paint::Paint;
-pub(in crate::rune_ui) use paint::page_or_hang;
-use rows_v2::described_copy;
-pub(in crate::rune_ui) use rows_v2::{
-    ROW_PAD, VIEW_TITLE, label_gap, page, page_edge, panel_surface, row_px, row_title,
-    section_stack, settings_paint, style_primary_button,
-};
 
 use rune::{Color, El, LoopSpec, SpringPair, TextStyle, Transition, Tx, col, el, row, text};
+#[cfg(target_os = "macos")]
+use rune_kit::SegmentedControl;
 use rune_kit::{
-    Button, ButtonVariant, ControlSize, Kit, Menu, MenuItem, Placement, SegmentedControl, Select,
-    SelectAppearance, Switch,
+    Button, ButtonVariant, ControlSize, Kit, Menu, MenuItem, Placement, Select, SelectAppearance,
+    Switch,
 };
 
 use super::Ui;
@@ -126,7 +125,7 @@ pub(super) const METRICS: Metrics = Metrics {
 /// and footer on `gutter` (32).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ModalWidth {
-    /// Sounds, Dictation stats.
+    /// Sounds.
     Narrow = 460,
     /// Fix a word.
     Medium = 560,
@@ -265,19 +264,6 @@ pub(super) fn section(p: Paint, key: &str, title: &str, rows: Vec<impl Into<Card
         .child(card(p, "card", rows))
 }
 
-/// A section with a control on its label’s line (a status, Add).
-pub(super) fn section_with(
-    p: Paint,
-    key: &str,
-    title: &str,
-    accessory: El,
-    rows: Vec<impl Into<CardRow>>,
-) -> El {
-    section_stack(key, label_gap(p))
-        .child(p.section_header(title, accessory))
-        .child(card(p, "card", rows))
-}
-
 /// A group of rows with hairline separators.
 pub(super) fn card(p: Paint, key: &str, rows: Vec<impl Into<CardRow>>) -> El {
     card_surface(p, key).children(stack(p, rows.into_iter().map(Into::into).collect()))
@@ -285,15 +271,11 @@ pub(super) fn card(p: Paint, key: &str, rows: Vec<impl Into<CardRow>>) -> El {
 
 /// Group related settings by tone. Elevation belongs to controls and overlays.
 pub(super) fn card_surface(p: Paint, key: &str) -> El {
-    let surface = if p.rows_v2 {
-        rows_v2::group_surface(p, key)
-    } else {
-        col()
-            .key(key)
-            .fill(tune!(p, group_fill, surface, p.k.c.surface_base))
-            .radius(tune!(p, group_radius, corner, p.k.radius.lg))
-            .border(p.hair, p.k.c.border_muted)
-    };
+    let surface = col()
+        .key(key)
+        .fill(tune!(p, group_fill, surface, p.k.c.surface_base))
+        .radius(tune!(p, group_radius, corner, p.k.radius.lg))
+        .border(p.hair, p.k.c.border_muted);
     #[cfg(hex_live_knobs)]
     let surface = surface.data(super::knobs::Part::Group);
     surface
@@ -341,21 +323,10 @@ pub(super) fn folds() -> Transition {
 }
 
 fn separator(p: Paint, key: String) -> El {
-    // Labs › New settings window: dividers stop on the rows' text rail.
-    let inset = if p.rows_v2 { row_px(p) } else { 0.0 };
     el().key(key)
-        .h(if p.rows_v2 { p.hair.max(0.5) } else { p.hair })
-        .mx(tune!(p, divider, inset))
-        .fill(tune!(
-            p,
-            divider_ink,
-            divider_color,
-            if p.rows_v2 {
-                p.k.c.border_base
-            } else {
-                p.k.c.border_muted
-            }
-        ))
+        .h(p.hair)
+        .mx(tune!(p, divider, 0.0))
+        .fill(tune!(p, divider_ink, divider_color, p.k.c.border_muted))
         .a11y_hidden()
 }
 
@@ -436,11 +407,7 @@ pub(super) fn step_row(
         .child(
             text(title)
                 .key("label")
-                .font(if p.rows_v2 {
-                    row_title(p)
-                } else {
-                    p.row_title()
-                })
+                .font(p.row_title())
                 .color(p.text())
                 .wrap()
                 .a11y_hidden(),
@@ -448,15 +415,13 @@ pub(super) fn step_row(
         .children(description.map(|copy| described_copy(p, copy, p.muted())));
     let step = row()
         .key(key)
-        .min_h(if p.rows_v2 {
-            0.0
-        } else if description.is_some() {
+        .min_h(if description.is_some() {
             METRICS.row_h_described
         } else {
             METRICS.row_h
         })
-        .px(if p.rows_v2 { row_px(p) } else { METRICS.row_px })
-        .py(if p.rows_v2 { ROW_PAD } else { 8.0 })
+        .px(METRICS.row_px)
+        .py(8.0)
         .center_y()
         .label(title)
         .child(
@@ -525,20 +490,6 @@ pub(super) fn icon_described_row(
         copy_row(p, key, Some(glyph), title, description, control, false),
         said,
     )
-}
-
-/// A [`select`] showing its one choice, disabled: the value as a select
-/// draws it, so a fixed choice sits level with the ones beside it.
-pub(super) fn fixed_select(p: Paint, key: &str, name: &str, label: &str) -> El {
-    Select::new::<&str>(format!("{key}-field"), &[])
-        .appearance(SelectAppearance::Inline)
-        .current(Some(label))
-        .disabled(true)
-        .trigger(p.k)
-        .key(key)
-        .label(name)
-        .a11y_value(label)
-        .disabled(true)
 }
 
 /// A switch an organization holds off (`crate::policy`): shown off and
@@ -614,22 +565,15 @@ pub(super) fn copy_row_tagged(
 ) -> El {
     let m = METRICS;
     let described = description.is_some() && !compact;
-    let glyph = glyph.filter(|_| p.icons && p.icon_rows.is_none_or(|keeps| keeps(key)));
     let height = if described {
-        tune!(
-            p,
-            described_h,
-            if p.rows_v2 { 0.0 } else { m.row_h_described }
-        )
+        tune!(p, described_h, m.row_h_described)
     } else {
-        tune!(p, row_h, if p.rows_v2 { 0.0 } else { m.row_h })
+        tune!(p, row_h, m.row_h)
     };
-    let (py, copy_py, copy_gap, tail) = match (p.rows_v2, compact) {
-        (_, true) => (4.0, 0.0, 0.0, 0.0),
-        (true, false) => rows_v2::ROW_SPACING,
-        // The shortcut's 32 pt hit target fits the same 44 pt line as a select.
-        (false, false) if described => (8.0, 0.0, 2.0, m.copy_tail),
-        (false, false) => (4.0, 0.0, 2.0, 0.0),
+    let (py, copy_py, copy_gap, tail) = match compact {
+        true => (4.0, 0.0, 0.0, 0.0),
+        false if described => (8.0, 0.0, 2.0, m.copy_tail),
+        false => (4.0, 0.0, 2.0, 0.0),
     };
     // The row is named by its title, so the title's text stays out of the
     // accessibility tree.
@@ -690,13 +634,7 @@ pub(super) fn copy_row_tagged(
                     .min_w(COPY_MIN_WIDTH + icon_lead)
                     .grow(1.0)
                     .gap(icon_lead - size);
-                if p.rows_v2 {
-                    lead.items_start()
-                        .child(rows_v2::row_icon(p, glyph))
-                        .child(copy)
-                } else {
-                    lead.items_start().child(p.row_icon(glyph)).child(copy)
-                }
+                lead.items_start().child(p.row_icon(glyph)).child(copy)
             }
         })
         .child(control)
@@ -738,6 +676,7 @@ pub(super) fn pressable_row(row: El, on: bool) -> El {
 }
 
 /// A few exclusive choices: equal segments sized for the longest label.
+#[cfg(target_os = "macos")]
 pub(super) fn segmented(
     p: Paint,
     key: &str,
@@ -746,25 +685,10 @@ pub(super) fn segmented(
     selected: usize,
     pick: impl Fn(&mut Ui, usize) + Clone + 'static,
 ) -> El {
-    segmented_tx(p, key, label, labels, selected, move |ui, index, _| {
-        pick(ui, index)
-    })
-}
-
-/// A [`segmented`] whose pick also gets the transaction, to swap views
-/// without animating.
-pub(super) fn segmented_tx(
-    p: Paint,
-    key: &str,
-    label: &str,
-    labels: &[&str],
-    selected: usize,
-    pick: impl Fn(&mut Ui, usize, &mut Tx) + Clone + 'static,
-) -> El {
     let control = SegmentedControl::new(labels, Some(selected))
         .label(label)
         .fit()
-        .on_pick(pick);
+        .on_pick(move |ui, index, _| pick(ui, index));
     #[cfg(hex_live_knobs)]
     let control = control
         .build(p.segment_kit().as_ref().unwrap_or(p.k))
@@ -874,11 +798,7 @@ pub(super) fn select_sized(
             .on_press(press)
             .label(name)
             .a11y_value(label)
-            .mr(if p.rows_v2 {
-                -4.0
-            } else {
-                -METRICS.value_bleed
-            }),
+            .mr(-METRICS.value_bleed),
         Some(detail) => detailed_field(p, key, label, detail, open, width)
             .label(name)
             .on_press(press),
@@ -1063,16 +983,12 @@ pub(super) fn button_enabled(
         ButtonKind::Secondary => ButtonVariant::Neutral,
         ButtonKind::Danger => ButtonVariant::Danger,
     };
-    let button = style_primary_button(
-        p,
-        kind,
-        Button::new(label)
-            .variant(variant)
-            .disabled(!enabled)
-            .on_press(press),
-    )
-    .build_push(p.k)
-    .key(key);
+    let button = Button::new(label)
+        .variant(variant)
+        .disabled(!enabled)
+        .on_press(press)
+        .build_push(p.k)
+        .key(key);
     #[cfg(hex_live_knobs)]
     let button = p.action(button, false);
     button
@@ -1139,11 +1055,7 @@ pub(super) fn value_button(
         .h(24.0)
         .pl(8.0)
         .pr(4.0)
-        .mr(if p.rows_v2 {
-            -4.0
-        } else {
-            -METRICS.value_bleed
-        })
+        .mr(-METRICS.value_bleed)
         .gap(4.0)
         .center_y()
         .radius(p.k.radius.sm)

@@ -17,7 +17,7 @@ use super::gguf_session::job_cancel;
 use super::models::{
     ModelRuntime, TranscriptionModelId, TranscriptionSelection, has_a_file, read_checked, validate,
 };
-use super::transcript::{Heard, TimestampLevel, Transcript, TranscriptSegment};
+use super::transcript::{Heard, Transcript, TranscriptSegment};
 use crate::app_settings::arabic_dialect;
 use crate::dictation::vocabulary;
 
@@ -98,11 +98,6 @@ impl TinyAsr {
 
     pub(crate) fn model_id(&self) -> TranscriptionModelId {
         self.selection.model
-    }
-
-    /// The finest times it gives.
-    pub(crate) fn timestamps(&self) -> TimestampLevel {
-        TimestampLevel::Word
     }
 
     /// The text of 16 kHz audio. The language is the one it was told, so it

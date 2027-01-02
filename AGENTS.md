@@ -11,9 +11,9 @@ to build it; [docs/README.md](docs/README.md) lists the notes on the code.
   of which still describe the app this was forked from. Window code reads flags
   set from it (`ui.pared_down`, `ui.output.english`, `ui.history.words`), so a
   test can turn them on.
-- The window shows General, Output, History and Annotate. Labs is hidden: don't
-  add to it or bring it back. Meetings, the call recorder the original app had,
-  is gone: don't bring it back either.
+- The window shows General, Output, History and Annotate. Labs, the
+  original app's page of experiment switches, and Meetings, its call recorder,
+  are gone: don't bring them back.
 - Audio never leaves the computer. Dictated text goes only to the AI model the
   person chose, and never into logs, tests or commits.
 - Annotations are only copied, never sent to a coding agent.

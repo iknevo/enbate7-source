@@ -12,9 +12,6 @@ use std::collections::VecDeque;
 
 use serde::{Deserialize, Serialize};
 
-/// The reason a deliberately empty voice prompt records on its discard.
-pub const VOICE_PROMPT_NOTHING_REASON: &str = "voice prompt asked nothing";
-
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum VoiceEvent {
@@ -93,8 +90,8 @@ pub enum DictationPhase {
     /// application accepted it, so this does not prove the text landed.
     Pasted,
     /// No paste chord was sent: the text stayed on the clipboard, because the
-    /// window in front could not take one (the Windows desktop or a taskbar),
-    /// or Labs › Copy dictation only is on.
+    /// window in front could not take one (the Windows desktop or a taskbar)
+    /// or the microphone stopped mid-dictation.
     Copied,
     /// `enbate7 dictation stop --print` received the text instead of a paste.
     Printed,
@@ -333,12 +330,6 @@ impl EventLog {
             processing: None,
             reason: reason.map(Into::into),
         })
-    }
-
-    /// A voice prompt that deliberately asked nothing.
-    #[cfg_attr(not(any(target_os = "linux", target_os = "windows")), allow(dead_code))]
-    pub fn discarded_voice_prompt(&self) -> io::Result<()> {
-        self.discarded_dictation(Some(VOICE_PROMPT_NOTHING_REASON))
     }
 
     /// A recording shortcut whose microphone failed kept the audio delivered

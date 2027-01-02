@@ -5,8 +5,6 @@
 /// Columns: Polish, Chinese (Simplified), Japanese, German, Spanish, Ukrainian.
 #[rustfmt::skip]
 pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
-    ("Pause Enbate7", ["Wstrzymaj Enbate7", "暂停 Enbate7", "Enbate7 を一時停止", "Enbate7 pausieren", "Pausar Enbate7", "Призупинити Enbate7"]),
-    ("Resume Enbate7", ["Wznów Enbate7", "恢复 Enbate7", "Enbate7 を再開", "Enbate7 fortsetzen", "Reanudar Enbate7", "Відновити Enbate7"]),
     ("Quit {}", ["Zakończ {}", "退出 {}", "{} を終了", "{} beenden", "Salir de {}", "Вийти з {}"]),
     ("No downloaded models", ["Brak pobranych modeli", "没有已下载的模型", "ダウンロード済みのモデルはありません", "Keine geladenen Modelle", "No hay modelos descargados", "Немає завантажених моделей"]),
     ("Preparing {}…", ["Przygotowywanie {}…", "正在准备 {}…", "{} を準備中…", "{} wird vorbereitet…", "Preparando {}…", "Підготовка {}…"]),

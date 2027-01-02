@@ -1,7 +1,6 @@
-//! The live text plate (Labs): one click-through line
-//! beside the recording HUD with what the dictation has said so far, on
-//! every OS. It shows while a recording has text and hides when the
-//! recording ends ([`crate::dictation::live_text`]); `rune_hud` says where the HUD is,
+//! The live text plate: one click-through line beside the recording HUD with
+//! what the first run's practice has said so far, on every OS. It shows while
+//! a recording has text and hides when the recording ends ([`crate::dictation::live_text`]); `rune_hud` says where the HUD is,
 //! so the plate sits just past it, on the HUD's screen. A failed dictation
 //! reuses the same plate for a wrapped message saying why, for a few seconds
 //! or until the next capture, and a long dictation's first cancel press for
@@ -246,11 +245,10 @@ pub(crate) fn refollow_pointer() {
 /// appears, so it may read the screen.
 pub(crate) type Place = fn() -> Spot;
 
-/// Adds the plate to the app. It shows while a dictation publishes its text
-/// (Labs › Live text) or while a failure notice explains a failed dictation,
-/// applied at once. It's always prewarmed, since Labs › Live text may be
-/// turned on after launch and an unprewarmed plate reappears for a frame with
-/// the last dictation's words (#1075).
+/// Adds the plate to the app. It shows while the first run's practice
+/// publishes its text or while a failure notice explains a failed dictation.
+/// It's always prewarmed: an unprewarmed plate reappears for a frame with the
+/// last dictation's words (#1075).
 pub(crate) fn install<S: 'static>(app: &mut rune::App<S>, place: Place) {
     let spec = OverlaySpec::new("Enbate7 live text", SIZE, view)
         // Live words stay 560 x 44; failure plates grow to fit wrapped text.
@@ -396,7 +394,7 @@ fn dismiss_notice() {
 }
 
 /// Queues `deadline` to the timer thread, starting it on the first notice so
-/// an Enbate7 with the lab off runs no notice thread.
+/// an Enbate7 that shows none runs no notice thread.
 fn schedule(deadline: Instant) {
     let sender = TIMER.get_or_init(|| {
         let (sender, receiver) = mpsc::channel();

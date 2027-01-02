@@ -29,7 +29,6 @@ pub(super) fn rows() -> Vec<Entry> {
         row: Row {
             ready_at: NOW - ago * MIN,
             id: Id::Dictation(paste_source::Id::Retained(n)),
-            cancelled: false,
             preview: text.chars().take(100).collect(),
         },
         detail: Detail {
@@ -47,7 +46,6 @@ pub(super) fn rows() -> Vec<Entry> {
             id: Id::Capture(crate::capture_host::paste_source::Id::fixture(
                 NOW - ago * MIN,
             )),
-            cancelled: false,
             preview: text.into(),
         },
         detail: Detail {
@@ -57,13 +55,6 @@ pub(super) fn rows() -> Vec<Entry> {
             picture: Some(PathBuf::from(shot)),
             ..Detail::default()
         },
-    };
-    let cancel = |n, ago, text: &str| {
-        let mut entry = words(n, ago, text, None);
-        entry.row.cancelled = true;
-        entry.detail.model = None;
-        entry.detail.latency_ms = 0;
-        entry
     };
     let mut newest = words(12, 8, NEWEST_WORDS, Some("Slack"));
     newest.detail.raw_text = Some(NEWEST_RAW.into());
@@ -92,11 +83,6 @@ pub(super) fn rows() -> Vec<Entry> {
             CHART,
         ),
         newest,
-        cancel(
-            11,
-            14,
-            "Actually, scratch that last part. Let's keep Thursday's agenda as it is.",
-        ),
         words(
             10,
             52,
@@ -136,7 +122,6 @@ pub(super) fn rows() -> Vec<Entry> {
             "Pick up oat milk, coffee filters, and batteries on the way home.",
             Some("Reminders"),
         ),
-        cancel(2, 8_700, "Never mind, I'll call instead."),
     ]
 }
 

@@ -2,11 +2,8 @@
 pub(crate) mod audio;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) mod cancel_confirm;
-pub(crate) mod caret_prompt;
-pub(crate) mod caret_text;
 pub(crate) mod claude_code;
 pub(crate) mod cleanup;
-pub(crate) mod clipboard_phrase;
 #[cfg(target_os = "macos")]
 pub(crate) mod config;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
@@ -22,9 +19,7 @@ pub(crate) mod diagnostics;
 pub(crate) mod english_casing;
 #[cfg(target_os = "macos")]
 mod environment;
-pub(crate) mod filler_words;
 pub(crate) mod indicator;
-pub(crate) mod italian_cleanup;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) mod listener_wake;
 pub(crate) mod live_text;
@@ -39,25 +34,17 @@ pub(crate) mod paste_target;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
 pub(crate) mod processor;
 mod release_tail;
-pub(crate) mod repeats;
 #[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 pub(crate) mod screen_vocabulary;
 pub(crate) mod service;
 pub(crate) mod short_terms;
-pub(crate) mod signature;
 mod silence_gate;
-pub(crate) mod sound_alike;
 pub(crate) mod spoken_formatting;
-pub(crate) mod spoken_symbols;
-pub(crate) mod stop_phrase;
 mod streaming_resampler;
 pub(crate) mod style;
-pub(crate) mod tech_words;
 pub(crate) mod text_replacements;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) mod vocabulary;
-pub(crate) mod voice_prompt;
-pub(crate) mod yolo_mode;
 
 use std::collections::VecDeque;
 #[cfg(target_os = "macos")]
@@ -105,9 +92,9 @@ pub fn hotkey_pre_roll(behavior: crate::app_settings::RecordingAudioBehavior) ->
     }
 }
 /// What started a dictation, and so how its transcript is handled: the
-/// dictation shortcut and a local API client dictate normally, Dictate
-/// without processing skips Output, and Labs › Terminal paste always pastes
-/// with Ctrl+Shift+V. Only the Windows and Linux listeners use it.
+/// dictation shortcut and a local API client dictate normally, and Dictate
+/// without processing skips Output. Only the Windows and Linux listeners use
+/// it.
 #[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code))]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum DictationFlavour {
@@ -115,13 +102,6 @@ pub enum DictationFlavour {
     Normal,
     /// Dictate without processing: the transcript is pasted as heard.
     Raw,
-    /// Labs › Terminal paste shortcut: processed like a normal dictation,
-    /// but pasted with Ctrl+Shift+V whatever Terminal paste says.
-    TerminalPaste,
-    /// Labs › Second dictation shortcut: another key that dictates exactly
-    /// like the dictation shortcut. It is its own owner, so neither
-    /// shortcut finishes or double-taps the other's capture.
-    Second,
 }
 
 #[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code))]
@@ -129,11 +109,6 @@ impl DictationFlavour {
     /// Whether Output's steps are skipped and History says Raw.
     pub fn raw(self) -> bool {
         self == Self::Raw
-    }
-
-    /// Whether this paste always sends Ctrl+Shift+V.
-    pub fn terminal_paste(self) -> bool {
-        self == Self::TerminalPaste
     }
 
     /// Whether the plain dictation shortcut owns the capture.
@@ -146,19 +121,7 @@ pub const MINIMUM_HOLD_DURATION: Duration = Duration::from_millis(300);
 /// A second press of the shortcut this soon after the first's release is a
 /// double tap. Equal to the hold threshold today, but its own setting.
 pub const DOUBLE_TAP_WINDOW: Duration = Duration::from_millis(300);
-/// How long a modifier-only shortcut is held before a key or button joining it
-/// is meant for the app in front rather than a chord (Labs › Hold through
-/// other keys). Shared by macOS and Windows.
-#[cfg_attr(target_os = "linux", allow(dead_code))]
-pub const HOLD_THROUGH_KEYS_AFTER: Duration = Duration::from_secs(1);
 
-/// Whether a key or button joining a held modifier-only capture passes through
-/// to the app in front instead of discarding it (Labs › Hold through other
-/// keys).
-#[cfg_attr(target_os = "linux", allow(dead_code))]
-pub fn holds_through_joining_keys(enabled: bool, toggle: bool, held_for: Duration) -> bool {
-    enabled && !toggle && held_for >= HOLD_THROUGH_KEYS_AFTER
-}
 /// Base audio kept after a shortcut release that finishes a capture, because a
 /// release often lands while the last word is still sounding.
 pub const POST_RELEASE_TAIL: Duration = Duration::from_millis(200);
@@ -525,17 +488,6 @@ impl DictationClip {
     pub fn into_transcription_samples(self) -> Vec<f32> {
         self.samples
     }
-
-    /// A cancel keeps neither warm pre-roll nor a live stream that may have
-    /// heard beyond the physical key event. Never hand it to normal output.
-    #[cfg(all(target_os = "macos", hex_capture))]
-    fn into_cancel_samples(mut self) -> Vec<f32> {
-        self.samples
-            .truncate(self.samples.len().saturating_sub(self.tail_samples));
-        self.samples
-            .drain(..self.press_samples.min(self.samples.len()));
-        self.samples
-    }
 }
 
 pub(crate) fn pad_for_parakeet(samples: &mut Vec<f32>) {
@@ -601,8 +553,7 @@ struct Recording {
     pub(super) limit_reached: bool,
     limit_notified: bool,
     /// Whether this recording's stream should show the live text plate,
-    /// decided once when the stream opens so toggling Labs › Live text
-    /// mid-capture changes nothing.
+    /// decided once when the stream opens: only for the first run's practice.
     show_live_text: bool,
     voice: VoiceTrack,
     /// This recording's hold on the HUDs' live text, from its first text;
@@ -1194,20 +1145,18 @@ impl DictationCapture {
 
     /// The active recording's text so far when its live stream published a
     /// change since the last call: only while something asks the engine for
-    /// partials (Labs › Live text, a `/dictations` client, the first run's
-    /// practice, or Stop phrase), and only for display or Stop
-    /// phrase's matching. The finished clip's transcript replaces it.
+    /// partials (a `/dictations` client, the first run's practice), and only for display. The finished clip's transcript replaces it.
     pub fn take_partial(&mut self) -> Option<Partial> {
         self.recording.as_mut()?.stream.as_mut()?.take_partial()
     }
 
-    /// Shows the live text on the HUDs when it changed and Labs › Live text
-    /// (or the first run's practice) wants it, and logs at debug how far it
+    /// Shows the live text on the HUDs when it changed and the first run's
+    /// practice wants it, and logs at debug how far it
     /// has got: word counts against the audio fed, never the words (the
     /// engine logs each stream's count of changes). Every OS's capture loop
     /// calls it after ingesting audio; it takes nothing without a live stream.
     /// The change is also returned, so a host can send it to a `/dictations`
-    /// client or Stop phrase's matching, without showing the plate.
+    /// client, without showing the plate.
     pub fn report_live_text(&mut self) -> Option<Partial> {
         let partial = self.take_partial()?;
         let recording = self.recording.as_mut()?;
@@ -1265,7 +1214,7 @@ impl DictationCapture {
         // only when it would have shown live words, why there is none.
         if recording.stream.is_none()
             && !recording.stream_refusal_logged
-            && (crate::labs::live_text() || crate::dictation::live_text::demanded())
+            && crate::dictation::live_text::demanded()
         {
             recording.stream_refusal_logged = true;
             tracing::info!(
@@ -1278,8 +1227,8 @@ impl DictationCapture {
         if recording.stream.is_none() {
             recording.pause_chunks = engine.begin_pause_chunks().map(Box::new);
         }
-        recording.show_live_text = recording.stream.is_some()
-            && (crate::labs::live_text() || crate::dictation::live_text::board_demanded());
+        recording.show_live_text =
+            recording.stream.is_some() && crate::dictation::live_text::board_demanded();
         recording.feed_stream();
     }
 

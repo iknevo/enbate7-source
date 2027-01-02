@@ -24,8 +24,7 @@ pub(super) use crate::windows::rune::{Request, ShortcutTarget};
 /// The window saves a recorded shortcut; the runtime restarts the listener.
 pub(super) const HOST_SAVES_SHORTCUTS: bool = false;
 pub(super) const RECORDS_KEY_EVENTS: bool = false;
-/// Windows' Terminal paste (Ctrl+Shift+V) is a Labs feature, not a row in
-/// General.
+/// Terminal paste (Ctrl+Shift+V) is a row in General on Linux only.
 pub(super) const TERMINAL_PASTE: bool = false;
 /// The window offers Quit Enbate7 beside the tray's.
 pub(super) const QUIT_IN_WINDOW: bool = true;

@@ -1,13 +1,12 @@
 //! The card's inspector: the selected row whole. Where it went, when, and
-//! what kind it is; its words, audio, and how long it took; a cancelled
-//! dictation's warning; then all of its words (or a capture's picture over
-//! them), never cut, scrolling when they're long; and its actions, the one
+//! what kind it is; its words, audio, and how long it took; then all of its
+//! words (or a capture's picture over them), never cut, scrolling when they're long; and its actions, the one
 //! that pastes last. A dictation that was cleaned up shows its transcript
 //! before processing on Raw, and pastes the one it shows.
 
 use std::path::Path;
 
-use rune::{Cursor, El, ScrollSpec, SurfaceFit, Tx, col, el, icon, row, text};
+use rune::{Cursor, El, ScrollSpec, SurfaceFit, Tx, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, ScrollBar, SegmentedControl};
 
 use crate::desktop::i18n::{event_age_at, tr, tr_fill};
@@ -20,8 +19,6 @@ use crate::rune_ui::lists::{Tone, tone_tag};
 use super::super::wheel;
 use super::list::{Day, kind};
 use super::{Act, CARD_W, LIST_W, Shown, Size};
-
-static WARNING: &rune::Icon = &rune_theme_opencode::icons::WARNING_BOLD;
 
 /// A dictation's whole text, scrolling in the inspector.
 const WORDS: &str = "paste-words-scroll";
@@ -47,7 +44,7 @@ pub(super) fn inspector<S: 'static>(
         .h_full()
         .padding(METRICS.row_px)
         .gap(12.0);
-    // Only cancelled rows: nothing is selected until one is chosen.
+    // Nothing is selected while there are no rows.
     let Some(entry) = view.rows.get(view.cursor) else {
         return pane;
     };
@@ -56,7 +53,6 @@ pub(super) fn inspector<S: 'static>(
         .then_some(entry.detail.raw_text.as_deref())
         .flatten();
     let words = raw.unwrap_or(&entry.detail.text);
-    let warning = entry.row.cancelled.then(|| cancelled(p));
     let body = match &entry.row.id {
         Id::Capture(_) => {
             let said = (!words.is_empty()).then(|| {
@@ -104,7 +100,6 @@ pub(super) fn inspector<S: 'static>(
         }
     };
     pane.child(header(shown, p, entry, words))
-        .children(warning)
         .child(body)
         .child(actions(shown, p, entry, act))
 }
@@ -118,8 +113,7 @@ fn header(shown: &Shown, p: Paint, entry: &Entry, words: &str) -> El {
         Day::of(at, shown.now).label(),
         event_age_at(at, shown.now)
     );
-    // Where it went; else what it is, the tag beside saying whether it was
-    // cancelled.
+    // Where it went; else what it is.
     let who = entry.detail.application.clone().unwrap_or_else(|| {
         match &entry.row.id {
             Id::Capture(_) => tr("Annotation"),
@@ -129,7 +123,6 @@ fn header(shown: &Shown, p: Paint, entry: &Entry, words: &str) -> El {
     });
     let tone = match &entry.row.id {
         Id::Capture(_) => Tone::Accent,
-        Id::Dictation(_) if entry.row.cancelled => Tone::Warning,
         Id::Dictation(_) => Tone::Neutral,
     };
     row()
@@ -201,39 +194,6 @@ fn latency_label(ms: u64) -> String {
     } else {
         format!("{:.1} s", ms as f64 / 1_000.0)
     }
-}
-
-/// A cancelled dictation's warning: it was never pasted. A soft wash and
-/// the warning glyph carry the tone; the words stay body ink, so they read
-/// in either appearance.
-fn cancelled(p: Paint) -> El {
-    let warning = &p.k.c.warning;
-    row()
-        .key("paste-cancelled")
-        .role("status")
-        .label(tr("Cancelled, so never pasted. Enbate7 kept the words."))
-        .w_full()
-        .px(12.0)
-        .py(8.0)
-        .gap(8.0)
-        .center_y()
-        .radius(p.k.radius.md)
-        .fill(warning.bg)
-        .child(
-            icon(WARNING, METRICS.icon)
-                .color(warning.icon)
-                .a11y_hidden(),
-        )
-        .child(
-            text(tr("Cancelled, so never pasted. Enbate7 kept the words."))
-                .font(p.description())
-                .color(p.text())
-                .wrap()
-                .grow(1.0)
-                .shrink()
-                .min_w(0.0)
-                .a11y_hidden(),
-        )
 }
 
 /// A capture's picture, whole and never cropped: as wide as the

@@ -17,7 +17,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::dictation::text_replacements::{ReplacementSet, TextReplacement};
 
-pub(crate) mod csv;
 #[cfg(test)]
 mod prefix_tests;
 pub(crate) mod unfix;
@@ -158,7 +157,7 @@ static BOOST: AtomicU8 = AtomicU8::new(VocabularyBoost::Normal as u8);
 
 thread_local! {
     static DICTATING: Cell<bool> = const { Cell::new(false) };
-    /// Labs › Words on screen's terms for the capture this thread is
+    /// Words on screen's terms for the capture this thread is
     /// transcribing, set by [`for_capture`]; empty for a job that has none.
     static SCREEN_TERMS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
 }
@@ -177,13 +176,7 @@ pub(crate) fn for_dictation<R>(work: impl FnOnce() -> R) -> R {
     work()
 }
 
-/// Whether this thread is transcribing a dictation ([`for_dictation`]), so
-/// Labs › Only my languages limits its runs and leaves other audio alone.
-pub(crate) fn dictating() -> bool {
-    DICTATING.with(Cell::get)
-}
-
-/// Runs one dictation's inference with the terms Labs › Words on screen
+/// Runs one dictation's inference with the terms Words on screen
 /// read from its window. The terms belong to that run alone: a nested run
 /// restores the outside value, and a job with none clears it, so a
 /// local API request never hears another capture's screen.
@@ -367,7 +360,7 @@ fn context_phrases_for(
     (!terms.is_empty()).then_some((terms, score))
 }
 
-/// The bias these entries produce, without the Labs switch and globals
+/// The bias these entries produce, without the globals
 /// [`transcription_bias`] reads first.
 pub(crate) fn bias_for(
     entries: &[VocabularyEntry],
@@ -589,19 +582,10 @@ fn spelling_is_usable(spelling: &str) -> bool {
         >= 2
 }
 
-/// Whether a model that takes no vocabulary (no prompt, term list, or bias)
-/// still has its listed "sounds like" spellings corrected after a whole-clip
-/// run: Labs › Misheard as for every model. Read per run, so the toggle
-/// applies from the next one.
-pub(crate) fn corrects_spellings_only() -> bool {
-    crate::labs::vocabulary_spellings()
-}
-
 /// Replaces each listed "sounds like" spelling in `transcript` with its term.
 /// Called after a whole-clip run whose model read the vocabulary as a prompt
-/// (Whisper, Qwen3-ASR), or of a model that takes none with its Labs toggle
-/// on ([`corrects_spellings_only`]). Parakeet's engine already swaps the
-/// exact spelling, so it is not corrected here. The text and its segments get
+/// (Whisper, Qwen3-ASR). Parakeet's engine already swaps the exact spelling,
+/// so it is not corrected here. The text and its segments get
 /// every spelling; the timed words get only single-word spellings and keep
 /// their times.
 pub(crate) fn correct_sounds_like(transcript: &mut transcribe_cpp::Transcript) {
@@ -618,65 +602,6 @@ pub(crate) fn correct_sounds_like_in(
 ) {
     if let Some(corrections) = sounds_like_corrections() {
         correct_hex(transcript, &corrections);
-    }
-}
-
-/// Labs › Sound-alike vocabulary: the saved and mode terms (never screen
-/// terms, which nobody chose) a whole-clip transcript's names and split
-/// compounds are spelled as. `None` while the lab or the boost is off or the
-/// list is empty.
-fn sound_alike_terms() -> Option<Vec<String>> {
-    if !crate::labs::sound_alike_vocabulary()
-        || VocabularyBoost::from_index(BOOST.load(Ordering::Relaxed)) == VocabularyBoost::Off
-    {
-        return None;
-    }
-    let terms: Vec<String> = saved_transcription_entries()
-        .into_iter()
-        .map(|entry| entry.term)
-        .collect();
-    (!terms.is_empty()).then_some(terms)
-}
-
-/// Writes the vocabulary's spelling of each name and split compound a
-/// whole-clip transcript spelled another way ([`crate::dictation::sound_alike`]),
-/// after its model's own biasing and "sounds like" spellings. The text and
-/// its segments are corrected in context; each timed word alone, so it only
-/// takes a same-spelling name and keeps its times.
-pub(crate) fn correct_sound_alikes(transcript: &mut transcribe_cpp::Transcript, language: &str) {
-    let Some(terms) = sound_alike_terms() else {
-        return;
-    };
-    let terms: Vec<&str> = terms.iter().map(String::as_str).collect();
-    sound_alike_texts(
-        &terms,
-        language,
-        &mut transcript.text,
-        transcript
-            .segments
-            .iter_mut()
-            .map(|segment| &mut segment.text),
-        transcript.words.iter_mut().map(|word| &mut word.text),
-    );
-}
-
-fn sound_alike_texts<'a>(
-    terms: &[&str],
-    language: &str,
-    text: &'a mut String,
-    segments: impl Iterator<Item = &'a mut String>,
-    words: impl Iterator<Item = &'a mut String>,
-) {
-    // Prepared on the first nonempty field and shared by the rest, since a
-    // long saved list costs far more to prepare than one timed word to check.
-    let mut matcher = None;
-    for part in std::iter::once(text).chain(segments).chain(words) {
-        if part.is_empty() {
-            continue;
-        }
-        let matcher = matcher
-            .get_or_insert_with(|| crate::dictation::sound_alike::Matcher::new(terms, language));
-        *part = matcher.apply(part);
     }
 }
 

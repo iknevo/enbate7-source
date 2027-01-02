@@ -19,10 +19,6 @@ pub(crate) const REMOTE_GAP: Duration = Duration::from_millis(15);
 /// window server to stamp each event in order.
 pub(crate) const LOCAL_GAP: Duration = Duration::from_millis(3);
 
-/// The pause between Return's down and up for a local app. Return carries no
-/// modifier a client could lose track of.
-pub(crate) const LOCAL_RETURN_GAP: Duration = Duration::from_millis(2);
-
 /// Clients known to forward keys from their own event stream: remote desktop,
 /// screen sharing, and virtual machine windows.
 const REMOTE_CONTROL_CLIENTS: &[&str] = &[
@@ -131,15 +127,6 @@ pub(crate) fn paste_timing(bundle_id: Option<&str>, default_restore: Duration) -
     }
 }
 
-/// The gap between Return's events for the app `bundle_id` names.
-pub(crate) fn return_gap(bundle_id: Option<&str>) -> Duration {
-    if bundle_id.is_some_and(|id| !is_remote_control_client(id)) {
-        LOCAL_RETURN_GAP
-    } else {
-        REMOTE_GAP
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -164,7 +151,6 @@ mod tests {
         ] {
             assert!(is_remote_control_client(client), "{client}");
             assert_eq!(shortcut_gap(Some(client)), REMOTE_GAP, "{client}");
-            assert_eq!(return_gap(Some(client)), REMOTE_GAP, "{client}");
         }
     }
 
@@ -183,14 +169,12 @@ mod tests {
         ] {
             assert!(!is_remote_control_client(app), "{app}");
             assert_eq!(shortcut_gap(Some(app)), LOCAL_GAP, "{app}");
-            assert_eq!(return_gap(Some(app)), LOCAL_RETURN_GAP, "{app}");
         }
     }
 
     #[test]
     fn an_unnamed_app_gets_the_slow_pace() {
         assert_eq!(shortcut_gap(None), REMOTE_GAP);
-        assert_eq!(return_gap(None), REMOTE_GAP);
     }
 
     #[test]

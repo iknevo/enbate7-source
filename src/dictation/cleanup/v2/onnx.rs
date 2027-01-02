@@ -1,4 +1,4 @@
-//! Pure-Rust CPU ONNX runner for Labs › Clean up what I say v2 on Windows
+//! Pure-Rust CPU ONNX runner for Clean up what I say v2 on Windows
 //! and Linux, through `tract-onnx`.
 //!
 //! Reads `cleanup_tagger_v2.int8.onnx` (preferred, 32.5 MB) or
@@ -22,7 +22,9 @@ mod model;
 use super::super::stage::Skip;
 use super::bpe::Bpe;
 use super::decode::{ACTIONS, CASES, PUNCTS, SPANS, WordLogits};
-use super::runtime::{self, RUNTIME, Scored, TOKENIZER, WARM_UP, Warm};
+#[cfg(not(target_os = "macos"))]
+use super::runtime::Scored;
+use super::runtime::{self, RUNTIME, TOKENIZER, WARM_UP, Warm};
 #[cfg(test)]
 pub(super) use model::run_heads_with_executor;
 pub(super) use model::{Loaded, run_heads};
@@ -131,11 +133,11 @@ pub(super) fn load_from(folder: &Path) -> Result<Warm<Loaded>, Skip> {
 }
 
 /// The ONNX model in the v2 folder, loaded with its tokenizer and decode.
-#[cfg(any(not(target_os = "macos"), test))]
+#[cfg(not(target_os = "macos"))]
 #[derive(Clone, Copy)]
 pub(super) struct OnnxV2;
 
-#[cfg(any(not(target_os = "macos"), test))]
+#[cfg(not(target_os = "macos"))]
 impl super::super::tagger::Runtime for OnnxV2 {
     type Model = Warm<Loaded>;
     type Input = Vec<String>;
@@ -153,11 +155,6 @@ impl super::super::tagger::Runtime for OnnxV2 {
     ) -> Result<Scored, String> {
         runtime::score_before(warm, words, Some(deadline), run)
     }
-
-    /// Labs › Free memory when idle's time, while that lab is on.
-    fn idle(&self) -> Option<std::time::Duration> {
-        crate::labs::unload_idle()
-    }
 }
 
 #[cfg(test)]
@@ -165,7 +162,6 @@ mod tests {
     use tract_onnx::pb::ValueInfoProto;
 
     use super::*;
-    use crate::dictation::cleanup::tagger::Runtime;
 
     #[test]
     fn model_path_prefers_int8_falls_back_to_fp32_and_skips_when_missing() {
@@ -192,7 +188,6 @@ mod tests {
         // Without either ONNX file, it skips cleanly.
         std::fs::remove_file(folder.join(MODEL_FP32)).unwrap();
         assert_eq!(model_path(&folder), Err(Skip::NotInstalled));
-        let _ = OnnxV2.idle();
     }
 
     #[test]

@@ -32,7 +32,7 @@ const RESCAN: Duration = Duration::from_secs(5);
 /// One annotation or replay on disk.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Annotation {
-    /// Stable for the bundle, and never one of the Lab index's ids.
+    /// Stable for the bundle, and never one of the history's own ids.
     pub id: u64,
     /// Exact manifest identifier, shared across moved or copied packages.
     pub manifest_id: String,

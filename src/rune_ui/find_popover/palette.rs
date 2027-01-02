@@ -37,8 +37,8 @@ fn panel(ui: &Ui, p: Paint, width: f32, max_h: f32) -> El {
     let selected = ui.find.highlight.index(&ui.find.field.text, hits.len());
     let field = TextInput::new(&ui.find.field)
         .plain()
-        .placeholder(tr("Find a setting or lab"))
-        .label(tr("Find a setting or lab"))
+        .placeholder(tr("Find a setting"))
+        .label(tr("Find a setting"))
         .leading_icon(p.k.glyph.search)
         .width(None)
         .height(tune!(p, palette_h, SEARCH_H))
@@ -82,7 +82,7 @@ fn panel(ui: &Ui, p: Paint, width: f32, max_h: f32) -> El {
     let mut panel = col()
         .key("find-popover")
         .role("dialog")
-        .label(tr("Find a setting or lab"))
+        .label(tr("Find a setting"))
         .w(width)
         .max_h(max_h)
         .radius(p.k.radius.xl)
@@ -110,14 +110,14 @@ fn list(p: Paint, hits: &[&Entry], typed: &str, selected: Option<usize>) -> El {
     let mut list = col()
         .key("find-results")
         .role("listbox")
-        .label(tr("Find a setting or lab"))
+        .label(tr("Find a setting"))
         .w_full()
         .px(INSET)
         .pb(INSET);
     if hits.is_empty() {
         return list.child(
             col().key("find-empty").w_full().h(EMPTY_H).center().child(
-                text(tr("No matching settings or labs"))
+                text(tr("No matching settings"))
                     .font(p.k.ty.ui)
                     .color(p.muted()),
             ),
@@ -169,18 +169,10 @@ fn result_row(p: Paint, hit: &Entry, typed: &str, lit: bool, at: usize) -> El {
     let c = &p.k.c;
     let link = hit.link;
     let glyph = match link {
-        Link::Lab(_) => &labs::LABS_ICON,
         Link::Setting(pane, ..) | Link::Pane(pane) => pane.icon(),
     };
-    // Labs › New settings window keeps the plain outline icon, lit in the
-    // base ink when active.
     let lead = icon(glyph, METRICS.icon)
-        .color(match (p.rows_v2, lit) {
-            (true, true) => c.text_base,
-            (true, false) => c.icon_muted,
-            (false, true) => c.icon_accent,
-            (false, false) => c.icon_muted,
-        })
+        .color(if lit { c.icon_accent } else { c.icon_muted })
         .a11y_hidden();
     let detail = hit.detail();
     let spans = rank::highlights(hit.title, typed)

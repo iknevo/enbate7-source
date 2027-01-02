@@ -555,7 +555,7 @@ mod tests {
     fn opening_the_pane_reads_screen_recording_again() {
         let mut rt = pane("mac-scrawl");
         tap(&mut rt, "nav-general");
-        tap(&mut rt, "nav-labs");
+        tap(&mut rt, "nav-history");
         tap(&mut rt, "nav-annotate");
         assert_eq!(
             asked(&rt),

@@ -13,7 +13,7 @@ use crate::transcription::models::{
     ModelRuntime, TranscriptionModelId, TranscriptionSelection, definition, validate,
 };
 use crate::transcription::tiny_asr::TinyAsr;
-use crate::transcription::transcript::{TimestampLevel, Transcript};
+use crate::transcription::transcript::Transcript;
 use crate::transcription::{Heard, SpeechBackend};
 
 pub enum LocalTranscriber {
@@ -161,14 +161,6 @@ impl LocalTranscriber {
         }
     }
 
-    /// Re-probes the live stream when Labs › Faster live text or an env
-    /// override changed, so the next capture streams with it.
-    pub(crate) fn refresh_stream(&mut self) {
-        if let Self::Gguf(model) = self {
-            model.refresh_stream();
-        }
-    }
-
     /// Silence a live stream of this model hears before it finalizes, the
     /// same trailing silence its whole-clip runs get.
     pub(crate) fn stream_trailing_silence(&self) -> usize {
@@ -237,15 +229,6 @@ impl LocalTranscriber {
         match self {
             Self::Gguf(model) => model.transcribe_timed(samples),
             Self::TinyAsr { model, .. } => model.transcribe(&samples),
-        }
-    }
-
-    /// The finest native timings this model gives, as a timed request needs
-    /// them. Never the level a caller asked for.
-    pub(crate) fn timestamps(&self) -> TimestampLevel {
-        match self {
-            Self::Gguf(model) => model.timestamps(),
-            Self::TinyAsr { model, .. } => model.timestamps(),
         }
     }
 

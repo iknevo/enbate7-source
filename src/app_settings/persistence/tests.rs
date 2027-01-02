@@ -1,33 +1,9 @@
 use super::*;
-use crate::app_settings::{
-    HotkeyBinding, HotkeyKey, HotkeyModifiers, LabsSettings, RecordingAudioBehavior,
-};
+use crate::app_settings::{HotkeyBinding, HotkeyKey, HotkeyModifiers, RecordingAudioBehavior};
 use crate::dictation::vocabulary::VocabularyEntry;
 use crate::transcription::models::{TranscriptionModelId, TranscriptionSelection};
 use serde_json::json;
 use std::sync::atomic::Ordering;
-
-#[test]
-fn old_yolo_durations_leave_the_switch_and_apps_alone() {
-    for seconds in [1, 2, 3, 5, 10] {
-        for enabled in [false, true] {
-            for apps in [vec![], vec!["Messages", "Slack"]] {
-                let (settings, repaired) = decode_value(&mut json!({"labs": {
-                    "yolo_mode": enabled, "yolo_mode_apps": apps, "yolo_mode_seconds": seconds
-                }}));
-                assert!(!repaired);
-                assert_eq!(settings.labs.yolo_mode, enabled);
-                assert_eq!(settings.labs.yolo_mode_apps, apps);
-                assert!(
-                    serde_json::to_value(&settings.labs)
-                        .unwrap()
-                        .get("yolo_mode_seconds")
-                        .is_none()
-                );
-            }
-        }
-    }
-}
 
 struct SettingsFile {
     path: PathBuf,
@@ -68,10 +44,10 @@ impl Drop for SettingsFile {
 
 #[test]
 fn base_aware_updates_keep_other_writers_and_nested_unknown_fields() {
-    let file = SettingsFile::new(br#"{"future":42,"labs":{"future":{"mode":"keep"}}}"#);
+    let file = SettingsFile::new(br#"{"future":42,"capture":{"future":{"mode":"keep"}}}"#);
     let base = AppSettings::load_from(&file.path).unwrap();
     let mut cli = base.clone();
-    cli.labs.live_text = !base.labs.live_text;
+    cli.capture.enabled = !base.capture.enabled;
     let first = base.update_at(&cli, &file.path, Policy::default()).unwrap();
     let mut window = base.clone();
     window.sound_effect_volume = 0.37;
@@ -79,133 +55,11 @@ fn base_aware_updates_keep_other_writers_and_nested_unknown_fields() {
         .update_at(&window, &file.path, Policy::default())
         .unwrap();
     assert_eq!(second.sound_effect_volume, 0.37);
-    assert_eq!(second.labs.live_text, cli.labs.live_text);
+    assert_eq!(second.capture.enabled, cli.capture.enabled);
     assert!(second.source.revision > first.source.revision);
     let saved: Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
     assert_eq!(saved["future"], 42);
-    assert_eq!(saved["labs"]["future"]["mode"], "keep");
-}
-
-/// The retired Yearly stats switch is an understood migration input, not an
-/// unknown setting: a load never copies it back into the file, and its choice
-/// lands on Dictation stats.
-#[test]
-fn a_retired_yearly_stats_key_never_returns_to_the_file() {
-    let file = SettingsFile::new(br#"{"labs":{"yearly_stats":true}}"#);
-    AppSettings::load_from(&file.path).unwrap();
-    let saved: Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
-    assert!(
-        saved["labs"].get("yearly_stats").is_none(),
-        "the retired key is stripped: {saved}"
-    );
-    assert_eq!(saved["labs"]["history_stats"], json!(true));
-}
-
-/// The retired Inline settings search switch loads into New settings window
-/// and never returns to the file.
-#[test]
-fn a_retired_sidebar_search_key_turns_on_new_settings_window() {
-    let file = SettingsFile::new(br#"{"labs":{"sidebar_search":true}}"#);
-    let settings = AppSettings::load_from(&file.path).unwrap();
-    assert!(settings.labs.new_settings_window);
-    let saved: Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
-    assert!(
-        saved["labs"].get("sidebar_search").is_none(),
-        "the retired key is stripped: {saved}"
-    );
-    assert_eq!(saved["labs"]["new_settings_window"], json!(true));
-}
-
-/// New settings window first shipped as `settings_rows`: its saved switch
-/// and choices load under the new keys and are written back only there.
-#[test]
-fn new_settings_window_reads_its_first_keys() {
-    let file =
-        SettingsFile::new(br#"{"labs":{"settings_rows":true,"settings_rows_icons":"none"}}"#);
-    let (settings, issue) = AppSettings::load_checked_from(&file.path).unwrap();
-    assert!(issue.is_none());
-    assert!(settings.labs.new_settings_window);
-    assert_eq!(
-        settings.labs.new_settings_window_icons,
-        crate::app_settings::SettingsRowsIcons::None
-    );
-    let mut changed = settings.clone();
-    changed.sound_effect_volume = 0.37;
-    settings
-        .update_at(&changed, &file.path, Policy::default())
-        .unwrap();
-    let saved: Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
-    for old in [
-        "settings_rows",
-        "settings_rows_icons",
-        "settings_rows_agents_done",
-    ] {
-        assert!(saved["labs"].get(old).is_none(), "{old}: {saved}");
-    }
-    assert_eq!(saved["labs"]["new_settings_window"], json!(true));
-}
-
-#[test]
-fn an_old_lab_key_beside_its_new_name_keeps_every_lab() {
-    let file = SettingsFile::new(
-        br#"{"labs":{"cohere_spellings":false,"vocabulary_spellings":true,"live_text":true}}"#,
-    );
-    let (settings, issue) = AppSettings::load_checked_from(&file.path).unwrap();
-    assert!(issue.is_none());
-    assert!(settings.labs.vocabulary_spellings, "the current key wins");
-    assert!(
-        settings.labs.live_text,
-        "other labs keep their saved values"
-    );
-    let mut changed = settings.clone();
-    changed.sound_effect_volume = 0.37;
-    settings
-        .update_at(&changed, &file.path, Policy::default())
-        .unwrap();
-    assert!(file.backups().is_empty(), "nothing was unreadable");
-    let saved: Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
-    assert!(saved["labs"].get("cohere_spellings").is_none(), "{saved}");
-    assert_eq!(saved["labs"]["vocabulary_spellings"], json!(true));
-}
-
-#[test]
-fn an_old_lab_key_alone_is_saved_under_its_new_name() {
-    let file = SettingsFile::new(br#"{"labs":{"cohere_spellings":true}}"#);
-    let settings = AppSettings::load_from(&file.path).unwrap();
-    assert!(settings.labs.vocabulary_spellings);
-    let mut changed = settings.clone();
-    changed.sound_effect_volume = 0.37;
-    settings
-        .update_at(&changed, &file.path, Policy::default())
-        .unwrap();
-    let saved: Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
-    assert!(saved["labs"].get("cohere_spellings").is_none(), "{saved}");
-    assert_eq!(saved["labs"]["vocabulary_spellings"], json!(true));
-}
-
-#[test]
-fn a_retired_playground_switch_loads_cleanly_without_backup() {
-    for raw in [
-        br#"{"labs":{"playground":true}}"#.as_slice(),
-        br#"{"labs":{"playground":false}}"#.as_slice(),
-        br#"{"labs":{"cleanup_tagger":true,"cleanup_tagger_v2":false,"screen_vocabulary":false,"learn_from_corrections":true}}"#.as_slice(),
-        br#"{"labs":{"failure_notices":false,"confirm_long_cancels":true}}"#.as_slice(),
-        br#"{"labs":{"paste_last_picker":true,"keep_cancelled_words":false}}"#.as_slice(),
-        br#"{"labs":{"paste_last_picker":false}}"#.as_slice(),
-        // A development build's switch that never shipped.
-        br#"{"labs":{"clean_up_on_auto":true}}"#.as_slice(),
-    ] {
-        let file = SettingsFile::new(raw);
-        let (settings, issue) = AppSettings::load_checked_from(&file.path).unwrap();
-        assert!(issue.is_none(), "retired labs switches must load cleanly");
-        assert!(settings.clean_up_what_i_say);
-        assert!(settings.screen_vocabulary);
-        assert!(settings.learn_from_corrections);
-        assert!(
-            file.backups().is_empty(),
-            "must not create unreadable backup"
-        );
-    }
+    assert_eq!(saved["capture"]["future"]["mode"], "keep");
 }
 
 /// SenseVoice Small was removed from the catalog for its upstream licence. A
@@ -215,7 +69,7 @@ fn a_retired_playground_switch_loads_cleanly_without_backup() {
 fn a_removed_catalog_model_falls_back_without_blocking_launch() {
     let raw = br#"{
         "sound_effects": false,
-        "labs": {"live_text": true},
+        "capture": {"enabled": true},
         "transcription": {"model": "sense_voice_small", "language": "zh"}
     }"#;
     let file = SettingsFile::new(raw);
@@ -230,7 +84,7 @@ fn a_removed_catalog_model_falls_back_without_blocking_launch() {
         "the removed model falls back to the default selection"
     );
     assert!(!settings.sound_effects);
-    assert!(settings.labs.live_text);
+    assert!(settings.capture.enabled);
     assert_eq!(
         fs::read(&file.path).unwrap(),
         raw,
@@ -252,7 +106,7 @@ fn simultaneous_updates_serialize_the_read_merge_and_write() {
                 if volume {
                     candidate.sound_effect_volume = 0.37;
                 } else {
-                    candidate.labs.live_text = !base.labs.live_text;
+                    candidate.capture.enabled = !base.capture.enabled;
                 }
                 barrier.wait();
                 base.update_at(&candidate, path, Policy::default()).unwrap();
@@ -261,7 +115,7 @@ fn simultaneous_updates_serialize_the_read_merge_and_write() {
     });
     let saved = AppSettings::load_from(&file.path).unwrap();
     assert_eq!(saved.sound_effect_volume, 0.37);
-    assert_ne!(saved.labs.live_text, base.labs.live_text);
+    assert_ne!(saved.capture.enabled, base.capture.enabled);
 }
 
 #[test]
@@ -277,46 +131,8 @@ fn a_delayed_read_cannot_republish_runtime_values_from_before_a_save() {
     assert!(crate::app_settings::microphone_policy().release_while_idle);
 }
 
-/// An unrelated edit keeps the second and the four extra bindings.
-#[test]
-fn five_shortcuts_survive_an_unrelated_edit() {
-    let binding = |key| HotkeyBinding {
-        modifiers: HotkeyModifiers::control_option(),
-        key: Some(HotkeyKey::named(key)),
-    };
-    let rows: Vec<_> = [
-        ("f1", "tap"),
-        ("f2", "hold"),
-        ("f3", "double_tap"),
-        ("f4", "hold_or_double_tap"),
-    ]
-    .into_iter()
-    .map(|(key, mode)| json!({"binding": binding(key), "mode": mode}))
-    .collect();
-    let file = SettingsFile::new(
-        &serde_json::to_vec(&json!({
-            "labs": {"second_dictation_shortcut":true, "more_dictation_shortcuts":true},
-            "second_dictation_hotkey":binding("f5"), "extra_dictation_hotkeys":rows,
-        }))
-        .unwrap(),
-    );
-    let before = AppSettings::load_from(&file.path).unwrap();
-    let mut edit = before.clone();
-    edit.sound_effects = !before.sound_effects;
-    before
-        .update_at(&edit, &file.path, Policy::default())
-        .unwrap();
-    let after = AppSettings::load_from(&file.path).unwrap();
-    assert_eq!(after.second_dictation_hotkey, Some(binding("f5")));
-    assert_eq!(
-        serde_json::to_value(after.extra_dictation_hotkeys).unwrap(),
-        json!(rows)
-    );
-}
-
 /// The embedded service `enbate7 transcribe` and the TypeScript SDK start reads
-/// the saved vocabulary, its boost, and the Labs switches with the decode a
-/// launch uses, writing nothing back. They produce the expected bias.
+/// the saved vocabulary and its boost with the decode a launch uses, writing nothing back. They produce the expected bias.
 #[test]
 fn the_embedded_service_reads_the_saved_vocabulary() {
     let _restore = RestoredRuntime;
@@ -387,20 +203,20 @@ fn a_fresh_reader_cannot_authorize_a_failed_base() {
 #[test]
 fn update_preserves_locked_values_and_backups_invalid_fields() {
     let original =
-        br#"{"sound_effect_volume":"bad","labs":{"live_text":true,"appearance_theme":"invalid"}}"#;
+        br#"{"sound_effect_volume":"bad","history_retention":"invalid","capture":{"enabled":true}}"#;
     let file = SettingsFile::new(original);
-    let policy = Policy::default().with(crate::policy::Lock::Labs);
+    let policy = Policy::default().with(crate::policy::Lock::Annotate);
     let base = AppSettings::read_managed_from(&file.path, policy)
         .unwrap()
         .0;
-    assert!(!base.labs.live_text);
+    assert!(!base.capture.enabled);
     let mut candidate = base.clone();
     candidate.sound_effect_volume = 0.37;
     let saved = base.update_at(&candidate, &file.path, policy).unwrap();
-    assert!(!saved.labs.live_text);
+    assert!(!saved.capture.enabled);
     let raw: Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
-    assert_eq!(raw["labs"]["live_text"], true);
-    assert_ne!(raw["labs"]["appearance_theme"], "invalid");
+    assert_eq!(raw["capture"]["enabled"], true);
+    assert_ne!(raw["history_retention"], "invalid");
     assert_eq!(fs::read(&file.backups()[0]).unwrap(), original);
 }
 
@@ -496,7 +312,7 @@ fn saved_keys_are_sorted_at_every_level() {
     let saved: Value = serde_json::from_str(&raw).unwrap();
     // These sections have several keys each, and the vocabulary entry is an
     // object inside an array, so nested objects are covered.
-    assert!(saved["labs"].as_object().unwrap().len() > 1);
+    assert!(saved["capture"].as_object().unwrap().len() > 1);
     assert!(saved["transcription"].as_object().unwrap().len() > 1);
     assert_eq!(saved["vocabulary"][0]["sounds_like"], json!(["capuchin"]));
     assert_eq!(AppSettings::load_from(&file.path).unwrap(), settings);
@@ -540,7 +356,7 @@ fn assert_sorted_keys(raw: &str) -> usize {
 
 #[test]
 fn invalid_enum_resets_only_that_field_and_leaves_disk_alone() {
-    let original = br#"{"recording_audio_behavior":"future-mode","sound_effect_volume":0.37,"labs":{"live_text":true}}"#;
+    let original = br#"{"recording_audio_behavior":"future-mode","sound_effect_volume":0.37,"capture":{"enabled":true}}"#;
     let file = SettingsFile::new(original);
     let settings = AppSettings::load_from(&file.path).unwrap();
     assert_eq!(
@@ -548,163 +364,9 @@ fn invalid_enum_resets_only_that_field_and_leaves_disk_alone() {
         RecordingAudioBehavior::default()
     );
     assert_eq!(settings.sound_effect_volume, 0.37);
-    assert!(settings.labs.live_text);
+    assert!(settings.capture.enabled);
     assert_eq!(fs::read(&file.path).unwrap(), original);
     assert!(file.backups().is_empty());
-}
-
-#[test]
-fn an_invalid_appearance_theme_resets_only_that_field() {
-    let original = br#"{"labs":{"appearance":true,"appearance_theme":"sepia","live_text":true}}"#;
-    let file = SettingsFile::new(original);
-    let settings = AppSettings::load_from(&file.path).unwrap();
-    assert!(settings.labs.appearance);
-    assert_eq!(
-        settings.labs.appearance_theme,
-        crate::app_settings::AppearanceTheme::default()
-    );
-    assert!(settings.labs.live_text);
-    assert_eq!(fs::read(&file.path).unwrap(), original);
-    assert!(file.backups().is_empty());
-}
-
-#[test]
-fn an_invalid_dictation_style_choice_resets_only_that_field() {
-    let original =
-        br#"{"labs":{"dictation_style":true,"dictation_style_choice":"song","live_text":true}}"#;
-    let file = SettingsFile::new(original);
-    let settings = AppSettings::load_from(&file.path).unwrap();
-    assert!(settings.labs.dictation_style);
-    assert_eq!(
-        settings.labs.dictation_style_choice,
-        crate::app_settings::DictationStyle::Polished
-    );
-    assert!(settings.labs.live_text);
-    assert_eq!(fs::read(&file.path).unwrap(), original);
-    assert!(file.backups().is_empty());
-}
-
-#[test]
-fn an_invalid_voice_prompt_phrase_loads_the_default_and_keeps_its_switch() {
-    let original =
-        br#"{"labs":{"voice_prompt":true,"voice_prompt_phrase":"nope","live_text":true}}"#;
-    let file = SettingsFile::new(original);
-    let settings = AppSettings::load_from(&file.path).unwrap();
-    assert!(
-        settings.labs.voice_prompt,
-        "the switch stays as saved; only the phrase falls back"
-    );
-    assert_eq!(
-        settings.labs.voice_prompt_phrase,
-        crate::dictation::voice_prompt::DEFAULT_PHRASE
-    );
-    assert!(settings.labs.live_text);
-    assert_eq!(fs::read(&file.path).unwrap(), original);
-    assert!(file.backups().is_empty());
-}
-
-#[test]
-fn an_invalid_stop_phrase_loads_the_default_and_keeps_its_switch() {
-    let original = br#"{"labs":{"stop_phrase":true,"stop_phrase_text":"nope","live_text":true}}"#;
-    let file = SettingsFile::new(original);
-    let settings = AppSettings::load_from(&file.path).unwrap();
-    assert!(
-        settings.labs.stop_phrase,
-        "the switch stays as saved; only the phrase falls back"
-    );
-    assert_eq!(
-        settings.labs.stop_phrase_text,
-        crate::dictation::stop_phrase::DEFAULT_PHRASE
-    );
-    assert!(settings.labs.live_text);
-    assert_eq!(fs::read(&file.path).unwrap(), original);
-    assert!(file.backups().is_empty());
-}
-
-#[test]
-fn an_invalid_clipboard_phrase_loads_the_default_and_keeps_its_switch() {
-    let original =
-        br#"{"labs":{"clipboard_phrase":true,"clipboard_phrase_text":"clip","live_text":true}}"#;
-    let file = SettingsFile::new(original);
-    let settings = AppSettings::load_from(&file.path).unwrap();
-    assert!(
-        settings.labs.clipboard_phrase,
-        "the switch stays as saved; only the phrase falls back"
-    );
-    assert_eq!(
-        settings.labs.clipboard_phrase_text,
-        crate::dictation::clipboard_phrase::DEFAULT_PHRASE
-    );
-    assert!(settings.labs.live_text);
-    assert_eq!(fs::read(&file.path).unwrap(), original);
-    assert!(file.backups().is_empty());
-}
-
-#[test]
-fn an_invalid_signature_loads_the_default_and_keeps_its_switch() {
-    let original = br#"{"labs":{"signature":true,"signature_text":"two\nlines","live_text":true}}"#;
-    let file = SettingsFile::new(original);
-    let settings = AppSettings::load_from(&file.path).unwrap();
-    assert!(
-        settings.labs.signature,
-        "the switch stays as saved; only the text falls back"
-    );
-    assert_eq!(
-        settings.labs.signature_text,
-        crate::dictation::signature::DEFAULT_TEXT
-    );
-    assert!(settings.labs.live_text);
-    assert_eq!(fs::read(&file.path).unwrap(), original);
-    assert!(file.backups().is_empty());
-}
-
-#[test]
-fn an_empty_signature_stays_empty_and_appends_nothing() {
-    let original = br#"{"labs":{"signature":true,"signature_text":"","live_text":true}}"#;
-    let file = SettingsFile::new(original);
-    let settings = AppSettings::load_from(&file.path).unwrap();
-    assert!(settings.labs.signature);
-    assert!(settings.labs.signature_text.is_empty());
-    assert_eq!(
-        crate::dictation::signature::append("we ship friday", &settings.labs.signature_text, true),
-        None
-    );
-}
-
-#[test]
-fn a_settings_file_without_the_same_line_option_keeps_the_signature_on_its_own_line() {
-    let (settings, repaired) =
-        decode_value(&mut json!({"labs": {"signature": true, "signature_text": "x"}}));
-    assert!(!repaired);
-    assert!(settings.labs.signature);
-    assert!(!settings.labs.signature_same_line);
-    assert_eq!(
-        crate::dictation::signature::append_with(
-            "see you soon",
-            &settings.labs.signature_text,
-            true,
-            settings.labs.signature_same_line,
-        ),
-        Some("see you soon\nx".to_owned())
-    );
-}
-
-#[test]
-fn a_saved_same_line_option_loads() {
-    let (settings, repaired) = decode_value(
-        &mut json!({"labs": {"signature": true, "signature_text": "x", "signature_same_line": true}}),
-    );
-    assert!(!repaired);
-    assert!(settings.labs.signature_same_line);
-    assert_eq!(
-        crate::dictation::signature::append_with(
-            "see you soon",
-            &settings.labs.signature_text,
-            true,
-            settings.labs.signature_same_line,
-        ),
-        Some("see you soon x".to_owned())
-    );
 }
 
 #[test]
@@ -712,8 +374,6 @@ fn unbound_optional_shortcuts_stay_unbound_after_saving() {
     let settings = AppSettings {
         paste_last_hotkey: None,
         raw_dictation_hotkey: None,
-        second_dictation_hotkey: None,
-        terminal_paste_hotkey: None,
         ..Default::default()
     };
     let value = serde_json::to_value(&settings).unwrap();
@@ -722,8 +382,6 @@ fn unbound_optional_shortcuts_stay_unbound_after_saving() {
     let loaded: AppSettings = serde_json::from_value(value).unwrap();
     assert!(loaded.paste_last_hotkey.is_none());
     assert!(loaded.raw_dictation_hotkey.is_none());
-    assert!(loaded.second_dictation_hotkey.is_none());
-    assert!(loaded.terminal_paste_hotkey.is_none());
 }
 
 /// A saved shortcut on the dictation chord is cleared when settings load.
@@ -781,37 +439,6 @@ fn a_saved_paste_last_shortcut_on_the_dictation_chord_is_cleared_on_load() {
     let loaded = AppSettings::load_from(&file.path).unwrap();
     assert_eq!(loaded.dictation_hotkey, shared);
     assert_eq!(loaded.paste_last_hotkey, None);
-}
-
-/// The Lab shortcuts are filtered at runtime (`active_*` skip a binding on the
-/// dictation chord), so their saved value stays through a load and a save.
-#[test]
-fn a_second_dictation_shortcut_on_the_dictation_chord_stays_saved() {
-    let shared = HotkeyBinding::default();
-    let file = SettingsFile::new(
-        &serde_json::to_vec(&AppSettings {
-            second_dictation_hotkey: Some(shared.clone()),
-            labs: LabsSettings {
-                second_dictation_shortcut: true,
-                ..Default::default()
-            },
-            ..AppSettings::default()
-        })
-        .unwrap(),
-    );
-    let base = AppSettings::load_from(&file.path).unwrap();
-    assert!(base.labs.second_dictation_shortcut);
-    assert_eq!(base.second_dictation_hotkey, Some(shared.clone()));
-    assert_eq!(base.active_second_dictation_hotkey(), None);
-
-    let mut candidate = base.clone();
-    candidate.sound_effects = !base.sound_effects;
-    let saved = base
-        .update_at(&candidate, &file.path, Policy::default())
-        .unwrap();
-    assert_eq!(saved.second_dictation_hotkey, Some(shared.clone()));
-    let reloaded = AppSettings::load_from(&file.path).unwrap();
-    assert_eq!(reloaded.second_dictation_hotkey, Some(shared));
 }
 
 /// The base-aware merge can move the dictation shortcut onto a shortcut the
@@ -901,21 +528,11 @@ fn bad_list_entries_do_not_discard_good_entries() {
 }
 
 #[test]
-fn obsolete_history_selection_lab_loads_without_repair() {
-    for old in [false, true] {
-        let json = format!(r#"{{"labs":{{"history_multi_select":{old},"keep_recordings":true}}}}"#);
-        let (settings, repaired) = decode(json.as_bytes());
-        assert!(!repaired);
-        assert!(settings.labs.keep_recordings);
-    }
-}
-
-#[test]
 fn unknown_keys_are_ignored_without_repair() {
     let (settings, repaired) =
-        decode(br#"{"future":{"flag":true},"labs":{"future":42,"live_text":true}}"#);
+        decode(br#"{"future":{"flag":true},"capture":{"future":42,"enabled":true}}"#);
     assert!(!repaired);
-    assert!(settings.labs.live_text);
+    assert!(settings.capture.enabled);
 }
 
 #[test]
@@ -1165,17 +782,12 @@ fn unreadable_file_does_not_block_load_or_get_overwritten() {
 #[test]
 fn a_managed_lock_reads_off_and_never_rewrites_the_saved_switch() {
     use crate::policy::{Lock, Policy};
-    let file = SettingsFile::new(
-        br#"{"capture":{"enabled":true},"labs":{"live_text":true,"voice_prompt":true}}"#,
-    );
+    let file = SettingsFile::new(br#"{"capture":{"enabled":true}}"#);
     let policy = Policy::default()
         .with(Lock::Annotate)
-        .with(Lock::OpenCodeProcessing)
-        .with(Lock::Labs);
+        .with(Lock::OpenCodeProcessing);
     let (mut settings, _) = AppSettings::read_managed_from(&file.path, policy).unwrap();
     assert!(!settings.capture.enabled);
-    assert!(!settings.labs.voice_prompt);
-    assert!(!settings.labs.live_text);
 
     // Saving another change, or the locked switch itself, keeps the file's.
     settings.sound_effects = false;
@@ -1183,72 +795,9 @@ fn a_managed_lock_reads_off_and_never_rewrites_the_saved_switch() {
     settings.write_managed_to(&file.path, policy).unwrap();
     let saved: serde_json::Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
     assert_eq!(saved["capture"]["enabled"], json!(true));
-    assert_eq!(saved["labs"]["voice_prompt"], json!(true));
-    assert_eq!(saved["labs"]["live_text"], json!(true));
     assert_eq!(saved["sound_effects"], json!(false));
 
     // Without the policy the user's own choices come back.
     let (unmanaged, _) = AppSettings::read_managed_from(&file.path, Policy::default()).unwrap();
     assert!(unmanaged.capture.enabled);
-    assert!(unmanaged.labs.live_text);
-}
-
-/// A file whose Yearly stats switch predates the merge keeps that choice
-/// under a managed Labs lock: the lock reads Dictation stats off in memory,
-/// but the save must not write the false back with the migration recorded.
-#[test]
-fn a_managed_lock_saves_a_retired_yearly_stats_choice_as_dictation_stats() {
-    use crate::policy::{Lock, Policy};
-    let file = SettingsFile::new(br#"{"labs":{"yearly_stats":true}}"#);
-    let policy = Policy::default().with(Lock::Labs);
-    let (mut settings, _) = AppSettings::read_managed_from(&file.path, policy).unwrap();
-    assert!(!settings.labs.history_stats, "the lock reads the lab off");
-
-    settings.sound_effects = false;
-    settings.write_managed_to(&file.path, policy).unwrap();
-    let saved: serde_json::Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
-    assert_eq!(
-        saved["labs"]["history_stats"],
-        json!(true),
-        "the file's own Yearly stats choice survives the lock"
-    );
-    assert!(saved["labs"].get("yearly_stats").is_none());
-}
-
-/// Labs › Model switch shortcut saves both selections in one write: the saved
-/// other model becomes the one that runs, and the one that ran becomes the
-/// way back. A reload sees the same pair.
-#[test]
-fn a_model_switch_swap_saves_both_selections() {
-    use crate::app_settings::KeyboardModelChoice;
-    use crate::transcription::other_model;
-    let file = SettingsFile::new(b"{}");
-    let base = AppSettings::load_from(&file.path).unwrap();
-    let mut settings = base.clone();
-    settings.labs.model_switch_shortcut = true;
-    settings.model_switch_other = Some(KeyboardModelChoice {
-        model: TranscriptionModelId::ParakeetV3,
-        language: "es".into(),
-    });
-    let before = settings.transcription.clone();
-    let plan = other_model::planned(&settings).unwrap().unwrap();
-    let mut candidate = settings.clone();
-    candidate.model_switch_other = Some(plan.other.clone());
-    candidate.remember_transcription(plan.to.clone());
-    let saved = base
-        .update_at(&candidate, &file.path, Policy::default())
-        .unwrap();
-    assert_eq!(saved.transcription.model, TranscriptionModelId::ParakeetV3);
-    assert_eq!(saved.transcription.language, "es");
-    assert_eq!(
-        saved.model_switch_other,
-        Some(KeyboardModelChoice {
-            model: before.model,
-            language: before.language,
-        })
-    );
-
-    let reloaded = AppSettings::load_from(&file.path).unwrap();
-    assert_eq!(reloaded.transcription, saved.transcription);
-    assert_eq!(reloaded.model_switch_other, saved.model_switch_other);
 }

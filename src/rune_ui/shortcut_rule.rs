@@ -36,12 +36,6 @@ pub(super) fn slot_of(target: ShortcutTarget) -> HotkeySlot {
         ShortcutTarget::Cancel => HotkeySlot::Cancel,
         #[cfg(hex_capture)]
         ShortcutTarget::Capture => HotkeySlot::Capture,
-        ShortcutTarget::SecondDictation => HotkeySlot::SecondDictation,
-        ShortcutTarget::ModelSwitch => HotkeySlot::ModelSwitch,
-        #[cfg(target_os = "macos")]
-        ShortcutTarget::ExtraDictation(index) => HotkeySlot::ExtraDictation(index),
-        #[cfg(any(target_os = "windows", target_os = "linux"))]
-        ShortcutTarget::TerminalPaste => HotkeySlot::TerminalPaste,
     }
 }
 
@@ -53,27 +47,6 @@ pub(crate) fn shortcut_rule(slot: HotkeySlot, binding: &HotkeyBinding) -> Result
         HotkeySlot::Cancel => ShortcutTarget::Cancel,
         #[cfg(hex_capture)]
         HotkeySlot::Capture => ShortcutTarget::Capture,
-        // Labs › Second dictation shortcut: its own shortcut's rules on every
-        // OS, so Windows and Linux require a key and macOS keeps accepting a
-        // shortcut without one.
-        HotkeySlot::SecondDictation => ShortcutTarget::SecondDictation,
-        // Labs › Model switch shortcut: its own shortcut's rules on every
-        // OS. Every OS matches it as a key press, so the recorder requires a
-        // key on macOS too.
-        HotkeySlot::ModelSwitch => ShortcutTarget::ModelSwitch,
-        // Labs › More dictation shortcuts (macOS): each row records under its
-        // own shortcut's rules where they exist, the dictation shortcut's
-        // everywhere else.
-        #[cfg(target_os = "macos")]
-        HotkeySlot::ExtraDictation(index) => ShortcutTarget::ExtraDictation(index),
-        #[cfg(not(target_os = "macos"))]
-        HotkeySlot::ExtraDictation(_) => ShortcutTarget::Dictation,
-        // Labs › Terminal paste shortcut: its own hook rules where it exists,
-        // and the dictation shortcut's everywhere else, where it never runs.
-        #[cfg(target_os = "macos")]
-        HotkeySlot::TerminalPaste => ShortcutTarget::SecondDictation,
-        #[cfg(not(target_os = "macos"))]
-        HotkeySlot::TerminalPaste => ShortcutTarget::RawDictation,
     };
     host::validate_hotkey(target, binding)
 }

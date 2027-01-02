@@ -2,13 +2,9 @@
 //! successful dictation results.
 //!
 //! History is a product record, deliberately separate from the diagnostic
-//! Activity event stream. Entries hold text and bounded metadata; audio is
-//! kept only while Labs › Keep recordings is on ([`recordings`]), as a file
-//! per entry that follows the entry's retention plus its own byte cap. Labs ›
-//! Dictation stats keeps a separate daily rollup ([`usage`]) with counts but
-//! no text, so it can outlive the retention window. Every retention
-//! choice remains subject to hard entry and byte caps, writes are atomic, and
-//! files are owner-only.
+//! Activity event stream. Entries hold text and bounded metadata, never
+//! audio. Every retention choice remains subject to hard entry and byte caps,
+//! writes are atomic, and files are owner-only.
 
 use std::fs;
 use std::io;
@@ -19,26 +15,20 @@ use serde::{Deserialize, Serialize};
 
 #[cfg(hex_capture)]
 pub mod annotations;
-mod deferred;
 #[cfg(hex_capture)]
 pub(crate) mod paste_source;
 mod persistence;
-pub mod playback;
-pub mod recordings;
 pub mod search;
-pub mod stats;
 #[cfg(hex_capture)]
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) mod timeline;
-pub mod usage;
 pub mod versions;
 mod worker;
 #[cfg(test)]
 mod worker_tests;
 pub use worker::History;
 
-pub use recordings::Recording;
-pub use versions::{HistoryVersion, Transcript};
+pub use versions::HistoryVersion;
 
 const VERSION: u32 = 1;
 const MAX_ENTRIES: usize = 10_000;
@@ -93,24 +83,11 @@ impl HistoryRetention {
     }
 }
 
-/// How a retained history entry may be reused by Paste Last or Copy Recent Dictations.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum PasteReuse {
-    /// Reusable as Paste Last, Copy Recent Dictation, and in the Paste Last picker.
-    Paste,
-    /// Cancelled dictation whose local words were kept: excluded from Paste Last
-    /// and Copy Recent Dictation, but shown flagged and pickable in the picker.
-    CancelledRecovery,
-    /// Not reusable (retention off, expired, Printed/VoiceAction, or blank).
-    None,
-}
-
 /// Which successful output produced an entry.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HistoryKind {
     Dictation,
-    Send,
     VoiceAction,
     /// `enbate7 dictation stop --print`: never pasted, so Paste Last skips it.
     Printed,
@@ -122,7 +99,6 @@ impl HistoryKind {
     pub const fn label(self) -> &'static str {
         match self {
             Self::Dictation => "Dictation",
-            Self::Send => "Send",
             Self::VoiceAction => "Voice Action",
             Self::Printed => "Printed",
             Self::Raw => "Raw",
@@ -136,9 +112,6 @@ pub type HistoryProcessing = crate::desktop::events::DictationProcessing;
 /// One retained successful result.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct HistoryEntry {
-    /// The local transcript of a deliberate cancel. Never inserted automatically.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub cancelled: bool,
     pub id: u64,
     pub timestamp_ms: u64,
     pub kind: HistoryKind,
@@ -156,35 +129,18 @@ pub struct HistoryEntry {
     pub inference_ms: u64,
     #[serde(default)]
     pub total_ms: u64,
-    /// The size of this entry's kept audio (Labs › Keep recordings); 0
-    /// when it has none.
-    #[serde(default, skip_serializing_if = "is_zero")]
-    pub recording_bytes: u64,
     /// The speech model that made the text, when known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
-    /// The language chosen for the run that made the text; `None` when the
-    /// model or the saved setting chose.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub language: Option<String>,
     /// When the text was made, if not when the entry was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text_ms: Option<u64>,
-    /// Earlier transcripts, newest first ([`versions`]).
+    /// Earlier texts, newest first ([`versions`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub versions: Vec<HistoryVersion>,
 }
 
-fn is_zero(value: &u64) -> bool {
-    *value == 0
-}
-
 impl HistoryEntry {
-    /// Whether this entry kept its audio.
-    pub fn has_recording(&self) -> bool {
-        self.recording_bytes > 0
-    }
-
     fn text_bytes(&self) -> usize {
         self.raw_text.len()
             + self.final_text.len()
@@ -237,8 +193,6 @@ pub struct HistoryDraft {
     pub audio_ms: u64,
     pub inference_ms: u64,
     pub total_ms: u64,
-    /// The dictation's audio, while Labs › Keep recordings is on.
-    pub recording: Option<Recording>,
     /// The speech model that transcribed it ([`dictation_model`]).
     pub model: Option<String>,
 }
@@ -298,18 +252,8 @@ pub fn read_snapshot(path: &std::path::Path) -> io::Result<Vec<HistoryEntry>> {
 /// Owner-only bounded history store. Entries are held oldest-first.
 pub struct HistoryStore {
     #[cfg(hex_capture)]
-    cancel_generation: u64,
-    #[cfg(hex_capture)]
     recovery: Option<paste_source::Recovery>,
     path: PathBuf,
-    /// Labs › Keep recordings' audio, one file per entry.
-    recordings: PathBuf,
-    /// Labs › Dictation stats' daily rollup, beside the store.
-    usage: PathBuf,
-    recording_cap: u64,
-    /// How many entries may keep their recording (Labs › Keep recordings'
-    /// `labs.dictation_audio_max_count`), read at each prune.
-    recording_count_cap: fn() -> Option<usize>,
     /// Copy-on-write with `disk_entries` and in-flight save snapshots so loading
     /// and snapshotting do not duplicate up to 16 MiB of retained history.
     entries: std::sync::Arc<Vec<HistoryEntry>>,
@@ -332,7 +276,8 @@ pub struct HistoryStore {
     defer_saves: bool,
     /// Deferred changes not yet on disk.
     unsaved: bool,
-    deferred: deferred::Deferred,
+    #[cfg(test)]
+    persist_hook: Option<std::sync::Arc<dyn Fn() + Send + Sync>>,
 }
 
 fn file_state(path: &std::path::Path) -> Option<(SystemTime, u64)> {
@@ -344,13 +289,7 @@ impl HistoryStore {
     pub(super) fn empty(path: PathBuf, retention: HistoryRetention) -> Self {
         Self {
             #[cfg(hex_capture)]
-            cancel_generation: 0,
-            #[cfg(hex_capture)]
             recovery: None,
-            recordings: recordings::directory(&path),
-            usage: usage::path(&path),
-            recording_cap: recordings::MAX_RECORDING_BYTES,
-            recording_count_cap: crate::labs::dictation_audio_max_count,
             path,
             entries: Default::default(),
             next_id: 1,
@@ -362,7 +301,8 @@ impl HistoryStore {
             revision: 0,
             defer_saves: false,
             unsaved: false,
-            deferred: deferred::Deferred::default(),
+            #[cfg(test)]
+            persist_hook: None,
         }
     }
 
@@ -499,43 +439,12 @@ impl HistoryStore {
     /// Record one successful result. Returns the stable entry ID, or `None`
     /// while retention is off.
     pub fn record(&mut self, draft: HistoryDraft, now_ms: u64) -> io::Result<Option<u64>> {
-        self.record_result(draft, now_ms, false)
-    }
-
-    fn record_result(
-        &mut self,
-        draft: HistoryDraft,
-        now_ms: u64,
-        cancelled: bool,
-    ) -> io::Result<Option<u64>> {
         if self.retention.is_off() {
             return Ok(None);
         }
-        let words = draft.final_text.split_whitespace().count() as u64;
-        let audio_ms = draft.audio_ms;
-        // The rollup's first write seeds itself from what History still
-        // retains, so enabling Labs › Dictation stats doesn't make the
-        // dialog's totals drop. The new entry is added after, exactly once.
-        let yearly = crate::labs::history_stats();
-        let seed =
-            (yearly && !self.defer_saves && !self.usage.exists()).then(|| self.usage_seed(now_ms));
-        if yearly && self.defer_saves {
-            self.queue_usage(now_ms, words, audio_ms);
-        }
         let id = self.next_id;
         self.next_id = self.next_id.saturating_add(1);
-        let recording_bytes = draft.recording.map_or(0, |recording| {
-            if self.defer_saves {
-                self.queue_recording(id, recording)
-            } else {
-                recordings::write(&self.recordings, id, &recording).unwrap_or_else(|error| {
-                    tracing::warn!(%error, "could not keep the dictation's recording");
-                    0
-                })
-            }
-        });
         self.entries_mut().push(HistoryEntry {
-            cancelled,
             id,
             timestamp_ms: now_ms,
             kind: draft.kind,
@@ -557,62 +466,21 @@ impl HistoryStore {
             audio_ms: draft.audio_ms,
             inference_ms: draft.inference_ms,
             total_ms: draft.total_ms,
-            recording_bytes,
             model: draft.model.map(|model| truncated(&model, MAX_LABEL_BYTES)),
-            language: None,
             text_ms: None,
             versions: Vec::new(),
         });
         self.prune(now_ms);
         self.save_record()?;
-        // Labs › Dictation stats: a daily rollup that outlives retention. It
-        // holds no text or applications, and never fails a record: capture
-        // and paste never wait on this file.
-        if yearly && !self.defer_saves {
-            self.note_usage(seed, now_ms, words, audio_ms);
-        }
         #[cfg(hex_capture)]
         if self
             .entries
             .last()
-            .is_some_and(|e| e.id == id && self.paste_reuse(e, now_ms) == PasteReuse::Paste)
+            .is_some_and(|e| e.id == id && self.reusable(e, now_ms))
         {
             self.recovery = None;
         }
         Ok(Some(id))
-    }
-
-    /// Every retained entry as a fresh rollup, for its first write.
-    fn usage_seed(&self, now_ms: u64) -> usage::Usage {
-        let cutoff = self.retention.cutoff(now_ms);
-        let mut seed = usage::Usage::default();
-        for entry in self.entries.iter() {
-            if cutoff.is_none_or(|cutoff| entry.timestamp_ms >= cutoff) {
-                seed.add(
-                    stats::local_day(entry.timestamp_ms),
-                    stats::local_hour(entry.timestamp_ms),
-                    entry.final_text.split_whitespace().count() as u64,
-                    entry.audio_ms,
-                );
-            }
-        }
-        seed
-    }
-
-    /// Adds this entry to the rollup, seeded when the file was missing. A
-    /// failure is logged and ignored.
-    fn note_usage(&self, seed: Option<usage::Usage>, now_ms: u64, words: u64, audio_ms: u64) {
-        let today = stats::local_day(now_ms);
-        let result = match seed {
-            Some(mut usage) => {
-                usage.add(today, stats::local_hour(now_ms), words, audio_ms);
-                usage.save(&self.usage, today)
-            }
-            None => usage::count(&self.usage, now_ms, words, audio_ms),
-        };
-        if let Err(error) = result {
-            tracing::warn!(%error, "could not record the usage rollup");
-        }
     }
 
     /// Delete one entry. Returns whether it existed.
@@ -664,21 +532,6 @@ impl HistoryStore {
         Ok(count)
     }
 
-    /// Replace entry `id`'s text with `transcript`, such as a transcription
-    /// of its recording with another model, keeping the current text as its
-    /// newest version. Returns whether it existed.
-    pub fn replace_text(
-        &mut self,
-        id: u64,
-        transcript: Transcript,
-        now_ms: u64,
-    ) -> io::Result<bool> {
-        self.change(id, |entry| {
-            entry.replace(transcript, now_ms);
-            true
-        })
-    }
-
     /// Writes entry `id`'s transcript and inserted text after a word in
     /// either was fixed, keeping what they were as its newest version. Returns
     /// whether either changed.
@@ -705,12 +558,6 @@ impl HistoryStore {
         })
     }
 
-    /// Bring entry `id`'s version `index` back as its text. Returns whether
-    /// there was one.
-    pub fn restore_version(&mut self, id: u64, index: usize) -> io::Result<bool> {
-        self.change(id, |entry| entry.restore(index))
-    }
-
     /// Changes entry `id` and saves; a failed save keeps it as it was.
     fn change(
         &mut self,
@@ -732,48 +579,9 @@ impl HistoryStore {
         Ok(true)
     }
 
-    /// Where entry `id`'s recording is, if it kept one.
-    pub fn recording_path(&self, id: u64) -> Option<PathBuf> {
-        if self.deferred.recording_pending(id) {
-            return None;
-        }
-        self.entries
-            .iter()
-            .find(|entry| entry.id == id && entry.has_recording())
-            .map(|_| recordings::path(&self.recordings, id))
-    }
-
-    /// Entry `id`'s kept recording, when it kept one and the file is still
-    /// there (Labs › Copy dictation audio).
-    #[cfg(test)]
-    pub fn saved_recording(&self, id: u64) -> Option<PathBuf> {
-        if self.deferred.recording_pending(id) {
-            return None;
-        }
-        self.entries
-            .iter()
-            .find(|entry| entry.id == id)
-            .and_then(|entry| recordings::saved(&self.recordings, entry))
-    }
-
-    /// The newest entry that kept its audio and still has the file within
-    /// `now_ms`'s retention, if any (Labs › Copy dictation audio's menu and
-    /// tray item).
-    #[cfg(test)]
-    pub fn newest_recording(&self, now_ms: u64) -> Option<PathBuf> {
-        let cutoff = self.retention.cutoff(now_ms);
-        self.entries()
-            .filter(|entry| cutoff.is_none_or(|cutoff| entry.timestamp_ms >= cutoff))
-            .find_map(|entry| self.saved_recording(entry.id))
-    }
-
-    /// Delete every entry, and the Labs › Dictation stats rollup with them. A
-    /// failed save keeps the entries, so the clear can be retried.
+    /// Delete every entry. A failed save keeps the entries, so the clear can be
+    /// retried.
     pub fn clear(&mut self) -> io::Result<()> {
-        #[cfg(hex_capture)]
-        {
-            self.cancel_generation += 1;
-        }
         #[cfg(hex_capture)]
         {
             self.recovery = None;
@@ -784,12 +592,6 @@ impl HistoryStore {
                 self.entries = entries;
                 return Err(error);
             }
-        }
-        if self.defer_saves {
-            self.deferred.clear_usage();
-            self.save_record()?;
-        } else {
-            usage::clear(&self.usage);
         }
         Ok(())
     }
@@ -802,10 +604,6 @@ impl HistoryStore {
             return Ok(());
         }
         self.retention = retention;
-        #[cfg(hex_capture)]
-        {
-            self.cancel_generation += 1;
-        }
         #[cfg(hex_capture)]
         if retention.is_off() {
             self.recovery = None;
@@ -820,30 +618,6 @@ impl HistoryStore {
     /// All entries, newest first.
     pub fn entries(&self) -> impl Iterator<Item = &HistoryEntry> {
         self.entries.iter().rev()
-    }
-
-    /// Where Labs › Dictation stats keeps its daily rollup.
-    pub fn usage_path(&self) -> &std::path::Path {
-        &self.usage
-    }
-
-    /// Whether a Labs › Dictation stats rollup file exists, even with no
-    /// retained entries: Clear all history must still be able to delete it.
-    #[cfg(test)]
-    pub fn has_usage(&self) -> bool {
-        self.usage.exists()
-    }
-
-    /// The daily rollup, bounded to its most recent days.
-    #[cfg(test)]
-    pub fn usage(&self) -> usage::Usage {
-        self.usage_at(now_ms())
-    }
-
-    /// [`Self::usage`] at an explicit time, whose local day bounds the days.
-    #[cfg(test)]
-    pub fn usage_at(&self, now_ms: u64) -> usage::Usage {
-        usage::Usage::load(self.usage_path(), stats::local_day(now_ms))
     }
 
     #[cfg(test)]
@@ -870,36 +644,15 @@ impl HistoryStore {
     }
 
     /// Single source of truth for whether `entry` is reusable for Paste Last
-    /// or Copy Recent Dictations at `now_ms`.
-    pub(crate) fn paste_reuse(&self, entry: &HistoryEntry, now_ms: u64) -> PasteReuse {
-        if self.retention.is_off()
-            || !self
+    /// at `now_ms`.
+    pub(crate) fn reusable(&self, entry: &HistoryEntry, now_ms: u64) -> bool {
+        !self.retention.is_off()
+            && self
                 .retention
                 .cutoff(now_ms)
                 .is_none_or(|cutoff| entry.timestamp_ms >= cutoff)
-            || !matches!(
-                entry.kind,
-                HistoryKind::Dictation | HistoryKind::Raw | HistoryKind::Send
-            )
-            || entry.final_text.trim().is_empty()
-        {
-            return PasteReuse::None;
-        }
-        if entry.cancelled {
-            PasteReuse::CancelledRecovery
-        } else {
-            PasteReuse::Paste
-        }
-    }
-
-    /// The newest `count` entries within retention that a paste could
-    /// reuse: never a printed, voice-action, cancelled, or blank one.
-    /// Nothing while retention is Off.
-    pub fn recent(&self, count: usize, now_ms: u64) -> Vec<&HistoryEntry> {
-        self.entries()
-            .filter(|entry| self.paste_reuse(entry, now_ms) == PasteReuse::Paste)
-            .take(count)
-            .collect()
+            && matches!(entry.kind, HistoryKind::Dictation | HistoryKind::Raw)
+            && !entry.final_text.trim().is_empty()
     }
 
     /// The idle worker's expiry: reread whatever another process wrote first,
@@ -947,67 +700,14 @@ impl HistoryStore {
             self.entries_mut().drain(..remove);
             changed = true;
         }
-        // Past the recordings' own cap the oldest entries keep their text.
-        let mut recorded: u64 = self.entries.iter().map(|entry| entry.recording_bytes).sum();
-        if recorded > self.recording_cap {
-            let cap = self.recording_cap;
-            for entry in self.entries_mut() {
-                if recorded <= cap {
-                    break;
-                }
-                if entry.has_recording() {
-                    recorded -= entry.recording_bytes;
-                    entry.recording_bytes = 0;
-                    changed = true;
-                }
-            }
-        }
-        // Past the count limit too; entries without audio take no slot.
-        if let Some(cap) = (self.recording_count_cap)() {
-            let kept = self
-                .entries
-                .iter()
-                .filter(|entry| entry.has_recording())
-                .count();
-            if kept > cap {
-                let mut excess = kept - cap;
-                for entry in self.entries_mut() {
-                    if excess == 0 {
-                        break;
-                    }
-                    if entry.has_recording() {
-                        entry.recording_bytes = 0;
-                        excess -= 1;
-                    }
-                }
-                changed = true;
-            }
-        }
         self.prune_pending |= changed;
         if self.defer_saves && changed {
             self.unsaved = true;
-            self.cancel_recordings();
         }
         if changed {
             self.touch();
         }
         changed
-    }
-
-    /// Labs › YOLO mode: a send whose Return never went (Escape, another app
-    /// in front, or a newer dictation) is recorded as a dictation.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub fn mark_unsent(&mut self, id: u64) -> io::Result<bool> {
-        let Some(index) = self
-            .entries
-            .iter()
-            .position(|entry| entry.id == id && entry.kind == HistoryKind::Send)
-        else {
-            return Ok(false);
-        };
-        self.entries_mut()[index].kind = HistoryKind::Dictation;
-        self.save_record()?;
-        Ok(true)
     }
 
     /// A record's save: left for the history worker while one runs, so the
@@ -1076,35 +776,8 @@ mod tests {
             audio_ms: 900,
             inference_ms: 80,
             total_ms: 1_100,
-            recording: None,
             model: None,
         }
-    }
-
-    fn recorded(text: &str) -> HistoryDraft {
-        HistoryDraft {
-            recording: Some(Recording::from_samples(vec![0.25; 1_600])),
-            ..draft(text)
-        }
-    }
-
-    fn recording_ids(path: &std::path::Path) -> Vec<u64> {
-        let mut ids: Vec<u64> = fs::read_dir(recordings::directory(path))
-            .map(|files| {
-                files
-                    .flatten()
-                    .filter_map(|file| {
-                        file.file_name()
-                            .to_str()?
-                            .strip_suffix(".wav")?
-                            .parse()
-                            .ok()
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        ids.sort_unstable();
-        ids
     }
 
     #[test]
@@ -1153,198 +826,6 @@ mod tests {
         assert_eq!(ids("same words"), [same]);
         assert_eq!(ids("RAW rewritten"), [rewritten]);
         assert_eq!(ids("no such phrase"), Vec::<u64>::new());
-    }
-
-    #[test]
-    fn the_newest_kept_recording_skips_entries_without_audio_or_without_the_file() {
-        let path = temp_path("newest-recording");
-        let mut store = HistoryStore::open(path, HistoryRetention::Day, 0);
-        assert!(store.newest_recording(0).is_none());
-        let older = store.record(recorded("older"), 1_000).unwrap().unwrap();
-        let plain = store.record(draft("plain"), 2_000).unwrap().unwrap();
-        assert_eq!(store.saved_recording(plain), None);
-        assert_eq!(store.newest_recording(3_000), store.recording_path(older));
-        let newest = store.record(recorded("newest"), 3_000).unwrap().unwrap();
-        assert_eq!(store.newest_recording(4_000), store.recording_path(newest));
-        // A file deleted behind the store's back is skipped, not copied.
-        fs::remove_file(store.recording_path(newest).unwrap()).unwrap();
-        assert_eq!(store.newest_recording(4_000), store.recording_path(older));
-        // Retention applies: exactly at the cutoff remains, past it nothing.
-        let day = HistoryRetention::Day.max_age_ms().unwrap();
-        assert_eq!(
-            store.newest_recording(1_000 + day),
-            store.recording_path(older)
-        );
-        assert_eq!(store.newest_recording(1_000 + day + 1), None);
-    }
-
-    #[test]
-    fn a_kept_recording_is_an_owner_only_wav_that_reads_back() {
-        let path = temp_path("recording");
-        let mut store = HistoryStore::open(path.clone(), HistoryRetention::Week, 0);
-        let plain = store.record(draft("plain"), 1_000).unwrap().unwrap();
-        let id = store.record(recorded("kept"), 2_000).unwrap().unwrap();
-        assert!(!store.entry(plain).unwrap().has_recording());
-        assert!(store.recording_path(plain).is_none());
-        assert!(store.entry(id).unwrap().has_recording());
-        assert_eq!(recording_ids(&path), [id]);
-
-        let file = store.recording_path(id).unwrap();
-        let clip = crate::transcription::service::AudioClip::decode_wav(std::io::BufReader::new(
-            fs::File::open(&file).unwrap(),
-        ))
-        .unwrap();
-        assert_eq!(clip.duration_ms, 100);
-        let reopened = HistoryStore::open(path, HistoryRetention::Week, 3_000);
-        assert!(reopened.entry(id).unwrap().has_recording());
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let mode = |path: &std::path::Path| fs::metadata(path).unwrap().permissions().mode();
-            assert_eq!(mode(&file) & 0o777, 0o600);
-            assert_eq!(mode(file.parent().unwrap()) & 0o777, 0o700);
-        }
-    }
-
-    #[test]
-    fn recordings_leave_with_their_entries() {
-        let path = temp_path("recording-retention");
-        let day_ms = HistoryRetention::Day.max_age_ms().unwrap();
-        let mut store = HistoryStore::open(path.clone(), HistoryRetention::Day, 0);
-        let old = store.record(recorded("old"), 1_000).unwrap().unwrap();
-        let deleted = store.record(recorded("deleted"), day_ms).unwrap().unwrap();
-        let kept = store.record(recorded("kept"), day_ms).unwrap().unwrap();
-        assert_eq!(recording_ids(&path), [old, deleted, kept]);
-
-        // Retention takes the first; Delete the second.
-        store.expire(day_ms + 1_001);
-        assert_eq!(recording_ids(&path), [deleted, kept]);
-        store.delete(deleted).unwrap();
-        assert_eq!(recording_ids(&path), [kept]);
-
-        // The entry cap takes the oldest entry's audio with it.
-        store.entries = std::sync::Arc::new(
-            (0..MAX_ENTRIES + 1)
-                .map(|offset| HistoryEntry {
-                    id: kept + offset as u64,
-                    ..store.entries[0].clone()
-                })
-                .collect(),
-        );
-        store.next_id = kept + MAX_ENTRIES as u64 + 1;
-        store.prune(day_ms + 1_002);
-        store.persist().unwrap();
-        assert!(recording_ids(&path).is_empty());
-
-        let path = temp_path("recording-clear");
-        let mut store = HistoryStore::open(path.clone(), HistoryRetention::Week, 0);
-        store.record(recorded("one"), 1_000).unwrap();
-        store.record(recorded("two"), 2_000).unwrap();
-        assert_eq!(recording_ids(&path).len(), 2);
-        store.clear().unwrap();
-        assert!(
-            recording_ids(&path).is_empty(),
-            "Clear all deletes the audio"
-        );
-    }
-
-    #[test]
-    fn the_recordings_byte_cap_drops_the_oldest_audio_but_keeps_the_text() {
-        let path = temp_path("recording-cap");
-        let mut store = HistoryStore::open(path.clone(), HistoryRetention::Forever, 0);
-        let first = store.record(recorded("first"), 1_000).unwrap().unwrap();
-        let size = store.entry(first).unwrap().recording_bytes;
-        store.recording_cap = 2 * size;
-        let second = store.record(recorded("second"), 2_000).unwrap().unwrap();
-        let third = store.record(recorded("third"), 3_000).unwrap().unwrap();
-
-        assert_eq!(store.len(), 3, "every entry keeps its text");
-        assert!(!store.entry(first).unwrap().has_recording());
-        assert!(store.entry(second).unwrap().has_recording());
-        assert!(store.entry(third).unwrap().has_recording());
-        assert_eq!(recording_ids(&path), [second, third]);
-    }
-
-    #[test]
-    fn the_recordings_count_limit_drops_the_oldest_audio_but_keeps_the_text() {
-        let path = temp_path("recording-count");
-        let mut store = HistoryStore::open(path.clone(), HistoryRetention::Forever, 0);
-        store.recording_count_cap = || Some(2);
-        let first = store.record(recorded("first"), 1_000).unwrap().unwrap();
-        let second = store.record(recorded("second"), 2_000).unwrap().unwrap();
-        let text_only = store.record(draft("typed"), 2_500).unwrap().unwrap();
-        let third = store.record(recorded("third"), 3_000).unwrap().unwrap();
-
-        assert_eq!(store.len(), 4, "every entry keeps its text");
-        assert!(!store.entry(first).unwrap().has_recording());
-        assert!(store.entry(second).unwrap().has_recording());
-        assert!(!store.entry(text_only).unwrap().has_recording());
-        assert!(store.entry(third).unwrap().has_recording());
-        assert_eq!(recording_ids(&path), [second, third]);
-        drop(store);
-        let reopened = HistoryStore::open(path.clone(), HistoryRetention::Forever, 4_000);
-        assert_eq!(reopened.len(), 4, "the text survives reopening");
-        assert_eq!(recording_ids(&path), [second, third]);
-    }
-
-    #[test]
-    fn a_recording_another_process_has_not_saved_yet_survives_a_sweep() {
-        let path = temp_path("recording-race");
-        let mut window = HistoryStore::open(path.clone(), HistoryRetention::Week, 0);
-        let mut listener = HistoryStore::open(path.clone(), HistoryRetention::Week, 0);
-        let early = listener.record(recorded("early"), 1_000).unwrap().unwrap();
-        window.sync();
-        // The listener's next recording is on disk before its entry is.
-        recordings::write(
-            &recordings::directory(&path),
-            early + 1,
-            &Recording::from_samples(vec![0.1; 160]),
-        )
-        .unwrap();
-        window.delete(early).unwrap();
-        assert_eq!(recording_ids(&path), [early + 1]);
-    }
-
-    #[test]
-    fn replacing_the_text_keeps_the_entry_and_its_recording() {
-        let path = temp_path("replace");
-        let mut store = HistoryStore::open(path.clone(), HistoryRetention::Week, 0);
-        let id = store.record(recorded("befor"), 1_000).unwrap().unwrap();
-        let fixed = |text: &str| Transcript {
-            text: text.into(),
-            model: None,
-            language: None,
-        };
-        assert!(store.replace_text(id, fixed("before"), 1_500).unwrap());
-        assert!(!store.replace_text(id + 1, fixed("nothing"), 1_500).unwrap());
-
-        let reopened = HistoryStore::open(path.clone(), HistoryRetention::Week, 2_000);
-        let entry = reopened.entry(id).unwrap();
-        assert_eq!(entry.final_text, "before");
-        assert_eq!(entry.raw_text, "before");
-        assert!(entry.processing.is_none());
-        assert!(entry.has_recording());
-        assert_eq!(recording_ids(&path), [id]);
-    }
-
-    #[test]
-    fn retranscribing_a_missing_recording_says_so() {
-        let path = temp_path("retranscribe-missing");
-        let missing = recordings::path(&recordings::directory(&path), 7);
-        let error = recordings::retranscribe(
-            &missing,
-            crate::transcription::models::TranscriptionSelection::default(),
-        )
-        .unwrap_err();
-        assert_eq!(error, "The recording is gone.");
-        fs::create_dir_all(missing.parent().unwrap()).unwrap();
-        fs::write(&missing, b"not a wav").unwrap();
-        let error = recordings::retranscribe(
-            &missing,
-            crate::transcription::models::TranscriptionSelection::default(),
-        )
-        .unwrap_err();
-        assert_eq!(error, "The recording could not be read.");
     }
 
     #[test]
@@ -1746,42 +1227,7 @@ mod tests {
     }
 
     #[test]
-    fn recent_lists_the_newest_reusable_entries_within_retention() {
-        let path = temp_path("recent");
-        let day_ms = HistoryRetention::Day.max_age_ms().unwrap();
-        let mut store = HistoryStore::open(path, HistoryRetention::Day, 0);
-        store.record(draft("expired"), 1_000).unwrap();
-        for (index, text) in ["one", "two", "  ", "three"].into_iter().enumerate() {
-            store.record(draft(text), day_ms + index as u64).unwrap();
-        }
-        store
-            .record(
-                HistoryDraft {
-                    kind: HistoryKind::Printed,
-                    ..draft("printed")
-                },
-                day_ms + 10,
-            )
-            .unwrap();
-        store.record(draft("four"), day_ms + 20).unwrap();
-
-        let texts = |store: &HistoryStore, count| {
-            store
-                .recent(count, day_ms + 1_001)
-                .into_iter()
-                .map(|entry| entry.final_text.clone())
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(texts(&store, 5), ["four", "three", "two", "one"]);
-        assert_eq!(texts(&store, 2), ["four", "three"]);
-        store
-            .set_retention(HistoryRetention::Off, day_ms + 1_001)
-            .unwrap();
-        assert!(texts(&store, 5).is_empty(), "Off lists nothing");
-    }
-
-    #[test]
-    fn paste_reuse_unifies_recent_final_text_and_paste_source_rules() {
+    fn paste_reuse_decides_what_the_picker_offers() {
         let path = temp_path("paste-reuse");
         let now = now_ms();
         let mut store = HistoryStore::open(path, HistoryRetention::Day, now);
@@ -1793,16 +1239,6 @@ mod tests {
                     ..draft("raw")
                 },
                 now + 1,
-            )
-            .unwrap()
-            .unwrap();
-        let send_id = store
-            .record(
-                HistoryDraft {
-                    kind: HistoryKind::Send,
-                    ..draft("sent")
-                },
-                now + 2,
             )
             .unwrap()
             .unwrap();
@@ -1826,73 +1262,31 @@ mod tests {
             )
             .unwrap()
             .unwrap();
-        let cancelled_id = store
-            .record_result(draft("cancelled words"), now + 5, true)
-            .unwrap()
-            .unwrap();
 
-        let check = now + 6;
-        assert_eq!(
-            store.paste_reuse(store.entry(dict_id).unwrap(), check),
-            PasteReuse::Paste
-        );
-        assert_eq!(
-            store.paste_reuse(store.entry(raw_id).unwrap(), check),
-            PasteReuse::Paste
-        );
-        assert_eq!(
-            store.paste_reuse(store.entry(send_id).unwrap(), check),
-            PasteReuse::Paste
-        );
-        assert_eq!(
-            store.paste_reuse(store.entry(voice_action_id).unwrap(), check),
-            PasteReuse::None
-        );
-        assert_eq!(
-            store.paste_reuse(store.entry(printed_id).unwrap(), check),
-            PasteReuse::None
-        );
-        assert_eq!(
-            store.paste_reuse(store.entry(cancelled_id).unwrap(), check),
-            PasteReuse::CancelledRecovery
-        );
-
-        let recent_ids: Vec<_> = store.recent(10, check).into_iter().map(|e| e.id).collect();
-        assert_eq!(recent_ids, [send_id, raw_id, dict_id]);
+        let check = now + 5;
+        let reusable = |id| store.reusable(store.entry(id).unwrap(), check);
+        assert!(reusable(dict_id) && reusable(raw_id));
+        assert!(!reusable(voice_action_id) && !reusable(printed_id));
 
         #[cfg(target_os = "macos")]
         {
             let picker_ids: Vec<_> = store
                 .paste_rows(10, check)
                 .into_iter()
-                .map(|row| (row.id, row.cancelled))
+                .map(|row| row.id)
                 .collect();
             assert_eq!(
                 picker_ids,
                 [
-                    (paste_source::Id::Retained(cancelled_id), true),
-                    (paste_source::Id::Retained(send_id), false),
-                    (paste_source::Id::Retained(raw_id), false),
-                    (paste_source::Id::Retained(dict_id), false),
+                    paste_source::Id::Retained(raw_id),
+                    paste_source::Id::Retained(dict_id),
                 ]
             );
             assert_eq!(
                 store.resolve_paste(paste_source::Id::Retained(voice_action_id), check),
                 None
             );
-            assert_eq!(
-                store.resolve_paste(paste_source::Id::Retained(cancelled_id), check),
-                Some("cancelled words")
-            );
         }
-
-        let history = History::new(store);
-        assert_eq!(history.final_text(dict_id).as_deref(), Some("dictated"));
-        assert_eq!(history.final_text(voice_action_id), None);
-        assert_eq!(history.final_text(printed_id), None);
-        assert_eq!(history.final_text(cancelled_id), None);
-        history.set_retention(HistoryRetention::Off).unwrap();
-        assert_eq!(history.final_text(dict_id), None);
     }
 
     #[cfg(target_os = "macos")]
@@ -1903,7 +1297,7 @@ mod tests {
         let older = store.record(draft("older"), 100).unwrap().unwrap();
         let before = fs::read(&path).unwrap();
         store.recover_paste(
-            crate::dictation::paste_last::LastDictation::new("could not insert".into(), false),
+            crate::dictation::paste_last::LastDictation::new("could not insert".into()),
             101,
         );
         let rows = store.paste_rows(8, 102);
@@ -1935,104 +1329,6 @@ mod tests {
         assert_eq!(store.len(), 0);
         let reopened = HistoryStore::open(path, HistoryRetention::Week, 3_000);
         assert_eq!(reopened.len(), 0);
-    }
-
-    /// Turns Labs › Dictation stats on for one test, and back off after.
-    struct DictationStats;
-
-    /// Serializes the tests that turn the global Labs gate on, so one can't
-    /// observe another's switch.
-    static STATS_LABS: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-    impl DictationStats {
-        fn on() -> Self {
-            crate::labs::apply(&crate::app_settings::LabsSettings {
-                history_stats: true,
-                ..crate::app_settings::LabsSettings::default()
-            });
-            Self
-        }
-    }
-
-    impl Drop for DictationStats {
-        fn drop(&mut self) {
-            crate::labs::apply(&crate::app_settings::LabsSettings::default());
-        }
-    }
-
-    #[test]
-    fn dictation_stats_rolls_every_recorded_day_up_and_clear_removes_it() {
-        let _lock = STATS_LABS.lock().unwrap_or_else(|error| error.into_inner());
-        let _labs = DictationStats::on();
-        assert!(crate::labs::history_stats(), "the gate is on for the test");
-        let path = temp_path("usage-rollup");
-        let day_ms = HistoryRetention::Day.max_age_ms().unwrap();
-        let mut store = HistoryStore::open(path.clone(), HistoryRetention::Day, 0);
-        store.record(draft("one two"), 1_000).unwrap();
-        // A day later the first entry is pruned from History, while the
-        // rollup still holds both days.
-        store.record(draft("three"), 1_000 + day_ms).unwrap();
-        assert!(
-            store.usage_path().exists(),
-            "the rollup exists at {}",
-            store.usage_path().display()
-        );
-        let usage = store.usage_at(1_000 + day_ms);
-        assert_eq!(usage.dictations(), 2);
-        assert_eq!(usage.words(), 3);
-        assert_eq!(usage.days().len(), 2);
-        assert_eq!(store.len(), 2);
-
-        store.clear().unwrap();
-        assert!(!store.usage_path().exists());
-        assert_eq!(store.usage().dictations(), 0);
-    }
-
-    #[test]
-    fn history_off_records_no_usage_rollup() {
-        let _lock = STATS_LABS.lock().unwrap_or_else(|error| error.into_inner());
-        let _labs = DictationStats::on();
-        let path = temp_path("usage-off");
-        let mut store = HistoryStore::open(path, HistoryRetention::Off, 0);
-        assert_eq!(store.record(draft("one two"), 1_000).unwrap(), None);
-        assert!(
-            !store.usage_path().exists(),
-            "retention Off keeps nothing, rollup included"
-        );
-    }
-
-    #[test]
-    fn the_first_rollup_write_seeds_itself_from_retained_history_once() {
-        let _lock = STATS_LABS.lock().unwrap_or_else(|error| error.into_inner());
-        crate::labs::apply(&crate::app_settings::LabsSettings::default());
-        let path = temp_path("usage-seed");
-        let day_ms = HistoryRetention::Day.max_age_ms().unwrap();
-        let mut store = HistoryStore::open(path, HistoryRetention::Day, 0);
-        // Two entries while the lab is off: History has them, the rollup
-        // does not exist yet.
-        store.record(draft("one two three"), 1_000).unwrap();
-        store.record(draft("four five"), day_ms / 2).unwrap();
-        assert!(!store.usage_path().exists());
-
-        // The lab turns on, and the next record seeds from both retained
-        // entries and adds itself once.
-        let _labs = DictationStats::on();
-        store.record(draft("six seven"), day_ms + 1_000).unwrap();
-        let usage = store.usage_at(day_ms + 1_000);
-        assert_eq!(usage.dictations(), 3);
-        assert_eq!(usage.words(), 7);
-        assert_eq!(usage.audio_ms(), 2_700);
-        assert_eq!(usage.days().len(), 2);
-    }
-
-    #[test]
-    fn clear_removes_a_rollup_even_with_no_entries() {
-        let path = temp_path("usage-clear-empty");
-        let mut store = HistoryStore::open(path.clone(), HistoryRetention::Week, 0);
-        crate::history::usage::count(&crate::history::usage::path(&path), 1_000, 5, 1_000).unwrap();
-        assert!(store.has_usage());
-        store.clear().unwrap();
-        assert!(!store.has_usage());
     }
 
     #[test]

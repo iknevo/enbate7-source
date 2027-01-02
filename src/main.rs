@@ -11,7 +11,6 @@ mod accessibility;
 mod app_paths;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
 mod app_settings;
-mod application_catalog;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
 mod audio;
 #[cfg(hex_capture)]
@@ -29,11 +28,9 @@ mod feedback;
 mod history;
 #[cfg(target_os = "macos")]
 mod keyboard;
-#[cfg_attr(target_os = "macos", path = "keyboard_input_sources/macos.rs")]
-#[cfg_attr(target_os = "windows", path = "keyboard_input_sources/windows.rs")]
-#[cfg_attr(target_os = "linux", path = "keyboard_input_sources/x11.rs")]
+#[cfg(target_os = "macos")]
+#[path = "keyboard_input_sources/macos.rs"]
 mod keyboard_input_sources;
-mod labs;
 #[cfg(target_os = "linux")]
 mod linux;
 mod local_api;
@@ -51,8 +48,6 @@ mod policy;
 mod recognition;
 mod rune_hud;
 mod rune_ui;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-mod shortcut_pause;
 #[cfg(target_os = "macos")]
 mod suppression;
 mod transcription;
@@ -104,7 +99,7 @@ fn main() -> Result<()> {
     if opens_app(cli.command.as_ref(), bundled_watcher) {
         rune::prewarm_gpu();
     }
-    // Control and read commands (status, settings, history, labs, …) talk to the running Enbate7 or read files: no data folder, log,
+    // Control and read commands (status, settings, history, …) talk to the running Enbate7 or read files: no data folder, log,
     // lock, GUI, or permission setup of their own, so an agent may run them
     // over SSH while the app is running.
     let cli = match cli.command {
@@ -157,7 +152,6 @@ fn main() -> Result<()> {
         Command::App { hidden, device, .. } => open_app(event_path, device, hidden),
         Command::Listen { device } => {
             let _instance = desktop::instance::acquire("listener")?;
-            labs::log_launch();
             let settings = app_settings::AppSettings::load()?;
             let events = desktop::events::EventLog::create(&event_path)?;
             let history = match history::History::open_default(settings.history_retention) {
@@ -231,7 +225,6 @@ fn main() -> Result<()> {
 #[cfg(target_os = "macos")]
 fn open_app(event_path: PathBuf, device: Option<String>, hidden: bool) -> Result<()> {
     let _instance = desktop::instance::acquire("listener")?;
-    labs::log_launch();
     macos_rune::run(
         &SHUTDOWN,
         macos_rune::ListenerConfig { event_path, device },
@@ -393,35 +386,6 @@ mod tests {
             }))) if output.json
         ));
         assert!(parse(&["hex", "vocabulary", "remove"]).is_err());
-    }
-
-    #[test]
-    fn labs_parse_as_a_read_command() {
-        use super::labs::LabsCommand;
-
-        assert!(matches!(
-            Cli::try_parse_from(["hex", "labs", "on", "live-text"]).map(|cli| cli.command),
-            Ok(Some(Command::Control(ControlCli::Labs {
-                command: Some(LabsCommand::On { feature })
-            }))) if feature == "live-text"
-        ));
-        assert!(matches!(
-            Cli::try_parse_from(["hex", "labs"]).map(|cli| cli.command),
-            Ok(Some(Command::Control(ControlCli::Labs { command: None })))
-        ));
-        assert!(Cli::try_parse_from(["hex", "labs", "off"]).is_err());
-        #[cfg(target_os = "macos")]
-        assert!(matches!(
-            Cli::try_parse_from(["hex", "labs", "link", "live-text"]).map(|cli| cli.command),
-            Ok(Some(Command::Control(ControlCli::Labs {
-                command: Some(LabsCommand::Link { feature })
-            }))) if feature == "live-text"
-        ));
-        assert!(matches!(
-            Cli::try_parse_from(["hex", "experiments", "enable", "live-text"])
-                .map(|cli| cli.command),
-            Ok(Some(Command::Control(ControlCli::Experiments { .. })))
-        ));
     }
 
     #[test]

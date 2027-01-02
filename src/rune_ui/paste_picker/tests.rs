@@ -22,7 +22,6 @@ fn rows(n: u64) -> Arc<[Entry]> {
             Entry::from(Row {
                 ready_at: NOW - i * 60_000,
                 id: Id::Dictation(paste_source::Id::Retained(n - i)),
-                cancelled: false,
                 preview: format!("Note number {i}"),
             })
         })
@@ -217,7 +216,7 @@ fn the_rail_follows_the_selection_only_when_it_moves() {
     assert_eq!(reveal(true, 40, 0, 300), Reveal::Top);
     assert_eq!(reveal(true, 0, view::ROWS - 1, 300), Reveal::Top);
     assert_eq!(reveal(true, 0, 30, 300), Reveal::Row(30));
-    // Only cancelled rows: nothing selected, the list from its top.
+    // Nothing selected: the list from its top.
     assert_eq!(reveal(true, 0, 3, 3), Reveal::Top);
     assert_eq!(reveal(false, 4, 5, 300), Reveal::Row(5));
     assert_eq!(reveal(false, 5, 5, 300), Reveal::Stay);

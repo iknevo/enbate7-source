@@ -183,9 +183,8 @@ impl AppSettings {
     }
 
     /// Publishes the saved values the embedded transcription service reads:
-    /// the Labs switches transcription checks (Labs › Vocabulary help
-    /// gates the list), the vocabulary and its boost, and, on Linux and
-    /// Windows, the speech engine. `enbate7 transcribe` and the TypeScript SDK's
+    /// the vocabulary and its boost, and, on Linux and Windows, the speech
+    /// engine. `enbate7 transcribe` and the TypeScript SDK's
     /// direct child start that service without the app's launch, so nothing
     /// else publishes these for it; this writes nothing.
     pub(crate) fn apply_for_embedded_service() -> Option<Self> {
@@ -216,7 +215,6 @@ impl AppSettings {
                 return None;
             }
         };
-        crate::labs::apply(&settings.labs);
         super::chinese::apply_chinese_output(settings.chinese_script, settings.cjk_spacing);
         super::arabic_dialect::apply_arabic_dialect(settings.arabic_dialect);
         super::dictation_defaults::apply_dictation_defaults(&settings);
@@ -275,24 +273,16 @@ impl AppSettings {
         settings.repair_bare_primary_clicks();
         #[cfg(target_os = "macos")]
         settings.repair_mouse_shortcuts();
-        #[cfg(any(target_os = "linux", target_os = "windows"))]
         settings.repair_special_keys();
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
         settings.repair_section_key();
         settings.repair_microphone_key();
         settings.normalize_double_tap_settings();
-        settings.repair_extra_dictation_shortcuts();
         settings.migrate_legacy_replacements();
-        settings.migrate_disabled_transcription_model();
         for hints in &hints {
             crate::dictation::vocabulary::fold_hints(&mut settings.vocabulary, hints);
         }
         settings.apply_one_time_migrations();
         settings.normalize_transcription_recents();
-        settings
-            .keyboard_model_switching
-            .mappings
-            .retain(|_, choice| choice.validate().is_ok());
         // A saved import that can't run stays saved (`validate_saved`).
         if let Err(error) = crate::transcription::models::validate_saved(&settings.transcription) {
             warn("transcription", &error.to_string());
@@ -430,17 +420,6 @@ impl AppSettings {
             for (parent, keys) in [
                 ("", &["text_replacements"][..]),
                 ("/transcription", &["recognition_hints"][..]),
-                (
-                    "/labs",
-                    &[
-                        "yearly_stats",
-                        "sidebar_search",
-                        "cohere_spellings",
-                        "settings_rows",
-                        "settings_rows_icons",
-                        "settings_rows_agents_done",
-                    ][..],
-                ),
             ] {
                 if let Some(Value::Object(object)) = original.pointer_mut(parent) {
                     for key in keys {
@@ -462,10 +441,7 @@ impl AppSettings {
         if !policy.any() {
             return Cow::Borrowed(self);
         }
-        let mut saved = saved.map_or_else(Self::default, |data| decode(data).0);
-        // A file from before Yearly stats merged keeps its choice under a lock.
-        saved.migrate_yearly_stats_lab();
-        saved.migrate_sidebar_search_lab();
+        let saved = saved.map_or_else(Self::default, |data| decode(data).0);
         let mut written = self.clone();
         policy.keep_saved(&mut written, &saved);
         Cow::Owned(written)
@@ -669,27 +645,7 @@ fn decode(data: &[u8]) -> (AppSettings, bool) {
     decode_value(&mut value)
 }
 
-/// Old key names a field still reads through `#[serde(alias)]`, as
-/// (object, old key, current key). serde rejects an object holding both as a
-/// duplicate field, so the old key is dropped when the current one is there.
-const SHADOWED_ALIASES: [(&str, &str, &str); 3] = [
-    ("/labs", "cohere_spellings", "vocabulary_spellings"),
-    ("/labs", "settings_rows", "new_settings_window"),
-    ("/labs", "settings_rows_icons", "new_settings_window_icons"),
-];
-
-fn drop_shadowed_aliases(value: &mut Value) {
-    for (parent, old, current) in SHADOWED_ALIASES {
-        if let Some(Value::Object(object)) = value.pointer_mut(parent)
-            && object.contains_key(current)
-        {
-            object.remove(old);
-        }
-    }
-}
-
 fn decode_value(value: &mut Value) -> (AppSettings, bool) {
-    drop_shadowed_aliases(value);
     let mut repaired = false;
     loop {
         match serde_path_to_error::deserialize::<_, AppSettings>(&*value) {
@@ -738,11 +694,7 @@ fn needs_backup(data: &[u8]) -> bool {
     if settings_object(data).is_err() {
         return true;
     }
-    let Ok(mut value) = serde_json::from_slice::<Value>(data) else {
-        return true;
-    };
-    drop_shadowed_aliases(&mut value);
-    let Ok(settings) = serde_json::from_value::<AppSettings>(value) else {
+    let Ok(settings) = serde_json::from_slice::<AppSettings>(data) else {
         return true;
     };
     settings.validate_recording_duck_volume().is_err()

@@ -15,7 +15,6 @@ use crate::dictation::modes::output::{
     prepare_transcript, resolve_paste_last,
 };
 use crate::dictation::paste_last::LastDictation;
-use crate::linux::clipboard::Selection;
 use crate::linux::paste::LinuxPaster;
 
 use super::Job;
@@ -28,14 +27,10 @@ pub(super) enum OutputKind {
     PasteLast,
 }
 
-/// One finished output job. An empty result is either a voice prompt that
-/// asked nothing or a capture that was only the stop phrase, and the two read
-/// differently in Activity.
+/// One finished output job.
 pub(super) struct OutputResult {
     pub(super) kind: OutputKind,
     pub(super) result: Result<String, String>,
-    /// Labs › Stop phrase took every word the capture heard.
-    pub(super) stop_phrase_only: bool,
     /// Time until the transcript was ready (matches the Windows transcript
     /// event); zero for jobs without a transcript.
     pub(super) latency_ms: u32,
@@ -50,12 +45,11 @@ pub(crate) struct DictationOutput {
     pub(crate) modes: Arc<RwLock<crate::dictation::modes::ModeRuntime>>,
 }
 
-/// How a finished dictation is inserted (copy-only or paste + optional Return).
+/// How a finished dictation is inserted.
 pub(super) type Insert<'a> = &'a mut dyn FnMut(&str, InsertPlan) -> Result<InsertResult>;
 
-/// Paste last dictation: reinsert the remembered text (or what a Replace in
-/// History made it), standing alone when it carries the signature line so the
-/// next dictation never joins it.
+/// Paste last dictation: reinsert the remembered text, or what a Replace in
+/// History made it.
 pub(super) fn paste_last(
     paster: &mut Result<LinuxPaster>,
     history: Option<&crate::history::History>,
@@ -66,7 +60,7 @@ pub(super) fn paste_last(
     paster
         .as_mut()
         .map_err(|error| eyre!("{error:#}"))?
-        .paste_dictation(last.text(), false, last.standalone())
+        .paste_dictation(last.text())
 }
 
 /// Waits for one submitted dictation, prepares and delivers its transcript,
@@ -83,11 +77,8 @@ pub(super) fn process_job(
         context,
         audio_ms,
         language,
-        mut recording,
         print,
         flavour,
-        by_shortcut,
-        stop_phrase,
         salvaged,
     } = *job;
     let kind = if print.is_some() {
@@ -101,7 +92,6 @@ pub(super) fn process_job(
         target => target,
     };
     let started = Instant::now();
-    let mut stop_phrase_only = false;
     let mut latency_ms = 0_u32;
     let result = (|| -> Result<String> {
         let transcribed = transcript.wait().map_err(|error| eyre!(error))?;
@@ -113,36 +103,22 @@ pub(super) fn process_job(
             audio_ms,
             "transcribed Linux dictation"
         );
-        let text = match prepare_transcript(transcribed.text, stop_phrase.as_deref(), target) {
-            PreparedTranscript::StopPhraseOnly => {
-                stop_phrase_only = true;
-                return Ok(String::new());
-            }
+        let text = match prepare_transcript(transcribed.text, target) {
             PreparedTranscript::Empty => {
                 return Err(eyre!(EMPTY_TRANSCRIPT_ERROR));
             }
             PreparedTranscript::Ready(text) => text,
         };
-        let clipboard = paster.as_ref().ok().map(LinuxPaster::clipboard);
         let mut insert = |text: &str, plan: InsertPlan| -> Result<InsertResult> {
             let paster = paster.as_mut().map_err(|error| eyre!("{error:#}"))?;
             match plan {
                 InsertPlan::CopyOnly => {
                     paster.copy(text)?;
-                    Ok(InsertResult {
-                        sent: false,
-                        copied: true,
-                    })
+                    Ok(InsertResult { copied: true })
                 }
-                InsertPlan::Paste { send, standalone } => {
-                    paster.paste_dictation(text, flavour.terminal_paste(), standalone)?;
-                    if send {
-                        paster.press_return()?;
-                    }
-                    Ok(InsertResult {
-                        sent: send,
-                        copied: false,
-                    })
+                InsertPlan::Paste => {
+                    paster.paste_dictation(text)?;
+                    Ok(InsertResult { copied: false })
                 }
             }
         };
@@ -154,14 +130,11 @@ pub(super) fn process_job(
             target,
             &language,
             (!target.is_print()).then_some(&mut insert as Insert<'_>),
-            clipboard,
             last_dictation,
             audio_ms,
             inference_ms,
             started,
-            &mut recording,
             context,
-            by_shortcut,
         )
     })()
     .map_err(|error| format!("{error:#}"));
@@ -181,7 +154,6 @@ pub(super) fn process_job(
     OutputResult {
         kind,
         result,
-        stop_phrase_only,
         latency_ms,
     }
 }
@@ -189,43 +161,16 @@ pub(super) fn process_job(
 struct LinuxOutputAdapter<'a, 'b> {
     insert: Option<Insert<'a>>,
     last_dictation: &'b mut Option<LastDictation>,
-    /// The session's clipboard, read for Labs › Clipboard phrase; `None`
-    /// when the paster couldn't start.
-    clipboard: Option<Selection>,
 }
 
 impl OutputAdapter for LinuxOutputAdapter<'_, '_> {
-    fn clipboard_text(&mut self) -> Option<String> {
-        match self.clipboard?.current().text() {
-            Ok(text) => text,
-            Err(error) => {
-                tracing::info!(
-                    error = format!("{error:#}"),
-                    "Clipboard phrase could not read the clipboard"
-                );
-                None
-            }
-        }
-    }
-
     fn insert(&mut self, text: &str, plan: InsertPlan) -> Result<InsertResult, String> {
-        match plan {
-            InsertPlan::CopyOnly => {
-                let Some(insert) = self.insert.as_mut() else {
-                    return Ok(InsertResult {
-                        sent: false,
-                        copied: true,
-                    });
-                };
-                insert(text, plan).map_err(|error| format!("{error:#}"))
-            }
-            InsertPlan::Paste { .. } => {
-                let Some(insert) = self.insert.as_mut() else {
-                    return Ok(InsertResult::default());
-                };
-                insert(text, plan).map_err(|error| format!("{error:#}"))
-            }
-        }
+        let Some(insert) = self.insert.as_mut() else {
+            return Ok(InsertResult {
+                copied: plan == InsertPlan::CopyOnly,
+            });
+        };
+        insert(text, plan).map_err(|error| format!("{error:#}"))
     }
 
     fn remember_last(&mut self, last: LastDictation, _recorded_in_history: bool) {
@@ -263,14 +208,11 @@ impl DictationOutput {
         target: OutputTarget,
         language: &str,
         insert: Option<Insert<'_>>,
-        clipboard: Option<Selection>,
         last_dictation: &mut Option<LastDictation>,
         audio_ms: u64,
         inference_ms: u64,
         started: Instant,
-        recording: &mut Option<crate::history::Recording>,
         context: crate::dictation::context::ContextSnapshot,
-        by_shortcut: bool,
     ) -> Result<String> {
         let processed = if target.processes() {
             let modes = self
@@ -286,23 +228,17 @@ impl DictationOutput {
             target,
             raw_text,
             text: processed.text,
-            nothing: processed.nothing,
             application: context.application,
-            bundle_name: None,
             processing: processed.observation,
             audio_ms,
             inference_ms,
             total_started: started,
-            recording: recording.take(),
-            allow_yolo: by_shortcut,
         };
         let mut adapter = LinuxOutputAdapter {
             insert,
             last_dictation,
-            clipboard,
         };
         match deliver(input, self.history.as_ref(), &mut adapter).map_err(|error| eyre!(error))? {
-            DeliveryOutcome::VoicePromptNothing => Ok(String::new()),
             DeliveryOutcome::EmptyOutput => Err(eyre!(EMPTY_PROCESSED_ERROR)),
             DeliveryOutcome::Delivered { text, .. } => Ok(text),
         }

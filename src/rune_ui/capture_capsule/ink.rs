@@ -378,8 +378,8 @@ fn poll(s: &mut InkState, _now: f64, tx: &mut Tx) -> bool {
         }
         if !s.shown {
             s.shown = true;
-            // Read at each show: the lab or this user's XWayland may have
-            // changed since the last one.
+            // Read at each show: this user's XWayland may have started since
+            // the last one.
             #[cfg(target_os = "linux")]
             overlay.set_xwayland_input(crate::linux::annotate_overlays::on_xwayland());
             overlay.show();

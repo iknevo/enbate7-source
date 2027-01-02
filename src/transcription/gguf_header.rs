@@ -24,13 +24,11 @@ const STREAM_SCALARS: [&str; 3] = [
     "stt.frontend.hop_length",
     "stt.frontend.sample_rate",
 ];
-/// The Parakeet keys its stream menus come from, and the only int32 arrays
-/// kept: a buffered model's chunk menus and a cache-aware model's flat
-/// `(left, right)` context pairs.
-const STREAM_MENUS: [&str; 3] = [
+/// The Parakeet keys a buffered model's chunk menus come from, and the only
+/// int32 arrays kept.
+const STREAM_MENUS: [&str; 2] = [
     "stt.parakeet.encoder.att_chunk_chunk_choices",
     "stt.parakeet.encoder.att_chunk_right_choices",
-    "stt.parakeet.encoder.att_context_size_choices",
 ];
 const MAX_DIMS: u32 = 8;
 const DEFAULT_ALIGNMENT: u64 = 32;
@@ -38,61 +36,6 @@ const DEFAULT_ALIGNMENT: u64 = 32;
 /// The ggml tensor types every Enbate7 build runs on Metal and on Vulkan (the
 /// Linux and Windows builds embed Vulkan shaders for these alone).
 pub(crate) const SUPPORTED_TENSOR_TYPES: [(u32, &str); 3] = [(0, "F32"), (1, "F16"), (8, "Q8_0")];
-
-/// The ggml K-quant types, which Metal's kernels and the CPU run and the
-/// Vulkan builds have no shaders for (Labs › Smaller model files: macOS, or
-/// Linux and Windows on the CPU). Their IDs are
-/// `GGML_TYPE_Q4_K`, `GGML_TYPE_Q5_K`, and `GGML_TYPE_Q6_K`.
-pub(crate) const K_QUANT_TENSOR_TYPES: [(u32, &str); 3] =
-    [(12, "Q4_K"), (13, "Q5_K"), (14, "Q6_K")];
-
-/// The tensor types a caller can run, decided by its caller rather than read
-/// from settings here: an import is checked against what the machine it runs
-/// on supports.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub(crate) struct TensorTypes {
-    /// Whether Q4_K, Q5_K, and Q6_K run too (Labs › Smaller model files).
-    pub(crate) k_quants: bool,
-}
-
-impl TensorTypes {
-    /// F32, F16, and Q8_0: every Enbate7 build on Metal and Vulkan.
-    pub(crate) const STANDARD: Self = Self { k_quants: false };
-
-    /// Also the K quants, where the GPU backend has their kernels.
-    pub(crate) const WITH_K_QUANTS: Self = Self { k_quants: true };
-
-    /// Whether a tensor of `kind` can run.
-    fn allows(self, kind: u32) -> bool {
-        let listed = |types: &[(u32, &str)]| types.iter().any(|(id, _)| *id == kind);
-        listed(&SUPPORTED_TENSOR_TYPES) || (self.k_quants && listed(&K_QUANT_TENSOR_TYPES))
-    }
-
-    /// The types as an import's refusal reads them.
-    pub(crate) const fn names(self) -> &'static str {
-        if self.k_quants {
-            "F32, F16, Q8_0, Q4_K, Q5_K, and Q6_K"
-        } else {
-            "F32, F16, and Q8_0"
-        }
-    }
-
-    /// Where those types run, as an import's refusal reads it. The K quants
-    /// run on Metal, or on the CPU on Linux and Windows, so that refusal
-    /// speaks about this computer rather than backends the person may not be
-    /// using.
-    pub(crate) const fn platform(self) -> &'static str {
-        if !self.k_quants && cfg!(target_os = "macos") {
-            "on Metal and Vulkan"
-        } else if !self.k_quants {
-            "on this computer"
-        } else if cfg!(target_os = "macos") {
-            "on this Mac"
-        } else {
-            "on the CPU"
-        }
-    }
-}
 
 /// What an import needs from the header.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -127,21 +70,13 @@ impl GgufHeader {
         self.bools.get(key).copied().unwrap_or(false)
     }
 
-    /// Tensor types outside `types`, by name, with counts.
-    pub(crate) fn unsupported_tensor_types(&self, types: TensorTypes) -> Vec<String> {
+    /// Tensor types outside [`SUPPORTED_TENSOR_TYPES`], by name, with counts.
+    pub(crate) fn unsupported_tensor_types(&self) -> Vec<String> {
         self.tensor_types
             .iter()
-            .filter(|(kind, _)| !types.allows(**kind))
+            .filter(|(kind, _)| !SUPPORTED_TENSOR_TYPES.iter().any(|(id, _)| id == *kind))
             .map(|(kind, count)| format!("{} ({count})", type_name(*kind)))
             .collect()
-    }
-
-    /// Whether any tensor uses a K-quant type, which needs Labs › Smaller
-    /// model files to run.
-    pub(crate) fn uses_k_quants(&self) -> bool {
-        K_QUANT_TENSOR_TYPES
-            .iter()
-            .any(|(kind, _)| self.tensor_types.contains_key(kind))
     }
 }
 
@@ -509,12 +444,7 @@ pub(crate) mod tests {
         assert!(header.bool("stt.capability.lang_detect"));
         assert!(!header.bool("stt.capability.streaming"));
         assert_eq!(header.tensor_types, [(0, 1), (1, 1), (8, 1)].into());
-        assert!(
-            header
-                .unsupported_tensor_types(TensorTypes::STANDARD)
-                .is_empty()
-        );
-        assert!(!header.uses_k_quants());
+        assert!(header.unsupported_tensor_types().is_empty());
     }
 
     /// A streaming model's frame size is three integer keys, and its chunk
@@ -555,42 +485,7 @@ pub(crate) mod tests {
     #[test]
     fn other_tensor_types_are_named() {
         let header = read_bytes(gguf(&[], &[], &[], &[("a", 12, 256), ("b", 12, 256)])).unwrap();
-        assert_eq!(
-            header.unsupported_tensor_types(TensorTypes::STANDARD),
-            ["Q4_K (2)"]
-        );
-    }
-
-    #[test]
-    fn k_quants_are_known_only_where_the_caller_runs_them() {
-        let header = read_bytes(gguf(
-            &[],
-            &[],
-            &[],
-            &[("a", 12, 256), ("b", 13, 256), ("c", 14, 512), ("d", 8, 64)],
-        ))
-        .unwrap();
-        assert!(header.uses_k_quants());
-        assert_eq!(
-            header.unsupported_tensor_types(TensorTypes::STANDARD),
-            ["Q4_K (1)", "Q5_K (1)", "Q6_K (1)"]
-        );
-        assert!(
-            header
-                .unsupported_tensor_types(TensorTypes::WITH_K_QUANTS)
-                .is_empty()
-        );
-        // A type neither list holds stays refused either way.
-        let other = read_bytes(gguf(&[], &[], &[], &[("a", 6, 256)])).unwrap();
-        assert_eq!(
-            other.unsupported_tensor_types(TensorTypes::WITH_K_QUANTS),
-            ["Q5_0 (1)"]
-        );
-        assert_eq!(TensorTypes::STANDARD.names(), "F32, F16, and Q8_0");
-        assert_eq!(
-            TensorTypes::WITH_K_QUANTS.names(),
-            "F32, F16, Q8_0, Q4_K, Q5_K, and Q6_K"
-        );
+        assert_eq!(header.unsupported_tensor_types(), ["Q4_K (2)"]);
     }
 
     #[test]
