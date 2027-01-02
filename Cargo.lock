@@ -1467,7 +1467,6 @@ dependencies = [
  "arboard",
  "bitflags 2.13.2",
  "block2",
- "capture-core",
  "cc",
  "clap",
  "clap_complete",
