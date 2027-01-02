@@ -850,20 +850,7 @@ fn pasting(ui: &Ui, p: Paint) -> Vec<CardRow> {
             .into(),
         );
     }
-    if clipboard_note_shown(ui) {
-        let copy = tr(
-            "This desktop doesn't let Enbate7 put your clipboard back after a paste. Turn on Labs › Restore clipboard on GNOME to try it.",
-        );
-        rows.push(note("clipboard-restore-note", copy, p.muted()).into());
-    }
     rows
-}
-
-/// Output's note on a Wayland desktop without data-control (GNOME) while
-/// Labs › Restore clipboard on GNOME is off.
-fn clipboard_note_shown(ui: &Ui) -> bool {
-    ui.platform.clipboard_unrestorable
-        && !crate::labs::Feature::GnomeClipboardRestore.on(&ui.settings)
 }
 
 /// Login and launch, the Dock icon, sounds, and the interface language.

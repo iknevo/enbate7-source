@@ -188,9 +188,6 @@ pub(super) struct PlatformState {
     /// The desktop's paste permission where Enbate7 pastes through the
     /// RemoteDesktop portal (GNOME and KDE on Wayland); `None` elsewhere.
     pub(super) paste: Option<super::paste_access::PasteAccess>,
-    /// A Wayland desktop without data-control (GNOME): a paste can't put
-    /// the clipboard back unless Labs › Restore clipboard on GNOME is on.
-    pub(super) clipboard_unrestorable: bool,
     /// A scene's state: [`Self::setup_status`] reports `permissions` on
     /// every OS rather than asking this computer.
     preview: bool,
@@ -245,7 +242,6 @@ impl PlatformState {
             login_item_requested: None,
             relaunch_failed: false,
             paste: None,
-            clipboard_unrestorable: false,
             preview: false,
             accessibility_renamed: false,
             accessibility_drag_supported: true,

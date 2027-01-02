@@ -56,7 +56,6 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("Couldn't check for updates", "Kan niet controleren op updates"),
     ("⌘Q closes Settings", "⌘Q sluit Instellingen"),
     ("⌘Q closes the Settings window instead of quitting Enbate7. Dictation keeps running; quit from the menu bar icon", "⌘Q sluit het venster Instellingen in plaats van Enbate7 te stoppen. Dictatie blijft actief; stop via het menubalksymbool"),
-    ("This desktop doesn't let Enbate7 put your clipboard back after a paste. Turn on Labs › Restore clipboard on GNOME to try it.", "Deze desktop laat Enbate7 je klembord niet herstellen na het plakken. Zet Labs › Klembord herstellen op GNOME aan om het te proberen."),
     ("Runs Output on what you typed", "Past Uitvoer toe op wat je typte"),
     ("Model in use first", "Model in gebruik eerst"),
     ("{model} changed since it was added, so Enbate7 uses {fallback} until you check it again in the speech model picker or choose another model", "{model} is gewijzigd sinds het werd toegevoegd, dus Enbate7 gebruikt {fallback} totdat je het opnieuw controleert in de spraakmodelkiezer of een ander model kiest"),

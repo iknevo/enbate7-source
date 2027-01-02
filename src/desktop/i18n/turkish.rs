@@ -39,7 +39,6 @@ const TRANSLATIONS: &[(&str, &str)] = &[
     ("Couldn't check for updates", "Güncellemeler denetlenemedi"),
     ("⌘Q closes Settings", "⌘Q Ayarlar'ı kapatır"),
     ("⌘Q closes the Settings window instead of quitting Enbate7. Dictation keeps running; quit from the menu bar icon", "⌘Q, Enbate7'den çıkmak yerine Ayarlar penceresini kapatır. Dikte çalışmaya devam eder; menü çubuğu simgesinden çıkın"),
-    ("This desktop doesn't let Enbate7 put your clipboard back after a paste. Turn on Labs › Restore clipboard on GNOME to try it.", "Bu masaüstü, yapıştırmadan sonra Enbate7'nin panonuzu geri koymasına izin vermiyor. Denemek için Labs › GNOME'da panoyu geri yükle seçeneğini açın."),
     ("Runs Output on what you typed", "Yazdığınız metne Çıktı'yı uygular"),
     ("Model in use first", "Kullanımdaki model başta"),
     ("{model} changed since it was added, so Enbate7 uses {fallback} until you check it again in the speech model picker or choose another model", "{model} eklendiğinden beri değişti; bu nedenle konuşma modeli seçicisinde yeniden denetleyene veya başka bir model seçene kadar Enbate7 {fallback} kullanır"),

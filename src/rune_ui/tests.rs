@@ -339,24 +339,6 @@ fn toggles_save_through_the_host() {
 }
 
 #[test]
-fn gnome_desktops_point_to_the_clipboard_lab_until_it_is_on() {
-    let mut rt = runtime("portal", true, TALL_SIZE);
-    redraw(&mut rt);
-    assert!(
-        rt.find("clipboard-restore-note").is_none(),
-        "only desktops without data-control"
-    );
-    rt.state.platform.clipboard_unrestorable = true;
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("clipboard-restore-note").is_some());
-    rt.state.settings.labs.gnome_clipboard_restore = true;
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("clipboard-restore-note").is_none());
-}
-
-#[test]
 fn reset_brings_back_paste_lasts_default() {
     use crate::app_settings::HotkeyBinding;
     let default = HotkeyBinding::paste_last_default();

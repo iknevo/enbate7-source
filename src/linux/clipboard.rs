@@ -2,11 +2,11 @@
 //! CLIPBOARD selection, read within a size cap and deadline, then served
 //! again from Enbate7 until another client takes the clipboard. Wayland reads
 //! and serves through ext-data-control or wlr-data-control. X11 uses its own selection owner,
-//! because `x11-clipboard` serves a single target. A Wayland desktop with
-//! neither protocol (GNOME's Mutter) restores nothing unless Labs › Restore
-//! clipboard on GNOME is on and XWayland already runs: then the paste reads
-//! and restores the CLIPBOARD selection through XWayland, which Mutter
-//! bridges to Wayland apps both ways (#1111). Enbate7 never starts XWayland.
+//! because `x11-clipboard` serves a single target. On a Wayland desktop with
+//! neither protocol (GNOME's Mutter) the paste reads and restores the
+//! CLIPBOARD selection through XWayland, which Mutter bridges to Wayland apps
+//! both ways (#1111), while XWayland already runs. Enbate7 never starts
+//! XWayland; without it nothing is restored there.
 
 use std::io::{ErrorKind, Read, Write};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
@@ -59,8 +59,8 @@ impl AsRef<[u8]> for X11Format {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Selection {
     Wayland,
-    /// A Wayland session restoring through XWayland's selection, by the
-    /// explicit Labs opt-in ([`Selection::current`]).
+    /// A Wayland session restoring through XWayland's selection
+    /// ([`Selection::current`]).
     XWayland,
     /// `transcript_owner` is the window `x11-clipboard` pastes from.
     X11 {
@@ -74,11 +74,7 @@ impl Selection {
     pub(crate) fn current(self) -> Self {
         match self {
             Self::Wayland | Self::XWayland => {
-                if uses_xwayland(
-                    wayland::offers_data_control(),
-                    crate::labs::gnome_clipboard_restore(),
-                    xwayland_running,
-                ) {
+                if uses_xwayland(wayland::offers_data_control(), xwayland_running) {
                     Self::XWayland
                 } else {
                     Self::Wayland
@@ -128,19 +124,11 @@ impl Selection {
     }
 }
 
-/// Whether this is a Wayland session whose compositor offers no
-/// data-control protocol (GNOME), so pastes restore the clipboard only
-/// through Labs › Restore clipboard on GNOME.
-pub(crate) fn wayland_without_data_control() -> bool {
-    crate::linux::session::LinuxSession::detect().is_wayland() && !wayland::offers_data_control()
-}
-
 /// Whether a Wayland paste restores through XWayland: only when the
-/// compositor offers no data-control protocol, the person turned on Labs ›
-/// Restore clipboard on GNOME, and XWayland already runs. `running` is
-/// asked last, so other sessions never look for XWayland.
-fn uses_xwayland(data_control: bool, opted_in: bool, running: impl FnOnce() -> bool) -> bool {
-    !data_control && opted_in && running()
+/// compositor offers no data-control protocol and XWayland already runs.
+/// `running` is asked last, so other sessions never look for XWayland.
+fn uses_xwayland(data_control: bool, running: impl FnOnce() -> bool) -> bool {
+    !data_control && running()
 }
 
 /// Whether this user's XWayland is up for `DISPLAY`. GNOME starts XWayland
@@ -633,7 +621,7 @@ mod wayland {
 
     fn missing() -> color_eyre::eyre::Report {
         eyre!(
-            "the compositor offers no ext-data-control or wlr-data-control clipboard access; Labs › Restore clipboard on GNOME restores it through XWayland while XWayland runs"
+            "the compositor offers no ext-data-control or wlr-data-control clipboard access, and no XWayland is running to restore it through"
         )
     }
 
@@ -1292,15 +1280,11 @@ mod tests {
     }
 
     #[test]
-    fn xwayland_restores_only_by_opt_in_without_data_control() {
+    fn xwayland_restores_only_without_data_control() {
         let running = || true;
-        assert!(uses_xwayland(false, true, running));
-        assert!(!uses_xwayland(true, true, running), "data-control wins");
-        assert!(!uses_xwayland(false, false, running), "off by default");
-        assert!(
-            !uses_xwayland(false, true, || false),
-            "never starts XWayland"
-        );
+        assert!(uses_xwayland(false, running));
+        assert!(!uses_xwayland(true, running), "data-control wins");
+        assert!(!uses_xwayland(false, || false), "never starts XWayland");
     }
 
     #[test]
@@ -1310,8 +1294,7 @@ mod tests {
             looked.set(true);
             true
         };
-        assert!(!uses_xwayland(true, true, running));
-        assert!(!uses_xwayland(false, false, running));
+        assert!(!uses_xwayland(true, running));
         assert!(!looked.get());
     }
 
