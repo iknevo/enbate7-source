@@ -1,6 +1,6 @@
 ---
-name: hex-annotate
-description: Read Enbate7 Annotate screen captures, where someone recorded their screen while talking, clicking, and drawing red marks on it. Use whenever a message names or attaches a .hexannotation or legacy .scrawl bundle, a capture’s summary.md, contact-sheet.png, or frames/, when the user says "look at my capture" or refers to something they just recorded or drew, or when you need `enbate7 annotate` to inspect a capture, list its marks, zoom into a moment, or pull frames. It also applies when a message starts with a `[hex-annotate …]` header, or the older `[scrawl …]` header from earlier versions.
+name: enbate7-annotate
+description: Read Enbate7 Annotate screen captures, where someone recorded their screen while talking, clicking, and drawing red marks on it. Use whenever a message names or attaches a .hexannotation or legacy .scrawl bundle, a capture’s summary.md, contact-sheet.png, or frames/, when the user says "look at my capture" or refers to something they just recorded or drew, or when you need `enbate7 annotate` to inspect a capture, list its marks, zoom into a moment, or pull frames. It also applies when a message starts with a `[enbate7-annotate …]` header, or the older `[hex-annotate …]` and `[scrawl …]` headers from earlier versions.
 license: MIT
 ---
 
@@ -25,10 +25,10 @@ enbate7 labs on annotate-agent-tools
 or in Settings › Labs, under Annotate ("Agent tools for captures"). It writes
 `settings.json`, so a running Enbate7 takes it at once.
 
-## Finding hex
+## Finding enbate7
 
-`command -v hex` finds it when it is on PATH. On macOS, if PATH has none, run
-`/Applications/Enbate7.app/Contents/MacOS/hex` (or the same path under
+`command -v enbate7` finds it when it is on PATH. On macOS, if PATH has none, run
+`/Applications/Enbate7.app/Contents/MacOS/enbate7` (or the same path under
 `~/Applications`), or symlink it into `~/.local/bin`. These four commands
 work with Enbate7 closed: they read the bundle, decode its video, and write only
 into its `zoom/` folder.
@@ -180,7 +180,7 @@ was weighed and why.
 
 ## When the CLI isn't there
 
-If `hex` is missing, is an older build without these commands, or the Labs
+If `enbate7` is missing, is an older build without these commands, or the Labs
 switch can't be turned on, read the bundle directly: `contact-sheet.png`,
 `frames/frame-NN.png`, `summary.md`, and `scrawl.json`. That covers every
 keyframe at full size; only `zoom` and `frames` add anything, and they need
@@ -188,4 +188,4 @@ the video. After retention has removed `recording.mp4` and `audio.wav`, those
 two commands can't decode anything, but the sheet, keyframes, and manifest stay.
 
 Install this skill with
-`npx skills add anomalyco/hex --skill hex-annotate`.
+`npx skills add iknevo/enbate7 --skill enbate7-annotate`.

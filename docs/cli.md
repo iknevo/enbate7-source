@@ -425,7 +425,7 @@ frames a call, and prints each path. With `--json`, `zoom` prints one object
 (`path`, `from_ms`, `to_ms`, `cells` of `index`/`time_ms`/`time`, `said`, and
 `mark` as `inspect --marks --json` gives it or `null`) and `frames` prints
 `from_ms`, `to_ms`, `fps`, and `paths`; without it the text is unchanged. `skill` prints the
-[`hex-annotate`](../skills/hex-annotate/SKILL.md) skill this Enbate7 ships.
+[`enbate7-annotate`](../skills/enbate7-annotate/SKILL.md) skill this Enbate7 ships.
 
 A CLI-started meeting is the same recording the menu bar starts: the menu-bar
 state, the recording capsule, and Stop & Transcribe all apply to it.
