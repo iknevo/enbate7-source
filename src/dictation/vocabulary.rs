@@ -165,9 +165,6 @@ thread_local! {
     /// Labs › Words on screen's terms for the capture this thread is
     /// transcribing, set by [`for_capture`]; empty for a job that has none.
     static SCREEN_TERMS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
-    /// Labs › Local OCR's text for the capture this thread is transcribing,
-    /// set by [`for_capture_prompt`]; never shared with another job.
-    static CAPTURE_PROMPT: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
 /// Records the focused app and page, so the next dictation's transcription
@@ -214,47 +211,6 @@ pub(crate) fn for_capture<R>(terms: &[String], work: impl FnOnce() -> R) -> R {
         SCREEN_TERMS.with(|slot| std::mem::replace(&mut *slot.borrow_mut(), terms.to_vec()));
     let _restore = Restore(previous);
     work()
-}
-
-/// Runs one dictation's inference with this capture's local OCR text as
-/// prompt context. The text belongs to that run alone and restores on exit,
-/// like [`for_capture`].
-#[cfg_attr(
-    not(any(target_os = "macos", target_os = "linux", target_os = "windows", test)),
-    allow(dead_code)
-)]
-pub(crate) fn for_capture_prompt<R>(prompt: Option<&str>, work: impl FnOnce() -> R) -> R {
-    struct Restore(Option<String>);
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            CAPTURE_PROMPT.with(|slot| *slot.borrow_mut() = self.0.take());
-        }
-    }
-    let cleaned = prompt
-        .map(|text| text.split_whitespace().collect::<Vec<_>>().join(" "))
-        .filter(|text| !text.is_empty());
-    let previous = CAPTURE_PROMPT.with(|slot| std::mem::replace(&mut *slot.borrow_mut(), cleaned));
-    let _restore = Restore(previous);
-    work()
-}
-
-fn capture_prompt() -> Option<String> {
-    CAPTURE_PROMPT.with(|slot| slot.borrow().clone())
-}
-
-/// Whether the selected dictation model reads a prompt/context slot today:
-/// Whisper and Qwen3-ASR (`VocabularyUse::Prompt`). Parakeet biases terms
-/// only and other models ignore prompts, so local OCR starts only for these.
-pub(crate) fn uses_ocr_prompt() -> bool {
-    let (_, selection) = crate::app_settings::transcription_selection();
-    uses_ocr_prompt_for(selection.model)
-}
-
-pub(crate) fn uses_ocr_prompt_for(
-    model: crate::transcription::models::TranscriptionModelId,
-) -> bool {
-    use crate::transcription::models::VocabularyUse;
-    crate::transcription::models::definition(model).vocabulary_use() == VocabularyUse::Prompt
 }
 
 /// Saved terms come first; unique screen terms follow. Each model applies its
@@ -791,8 +747,7 @@ fn correct_texts<'a>(
 
 /// How much of the context prompt a model of this architecture reads, in
 /// characters; `None` for one without a prompt. Whisper and Qwen3-ASR share
-/// the same 500-character bound and the same prompt composition: saved
-/// terms first, then this capture's local OCR text.
+/// the same 500-character bound.
 pub(crate) fn prompt_chars(architecture: &str) -> Option<usize> {
     match architecture {
         "whisper" | "qwen3_asr" => Some(500),
@@ -812,31 +767,9 @@ pub(crate) fn terms_read(entries: &[VocabularyEntry], architecture: &str) -> usi
 }
 
 /// The context prompt Whisper and Qwen3-ASR read: saved terms in list order,
-/// comma-separated, followed by this capture's local OCR text. Both fit the
-/// same `max_chars` character budget; overflow keeps the earlier saved terms
-/// and drops the OCR tail (or later terms).
+/// comma-separated, as many as fit the `max_chars` character budget.
 pub(crate) fn transcription_prompt(max_chars: usize) -> Option<String> {
-    let entries = transcription_entries();
-    let terms = prompt_for(&entries, max_chars);
-    compose_prompt(terms.as_deref(), capture_prompt().as_deref(), max_chars)
-}
-
-fn compose_prompt(terms: Option<&str>, ocr: Option<&str>, max_chars: usize) -> Option<String> {
-    let mut prompt = String::new();
-    if let Some(terms) = terms {
-        prompt.push_str(terms);
-    }
-    if let Some(ocr) = ocr {
-        if !prompt.is_empty() {
-            prompt.push(' ');
-        }
-        prompt.push_str(ocr);
-    }
-    if prompt.chars().count() > max_chars {
-        prompt = prompt.chars().take(max_chars).collect();
-    }
-    let prompt = prompt.trim_end().to_owned();
-    (!prompt.is_empty()).then_some(prompt)
+    prompt_for(&transcription_entries(), max_chars)
 }
 
 fn prompt_for(entries: &[VocabularyEntry], max_chars: usize) -> Option<String> {
@@ -1317,7 +1250,7 @@ mod tests {
     }
 
     #[test]
-    fn saved_terms_lead_the_shared_prompt_and_ocr_context_comes_after() {
+    fn saved_terms_lead_the_shared_prompt() {
         let saved = vec![
             entry("Hex", &[]),
             entry("OpenCode", &["open code"]),
@@ -1334,11 +1267,6 @@ mod tests {
             prompt_chars("whisper"),
             "Qwen3-ASR and Whisper share one prompt budget"
         );
-        let combined = compose_prompt(Some("Hex, OpenCode"), Some("screen text"), 500);
-        assert_eq!(combined.as_deref(), Some("Hex, OpenCode screen text"));
-        let bounded = compose_prompt(Some("Hex"), Some(&"字".repeat(600)), 500).unwrap();
-        assert_eq!(bounded.chars().count(), 500);
-        assert!(bounded.starts_with("Hex 字"));
     }
 
     #[test]

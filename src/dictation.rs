@@ -1,7 +1,5 @@
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) mod apple_cleanup;
-#[allow(dead_code)]
-pub(crate) mod attachment;
 #[cfg(target_os = "macos")]
 pub(crate) mod audio;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -38,8 +36,6 @@ pub(crate) mod modes;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) mod neutral_voice;
 mod numbers;
-pub(crate) mod ocr;
-pub(crate) mod ocr_capture;
 mod opening_head;
 pub(crate) mod paste_last;
 #[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
@@ -67,8 +63,6 @@ pub(crate) mod text_replacements;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) mod vocabulary;
 pub(crate) mod voice_prompt;
-#[cfg(all(target_os = "macos", hex_capture))]
-mod window_capture;
 pub(crate) mod yolo_mode;
 
 use std::collections::VecDeque;
@@ -1289,12 +1283,7 @@ impl DictationCapture {
             recording.prewarm_sent = Some(now);
             engine.prewarm();
         }
-        // A local OCR capture decodes the whole clip with its OCR prompt;
-        // background pause chunks would decode without it.
-        let local_ocr_prompt =
-            crate::labs::local_ocr() && crate::dictation::vocabulary::uses_ocr_prompt();
         if recording.pause_chunks.is_some()
-            || local_ocr_prompt
             || recording.stream.as_ref().is_some_and(|stream| {
                 recording.feed_limit.is_some() || !stream.needs_screen_terms()
             })

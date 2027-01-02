@@ -228,7 +228,6 @@ define_features! {
     NewSettingsWindow => labs(new_settings_window), "new-settings-window", Dictation, Everyone, EVERY, 20261214, extra: ["labs.new_settings_window_icons"];
     ToggleStopImmediately => labs(toggle_stop_immediately), "toggle-stop-immediately", Dictation, Everyone, MACOS, 20261214;
     WindowsProxySignIn => labs(windows_proxy_sign_in), "windows-proxy-sign-in", Models, Everyone, WINDOWS, 20261217;
-    LocalOcr => labs(local_ocr), "local-ocr", Dictation, Everyone, EVERY, 20261218;
     KeyboardShortcuts => labs(keyboard_shortcuts), "keyboard-shortcuts", Shortcuts, Dev, EVERY, 20261218;
     RefinedNavigation => labs(refined_navigation), "refined-navigation", Dictation, Dev, EVERY, 20261222;
 }

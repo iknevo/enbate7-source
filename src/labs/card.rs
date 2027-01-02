@@ -95,7 +95,6 @@ impl Feature {
             Self::NewSettingsWindow => "New settings window",
             Self::ToggleStopImmediately => "Stop immediately in Toggle mode",
             Self::WindowsProxySignIn => "Sign in to proxies with Windows",
-            Self::LocalOcr => "Read text from screen",
             Self::KeyboardShortcuts => "Keyboard shortcuts",
             Self::RefinedNavigation => "Refined navigation",
         }
@@ -360,9 +359,6 @@ impl Feature {
             }
             Self::WindowsProxySignIn => {
                 "When your network's proxy asks for a sign-in, Enbate7 signs in with your Windows account so model downloads get through."
-            }
-            Self::LocalOcr => {
-                "Read text from the focused window screenshot with local OCR and add it as dictation context"
             }
             Self::KeyboardShortcuts => "List available shortcuts. Requires New settings window.",
             Self::RefinedNavigation => {

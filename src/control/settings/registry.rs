@@ -854,11 +854,6 @@ pub(super) const KEYS: &[Key] = &[
          is on; polished by default",
     ),
     key(
-        "labs.local_ocr",
-        Kind::Bool,
-        "Labs: read text from the focused window screenshot locally and add it as dictation context",
-    ),
-    key(
         "labs.keyboard_shortcuts",
         Kind::Bool,
         "Labs: a read-only Shortcuts pane lists every available keyboard shortcut in one place (dev builds)",

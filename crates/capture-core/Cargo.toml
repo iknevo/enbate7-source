@@ -35,10 +35,10 @@ objc2-avf-audio = { version = "0.3.2", default-features = false, features = [
 ] }
 objc2-core-audio-types = "0.3.2"
 objc2-core-foundation = "0.3.2"
-objc2-core-graphics = "0.3.2"
 objc2-core-media = "0.3.2"
 # Used only by the tests' fixtures: dev-dependencies of a crate outside the
 # workspace are not resolved.
+objc2-core-graphics = "0.3.2"
 objc2-core-video = "0.3.2"
 objc2-foundation = "0.3.2"
 screencapturekit = { version = "=11.0.0", features = ["macos_15_0", "macos_26_0"] }

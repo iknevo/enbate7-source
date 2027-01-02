@@ -263,7 +263,6 @@ fn dictated(store: &crate::history::History, heard: &str, written: &str) -> u64 
         kind: crate::history::HistoryKind::Dictation,
         raw_text: heard.into(),
         final_text: written.into(),
-        ocr_prompt: None,
         application: None,
         processing: None,
         audio_ms: 1_000,

@@ -50,8 +50,6 @@ pub fn screen_capture_probe() -> Result<(u32, u32), String> {
     Ok((monitor.rect[2] as u32, monitor.rect[3] as u32))
 }
 
-pub fn request_screen_capture() {}
-
 /// Sending Ctrl+V needs no permission on Windows (only an elevated app in front refuses it).
 pub fn accessibility_granted() -> bool {
     true

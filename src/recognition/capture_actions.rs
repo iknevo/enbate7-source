@@ -37,12 +37,10 @@ pub(super) fn handle_hotkey_action(
 ) -> Result<bool> {
     match action {
         HotkeyAction::Start => {
-            let ocr = crate::dictation::ocr_capture::OcrCapture::start_for_capture();
             let accepted = start_with_hud(indicator, || dictation.start(action_at));
             if !matches!(accepted, Ok(true)) {
                 return accepted;
             }
-            worker.begin_hotkey(ocr);
             // This capture remembers the press it started from. The latch
             // clears once the stream is back, but this capture still owes
             // the tone its cold press deferred.
@@ -98,7 +96,6 @@ pub(super) fn handle_hotkey_action(
             .map(drop)
         }
         HotkeyAction::Discard(_) | HotkeyAction::Cancel | HotkeyAction::CancelShortcut => {
-            worker.cancel_hotkey();
             context.cancel();
             feedback::retract_start();
             if action == HotkeyAction::CancelShortcut {
@@ -124,7 +121,6 @@ pub(super) fn handle_hotkey_action(
             if crate::audio::recording_environment::intentional_recording_active() {
                 tracing::info!("the model switch shortcut was ignored while a capture records");
             } else {
-                worker.cancel_hotkey();
                 context.cancel();
                 feedback::retract_start();
                 dictation.cancel()?;
@@ -135,7 +131,6 @@ pub(super) fn handle_hotkey_action(
             emit_engine_state(events, false, worker, device)
         }
         HotkeyAction::PasteLast => {
-            worker.cancel_hotkey();
             // The paste chord's modifier press started a provisional capture.
             context.cancel();
             feedback::retract_start();
@@ -199,10 +194,6 @@ pub(super) fn finish_hotkey_dictation(
             indicator,
         )?,
     };
-    if !matches!(finished, FinishResult::Submitted) {
-        // No job took this capture's OCR pin: drop it now.
-        worker.cancel_hotkey();
-    }
     if matches!(finished, FinishResult::Discarded) {
         feedback::retract_start();
     }

@@ -89,8 +89,6 @@ mod practice;
 mod scenes;
 #[cfg(hex_capture)]
 mod scrawl;
-#[cfg(all(target_os = "macos", hex_capture))]
-mod screen_recording;
 mod settings;
 mod shortcut_mode;
 mod shortcut_rule;

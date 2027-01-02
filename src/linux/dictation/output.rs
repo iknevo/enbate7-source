@@ -114,7 +114,6 @@ pub(super) fn process_job(
             audio_ms,
             "transcribed Linux dictation"
         );
-        let ocr_prompt = transcribed.ocr_prompt;
         let text = match prepare_transcript(transcribed.text, stop_phrase.as_deref(), target) {
             PreparedTranscript::StopPhraseOnly => {
                 stop_phrase_only = true;
@@ -153,7 +152,6 @@ pub(super) fn process_job(
         context.heard_language = transcribed.language;
         output_settings.deliver(
             text,
-            ocr_prompt,
             target,
             &language,
             (!target.is_print()).then_some(&mut insert as Insert<'_>),
@@ -266,7 +264,6 @@ impl DictationOutput {
     pub(super) fn deliver(
         &self,
         raw_text: String,
-        ocr_prompt: Option<String>,
         target: OutputTarget,
         language: &str,
         insert: Option<Insert<'_>>,
@@ -299,7 +296,6 @@ impl DictationOutput {
             target,
             raw_text,
             text: processed.text,
-            ocr_prompt,
             nothing: processed.nothing,
             application: context.application,
             bundle_name: None,

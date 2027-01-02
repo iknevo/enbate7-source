@@ -50,8 +50,6 @@ pub fn screen_capture_probe() -> Result<(u32, u32), String> {
     Err("the screen is picked through the desktop's portal when a capture starts".into())
 }
 
-pub fn request_screen_capture() {}
-
 pub fn accessibility_granted() -> bool {
     true
 }

@@ -32,8 +32,6 @@ pub enum Error {
     StreamStopped(String),
     Stop(String),
     FinishTimeout,
-    /// `SCScreenshotManager` could not take or read a screenshot.
-    Screenshot(String),
     /// The finishing thread ended without a result.
     FinisherLost,
 }
@@ -69,7 +67,6 @@ impl fmt::Display for Error {
             Self::StreamStopped(error) => write!(f, "capture stream stopped: {error}"),
             Self::Stop(error) => write!(f, "failed to stop recording: {error}"),
             Self::FinishTimeout => f.write_str("timed out waiting for recording finalization"),
-            Self::Screenshot(error) => write!(f, "screenshot failed: {error}"),
             Self::FinisherLost => f.write_str("the finishing thread ended without a result"),
         }
     }

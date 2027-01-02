@@ -33,7 +33,6 @@ mod hud_height;
 mod hungarian;
 mod italian;
 mod labs;
-mod local_ocr;
 mod menu;
 mod model_switch;
 mod navigation;
@@ -398,7 +397,6 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         sound_server::TRANSLATIONS,
         toggle_stop_immediately::TRANSLATIONS,
         translate_lab::TRANSLATIONS,
-        local_ocr::TRANSLATIONS,
     ];
     TABLES.iter().flat_map(|table| table.iter())
 }

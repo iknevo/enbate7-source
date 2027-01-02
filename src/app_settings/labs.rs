@@ -322,9 +322,6 @@ pub struct LabsSettings {
     /// Labs › New settings window: which rows lead with an icon.
     #[serde(alias = "settings_rows_icons")]
     pub new_settings_window_icons: SettingsRowsIcons,
-    /// A dictation reads text from the focused window screenshot with local
-    /// OCR and adds it as dictation context (every OS; Labs › Read text from screen).
-    pub local_ocr: bool,
     /// A read-only Shortcuts pane lists every available keyboard shortcut in
     /// one place (every OS, dev builds; Labs › Keyboard shortcuts).
     pub keyboard_shortcuts: bool,
@@ -576,7 +573,6 @@ impl Default for LabsSettings {
             only_my_languages: false,
             new_settings_window: false,
             new_settings_window_icons: SettingsRowsIcons::None,
-            local_ocr: false,
             keyboard_shortcuts: false,
             refined_navigation: false,
             auto_languages: Vec::new(),

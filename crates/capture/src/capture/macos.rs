@@ -118,7 +118,6 @@ unsafe extern "C" {
     fn CGDisplayPixelsWide(display: u32) -> usize;
     fn CGDisplayPixelsHigh(display: u32) -> usize;
     fn CGPreflightScreenCaptureAccess() -> bool;
-    fn CGRequestScreenCaptureAccess() -> bool;
     fn AXIsProcessTrusted() -> bool;
 }
 
@@ -267,12 +266,6 @@ pub fn screen_capture_probe() -> Result<(u32, u32), String> {
         }
         Ok((w, h))
     })
-}
-
-pub fn request_screen_capture() {
-    unsafe {
-        let _ = CGRequestScreenCaptureAccess();
-    }
 }
 
 pub fn accessibility_granted() -> bool {

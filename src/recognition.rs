@@ -264,15 +264,12 @@ pub fn listen(
         hotkeys.suspend_all();
     }
     if hotkeys.dictation.is_recording() {
-        dictation_worker
-            .begin_hotkey(crate::dictation::ocr_capture::OcrCapture::start_for_capture());
         let accepted = input.start(capture_boundary(&input, release.press))?;
         if accepted {
             release.begin();
             events.dictation(DictationPhase::Started, "")?;
             indicator.send(DictationIndicatorEvent::Started);
         } else {
-            dictation_worker.cancel_hotkey();
             hotkeys.dictation.suspend();
         }
     }

@@ -143,7 +143,6 @@ pub(super) fn process_dictation_job(
     let inference_started = Instant::now();
     let mut transcription_model = None;
     let mut heard_language = None;
-    let mut ocr_prompt = None;
     let transcription = job.transcript.wait().map(|transcribed| {
         tracing::info!(
             source = transcribed.source.label(),
@@ -153,7 +152,6 @@ pub(super) fn process_dictation_job(
         );
         transcription_model = transcribed.model;
         heard_language = transcribed.language;
-        ocr_prompt = transcribed.ocr_prompt;
         transcribed.text
     });
     let inference_ms = inference_started.elapsed().as_millis() as u64;
@@ -195,7 +193,6 @@ pub(super) fn process_dictation_job(
             target,
             raw_text,
             text: processed.text,
-            ocr_prompt,
             nothing: processed.nothing,
             application: context.application,
             bundle_name: None,

@@ -150,7 +150,6 @@ fn a_held_shortcut_browses_real_rows_and_clicks_choose_the_original_item() {
                 kind: HistoryKind::Dictation,
                 raw_text: WORDS.into(),
                 final_text: WORDS.into(),
-                ocr_prompt: None,
                 application: None,
                 processing: None,
                 audio_ms: 0,

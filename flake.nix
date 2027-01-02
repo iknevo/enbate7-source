@@ -213,7 +213,6 @@
             Terminal=false
             Categories=Utility;Accessibility;
             StartupWMClass=io.github.iknevo.oolha
-            X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2
             EOF
 
             while IFS= read -r icon; do

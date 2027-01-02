@@ -617,9 +617,6 @@ fn rows(ui: &Ui) -> Vec<Row> {
     rows.push(row(Feature::RefinedNavigation, Some(&PANEL)));
     rows.push(row(Feature::ClassicIndicator, Some(&WAVE)));
     rows.push(row(Feature::RiseAndFallSounds, Some(&VOLUME)));
-    // Every OS's dictation can read text from the focused window screenshot
-    // locally and add it as context.
-    rows.push(row(Feature::LocalOcr, Some(&BOOK)));
     rows.push(row(Feature::VocabularyFiles, Some(&BOOK)));
     rows.push(row(Feature::VocabularySpellings, None));
     rows.push(row(Feature::SoundAlikeVocabulary, None));
@@ -974,9 +971,6 @@ fn flip(ui: &mut Ui, lab: Lab) {
             let saved = ui.settings.labs.clipboard_phrase_text.clone();
             ui.lab_store.sync_clipboard_phrase(&saved);
         }
-        // Both the featured card and its normal row toggle through `flip`.
-        #[cfg(all(target_os = "macos", hex_capture))]
-        Feature::LocalOcr if on => super::screen_recording::request(),
         _ => {}
     }
 }
@@ -1040,10 +1034,6 @@ fn extras(ui: &Ui, p: Paint, entry: &Row, layer: &mut Vec<El>) -> Option<El> {
         ),
         // Wayland reports no file drags, so its card offers the file dialog.
         Lab::Feature(Feature::DropTranscribe) => Some(super::drop_transcribe::card(p)),
-        #[cfg(all(target_os = "macos", hex_capture))]
-        Lab::Feature(Feature::LocalOcr) => {
-            super::screen_recording::row(ui, p, "local-ocr-screen-recording")
-        }
         _ => None,
     }
 }

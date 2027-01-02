@@ -299,7 +299,6 @@ pub fn run(
         device.clone().unwrap_or_else(|| "System default".into())
     };
     let mut phase = CapturePhase::default();
-    let mut recording_ocr: Option<crate::dictation::ocr_capture::OcrCapture> = None;
     if shutdown.load(Ordering::Relaxed) {
         return Ok(());
     }
@@ -523,7 +522,6 @@ pub fn run(
             let Some(Finishing {
                 release,
                 context,
-                ocr,
                 print,
                 flavour,
                 by_shortcut,
@@ -546,7 +544,6 @@ pub fn run(
                 flavour,
                 by_shortcut,
                 context,
-                ocr,
                 stop_phrase,
                 return_to,
             )?;
@@ -688,8 +685,6 @@ pub fn run(
                     if deliberate {
                         hotkey.command_capture(Some(flavour));
                     }
-                    recording_ocr =
-                        Some(crate::dictation::ocr_capture::OcrCapture::start_for_capture());
                     if audio_ready && !input.is_recovering() && !input.is_stalled() {
                         capture.start_hotkey_at(
                             occurred_at,
@@ -735,7 +730,6 @@ pub fn run(
                     // Released before the opening microphone produced audio:
                     // nothing was captured, so treat it as a discard.
                     phase.take_pending();
-                    recording_ocr = None;
                     audio_suppressor.restore();
                     release_microphone!();
                     if let Some(print) = print.take() {
@@ -786,7 +780,6 @@ pub fn run(
                         flavour: active.flavour,
                         by_shortcut: active.by_shortcut,
                         print: print.take(),
-                        ocr: recording_ocr.take().unwrap_or_default(),
                         // Labs › Stop phrase: the phrase's own finish carries
                         // its words, which the job removes.
                         stop_phrase: finish_phrase,
@@ -821,7 +814,6 @@ pub fn run(
                         crate::feedback::play(crate::feedback::Tone::Cancel);
                     }
                     capture.cancel();
-                    recording_ocr = None;
                     if let Some(indicator) = &indicator {
                         indicator.send(crate::rune_hud::HudEvent::Cancelled);
                     }
@@ -1102,7 +1094,6 @@ pub fn run(
                         // transcribed, kept in History, and copied instead of
                         // pasted. Only a capture with nothing worth keeping
                         // fails.
-                        recording_ocr = None;
                         let reads_page = capture_modes
                             .read()
                             .unwrap_or_else(|error| error.into_inner())
@@ -1144,7 +1135,6 @@ pub fn run(
                 }
                 if discard_pending {
                     hotkey.command_capture(None);
-                    recording_ocr = None;
                     events.dictation(DictationPhase::Discarded, "")?;
                     if let Some(indicator) = &indicator {
                         indicator.send(crate::rune_hud::HudEvent::Discarded);
@@ -1190,7 +1180,6 @@ pub fn run(
                 // and stay released rather than killing the listener.
                 if phase.take_pending() {
                     hotkey.command_capture(None);
-                    recording_ocr = None;
                 }
                 if service.is_active() {
                     end_service_capture(

@@ -27,7 +27,6 @@ mod audio;
 pub(super) mod dispatch;
 pub(super) mod fix;
 mod heatmap;
-mod ocr_prompt;
 pub(super) mod rewrite;
 mod selection;
 mod stats;
@@ -369,7 +368,6 @@ impl HistoryPane {
                     kind,
                     raw_text: raw.into(),
                     final_text: final_text.into(),
-                    ocr_prompt: None,
                     application: app.map(str::to_owned),
                     processing: None,
                     audio_ms: 4200,
@@ -1102,9 +1100,6 @@ fn detail(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
                 ),
         );
     }
-    if let Some(prompt) = entry.ocr_prompt.as_deref() {
-        body = body.child(ocr_prompt::section(p, prompt));
-    }
     body = body.child(ld::facts(p, facts));
     if ui.settings.labs.keep_recordings && entry.has_recording() {
         body = body.child(again_section(ui, p, id, layer));
@@ -1495,7 +1490,6 @@ mod tests {
                     kind: HistoryKind::Dictation,
                     raw_text: text.into(),
                     final_text: text.into(),
-                    ocr_prompt: None,
                     application: None,
                     processing: None,
                     audio_ms: 1_000,
@@ -1528,7 +1522,6 @@ mod tests {
                 kind: HistoryKind::Dictation,
                 raw_text: "alpha second".into(),
                 final_text: "alpha second".into(),
-                ocr_prompt: None,
                 application: None,
                 processing: None,
                 audio_ms: 1_000,

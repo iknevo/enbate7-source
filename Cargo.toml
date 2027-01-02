@@ -102,8 +102,6 @@ symphonia = { version = "0.5.5", default-features = false, features = ["wav", "a
 # Runs the TinyASR Arabic speech model on the CPU (`transcription/tiny_asr.rs`).
 # A pinned copy: see `vendor/tinyasr/VENDORED.md`.
 tinyasr = { path = "vendor/tinyasr" }
-tract-onnx = { version = "=0.23.11", default-features = false }
-tract-linalg = { version = "=0.23.11", features = ["multithread-mm"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 transcribe-cpp = "=0.6.0"
@@ -120,9 +118,15 @@ ureq = { version = "3.4.2", default-features = false, features = ["native-tls"] 
 # only its tests use this.
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 ed25519-dalek = { version = "2.2.0", default-features = false, features = ["std"] }
+# "Clean up what I say" runs its ONNX tagger here; macOS runs Core ML, and only
+# its tests read the ONNX graph.
+tract-onnx = { version = "=0.23.11", default-features = false }
+tract-linalg = { version = "=0.23.11", features = ["multithread-mm"] }
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 ed25519-dalek = { version = "2.2.0", default-features = false, features = ["std"] }
+tract-onnx = { version = "=0.23.11", default-features = false }
+tract-linalg = { version = "=0.23.11", features = ["multithread-mm"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 capture-core = { path = "crates/capture-core" }
@@ -172,11 +176,6 @@ pollster = "1.0.1"
 # A window capture's PNG, an annotation's drawn picture, and the page pictures
 # `--snap` writes.
 png = "0.18"
-# Labs › Read text from screen decodes the window capture's JPEG. Already in
-# Cargo.lock through Rune, so it adds no crate.
-image = { version = "0.25", default-features = false, features = ["jpeg"] }
-# Bounded, pure-Rust JPEG encoding for local window captures.
-jpeg-encoder = "0.6"
 # The local API's `/profile/vitals`; it reports nothing off macOS.
 procwatch = { git = "https://github.com/anomalyco/rune.git", rev = "e63ebe867d439027cacc81372c9931802c8ef512" }
 # Explicit Rune features: omit `embedded-fonts` (Hex supplies `rune_theme_opencode::FONTS`,
