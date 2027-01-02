@@ -8,8 +8,7 @@
 //!
 //! The digest identifies the file Enbate7 copied; it is not a publisher's
 //! checksum and Enbate7 vouches for nothing in it. A saved choice of an import
-//! that is missing, changed since it was imported, or behind its Labs toggle
-//! stays saved, and the listener runs the default model until it is fixed
+//! that is missing or changed since it was imported stays saved, and the listener runs the default model until it is fixed
 //! ([`runnable`]).
 
 use std::borrow::Cow;

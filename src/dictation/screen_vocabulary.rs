@@ -1,4 +1,4 @@
-//! Labs › Words on screen: the uncommon names and terms visible in the
+//! Words on screen: the uncommon names and terms visible in the
 //! focused window, as temporary vocabulary for one dictation.
 //!
 //! The macOS reader that collects the window's text lives in
@@ -100,7 +100,7 @@ pub(crate) fn extract(text: &str, known: &[String]) -> Vec<String> {
 }
 
 /// The accessible document/filename and text of the focused window of the
-/// application in front, when Labs › Words on screen is on. Never Enbate7's own
+/// application in front, when Words on screen is on. Never Enbate7's own
 /// window. Only the number of terms and the read time are logged.
 #[cfg(target_os = "macos")]
 pub(crate) fn from_focused_window() -> Option<Vec<String>> {
@@ -393,8 +393,8 @@ pub(crate) struct ScreenVocabulary {
 }
 
 impl ScreenVocabulary {
-    /// Starts this capture's one read, if it has a pending capture, the lab
-    /// is on, and the selected model would use the terms. Off, or for a model
+    /// Starts this capture's one read, if it has a pending capture, the
+    /// setting is on, and the selected model would use the terms. Off, or for a model
     /// that ignores the vocabulary, nothing reads Accessibility at all.
     #[cfg(target_os = "macos")]
     pub(crate) fn start(&mut self, pending: bool) {
@@ -437,7 +437,7 @@ impl ScreenVocabulary {
     }
 
     /// Claims the one read slot. `pending` is the capture's state and
-    /// `reading` the lab and model gate; a read already waiting or a reader
+    /// `reading` the setting and model gate; a read already waiting or a reader
     /// still running keeps this one from starting.
     fn begin(&mut self, pending: bool, reading: bool) -> Option<(mpsc::Sender<Vec<String>>, u64)> {
         if !pending || !reading || self.read.is_some() || self.running.load(Ordering::Acquire) {

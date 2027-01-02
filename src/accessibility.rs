@@ -108,8 +108,8 @@ pub fn focused_document_names(pid: i32) -> Vec<String> {
 /// Identity only at capture, never the window's title or selection: a
 /// capture with two paste commands must not put its summary in a different
 /// field of the same app, even when that field changed without any user
-/// input. The one content read is [`Self::field_text`], for Labs › Learn
-/// from corrections, from exactly the field this identity names.
+/// input. The one content read is [`Self::field_text`], for Learn from
+/// corrections, from exactly the field this identity names.
 #[cfg(hex_capture)]
 pub(crate) struct PasteFocus {
     application: CfObject,
@@ -123,7 +123,7 @@ pub(crate) struct PasteFocus {
 #[cfg(hex_capture)]
 unsafe impl Send for PasteFocus {}
 
-/// Longest field text Labs › Learn from corrections reads, in UTF-16 units.
+/// Longest field text Learn from corrections reads, in UTF-16 units.
 /// A longer field is a document, not a correction, so it is skipped rather
 /// than truncated.
 #[cfg(hex_capture)]
@@ -154,7 +154,7 @@ impl PasteFocus {
         })
     }
 
-    /// The field's whole text, for Labs › Learn from corrections. `None` for
+    /// The field's whole text, for Learn from corrections. `None` for
     /// a password (the `AXSecureTextField` role or subrole is checked before
     /// the value is read), a value that isn't a string, or a field longer
     /// than [`MAX_FIELD_CHARS`]. A field whose app names its character count
@@ -174,7 +174,7 @@ impl PasteFocus {
     }
 }
 
-/// How much of a focused window Labs › Words on screen reads: elements
+/// How much of a focused window Words on screen reads: elements
 /// walked, depth below the window, bytes collected, characters per value,
 /// and wall-clock time.
 const MAX_TEXT_NODES: usize = 1_500;
@@ -183,8 +183,8 @@ const MAX_TEXT_BYTES: usize = 32 * 1024;
 const MAX_VALUE_CHARS: usize = 4 * 1024;
 const TEXT_DEADLINE: Duration = Duration::from_millis(150);
 
-/// The visible text of another process's focused window, for Labs › Screen
-/// vocabulary: each element's visible value, title, and description,
+/// The visible text of another process's focused window, for Words on
+/// screen: each element's visible value, title, and description,
 /// breadth-first, bounded by elements, depth, bytes, and per-value size. The
 /// 150 ms deadline is soft, checked between elements. A text value over 4 KB
 /// contributes only its `AXVisibleCharacterRange`, and is skipped when the app

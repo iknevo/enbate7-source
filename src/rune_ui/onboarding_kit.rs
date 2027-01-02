@@ -1,6 +1,4 @@
-//! Pieces for the next onboarding, and the options built from them as
-//! playground stories (only with Labs; the shipping
-//! tour in [`onboarding`](super::onboarding) doesn't use them yet).
+//! Pieces for the first run, and the stories built from them.
 //!
 //! - [`gpu_stage`] & [`hud_stage`]: flat Rune UI + Enbate7's real `Dot scope`
 //!   phosphor dot-matrix HUD (`IndicatorModel` + `rune_hud::Painter` on

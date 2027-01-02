@@ -1,5 +1,5 @@
-//! Feature locks an organization sets: `DisableAnnotate`,
-//! `DisableOpenCodeProcessing`, and `DisableLabs`.
+//! Feature locks an organization sets: `DisableAnnotate` and
+//! `DisableOpenCodeProcessing`.
 //!
 //! On macOS they are managed preferences (configuration profiles) in the
 //! `io.github.iknevo.oolha` domain, and only a value the profile forces counts, so a key
@@ -24,12 +24,10 @@ pub enum Lock {
     Annotate,
     /// No AI rewrite.
     OpenCodeProcessing,
-    /// Every Labs feature off.
-    Labs,
 }
 
 impl Lock {
-    pub const ALL: [Self; 3] = [Self::Annotate, Self::OpenCodeProcessing, Self::Labs];
+    pub const ALL: [Self; 2] = [Self::Annotate, Self::OpenCodeProcessing];
 
     /// Its key in the `io.github.iknevo.oolha` managed preferences (macOS) and its
     /// value name under the machine-wide policy key (Windows).
@@ -37,7 +35,6 @@ impl Lock {
         match self {
             Self::Annotate => "DisableAnnotate",
             Self::OpenCodeProcessing => "DisableOpenCodeProcessing",
-            Self::Labs => "DisableLabs",
         }
     }
 
@@ -50,7 +47,6 @@ impl Lock {
         match self {
             Self::Annotate => "Annotate is managed by your organization",
             Self::OpenCodeProcessing => "OpenCode processing is managed by your organization",
-            Self::Labs => "Labs features are managed by your organization",
         }
     }
 }
@@ -114,22 +110,8 @@ impl Policy {
         ForcedPolicy
     }
 
-    /// The lock on a Labs feature: its feature-specific lock (Annotate for
-    /// every Annotate-group lab) when active, otherwise Labs.
-    pub fn labs_lock(self, feature: crate::labs::Feature) -> Option<Lock> {
-        if let Some(lock) = feature.lock()
-            && self.locks(lock)
-        {
-            return Some(lock);
-        }
-        self.locks(Lock::Labs).then_some(Lock::Labs)
-    }
-
     /// The lock on `enbate7 settings` key `name`, if any.
     pub fn setting_lock(self, name: &str) -> Option<Lock> {
-        if let Some(feature) = crate::labs::Feature::for_settings_key(name) {
-            return self.labs_lock(feature);
-        }
         let lock = match name {
             "capture.enabled" => Lock::Annotate,
             _ => return None,
@@ -139,11 +121,6 @@ impl Policy {
 
     /// Turns every locked switch off in memory.
     pub fn enforce(self, settings: &mut AppSettings) {
-        for feature in crate::labs::Feature::ALL {
-            if self.labs_lock(feature).is_some() {
-                feature.set_field(settings, false);
-            }
-        }
         #[cfg(hex_capture)]
         if self.locks(Lock::Annotate) {
             settings.capture.enabled = false;
@@ -153,11 +130,6 @@ impl Policy {
     /// Puts the saved values of the locked switches back into `settings`
     /// before it is written, so a lock never changes the file.
     pub fn keep_saved(self, settings: &mut AppSettings, saved: &AppSettings) {
-        for feature in crate::labs::Feature::ALL {
-            if self.labs_lock(feature).is_some() {
-                feature.set_field(settings, feature.on(saved));
-            }
-        }
         #[cfg(hex_capture)]
         if self.locks(Lock::Annotate) {
             settings.capture.enabled = saved.capture.enabled;
@@ -236,45 +208,30 @@ mod tests {
 
     #[test]
     fn only_forced_keys_lock() {
-        let policy = Policy::from_forced(|key| key == "DisableAnnotate" || key == "DisableLabs");
+        let policy = Policy::from_forced(|key| key == "DisableAnnotate");
         assert!(policy.locks(Lock::Annotate));
-        assert!(policy.locks(Lock::Labs));
         assert!(!policy.locks(Lock::OpenCodeProcessing));
         assert!(!Policy::from_forced(|_| false).any());
         let keys: Vec<_> = Lock::ALL.map(Lock::key).into();
-        assert_eq!(
-            keys,
-            [
-                "DisableAnnotate",
-                "DisableOpenCodeProcessing",
-                "DisableLabs"
-            ]
-        );
+        assert_eq!(keys, ["DisableAnnotate", "DisableOpenCodeProcessing"]);
     }
 
     #[test]
     fn locked_switches_read_off_and_save_as_they_were() {
         let mut saved = AppSettings::default();
         saved.capture.enabled = true;
-        saved.labs.gnome_clipboard_restore = true;
         let policy = Policy::default()
             .with(Lock::Annotate)
-            .with(Lock::OpenCodeProcessing)
-            .with(Lock::Labs);
+            .with(Lock::OpenCodeProcessing);
         let mut loaded = saved.clone();
         policy.enforce(&mut loaded);
         assert!(!loaded.capture.enabled);
-        assert!(!loaded.labs.gnome_clipboard_restore);
-        for feature in crate::labs::Feature::ALL {
-            assert!(!feature.on(&loaded), "{feature:?} reads on");
-        }
 
         // An unrelated edit saves with the user's own values kept.
         loaded.sound_effects = !saved.sound_effects;
         let mut written = loaded.clone();
         policy.keep_saved(&mut written, &saved);
         assert!(written.capture.enabled);
-        assert!(written.labs.gnome_clipboard_restore);
         assert_eq!(written.sound_effects, loaded.sound_effects);
     }
 
@@ -291,18 +248,11 @@ mod tests {
     fn settings_keys_name_their_lock() {
         let none = Policy::default();
         assert_eq!(none.setting_lock("capture.enabled"), None);
-        let labs = Policy::default().with(Lock::Labs);
-        assert_eq!(
-            labs.setting_lock("labs.gnome_clipboard_restore"),
-            Some(Lock::Labs)
-        );
-        assert_eq!(labs.setting_lock("capture.enabled"), None);
-        assert_eq!(labs.setting_lock("sound_effects"), None);
         let annotate = Policy::default().with(Lock::Annotate);
         assert_eq!(
             annotate.setting_lock("capture.enabled"),
             Some(Lock::Annotate)
         );
-        assert_eq!(annotate.setting_lock("labs.gnome_clipboard_restore"), None);
+        assert_eq!(annotate.setting_lock("sound_effects"), None);
     }
 }

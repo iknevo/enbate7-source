@@ -41,7 +41,7 @@ pub enum CaptureAction {
     Cancel,
 }
 
-/// What `enbate7 capture` does (the `capture` experiment).
+/// What `enbate7 capture` does.
 /// Idempotent like [`CaptureAction`].
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize, clap::ValueEnum)]
 #[serde(rename_all = "kebab-case")]
@@ -140,7 +140,7 @@ pub enum ControlCommand {
     VocabularyRemove {
         term: String,
     },
-    /// A Scrawl capture (the `capture` experiment).
+    /// An Annotate recording.
     ScrawlCapture {
         action: ScrawlCaptureAction,
     },

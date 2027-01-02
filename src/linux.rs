@@ -176,7 +176,6 @@ pub(crate) fn run(shutdown: &'static AtomicBool) -> Result<()> {
         }
         Command::Dictate { device } => {
             let _instance = crate::desktop::instance::acquire("listener")?;
-            crate::labs::log_launch();
             let settings = crate::app_settings::AppSettings::load()?;
             crate::linux::dictation::initialize_feedback(&settings);
             crate::linux::dictation::run(
@@ -320,7 +319,6 @@ mod tests {
             &["hex", "onboarding", "reset"],
             &["hex", "annotate", "status"],
             &["hex", "capture", "draw"],
-            &["hex", "labs"],
             &["hex", "restart", "--force"],
             &["hex", "start"],
         ] {

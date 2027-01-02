@@ -1,5 +1,5 @@
 //! Strings the window refresh added: History's empty-state hints, Output's
-//! Cleanup section and Custom tag, Labs' search, the folder rows' Change,
+//! Cleanup section, the folder rows' Change,
 //! Annotate's setup screen, and General › History's Retention and Clear.
 //!
 //! Not yet reviewed by native speakers, like their neighbouring tables.

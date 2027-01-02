@@ -1,6 +1,4 @@
-//! Labs › Keyboard shortcuts and the Shortcuts pane: the Labs card, filter
-//! labels, empty states, group titles, actions, gestures, and spoken key
-//! names.
+//! The spoken names of keys, and the window's own shortcuts.
 //!
 //! Not yet reviewed by native speakers, like their neighbouring tables.
 

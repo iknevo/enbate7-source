@@ -30,7 +30,7 @@ impl LastDictation {
     }
 
     /// What to reinsert once History's entry reads `current`: its text when
-    /// a Replace or Use this version changed it, else what was kept.
+    /// a fix there changed it, else what was kept.
     #[cfg_attr(target_os = "macos", allow(dead_code))]
     pub fn following(&self, current: Option<&str>) -> Self {
         match current {
@@ -57,8 +57,8 @@ mod tests {
         let replaced = last.following(Some("we ship Thursday"));
         assert_eq!(replaced.text(), "we ship Thursday");
         assert_eq!(replaced.entry(), Some(7));
-        // Use this version back to the original pastes what was kept,
-        // and an entry History no longer has changes nothing.
+        // An unchanged entry pastes what was kept, and an entry History no
+        // longer has changes nothing.
         assert_eq!(last.following(Some(last.text())), last);
         assert_eq!(last.following(None), last);
     }

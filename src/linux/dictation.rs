@@ -202,7 +202,7 @@ pub(crate) fn run(
         }
     }));
 
-    // The `capture` experiment: its host, the audio it copies from this
+    // Annotate: its host, the audio it copies from this
     // listener's microphone, and the capsule's commands.
     let timeline = crate::capture_host::ListenerTimeline::default();
     let environment = crate::capture_host::Environment;
@@ -242,8 +242,8 @@ pub(crate) fn run(
     // rate is the one in effect when the gap arrived.
     let mut restart_capture: Option<u32> = None;
     let mut finishing: Option<Finishing> = None;
-    // The flavour of the shortcut that started the recording (Dictate
-    // without processing, or Labs › Terminal paste).
+    // The flavour of the shortcut that started the recording (such as
+    // Dictate without processing).
     let mut recording_flavour = crate::dictation::DictationFlavour::Normal;
     let mut pending = 0_usize;
     // A local API client's dictation, and its transcripts as they finish.
@@ -254,7 +254,7 @@ pub(crate) fn run(
         timestamp_ms: now_ms(),
     })?;
     emit_state(&mut events, VoiceState::Listening, &device_label)?;
-    // Labs › Clean up what I say v2: warm the ONNX model as Enbate7 starts so the
+    // Clean up what I say: warm the ONNX model as Enbate7 starts so the
     // first dictation finds it loaded.
     crate::dictation::cleanup::prepare();
     println!(
@@ -560,8 +560,8 @@ pub(crate) fn run(
                     if input.is_recovering() || input.is_stalled() {
                         input.retry_now();
                     }
-                    // Labs › Clean up what I say v2: load the ONNX model behind
-                    // the person talking when the lab is on.
+                    // Clean up what I say: load the ONNX model behind the
+                    // person talking when it is on.
                     crate::dictation::cleanup::prepare();
                     recording_flavour = flavour;
                     // The sound answers the press, as the HUD does, even
@@ -699,10 +699,8 @@ pub(crate) fn run(
         }
 
         // The released microphone closes once nothing records, no client
-        // dictates, no release tail runs, no capture copies it, and Labs ›
-        // Keep mic open after dictating's window has passed. This also
-        // releases one a stream interruption left open, which the old
-        // latch-based sites never did.
+        // dictates, no release tail runs, and no capture copies it. This also releases one
+        // a stream interruption left open.
         release_microphone!();
 
         dictations.answer_status(service.snapshot(

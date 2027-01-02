@@ -9,7 +9,7 @@
 //! single [`TranscriptionEngine`] thread while capture continues. Release then
 //! decodes only the unencoded tail and joins the pieces in order.
 //!
-//! Labs › Words on screen reads the window as the capture becomes real, long
+//! Words on screen reads the window as the capture becomes real, long
 //! before the first chunk seals, so each chunk is decoded with the terms that
 //! read found by then ([`crate::dictation::screen_vocabulary::live`]). Release
 //! keeps the chunks only when every one heard exactly the capture's final
@@ -222,7 +222,7 @@ pub(crate) struct PreEncodeChunk {
     pub(super) cancel: CancelToken,
     pub(super) in_flight: Arc<AtomicUsize>,
     pub(super) samples: Vec<f32>,
-    /// Labs › Words on screen's terms for this capture when it sealed.
+    /// Words on screen's terms for this capture when it sealed.
     pub(super) screen_terms: Vec<String>,
 }
 
@@ -233,7 +233,7 @@ pub(crate) struct PauseChunkFinish {
     pub(super) sealed_end: usize,
     model: crate::transcription::models::TranscriptionModelId,
     pub(super) cancel: CancelToken,
-    /// Labs › Words on screen's terms the chunks were decoded with, so a join
+    /// Words on screen's terms the chunks were decoded with, so a join
     /// keeps a term's capital.
     pub(super) screen_terms: Vec<String>,
 }
@@ -1220,7 +1220,7 @@ mod tests {
         heard
     }
 
-    /// Regression: Labs › Words on screen gave every long dictation's
+    /// Regression: Words on screen gave every long dictation's
     /// capture screen terms, and release threw away all of its pre-encoded
     /// chunks (0 of 152 live dictations reused one). Chunks sealed after the
     /// window read decode with its terms and are kept.

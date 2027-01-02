@@ -1,5 +1,5 @@
 //! The macOS and Windows surfaces, driven headlessly on Linux from preview
-//! data: the OS-only General rows, the Labs panes, and the full tour.
+//! data: the OS-only General rows and the full tour.
 
 use super::*;
 use crate::desktop::login_item::LoginItemStatus;
@@ -90,7 +90,7 @@ fn settings_rows_follow_each_os() {
     assert!(!present(&windows, "dock-icon"));
     assert!(
         !present(&windows, "terminal-paste"),
-        "Windows has it in Labs"
+        "only Linux has the row"
     );
     assert!(!present(&windows, "screen-vocabulary"));
     assert!(!present(&windows, "learn-from-corrections"));
@@ -1271,7 +1271,6 @@ fn platform_goldens() {
     for dark in [true, false] {
         for scene in [
             "mac-settings",
-            "mac-input-source-models",
             "mac-settings-permissions-stale",
             "shortcut-mode",
             "shortcut-mode-key",
@@ -1406,7 +1405,7 @@ fn macos_27_3_names_accessibility_without_a_dragged_tile() {
 }
 
 #[test]
-fn experiment_goldens() {
+fn sides_and_local_build_goldens() {
     let _goldens = Goldens::collect();
     check_golden("mac-settings-sides", true, PANE_SIZE);
     check_golden("mac-local-build", true, PANE_SIZE);
@@ -1466,8 +1465,8 @@ fn ducking_goldens() {
     check_golden("mac-settings-sides", true, PANE_SIZE);
 }
 
-/// The Labs store uses the same pane thumb, clearly visible once the pointer
-/// is over the store, and dragging it scrolls the store.
+/// A pane's scroll thumb is clearly visible once the pointer is over the pane,
+/// and dragging it scrolls the pane.
 #[test]
 fn a_long_pane_scrolls_by_dragging_its_scroll_bar() {
     let mut rt = runtime("portal", true, PANE_SIZE);
@@ -1477,16 +1476,19 @@ fn a_long_pane_scrolls_by_dragging_its_scroll_bar() {
             .find(|e| e.path.ends_with(path))
             .unwrap_or_else(|| panic!("no {path}"))
     };
-    // The bar rests hidden; the pointer over the store brings it up.
-    let area = at(&rt, "scroll-scroll-area/scroll").rect;
+    // The bar rests hidden; the pointer over the pane brings it up.
+    let area = at(&rt, "general-scroll-scroll-area/general-scroll").rect;
     rt.pointer_move(area[0] + area[2] / 2.0, area[1] + area[3] / 2.0);
     settle(&mut rt);
-    let thumb = at(&rt, "scroll-scroll-area/scroll-bar/thumb-slot/thumb");
+    let thumb = at(
+        &rt,
+        "general-scroll-scroll-area/scroll-bar/thumb-slot/thumb",
+    );
     assert_eq!(thumb.fill, crate::rune_ui::theme::kit(true).c.text_faint);
     assert_eq!(thumb.opacity, 1.0);
     assert!(thumb.rect[2] >= 4.0, "the pane thumb is wide enough to see");
     assert!(thumb.rect[3] > 0.0, "General overflows the window");
-    let top = at(&rt, "scroll-scroll-area/scroll/inset").rect[1];
+    let top = at(&rt, "general-scroll-scroll-area/general-scroll/inset").rect[1];
     let (x, y) = (thumb.rect[0] + thumb.rect[2] / 2.0, thumb.rect[1] + 4.0);
     rt.pointer_move(x, y);
     rt.pointer_down(x, y);
@@ -1494,11 +1496,16 @@ fn a_long_pane_scrolls_by_dragging_its_scroll_bar() {
     rt.pointer_up(x, y + 60.0);
     settle(&mut rt);
     assert!(
-        at(&rt, "scroll-scroll-area/scroll/inset").rect[1] < top - 60.0,
+        at(&rt, "general-scroll-scroll-area/general-scroll/inset").rect[1] < top - 60.0,
         "dragging the thumb scrolled General"
     );
     assert!(
-        at(&rt, "scroll-scroll-area/scroll-bar/thumb-slot/thumb").rect[1] > thumb.rect[1] + 59.0
+        at(
+            &rt,
+            "general-scroll-scroll-area/scroll-bar/thumb-slot/thumb"
+        )
+        .rect[1]
+            > thumb.rect[1] + 59.0
     );
 }
 
@@ -1511,7 +1518,10 @@ fn a_finger_pans_a_long_pane_and_taps_the_sidebar() {
     let inset = |rt: &Runtime<Ui>| {
         rt.elements()
             .into_iter()
-            .find(|e| e.path.ends_with("scroll-scroll-area/scroll/inset"))
+            .find(|e| {
+                e.path
+                    .ends_with("general-scroll-scroll-area/general-scroll/inset")
+            })
             .expect("General")
             .rect[1]
     };
@@ -1521,7 +1531,7 @@ fn a_finger_pans_a_long_pane_and_taps_the_sidebar() {
         .into_iter()
         .find(|e| {
             e.path
-                .ends_with("scroll-scroll-area/scroll-bar/thumb-slot/thumb")
+                .ends_with("general-scroll-scroll-area/scroll-bar/thumb-slot/thumb")
         })
         .expect("its scroll bar")
         .rect;

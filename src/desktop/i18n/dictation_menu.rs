@@ -1,5 +1,4 @@
-//! Labs › Dictate from menu bar's strings: the card that turns the lab on and
-//! the menu bar row it adds. Kept beside the main table so it stays under the
+//! The menu bar's row that opens Enbate7. Kept beside the main table so it stays under the
 //! source cap.
 //!
 //! Not yet reviewed by native speakers, like their neighbouring tables.

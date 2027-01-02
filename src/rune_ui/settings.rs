@@ -329,14 +329,14 @@ pub(super) fn recorded_binding(event: &KeyEvent) -> Result<HotkeyBinding, &'stat
         command: held(event.mods.logo),
         function: false,
     };
-    // The § key alone, and Menu, Pause, or Scroll Lock, are checked against
-    // their Labs toggles in `validate` (Linux).
-    let lone_labs_key = cfg!(target_os = "linux")
+    // `validate` refuses the § key alone, and Menu, Pause, or Scroll Lock,
+    // saying why (Linux).
+    let refused_later = cfg!(target_os = "linux")
         && (HotkeyKey::section_name(&name) || HotkeyKey::special_name(&name));
     // Plain ⌫ or Delete turns an optional shortcut off (`record`);
     // `validate` refuses it as a binding.
     let erase = matches!(event.key, Key::Backspace | Key::Delete);
-    if modifiers.is_empty() && !matches!(event.key, Key::Function(_)) && !lone_labs_key && !erase {
+    if modifiers.is_empty() && !matches!(event.key, Key::Function(_)) && !refused_later && !erase {
         return Err(tr("Add a modifier"));
     }
     Ok(HotkeyBinding {
@@ -414,7 +414,7 @@ pub(super) fn can_turn_off(target: ShortcutTarget) -> bool {
 }
 
 /// Stops recording and turns `target` off, as plain ⌫ in its recorder
-/// does, or a press on the recorder's ⌫ key (Labs › New settings window).
+/// does, or a press on the recorder's ⌫ key.
 pub(super) fn erase(ui: &mut Ui, target: ShortcutTarget) {
     cancel_capture(ui);
     if ui.update(|settings| turn_off(settings, target)) {

@@ -9,7 +9,6 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("Default shortcut: {}", "Standaardsneltoets: {}"),
     ("Play the first run again. Settings, models, and permissions stay", "Doorloop de eerste start opnieuw. Instellingen, modellen en toestemmingen blijven behouden"),
     ("Run", "Uitvoeren"),
-    ("Turn a feature on and it joins the sidebar.", "Zet een functie aan en hij verschijnt in de navigatiekolom."),
     ("Clear history", "Geschiedenis wissen"),
     ("Annotate", "Annotate"),
     ("Tap the shortcut to start recording. Talk as you go.", "Tik op de sneltoets om de opname te starten. Praat terwijl je bezig bent."),

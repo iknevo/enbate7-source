@@ -36,9 +36,8 @@ elsewhere (KDE, GNOME). Shortcuts are general: the desktop's GlobalShortcuts por
 your desktop's own keybindings running `hex` commands (see
 [Shortcuts](#shortcuts)).
 
-With **Labs › Compositor shortcuts** on (`labs.compositor_shortcuts`, off by
-default), a Wayland compositor that advertises `xx_hotkey_manager_v1`
-(wayland-protocols' experimental `xx-hotkey-v1`; Hyprland 0.57 and newer)
+Where a Wayland compositor advertises `xx_hotkey_manager_v1`
+(wayland-protocols' experimental `xx-hotkey-v1`; Hyprland 0.57 and newer), it
 binds the shortcuts instead of the portal: Enbate7 asks for exactly the keys
 Settings records, each as an unshifted keysym plus the modifiers, and the
 compositor answers `bound` or `denied` and then sends presses and releases.
@@ -46,10 +45,9 @@ Settings shows a bound key as granted and a denied or revoked one as not
 granted; the compositor's reason goes to the log. The bindings live only as
 long as the listener's own Wayland connection, so stopping Enbate7 releases every
 key and nothing is written to the compositor's config. Escape and mouse
-buttons stay unbound, as on the portal. Without the protocol, or with the lab
-off, the portal path above runs unchanged. Settings › Labs lists the card only
-where the compositor offers the protocol (or while it is on). The `xx-`
-namespace is experimental and will likely be renamed when it is stabilised.
+buttons stay unbound, as on the portal. Without the protocol the portal path
+above runs. The `xx-` namespace is experimental and will likely be renamed when
+it is stabilised.
 
 ## One Enbate7 Process
 
@@ -280,9 +278,6 @@ Paste last dictation, and copied instead of pasted (never with a YOLO
 Return), since whatever stopped the microphone may have moved focus. A
 press still under the hold threshold reopens the microphone for the same press,
 and one with nothing worth keeping fails as before (#3939).
-After **Transcribe again › Replace** or **Use this version** on the last
-dictation in History, Paste last dictation pastes the text History now shows,
-as on macOS and Windows (#4197).
 
 Cancelling shortcut capture preserves the old binding unless the new binding
 has already been saved; listening resumes only if it was previously running.
@@ -392,9 +387,8 @@ dictation rules:
   (#1023). Enbate7 still logs the
   paste as sent. Ctrl+Space or a key without modifiers works.
   Hyprland names each shortcut `io.github.iknevo.oolha:<shortcut>`: `io.github.iknevo.oolha:dictation`,
-  `io.github.iknevo.oolha:paste-last`, `io.github.iknevo.oolha:capture` (Annotate),
-  `io.github.iknevo.oolha:raw-dictation` (Dictate without processing), and
-  `io.github.iknevo.oolha:terminal-paste` (Labs › Terminal paste shortcut, while on).
+  `io.github.iknevo.oolha:paste-last`, `io.github.iknevo.oolha:capture` (Annotate), and
+  `io.github.iknevo.oolha:raw-dictation` (Dictate without processing).
   The names stay the
   same when you record another key in Settings (#1376), so a bind keeps
   working; `hyprctl globalshortcuts` lists them while Enbate7 runs. For example:
@@ -433,12 +427,7 @@ enbate7 dictation stop      # bind to the same key's release: stop and transcrib
 enbate7 dictation toggle    # one key: start, then stop and transcribe
 enbate7 paste-last          # paste the last dictation again
 enbate7 dictation toggle --raw  # dictate without processing: paste the words as heard
-enbate7 model switch        # Labs › Model switch shortcut: swap to the other model, and back
 ```
-
-With Labs › Model switch shortcut on, General still shows **Other model**, the
-model and language `enbate7 model switch` swaps to; only its key is bound in the
-desktop.
 
 For example, hold-to-dictate on F9 in Sway, and a toggle in any desktop that
 runs commands on key presses only:
@@ -527,12 +516,6 @@ screen, or turns it off.
 
 Insertion uses the clipboard and **Ctrl-V** for new installations. Enable
 **Terminal paste** in Settings for targets that require **Ctrl-Shift-V**.
-Labs › Terminal paste shortcut (`enbate7 labs on terminal-paste-shortcut`, off by
-default) adds a second dictation shortcut whose paste is always Ctrl-Shift-V,
-while the main shortcut keeps this setting. On X11 Enbate7 grabs it like the other
-dictation shortcuts; on Wayland it needs the desktop's shortcuts portal (Enbate7
-asks for `io.github.iknevo.oolha:terminal-paste`). There is no `hex` command for it, so
-without X11 grabs or the portal the shortcut cannot be registered.
 Existing X11 settings retain their previous Ctrl-Shift-V behavior until changed.
 The target application must accept the selected binding.
 
@@ -548,22 +531,12 @@ Ctrl+V. Nothing confirms the target read the paste, so a target stalled past
 the delay can paste the restored clipboard instead (see
 an earlier change).
 
-Labs › Keep dictation on clipboard (`enbate7 labs on keep-on-clipboard`, off by
-default) leaves each ordinary dictation on the clipboard instead: the paste
-snapshots nothing and schedules no restore, and a restore an earlier paste was
-still waiting to make is dropped, so a later paste with the lab off cannot
-bring an older clipboard back. A capture's PNG still restores, and while the
-lab is off nothing changes.
-
 On Wayland, restoring needs the compositor's `ext-data-control` protocol
 (KDE Plasma 6, recent wlroots compositors) or `wlr-data-control` (wlroots
-compositors, niri, Hyprland); without either the transcript stays, and
-Settings › Output says so.
+compositors, niri, Hyprland).
 
-GNOME offers neither. There you can opt in to Labs › Restore clipboard on
-GNOME (`enbate7 labs on gnome-clipboard-restore`, off by default): Enbate7 then reads
-and restores the clipboard through XWayland, which GNOME keeps in sync with
-Wayland apps both ways. It works only while XWayland is already running (an X11
+GNOME offers neither. There Enbate7 reads and restores the clipboard through
+XWayland, which GNOME keeps in sync with Wayland apps both ways. It works only while XWayland is already running (an X11
 app is open and `DISPLAY` is set); Enbate7 never starts XWayland, and otherwise the
 transcript stays and the log says why. The same rules apply: nothing newer is
 ever overwritten.
@@ -600,16 +573,14 @@ whenever a session starts, so reopening it per paste would pop up constantly.
     that `wtype` is missing instead of offering the portal's Allow.
 
   There is no silent XWayland, direct-typing, uinput, or privileged
-  input-injection fallback; the only XWayland uses besides the HUD are the
-  opt-in clipboard restore above and the opt-in Annotate overlays below. Transcript text travels on stdin, not command-line
+  input-injection fallback; the only XWayland uses besides the HUD are GNOME's
+  clipboard restore above and the Annotate overlays below. Transcript text travels on stdin, not command-line
   arguments.
 - The overlay uses layer-shell. Without it (GNOME), only the HUD opens on
   XWayland as an override-redirect, click-through window that never takes
-  focus. Annotate's capsule and ink take clicks, so a capture records with no
-  capsule unless you opt in to Labs › Annotate on GNOME (`enbate7 labs on
-  gnome-annotate`, off by default): the capsule and ink then float on
-  XWayland, taking clicks but never keyboard focus. It works only while
-  XWayland is already running; Enbate7 never starts it. Esc can't stop drawing
+  focus. Annotate's capsule and ink float on XWayland too, taking clicks but
+  never keyboard focus. They need XWayland already running; Enbate7 never starts
+  it, and without it a capture records with no capsule. Esc can't stop drawing
   there, so use the capsule's pen button or let go of a held Annotate key (a
   tap of it stops the recording). With neither, Settings reports that the HUD
   is unavailable rather than presenting a normal focus-taking window as an

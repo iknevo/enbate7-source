@@ -27,7 +27,7 @@ pub(super) mod this_mac;
 /// Every paste into another app since this process started, bumped before
 /// the app is touched. A watch that outlives its paste compares it to tell a
 /// reading taken before a newer paste from one a newer paste may have
-/// replaced. Not gated by any lab: it only orders pastes.
+/// replaced. It only orders pastes.
 static PASTE_GENERATION: AtomicU64 = AtomicU64::new(0);
 
 /// The newest paste's generation, read after a paste and again after every
@@ -467,7 +467,7 @@ impl Paster {
 /// bundle identifier decides first, so a remote desktop client never pays for
 /// the Chromium check; every other app keeps it.
 fn typing_for_frontmost(bundle_id: Option<&str>) -> Option<Typing> {
-    if bundle_id.is_some_and(|id| is_remote_desktop_client(id)) {
+    if bundle_id.is_some_and(is_remote_desktop_client) {
         return Some(Typing::Paced);
     }
     chromium::frontmost_has_clipboard_race().then_some(Typing::Burst)
@@ -477,7 +477,7 @@ fn typing_for_frontmost(bundle_id: Option<&str>) -> Option<Typing> {
 fn remote_desktop_client_in_front() -> bool {
     crate::dictation::context::frontmost_bundle_id()
         .as_deref()
-        .is_some_and(|id| is_remote_desktop_client(id))
+        .is_some_and(is_remote_desktop_client)
 }
 
 fn is_remote_desktop_client(bundle_id: &str) -> bool {

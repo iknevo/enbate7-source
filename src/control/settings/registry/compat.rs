@@ -1,12 +1,4 @@
-//! Retired key names and the capabilities each key needs.
-
-/// Keys that were replaced, and what replaced them.
-pub const RETIRED: &[(&str, &str)] = &[
-    ("labs.cleanup_tagger", "clean_up_what_i_say true"),
-    ("labs.cleanup_tagger_v2", "clean_up_what_i_say true"),
-    ("labs.screen_vocabulary", "screen_vocabulary true"),
-    ("labs.learn_from_corrections", "learn_from_corrections true"),
-];
+//! The capabilities each key needs.
 
 /// Settings that act only where Enbate7 has a capability (by its
 /// `rune_ui::capabilities` name), the same one that shows their row in the

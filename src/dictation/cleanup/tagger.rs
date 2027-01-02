@@ -2,12 +2,11 @@
 //! dictation.
 //!
 //! The model loads once, the first time a dictation wants it, and stays
-//! loaded while Labs › Clean up what I say is on. It lives on a thread of
+//! loaded while Clean up what I say is on. It lives on a thread of
 //! its own, so a dictation only ever waits for an answer until its deadline:
 //! a load or a run that takes longer finishes behind it, the dictation
-//! pastes as heard, and the model is ready for the next one. Turning the lab
-//! off ends the thread, which frees the model, and Labs › Free memory when
-//! idle frees it after the same quiet time as the speech model.
+//! pastes as heard, and the model is ready for the next one. Turning it
+//! off ends the thread, which frees the model.
 //!
 //! On macOS the model is Core ML's, restricted to the CPU
 //! (`cleanup_tagger.swift`); Linux and Windows use ONNX on the same worker.

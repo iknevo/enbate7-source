@@ -183,9 +183,8 @@ impl AppSettings {
     }
 
     /// Publishes the saved values the embedded transcription service reads:
-    /// the Labs switches transcription checks (Labs › Vocabulary help
-    /// gates the list), the vocabulary and its boost, and, on Linux and
-    /// Windows, the speech engine. `enbate7 transcribe` and the TypeScript SDK's
+    /// the vocabulary and its boost, and, on Linux and Windows, the speech
+    /// engine. `enbate7 transcribe` and the TypeScript SDK's
     /// direct child start that service without the app's launch, so nothing
     /// else publishes these for it; this writes nothing.
     pub(crate) fn apply_for_embedded_service() -> Option<Self> {
@@ -216,7 +215,6 @@ impl AppSettings {
                 return None;
             }
         };
-        crate::labs::apply(&settings.labs);
         super::chinese::apply_chinese_output(settings.chinese_script, settings.cjk_spacing);
         super::arabic_dialect::apply_arabic_dialect(settings.arabic_dialect);
         super::dictation_defaults::apply_dictation_defaults(&settings);

@@ -508,7 +508,7 @@ fn enbate7_keeps_its_rows_and_leaves_out_every_dictation() {
     }
 }
 
-/// No page Enbate7 keeps still shows a Labs option or speaks of meetings.
+/// No page Enbate7 keeps speaks of labs or meetings, which are gone.
 #[cfg(all(hex_capture, target_os = "macos"))]
 #[test]
 fn enbate7s_pages_show_nothing_from_labs_or_meetings() {

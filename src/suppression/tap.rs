@@ -117,8 +117,8 @@ pub(super) fn reads_held(code: u16, down: impl Fn(u32, u16) -> bool) -> bool {
     down(COMBINED_SESSION_STATE, code) && down(HID_SYSTEM_STATE, code)
 }
 
-/// What the observation tap adds in builds with captures, while the
-/// `capture` experiment is on: the pointer moving and scrolling. Clicks and
+/// What the observation tap adds in builds with captures, while
+/// Annotate is on: the pointer moving and scrolling. Clicks and
 /// drags already reach one of the session taps (`tap_masks`). The callback drops
 /// them at once unless a capture records (`capture_host::wants_input`); they
 /// never reach the listener.

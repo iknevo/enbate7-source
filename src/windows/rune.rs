@@ -93,7 +93,7 @@ pub(crate) enum ShortcutTarget {
     #[default]
     Dictation,
     PasteLast,
-    /// Annotate (the `capture` experiment).
+    /// Annotate.
     Capture,
     /// Dictate without processing.
     RawDictation,
@@ -184,7 +184,6 @@ pub fn open(event_path: PathBuf, shutdown: &'static AtomicBool, start_hidden: bo
         return Ok(());
     }
     name_ui_thread();
-    crate::labs::log_launch();
     shutdown.store(false, Ordering::Relaxed);
     let launch = AppSettings::load_for_launch();
     let settings_error = launch

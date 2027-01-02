@@ -121,10 +121,10 @@ pub(super) fn pump_now() {
         let Some(state) = slot.as_mut() else {
             return;
         };
-        if let Some(mtm) = MainThreadMarker::new() {
-            if crate::keyboard_input_sources::take_layout_change(mtm) {
-                refresh_keyboard_layout(mtm);
-            }
+        if let Some(mtm) = MainThreadMarker::new()
+            && crate::keyboard_input_sources::take_layout_change(mtm)
+        {
+            refresh_keyboard_layout(mtm);
         }
         state.pump.tick(&mut state.indicator);
         let pace = state.pump.pace(&state.indicator);

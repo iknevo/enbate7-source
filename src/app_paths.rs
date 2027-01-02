@@ -218,7 +218,7 @@ pub fn local_api_discovery_file() -> Result<PathBuf> {
     Ok(support_dir()?.join("local-api.json"))
 }
 
-/// Bounded local confusion-pair counts for Labs › Learn from corrections,
+/// Bounded local confusion-pair counts for Learn from corrections,
 /// stored owner-only beside settings rather than inside `settings.json`.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn correction_pairs_file() -> Result<PathBuf> {

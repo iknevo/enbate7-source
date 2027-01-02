@@ -35,7 +35,7 @@ pub struct ContextSnapshot {
     pub application: Option<String>,
     pub browser_url: Option<Url>,
     pub input_revision: Option<u64>,
-    /// Labs › Words on screen: names and terms read from the focused window
+    /// Words on screen: names and terms read from the focused window
     /// as this capture became real. Set only on the snapshot a capture
     /// finishes with, so they never reach another dictation.
     pub screen_terms: Vec<String>,

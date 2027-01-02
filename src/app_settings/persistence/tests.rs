@@ -62,31 +62,6 @@ fn base_aware_updates_keep_other_writers_and_nested_unknown_fields() {
     assert_eq!(saved["capture"]["future"]["mode"], "keep");
 }
 
-#[test]
-fn a_retired_playground_switch_loads_cleanly_without_backup() {
-    for raw in [
-        br#"{"labs":{"playground":true}}"#.as_slice(),
-        br#"{"labs":{"playground":false}}"#.as_slice(),
-        br#"{"labs":{"cleanup_tagger":true,"cleanup_tagger_v2":false,"screen_vocabulary":false,"learn_from_corrections":true}}"#.as_slice(),
-        br#"{"labs":{"failure_notices":false,"confirm_long_cancels":true}}"#.as_slice(),
-        br#"{"labs":{"paste_last_picker":true,"keep_cancelled_words":false}}"#.as_slice(),
-        br#"{"labs":{"paste_last_picker":false}}"#.as_slice(),
-        // A development build's switch that never shipped.
-        br#"{"labs":{"clean_up_on_auto":true}}"#.as_slice(),
-    ] {
-        let file = SettingsFile::new(raw);
-        let (settings, issue) = AppSettings::load_checked_from(&file.path).unwrap();
-        assert!(issue.is_none(), "retired labs switches must load cleanly");
-        assert!(settings.clean_up_what_i_say);
-        assert!(settings.screen_vocabulary);
-        assert!(settings.learn_from_corrections);
-        assert!(
-            file.backups().is_empty(),
-            "must not create unreadable backup"
-        );
-    }
-}
-
 /// SenseVoice Small was removed from the catalog for its upstream licence. A
 /// settings file that still chooses it costs only the speech model: the rest
 /// loads, launch is not refused, and the file stays as its owner left it.
@@ -157,8 +132,7 @@ fn a_delayed_read_cannot_republish_runtime_values_from_before_a_save() {
 }
 
 /// The embedded service `enbate7 transcribe` and the TypeScript SDK start reads
-/// the saved vocabulary, its boost, and the Labs switches with the decode a
-/// launch uses, writing nothing back. They produce the expected bias.
+/// the saved vocabulary and its boost with the decode a launch uses, writing nothing back. They produce the expected bias.
 #[test]
 fn the_embedded_service_reads_the_saved_vocabulary() {
     let _restore = RestoredRuntime;
@@ -338,7 +312,7 @@ fn saved_keys_are_sorted_at_every_level() {
     let saved: Value = serde_json::from_str(&raw).unwrap();
     // These sections have several keys each, and the vocabulary entry is an
     // object inside an array, so nested objects are covered.
-    assert!(saved["labs"].as_object().unwrap().len() > 1);
+    assert!(saved["capture"].as_object().unwrap().len() > 1);
     assert!(saved["transcription"].as_object().unwrap().len() > 1);
     assert_eq!(saved["vocabulary"][0]["sounds_like"], json!(["capuchin"]));
     assert_eq!(AppSettings::load_from(&file.path).unwrap(), settings);
@@ -808,16 +782,12 @@ fn unreadable_file_does_not_block_load_or_get_overwritten() {
 #[test]
 fn a_managed_lock_reads_off_and_never_rewrites_the_saved_switch() {
     use crate::policy::{Lock, Policy};
-    let file = SettingsFile::new(
-        br#"{"capture":{"enabled":true},"labs":{"gnome_clipboard_restore":true}}"#,
-    );
+    let file = SettingsFile::new(br#"{"capture":{"enabled":true}}"#);
     let policy = Policy::default()
         .with(Lock::Annotate)
-        .with(Lock::OpenCodeProcessing)
-        .with(Lock::Labs);
+        .with(Lock::OpenCodeProcessing);
     let (mut settings, _) = AppSettings::read_managed_from(&file.path, policy).unwrap();
     assert!(!settings.capture.enabled);
-    assert!(!settings.labs.gnome_clipboard_restore);
 
     // Saving another change, or the locked switch itself, keeps the file's.
     settings.sound_effects = false;
@@ -825,11 +795,9 @@ fn a_managed_lock_reads_off_and_never_rewrites_the_saved_switch() {
     settings.write_managed_to(&file.path, policy).unwrap();
     let saved: serde_json::Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
     assert_eq!(saved["capture"]["enabled"], json!(true));
-    assert_eq!(saved["labs"]["gnome_clipboard_restore"], json!(true));
     assert_eq!(saved["sound_effects"], json!(false));
 
     // Without the policy the user's own choices come back.
     let (unmanaged, _) = AppSettings::read_managed_from(&file.path, Policy::default()).unwrap();
     assert!(unmanaged.capture.enabled);
-    assert!(unmanaged.labs.gnome_clipboard_restore);
 }

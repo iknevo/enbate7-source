@@ -91,7 +91,7 @@ pub enum RecognitionControl {
     },
     /// What is recording, for `enbate7 status`.
     CaptureStatus { reply: SyncSender<CaptureSnapshot> },
-    /// `enbate7 capture` (the `capture` experiment; see `capture_host`).
+    /// `enbate7 capture` (see `capture_host`).
     #[cfg(hex_capture)]
     ScrawlCapture {
         action: crate::control::ScrawlCaptureAction,
@@ -249,7 +249,7 @@ pub fn listen(
         }
     }
     emit_state(&mut events, hotkeys.any_recording(), &input.device_name())?;
-    // Labs › Clean up what I say: the tagger's model loads as Enbate7 starts,
+    // Clean up what I say: the tagger's model loads as Enbate7 starts,
     // so the first dictation after launch (even one held through the
     // start, which skips the press's own prepare) finds it warm.
     #[cfg(target_os = "macos")]

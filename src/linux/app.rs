@@ -427,7 +427,6 @@ pub(crate) fn run(
     let _ = std::thread::Builder::new()
         .name("hex-background-portal".into())
         .spawn(crate::linux::login_item::announce_background);
-    crate::labs::log_launch();
     // Once: a Wayland session without wl-copy can't copy or paste, and one without
     // wtype may leave Ctrl+V to the person. Settings and `enbate7 status` say so too.
     crate::linux::paste::missing_wayland_helper().inspect(|warning| tracing::warn!("{warning}"));

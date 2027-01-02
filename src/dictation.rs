@@ -553,8 +553,7 @@ struct Recording {
     pub(super) limit_reached: bool,
     limit_notified: bool,
     /// Whether this recording's stream should show the live text plate,
-    /// decided once when the stream opens so toggling Labs › Live text
-    /// mid-capture changes nothing.
+    /// decided once when the stream opens: only for the first run's practice.
     show_live_text: bool,
     voice: VoiceTrack,
     /// This recording's hold on the HUDs' live text, from its first text;
@@ -1146,14 +1145,13 @@ impl DictationCapture {
 
     /// The active recording's text so far when its live stream published a
     /// change since the last call: only while something asks the engine for
-    /// partials (Labs › Live text, a `/dictations` client, the first run's
-    /// practice), and only for display. The finished clip's transcript replaces it.
+    /// partials (a `/dictations` client, the first run's practice), and only for display. The finished clip's transcript replaces it.
     pub fn take_partial(&mut self) -> Option<Partial> {
         self.recording.as_mut()?.stream.as_mut()?.take_partial()
     }
 
-    /// Shows the live text on the HUDs when it changed and Labs › Live text
-    /// (or the first run's practice) wants it, and logs at debug how far it
+    /// Shows the live text on the HUDs when it changed and the first run's
+    /// practice wants it, and logs at debug how far it
     /// has got: word counts against the audio fed, never the words (the
     /// engine logs each stream's count of changes). Every OS's capture loop
     /// calls it after ingesting audio; it takes nothing without a live stream.

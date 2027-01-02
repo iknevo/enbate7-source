@@ -157,7 +157,7 @@ static BOOST: AtomicU8 = AtomicU8::new(VocabularyBoost::Normal as u8);
 
 thread_local! {
     static DICTATING: Cell<bool> = const { Cell::new(false) };
-    /// Labs › Words on screen's terms for the capture this thread is
+    /// Words on screen's terms for the capture this thread is
     /// transcribing, set by [`for_capture`]; empty for a job that has none.
     static SCREEN_TERMS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
 }
@@ -176,7 +176,7 @@ pub(crate) fn for_dictation<R>(work: impl FnOnce() -> R) -> R {
     work()
 }
 
-/// Runs one dictation's inference with the terms Labs › Words on screen
+/// Runs one dictation's inference with the terms Words on screen
 /// read from its window. The terms belong to that run alone: a nested run
 /// restores the outside value, and a job with none clears it, so a
 /// local API request never hears another capture's screen.
@@ -360,7 +360,7 @@ fn context_phrases_for(
     (!terms.is_empty()).then_some((terms, score))
 }
 
-/// The bias these entries produce, without the Labs switch and globals
+/// The bias these entries produce, without the globals
 /// [`transcription_bias`] reads first.
 pub(crate) fn bias_for(
     entries: &[VocabularyEntry],

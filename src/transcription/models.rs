@@ -222,7 +222,7 @@ pub fn definition(id: TranscriptionModelId) -> ModelRef {
     )
 }
 
-/// Every catalog model, then the imports while their Labs toggle is on.
+/// Every catalog model, then the imports.
 pub fn all_models() -> Vec<ModelRef> {
     MODELS
         .iter()

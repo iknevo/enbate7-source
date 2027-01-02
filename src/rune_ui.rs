@@ -480,8 +480,7 @@ pub(crate) struct Ui {
     mic_level: general::MicLevel,
     /// Settings search in the sidebar and command palette.
     find: find_popover::Find,
-    /// Enbate7's shorter window: no Labs, agent card,
-    /// updates, or credit line.
+    /// Enbate7's shorter window: no agent card, updates, or credit line.
     pared_down: bool,
     /// Annotate's collapsible groups (its folds).
     #[cfg(hex_capture)]
@@ -514,7 +513,7 @@ pub(crate) struct Ui {
     sound_sets: sound_sets::SoundSets,
     window_scale: window_lifecycle::WindowScale,
     tour: Option<onboarding::Tour>,
-    /// The new first run over the tour (Labs).
+    /// The first run, over the tour.
     first_run: Option<onboarding_kit::Onboard>,
     /// The OS's capabilities and the OS-only state its panes show.
     platform: platform::PlatformState,
@@ -941,8 +940,7 @@ impl Ui {
         self.close_modal();
     }
 
-    /// End just the interactions that belong to the outgoing view. Labs
-    /// shares General's pane value, but it still leaves General's controls.
+    /// End just the interactions that belong to the outgoing view.
     fn leave_pane(&mut self) {
         self.flush_drafts();
         settings::cancel_capture(self);

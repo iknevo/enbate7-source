@@ -41,8 +41,7 @@ fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     card(p, "basics", basics_rows(ui, p, layer))
 }
 
-/// The basics card's rows, which Labs › New settings window spreads over its
-/// groups.
+/// The basics card's rows.
 fn basics_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
     use super::platform_settings::{SIDES, picked_side, side_binding};
     let model = transcription_models::definition(ui.settings.transcription.model);

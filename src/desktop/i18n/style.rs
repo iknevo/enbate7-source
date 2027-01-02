@@ -1,5 +1,5 @@
-//! Labs › Dictation style's strings, kept beside the main tables so those
-//! stay under the source cap. Columns: Polish, Chinese (Simplified),
+//! The writing styles' strings, kept beside the main tables so those stay
+//! under the source cap. Columns: Polish, Chinese (Simplified),
 //! Japanese, German, Spanish, Ukrainian.
 
 /// Columns: Polish, Chinese (Simplified), Japanese, German, Spanish,

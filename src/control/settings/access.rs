@@ -1,25 +1,18 @@
 //! The support and write contract shared by settings descriptions and writes.
 
 use super::{ControlError, Key, managed, registry::needs};
-use crate::labs::{Feature, Os};
 use crate::policy::Policy;
 
 pub(super) struct Environment<'a> {
-    pub os: Os,
-    pub dev_build: bool,
     pub policy: Policy,
     pub capability: &'a dyn Fn(&str) -> bool,
-    pub feature_on_os: &'a dyn Fn(Feature) -> bool,
 }
 
 impl Environment<'static> {
     pub fn current() -> Self {
         Self {
-            os: Os::CURRENT,
-            dev_build: crate::dev_build::is_dev_build(),
             policy: Policy::current(),
             capability: &crate::rune_ui::capability,
-            feature_on_os: &Feature::on_this_os,
         }
     }
 }
@@ -62,20 +55,9 @@ pub(super) fn check_write(key: &Key, env: &Environment<'_>) -> Result<(), Contro
 
 fn unsupported(key: &Key, env: &Environment<'_>) -> Option<ControlError> {
     let name = key.key;
-    let feature = Feature::for_settings_key(name);
-    let why = if let Some(feature) = feature
-        && name.starts_with("labs.")
-        && !(env.feature_on_os)(feature)
-    {
-        "belongs to a Labs feature this OS doesn't have".to_owned()
-    } else if key.dev_build && !env.dev_build {
-        "is only offered in dev builds".to_owned()
-    } else if env.os != Os::Macos && name == "extra_dictation_hotkeys" {
-        "belongs to Labs › More dictation shortcuts, which only macOS has".to_owned()
-    } else {
-        let capability = needs(name).filter(|name| !(env.capability)(name))?;
-        format!("does nothing on this OS: it needs {capability}, which Enbate7 has only elsewhere")
-    };
+    let capability = needs(name).filter(|name| !(env.capability)(name))?;
+    let why =
+        format!("does nothing on this OS: it needs {capability}, which Enbate7 has only elsewhere");
     Some(ControlError::new("unsupported", format!("`{name}` {why}")))
 }
 
@@ -85,10 +67,10 @@ mod tests {
     use super::*;
     use crate::policy::Lock;
 
-    fn capability(os: Os, name: &str) -> bool {
+    fn capability(macos: bool, name: &str) -> bool {
         match name {
-            "dock_icon" | "screen_vocabulary" | "learn_from_corrections" => os == Os::Macos,
-            "listener_control" => os != Os::Macos,
+            "dock_icon" | "screen_vocabulary" | "learn_from_corrections" => macos,
+            "listener_control" => !macos,
             _ => panic!("add a capability fixture for {name}"),
         }
     }
@@ -96,61 +78,45 @@ mod tests {
     #[test]
     fn every_key_describes_the_same_support_and_write_contract_in_every_environment() {
         let json = serde_json::to_value(AppSettings::default()).unwrap();
-        for os in [Os::Macos, Os::Windows, Os::Linux] {
-            for dev_build in [false, true] {
-                for policy in [
-                    Policy::default(),
-                    Policy::default().with(Lock::Labs).with(Lock::Annotate),
-                ] {
-                    let capabilities = |name: &str| capability(os, name);
-                    let features = |feature: Feature| feature.oses().contains(&os);
-                    let env = Environment {
-                        os,
-                        dev_build,
-                        policy,
-                        capability: &capabilities,
-                        feature_on_os: &features,
+        for macos in [true, false] {
+            for policy in [Policy::default(), Policy::default().with(Lock::Annotate)] {
+                let capabilities = |name: &str| capability(macos, name);
+                let env = Environment {
+                    policy,
+                    capability: &capabilities,
+                };
+                for key in keys() {
+                    let described = describe(key, &json, &env);
+                    let write = check_write(key, &env);
+                    assert_eq!(
+                        described.writable,
+                        write.is_ok(),
+                        "{}: macos={macos}",
+                        key.key
+                    );
+                    let unlocked = Environment {
+                        policy: Policy::default(),
+                        ..env
                     };
-                    for key in keys() {
-                        let described = describe(key, &json, &env);
-                        let write = check_write(key, &env);
-                        assert_eq!(
-                            described.writable,
-                            write.is_ok(),
-                            "{}: {os:?}, dev={dev_build}",
-                            key.key
-                        );
-                        let unlocked = Environment {
-                            policy: Policy::default(),
-                            ..env
-                        };
-                        assert_eq!(
-                            described.available,
-                            describe(key, &json, &unlocked).available,
-                            "locks cannot change support: {}",
-                            key.key
-                        );
-                        if !described.available {
-                            assert!(!described.writable, "{}", key.key);
-                        }
-                        if key.read_only.is_some() {
-                            assert_eq!(write.unwrap_err().code, "read-only");
-                        }
+                    assert_eq!(
+                        described.available,
+                        describe(key, &json, &unlocked).available,
+                        "locks cannot change support: {}",
+                        key.key
+                    );
+                    if !described.available {
+                        assert!(!described.writable, "{}", key.key);
                     }
-                    let key = keys().find(|key| key.key == "show_dock_icon").unwrap();
-                    assert_eq!(describe(key, &json, &env).available, os == Os::Macos);
-                    for key in keys().filter(|key| key.key.starts_with("labs.")) {
-                        if let Some(feature) = Feature::for_settings_key(key.key)
-                            && !features(feature)
-                        {
-                            assert!(!describe(key, &json, &env).available, "{}", key.key);
-                        }
+                    if key.read_only.is_some() {
+                        assert_eq!(write.unwrap_err().code, "read-only");
                     }
-                    let key = keys().find(|key| key.key == "capture.enabled").unwrap();
-                    let access = setting_access(key, &env);
-                    assert!(access.supported);
-                    assert_eq!(access.writable, policy.setting_lock(key.key).is_none());
                 }
+                let key = keys().find(|key| key.key == "show_dock_icon").unwrap();
+                assert_eq!(describe(key, &json, &env).available, macos);
+                let key = keys().find(|key| key.key == "capture.enabled").unwrap();
+                let access = setting_access(key, &env);
+                assert!(access.supported);
+                assert_eq!(access.writable, policy.setting_lock(key.key).is_none());
             }
         }
     }

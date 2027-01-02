@@ -205,7 +205,7 @@ struct Owner {
     /// asked for it. Its capture streams so it has text to send; other
     /// programmatic captures never stream. Cleared when the capture ends.
     client_partials: Option<ClientPartials>,
-    /// The `capture` experiment's sink. While set, the microphone stays open
+    /// Annotate's sink. While set, the microphone stays open
     /// even with release-while-idle and switches only once it closes.
     #[cfg(hex_capture)]
     capture_sink: Option<CaptureSink>,

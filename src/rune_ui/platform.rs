@@ -31,7 +31,7 @@ pub(super) struct Capabilities {
     pub(super) dock_icon: bool,
     /// The listener can be off: the status card and Enable on launch.
     pub(super) listener_control: bool,
-    /// The Terminal paste row in General (Linux; on Windows it is in Labs).
+    /// The Terminal paste row in General (Linux).
     pub(super) terminal_paste: bool,
     /// The window sees dictation events, so the tour can end with a
     /// practice dictation into its own field.
@@ -215,7 +215,7 @@ pub(super) struct PlatformState {
 }
 
 /// Whether this real Linux session is Wayland; other OSes have no row that
-/// asks, and a preview is Wayland so its Linux scenes show the Wayland labs.
+/// asks, and a preview is Wayland so its Linux scenes show the Wayland rows.
 fn wayland_session() -> bool {
     #[cfg(target_os = "linux")]
     {

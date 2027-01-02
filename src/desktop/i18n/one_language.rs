@@ -23,7 +23,6 @@ pub(super) fn entries(
     let sections: &'static [&'static [(&'static str, &'static str)]] = match language {
         Language::French => &[
             super::style::FRENCH,
-            super::hud_height::FRENCH,
             super::cleanup::FRENCH,
             super::shared::FRENCH,
             super::routing::FRENCH,
@@ -40,11 +39,10 @@ pub(super) fn entries(
             super::cleanup_language::FRENCH,
             super::settings::FRENCH,
             super::sound_server::FRENCH,
-            super::translate_lab::FRENCH,
+            super::languages::FRENCH,
         ],
         Language::Portuguese => &[
             super::style::PORTUGUESE,
-            super::hud_height::PORTUGUESE,
             super::cleanup::PORTUGUESE,
             super::shared::PORTUGUESE,
             super::routing::PORTUGUESE,
@@ -61,11 +59,10 @@ pub(super) fn entries(
             super::cleanup_language::PORTUGUESE,
             super::settings::PORTUGUESE,
             super::sound_server::PORTUGUESE,
-            super::translate_lab::PORTUGUESE,
+            super::languages::PORTUGUESE,
         ],
         Language::Russian => &[
             super::style::RUSSIAN,
-            super::hud_height::RUSSIAN,
             super::cleanup::RUSSIAN,
             super::shared::RUSSIAN,
             super::routing::RUSSIAN,
@@ -82,11 +79,10 @@ pub(super) fn entries(
             super::cleanup_language::RUSSIAN,
             super::settings::RUSSIAN,
             super::sound_server::RUSSIAN,
-            super::translate_lab::RUSSIAN,
+            super::languages::RUSSIAN,
         ],
         Language::Hungarian => &[
             super::style::HUNGARIAN,
-            super::hud_height::HUNGARIAN,
             super::cleanup::HUNGARIAN,
             super::shared::HUNGARIAN,
             super::routing::HUNGARIAN,
@@ -103,11 +99,10 @@ pub(super) fn entries(
             super::cleanup_language::HUNGARIAN,
             super::settings::HUNGARIAN,
             super::sound_server::HUNGARIAN,
-            super::translate_lab::HUNGARIAN,
+            super::languages::HUNGARIAN,
         ],
         Language::Turkish => &[
             super::style::TURKISH,
-            super::hud_height::TURKISH,
             super::cleanup::TURKISH,
             super::shared::TURKISH,
             super::routing::TURKISH,
@@ -124,7 +119,7 @@ pub(super) fn entries(
             super::cleanup_language::TURKISH,
             super::settings::TURKISH,
             super::sound_server::TURKISH,
-            super::translate_lab::TURKISH,
+            super::languages::TURKISH,
         ],
     };
 

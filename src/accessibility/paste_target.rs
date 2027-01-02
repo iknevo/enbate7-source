@@ -1,7 +1,7 @@
 //! The focus a Paste Last or Annotate paste was asked for, checked again
 //! before each keystroke reaches the app.
 //!
-//! Unlike [`super::PasteFocus`], which needs a readable field for Labs ›
+//! Unlike [`super::PasteFocus`], which needs a readable field for
 //! Learn from corrections, this reads the focused window and field apart:
 //! Electron and Chromium apps name their focused window but no focused field
 //! until an assistive app turns their web tree on, and still take a normal

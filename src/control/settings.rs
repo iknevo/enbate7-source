@@ -17,7 +17,7 @@ mod tones;
 
 use hotkeys::check_shortcut;
 pub use hotkeys::{format_hotkey, parse_hotkey};
-use registry::{CAPTURE_KEYS, KEYS, Key, Kind, RETIRED};
+use registry::{CAPTURE_KEYS, KEYS, Key, Kind};
 
 /// One setting as `enbate7 settings get` reports it.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -69,7 +69,7 @@ fn keys() -> impl Iterator<Item = &'static Key> {
 
 /// Settings `enbate7 settings` never shows: Enbate7's own bookkeeping.
 #[cfg(test)]
-const INTERNAL: &[&str] = &["migrations", "labs.groups"];
+const INTERNAL: &[&str] = &["migrations"];
 
 /// Settings another `hex` command edits instead (`enbate7 vocabulary`).
 #[cfg(test)]
@@ -133,7 +133,7 @@ pub fn list(settings: &AppSettings) -> Vec<SettingValue> {
     keys().map(|key| value_of(key, &json)).collect()
 }
 
-/// One setting, or every setting under a prefix such as `labs`.
+/// One setting, or every setting under a prefix such as `capture`.
 pub fn get(settings: &AppSettings, name: &str) -> Result<Vec<SettingValue>, ControlError> {
     if name == RECOGNITION_HINTS {
         return Ok(vec![recognition_hints(settings)]);
@@ -151,36 +151,6 @@ pub fn get(settings: &AppSettings, name: &str) -> Result<Vec<SettingValue>, Cont
 }
 
 fn unknown(name: &str) -> ControlError {
-    if name == "labs.settings_search" {
-        return ControlError::new(
-            "unknown-setting",
-            "Settings search no longer needs a lab. Use Cmd+K (Ctrl+K off macOS) in the Enbate7 window.",
-        );
-    }
-    if name == "labs.failure_notices" {
-        return ControlError::new(
-            "unknown-setting",
-            "Failure notices are always on now: a failed dictation says why beside the HUD.",
-        );
-    }
-    if name == "labs.confirm_long_cancels" {
-        return ControlError::new(
-            "unknown-setting",
-            "Confirm long cancels is always on now: after 5 seconds, cancelling a dictation takes two presses.",
-        );
-    }
-    if name == "labs.paste_last_picker" {
-        return ControlError::new(
-            "unknown-setting",
-            "The Paste Last picker is always on now on macOS: tap Paste Last for the newest item, or hold it to pick another.",
-        );
-    }
-    if let Some((_, replacement)) = RETIRED.iter().find(|(retired, _)| *retired == name) {
-        return ControlError::new(
-            "unknown-setting",
-            format!("`{name}` was replaced: use `enbate7 settings set {replacement}`"),
-        );
-    }
     let near = keys()
         .map(|key| key.key)
         .find(|key| {

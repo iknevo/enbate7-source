@@ -189,8 +189,7 @@ fn apply(ui: &mut Ui, effect: Effect) {
                     model: selection.model,
                     language: selection.language,
                 }),
-                // A model this build can't run (a found file whose Labs switch
-                // is off, an import that is gone) must say so: left alone, the
+                // A model this build can't run (an import that is gone) must say so: left alone, the
                 // tour waits on a download that never starts.
                 Err(error) => {
                     ui.found.picked = None;

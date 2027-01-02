@@ -1,4 +1,4 @@
-//! Bounded local confusion-pair store for Labs › Learn from corrections.
+//! Bounded local confusion-pair store for Learn from corrections.
 //!
 //! Each post-paste replacement hunk inside a watched dictation records only
 //! the short `(term, misheard)` token pair in `correction-pairs.json` (owner-

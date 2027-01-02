@@ -9,7 +9,6 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("Default shortcut: {}", "Scorciatoia predefinita: {}"),
     ("Play the first run again. Settings, models, and permissions stay", "Riproduci il primo avvio. Impostazioni, modelli e permessi restano invariati"),
     ("Run", "Esegui"),
-    ("Turn a feature on and it joins the sidebar.", "Attiva una funzione e verrà aggiunta alla barra laterale."),
     ("Clear history", "Cancella cronologia"),
     ("Annotate", "Annotate"),
     ("Tap the shortcut to start recording. Talk as you go.", "Tocca la scorciatoia per iniziare a registrare. Parla mentre procedi."),

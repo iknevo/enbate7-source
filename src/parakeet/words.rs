@@ -21,7 +21,7 @@ pub(super) const WORD_CHUNK_SAMPLES: usize = crate::transcription::pieces::PIECE
 const WORD_DICTATION_WAIT: std::time::Duration = std::time::Duration::from_secs(20);
 
 /// Transcribes a capture's 16 kHz audio with word timestamps on the engine's
-/// warm model (the `capture` experiment). Before each chunk it waits while
+/// warm model. Before each chunk it waits while
 /// dictation transcribes (a live stream or its finish), never while a capture
 /// only records with the engine idle; each chunk is then a foreground
 /// request: after the dictation already sent, and

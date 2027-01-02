@@ -1,4 +1,3 @@
-use std::fs;
 use std::path::PathBuf;
 #[cfg(test)]
 use std::sync::atomic::AtomicU64;
@@ -23,7 +22,6 @@ mod chinese;
 mod dictation_defaults;
 mod dictation_processing;
 mod hotkeys;
-mod labs;
 mod persistence;
 #[cfg(target_os = "linux")]
 pub(crate) use persistence::LaunchLoad;
@@ -39,14 +37,13 @@ pub use arabic_dialect::{ArabicDialect, arabic_dialect};
 pub use capture::*;
 pub use chinese::{ChineseScript, chinese_script, cjk_spacing};
 pub(crate) use dictation_defaults::clean_up_may_run;
-pub use dictation_defaults::{
-    clean_up_may_run_now, clean_up_what_i_say, learn_from_corrections, screen_vocabulary,
-};
+pub use dictation_defaults::{clean_up_may_run_now, clean_up_what_i_say};
+#[cfg(target_os = "macos")]
+pub use dictation_defaults::{learn_from_corrections, screen_vocabulary};
 pub use dictation_processing::{
     DictationMode, DictationPostProcessing, DictationProcessingSettings,
 };
 pub use hotkeys::*;
-pub use labs::*;
 #[cfg_attr(not(target_os = "macos"), allow(unused_imports))]
 pub use slots::{HotkeySlot, ShortcutRefusal, ShortcutValidationError, validate_shortcut};
 
@@ -237,8 +234,6 @@ pub struct AppSettings {
     #[cfg(not(hex_capture))]
     #[serde(rename = "capture", skip_serializing_if = "Option::is_none")]
     pub capture_from_other_build: Option<serde_json::Value>,
-    /// The Labs features' own switches (`crate::labs`).
-    pub labs: LabsSettings,
     /// Start listening when Enbate7 opens (Windows and Linux, where the
     /// listener can be off).
     pub enable_on_launch: bool,
@@ -341,7 +336,6 @@ impl Default for AppSettings {
             capture: CaptureSettings::default(),
             #[cfg(not(hex_capture))]
             capture_from_other_build: None,
-            labs: LabsSettings::default(),
             enable_on_launch: true,
             paste_with_shift: false,
             gnome_keyboard_shortcuts: false,
@@ -441,22 +435,6 @@ impl AppSettings {
         Ok(settings)
     }
 
-    /// The saved `labs` switches, read without loading, normalizing, or
-    /// writing anything else.
-    pub fn saved_labs() -> LabsSettings {
-        #[derive(Deserialize)]
-        struct File {
-            #[serde(default)]
-            labs: LabsSettings,
-        }
-        path()
-            .ok()
-            .and_then(|path| fs::read(path).ok())
-            .and_then(|data| serde_json::from_slice::<File>(&data).ok())
-            .map(|file| file.labs)
-            .unwrap_or_default()
-    }
-
     /// The saved settings as `load` would see them, for a reader that must
     /// never change the file: no migration is written back.
     pub fn read() -> Result<Self> {
@@ -517,7 +495,6 @@ impl AppSettings {
             self.shortcut_mode == crate::dictation::ShortcutMode::Toggle,
             Ordering::Relaxed,
         );
-        crate::labs::apply(&self.labs);
         #[cfg(hex_capture)]
         {
             *CAPTURE_SETTINGS
@@ -804,6 +781,8 @@ pub fn exists() -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     /// GNOME's window menu and KDE's KRunner take Alt+Space, so new setups

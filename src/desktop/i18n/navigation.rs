@@ -1,5 +1,4 @@
-//! Labs › Refined navigation: its Labs card, view switching, filters,
-//! settings drill-ins, and empty states.
+//! Strings for moving around the window.
 //!
 //! Not yet reviewed by native speakers, like their neighbouring tables.
 

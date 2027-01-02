@@ -584,7 +584,7 @@ fn unsaid(heard: &[String], from: usize, to: usize) -> Vec<String> {
 }
 
 /// The vocabulary as prompt lines, so a rewrite spells its terms right;
-/// nothing when it is empty (or its experiment is off).
+/// nothing when it is empty.
 fn vocabulary_lines(vocabulary: &[VocabularyEntry]) -> String {
     if vocabulary.is_empty() {
         return String::new();

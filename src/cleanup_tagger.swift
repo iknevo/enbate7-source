@@ -1,9 +1,8 @@
 import CoreML
 import Foundation
 
-// Labs › Clean up what I say: Enbate7's cleanup tagger, a small BERT token
-// classifier, behind a C bridge. Labs › Clean up what I say v2 runs a
-// four-head ModernBERT tagger through the same compile and load. Rust owns the tokenizer, the chunks, the
+// Clean up what I say: Enbate7's cleanup tagger, a small BERT token
+// classifier, behind a C bridge. Its second version runs a four-head ModernBERT tagger through the same compile and load. Rust owns the tokenizer, the chunks, the
 // guard, and the model's lifetime (`dictation/cleanup/tagger.rs`); this file
 // only compiles, loads, and runs the Core ML model.
 //
@@ -153,7 +152,7 @@ private func copyHead(
     }
 }
 
-/// Labs › Clean up what I say v2: one run of the four-head tagger over
+/// Clean up what I say's second version: one run of the four-head tagger over
 /// `length` token ids, [CLS] ids [SEP], with nothing padded. Writes each
 /// head's logits row by row: `action` holds `length` × 5 values,
 /// `punct` × 8, `casing` × 4, and `span` × 11.

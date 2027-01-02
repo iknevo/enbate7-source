@@ -156,7 +156,7 @@ pub(crate) struct Onboard {
     pub(crate) hud: LiveHud,
     pub(crate) flow_hud: FlowHud,
     pub(crate) sfx: SfxTrack,
-    /// Set when this is Enbate7's real first run (Labs):
+    /// Set when this is Enbate7's real first run:
     /// what the window's tour reports, in place of the fixtures.
     pub(crate) live: Option<Live>,
     /// `"Enbate7 is ready"`'s Launch at login ask.

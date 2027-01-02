@@ -31,7 +31,6 @@ mod keyboard;
 #[cfg(target_os = "macos")]
 #[path = "keyboard_input_sources/macos.rs"]
 mod keyboard_input_sources;
-mod labs;
 #[cfg(target_os = "linux")]
 mod linux;
 mod local_api;
@@ -49,7 +48,6 @@ mod policy;
 mod recognition;
 mod rune_hud;
 mod rune_ui;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 #[cfg(target_os = "macos")]
 mod suppression;
 mod transcription;
@@ -101,7 +99,7 @@ fn main() -> Result<()> {
     if opens_app(cli.command.as_ref(), bundled_watcher) {
         rune::prewarm_gpu();
     }
-    // Control and read commands (status, settings, history, labs, …) talk to the running Enbate7 or read files: no data folder, log,
+    // Control and read commands (status, settings, history, …) talk to the running Enbate7 or read files: no data folder, log,
     // lock, GUI, or permission setup of their own, so an agent may run them
     // over SSH while the app is running.
     let cli = match cli.command {
@@ -154,7 +152,6 @@ fn main() -> Result<()> {
         Command::App { hidden, device, .. } => open_app(event_path, device, hidden),
         Command::Listen { device } => {
             let _instance = desktop::instance::acquire("listener")?;
-            labs::log_launch();
             let settings = app_settings::AppSettings::load()?;
             let events = desktop::events::EventLog::create(&event_path)?;
             let history = match history::History::open_default(settings.history_retention) {
@@ -228,7 +225,6 @@ fn main() -> Result<()> {
 #[cfg(target_os = "macos")]
 fn open_app(event_path: PathBuf, device: Option<String>, hidden: bool) -> Result<()> {
     let _instance = desktop::instance::acquire("listener")?;
-    labs::log_launch();
     macos_rune::run(
         &SHUTDOWN,
         macos_rune::ListenerConfig { event_path, device },

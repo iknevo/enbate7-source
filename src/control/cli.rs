@@ -190,7 +190,7 @@ pub enum SettingsCommand {
         #[command(flatten)]
         output: Output,
     },
-    /// One setting's value, or every setting under a prefix (`labs`).
+    /// One setting's value, or every setting under a prefix (`capture`).
     Get {
         key: String,
         #[command(flatten)]

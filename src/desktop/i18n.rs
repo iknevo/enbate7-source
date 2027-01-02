@@ -22,10 +22,9 @@ mod dutch;
 mod failures;
 mod french;
 mod history;
-mod hud_height;
 mod hungarian;
 mod italian;
-mod labs;
+mod languages;
 mod menu;
 mod navigation;
 mod onboarding;
@@ -43,7 +42,6 @@ mod strings;
 mod style;
 mod text_language;
 mod traditional_chinese;
-mod translate_lab;
 mod turkish;
 mod window_refresh;
 
@@ -321,7 +319,7 @@ fn tables() -> &'static [HashMap<&'static str, &'static str>; 6] {
     })
 }
 
-/// Every translated string: the main, shared, Labs, microphone mute,
+/// Every translated string: the main, shared, microphone mute,
 /// failure, first-run, menu bar, and History rows.
 pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str, [&'static str; 6])>
 {
@@ -330,7 +328,6 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
     const TABLES: &[&[(&str, [&str; 6])]] = &[
         TRANSLATIONS,
         shared::TRANSLATIONS,
-        labs::TRANSLATIONS,
         dictation_menu::TRANSLATIONS,
         confirm_cancel::TRANSLATIONS,
         paste_inspector::TRANSLATIONS,
@@ -350,7 +347,7 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         settings::TRANSLATIONS,
         settings_search::TRANSLATIONS,
         sound_server::TRANSLATIONS,
-        translate_lab::TRANSLATIONS,
+        languages::TRANSLATIONS,
     ];
     TABLES.iter().flat_map(|table| table.iter())
 }

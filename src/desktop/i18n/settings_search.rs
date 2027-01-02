@@ -1,5 +1,4 @@
-//! Settings search: the sidebar field (Labs › New settings window) and its
-//! results. Not yet reviewed by native speakers, like
+//! Settings search: its notices when a result can't be opened. Not yet reviewed by native speakers, like
 //! their neighbouring tables.
 
 /// Columns: Polish, Chinese (Simplified), Japanese, German, Spanish, Ukrainian.

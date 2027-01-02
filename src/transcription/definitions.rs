@@ -83,7 +83,7 @@ impl Deref for ModelRef {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum VocabularyUse {
     /// Parakeet's transducer heads and TinyASR bias their decode toward the
-    /// terms (Labs › Vocabulary help).
+    /// terms.
     Bias,
     /// Whisper and Qwen3-ASR read the terms as their context prompt.
     Prompt,

@@ -118,13 +118,13 @@ pub(crate) enum Command {
         /// Aborts this stream only.
         cancel: CancelToken,
         /// Where the stream publishes its text after each feed, when live
-        /// text is on (Labs).
+        /// text is asked for.
         partials: Option<Partials>,
         /// Clip samples of Enbate7's own sounds at the capture's head (the
         /// pre-roll and the start tone): speech it heard there is never a
         /// lost opening.
         head_ignored: usize,
-        /// Labs › Words on screen's terms available when the stream opened.
+        /// Words on screen's terms available when the stream opened.
         screen_terms: Vec<String>,
     },
     Feed {
@@ -294,8 +294,7 @@ pub struct TranscriptionEngine {
     /// newer request yields to it.
     requests: Arc<AtomicU64>,
     /// Whether dictation streams publish their text as they go, asked as
-    /// each stream begins: Labs › Live text, or a
-    /// [`crate::dictation::live_text::Demand`].
+    /// each stream begins ([`crate::dictation::live_text::demanded`]).
     live_text: fn() -> bool,
     /// Whether a dictation's start warms an idle model; tests that read the
     /// commands leave it off.
@@ -530,7 +529,7 @@ impl TranscriptionEngine {
         self
     }
 
-    /// Turns live text on, as Labs does.
+    /// Turns live text on, as a demand for it does.
     #[cfg(test)]
     pub(crate) fn with_live_text(mut self) -> Self {
         self.live_text = || true;

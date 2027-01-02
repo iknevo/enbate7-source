@@ -1,6 +1,6 @@
-//! What the dictation being recorded has said so far, for the HUDs (the
-//! Labs feature live text) and the first run's practice field, which
-//! [`demand`]s it while it shows and reads it with [`current`].
+//! What the dictation being recorded has said so far, for the first
+//! run's practice: its field [`demand`]s it while it shows and reads it with
+//! [`current`], and the live text plate shows it beside the HUD.
 //!
 //! The capture loop publishes through its recording's [`Publisher`], which
 //! the recording owns: dropping the recording (release, a short tap, a lost
@@ -48,9 +48,8 @@ pub(crate) fn current() -> Option<Partial> {
     board().text.clone()
 }
 
-/// Asks dictation streams to publish their text while it is held, without
-/// the experiment (the first run's practice field). The HUD plate still
-/// shows only with the experiment.
+/// Asks dictation streams to publish their text while it is held (the first
+/// run's practice field).
 pub(crate) struct Demand(());
 
 pub(crate) fn demand() -> Demand {
@@ -85,8 +84,8 @@ pub(crate) fn demanded() -> bool {
     DEMANDS.load(Ordering::Acquire) > 0 || CLIENTS.load(Ordering::Acquire) > 0
 }
 
-/// Whether the HUD's live text plate wants the published text (Labs › Live
-/// text, or the first run's practice field).
+/// Whether the HUD's live text plate wants the published text: while the
+/// first run's practice field asks for it.
 pub(crate) fn board_demanded() -> bool {
     DEMANDS.load(Ordering::Acquire) > 0
 }

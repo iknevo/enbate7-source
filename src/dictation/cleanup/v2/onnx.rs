@@ -1,4 +1,4 @@
-//! Pure-Rust CPU ONNX runner for Labs › Clean up what I say v2 on Windows
+//! Pure-Rust CPU ONNX runner for Clean up what I say v2 on Windows
 //! and Linux, through `tract-onnx`.
 //!
 //! Reads `cleanup_tagger_v2.int8.onnx` (preferred, 32.5 MB) or

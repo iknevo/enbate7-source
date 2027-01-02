@@ -1,5 +1,4 @@
-//! Labs › Translate: its Labs card, target language picker, spoken
-//! translation controls, status messages, and language names.
+//! The names of the spoken languages, and the label of their picker.
 //!
 //! Not yet reviewed by native speakers, like their neighbouring tables.
 

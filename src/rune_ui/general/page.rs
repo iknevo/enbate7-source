@@ -37,7 +37,7 @@ fn history_section(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     section(p, "history", tr("History"), history_rows(ui, p, layer))
 }
 
-/// [`history_section`]'s rows, which Labs › New settings window places itself.
+/// [`history_section`]'s rows.
 pub(super) fn history_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
     use crate::history::HistoryRetention;
     use crate::rune_ui::history;
@@ -121,8 +121,7 @@ pub(super) fn history_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRo
     rows
 }
 
-/// A cancel shortcut. In Toggle it discards the recording; Labs › Cancel in
-/// any mode makes it do the same in Hold and double-tap. A shortcuts portal
+/// A cancel shortcut. In Toggle it discards the recording. A shortcuts portal
 /// would hold its key from every app for as long as Enbate7 runs, so on Wayland
 /// it says to bind `enbate7 dictation cancel` in the desktop instead. Its
 /// description comes back for search too.

@@ -1,5 +1,5 @@
-//! The `enbate7 settings` key registry: every key, its kind, the retired names,
-//! and the capability each key needs.
+//! The `enbate7 settings` key registry: every key, its kind, and the
+//! capability each key needs.
 
 use crate::app_settings::HotkeySlot;
 
@@ -9,7 +9,7 @@ mod compat;
 pub(super) use capture::CAPTURE_KEYS;
 #[cfg(test)]
 pub(super) use compat::NEEDS;
-pub(super) use compat::{RETIRED, needs};
+pub(super) use compat::needs;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Kind {
@@ -52,9 +52,6 @@ pub(super) struct Key {
     pub(super) optional: bool,
     /// Why it can't be set here, if it can't.
     pub(super) read_only: Option<&'static str>,
-    /// Takes effect only in dev builds: stable keeps the value but reports
-    /// it unavailable and refuses writes.
-    pub(super) dev_build: bool,
     pub(super) about: &'static str,
 }
 
@@ -64,7 +61,6 @@ const fn key(key: &'static str, kind: Kind, about: &'static str) -> Key {
         kind,
         optional: false,
         read_only: None,
-        dev_build: false,
         about,
     }
 }
@@ -255,16 +251,6 @@ pub(super) const KEYS: &[Key] = &[
         "history_retention",
         Kind::Choice(&["off", "day", "week", "month", "forever"]),
         "How long dictation history is kept",
-    ),
-    key(
-        "labs.gnome_clipboard_restore",
-        Kind::Bool,
-        "Labs: on Wayland desktops without data-control, such as GNOME, a paste restores the previous clipboard through XWayland while it is already running (Linux)",
-    ),
-    key(
-        "labs.gnome_annotate",
-        Kind::Bool,
-        "Labs: on Wayland desktops without layer-shell, such as GNOME, Annotate's capsule and ink float over the screen through XWayland while it is already running; Esc can't stop drawing there, so use the capsule's pen button or let go of a held Annotate key (Linux)",
     ),
     key(
         "enable_on_launch",

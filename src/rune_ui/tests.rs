@@ -3145,13 +3145,7 @@ fn goldens() {
     let _goldens = Goldens::collect();
     for dark in [true, false] {
         check_golden("portal", dark, GOLDEN_SIZE);
-        for scene in [
-            "history",
-            // Hold's cancel row (issue 3399).
-            "hold-cancel",
-            "output",
-            "picker-downloading",
-        ] {
+        for scene in ["history", "output", "picker-downloading"] {
             check_golden(scene, dark, PANE_SIZE);
         }
     }

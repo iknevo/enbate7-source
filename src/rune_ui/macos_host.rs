@@ -758,7 +758,7 @@ impl ScrawlHost {
         }
     }
 
-    /// The pane shows while the `capture` experiment is on; `refresh` also
+    /// `refresh` also
     /// rereads the permission and whether Scrawl runs.
     fn poll(&mut self, state: &mut PlatformState, refresh: bool) -> bool {
         let mut changed = state.scrawl.is_none();

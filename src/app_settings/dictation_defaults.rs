@@ -1,4 +1,4 @@
-//! Persisted default-on dictation preferences graduated from Labs:
+//! Persisted default-on dictation preferences:
 //! `clean_up_what_i_say` (on-device 4-head English cleanup tagger),
 //! `screen_vocabulary` (focused-window terms on macOS), and
 //! `learn_from_corrections` (post-paste vocabulary learning on macOS).
